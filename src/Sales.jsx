@@ -77,6 +77,7 @@ export default function Sales() {
         name: product.name,
         code: product.code,
         price: Number(product.sale || 0),
+        purchasePrice: Number(product.purchase || 0),
         quantity: qty
       }
     ]);
@@ -94,20 +95,25 @@ export default function Sales() {
       return;
     }
 
-    if (Number(discount || 0) > subtotal) {
-      alert("Discount subtotal se zyada nahi ho sakta.");
+    if (
+      !Number.isFinite(Number(discount)) ||
+      Number(discount || 0) < 0 ||
+      Number(discount || 0) > subtotal
+    ) {
+      alert("Discount valid enter karein.");
       return;
     }
 
-    if (Number(received || 0) < 0) {
+    if (
+      !Number.isFinite(Number(received)) ||
+      Number(received || 0) < 0
+    ) {
       alert("Payment amount valid enter karein.");
       return;
     }
 
-    // Latest inventory dobara read karein
     const latestProducts = getData("products", []);
 
-    // Har product ka stock dobara verify karein
     for (const item of items) {
       const product = latestProducts.find(
         p => p.code === item.code
@@ -126,20 +132,51 @@ export default function Sales() {
       }
     }
 
+    const discountAmount = Number(discount || 0);
+
+    // Discount har item mein proportionally divide hoga
+    const saleItems = items.map(item => {
+      const gross = item.price * item.quantity;
+      const itemDiscount =
+        subtotal > 0 ? discountAmount * (gross / subtotal) : 0;
+
+      const netSale = gross - itemDiscount;
+      const cost = item.purchasePrice * item.quantity;
+      const profit = netSale - cost;
+
+      return {
+        name: item.name,
+        code: item.code,
+        price: item.price,
+        purchasePrice: item.purchasePrice,
+        quantity: item.quantity,
+        discount: Number(itemDiscount.toFixed(2)),
+        total: Number(netSale.toFixed(2)),
+        cost: Number(cost.toFixed(2)),
+        profit: Number(profit.toFixed(2))
+      };
+    });
+
+    const totalProfit = Number(
+      saleItems.reduce((sum, item) => sum + item.profit, 0).toFixed(2)
+    );
+
     const sale = {
       id: "INV-" + Date.now(),
       customer: customer.trim(),
-      items: items.map(({ id, ...item }) => item),
+      items: saleItems,
       subtotal,
-      discount: Number(discount || 0),
+      discount: discountAmount,
       total,
+      cost: saleItems.reduce((sum, item) => sum + item.cost, 0),
+      profit: totalProfit,
       received: Number(received || 0),
       remaining,
       change,
-      date: new Date().toLocaleString()
+      date: new Date().toLocaleString(),
+      createdAt: new Date().toISOString()
     };
 
-    // Inventory se sold quantity minus karein
     const updatedProducts = latestProducts.map(product => {
       const sold = items
         .filter(item => item.code === product.code)
@@ -153,7 +190,6 @@ export default function Sales() {
       };
     });
 
-    // Sales aur inventory save karein
     const oldSales = JSON.parse(
       localStorage.getItem("alsyed_suite_sales") || "[]"
     );
@@ -165,11 +201,14 @@ export default function Sales() {
       JSON.stringify([...oldSales, sale])
     );
 
+    window.dispatchEvent(new Event("salesUpdated"));
+
     setProducts(updatedProducts);
 
     alert(
-      "Sale successfully saved!\nInvoice: " +
-      sale.id +
+      "Sale successfully saved!\n" +
+      "Invoice: " + sale.id +
+      "\nProfit: Rs. " + totalProfit.toLocaleString() +
       "\nInventory stock updated."
     );
 
