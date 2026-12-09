@@ -3,17 +3,16 @@ import React, { useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
-  Settings, TrendingUp, Store, Bell, Receipt
+  Settings, TrendingUp, Store, Bell
 } from "lucide-react";
 
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
-import SalesHistory from "./SalesHistory.jsx";
+import { getData } from "./storage.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
   [ShoppingCart, "Sales & POS"],
-  [Receipt, "Sales History"],
   [Package, "Inventory"],
   [Users, "Customers"],
   [Truck, "Suppliers"],
@@ -25,6 +24,29 @@ const menu = [
 
 export default function App() {
   const [page, setPage] = useState("Dashboard");
+
+  const sales = JSON.parse(
+    localStorage.getItem("alsyed_suite_sales") || "[]"
+  );
+
+  const products = getData("products", []);
+
+  const totalRevenue = sales.reduce(
+    (sum, sale) => sum + Number(sale.total || 0), 0
+  );
+
+  const totalOrders = sales.length;
+
+  const totalCustomers = new Set(
+    sales.map(s => s.customer?.trim()).filter(Boolean)
+  ).size;
+
+  const stats = [
+    ["Total Sales", `Rs. ${totalRevenue.toLocaleString()}`],
+    ["Total Orders", totalOrders],
+    ["Total Customers", totalCustomers],
+    ["Total Products", products.length]
+  ];
 
   return (
     <div className="app">
@@ -64,8 +86,6 @@ export default function App() {
           <Inventory />
         ) : page === "Sales & POS" ? (
           <Sales />
-        ) : page === "Sales History" ? (
-          <SalesHistory />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
@@ -80,12 +100,7 @@ export default function App() {
             <h3 className="section-title">Business Summary</h3>
 
             <section className="stats">
-              {[
-                ["Total Sales", "Rs. 0"],
-                ["Total Orders", "0"],
-                ["Total Customers", "0"],
-                ["Total Products", "0"]
-              ].map(([label, value]) => (
+              {stats.map(([label, value]) => (
                 <div className="stat-card" key={label}>
                   <span>{label}</span>
                   <h2>{value}</h2>
@@ -101,9 +116,6 @@ export default function App() {
                 </button>
                 <button onClick={() => setPage("Sales & POS")}>
                   <ShoppingCart /> New Sale
-                </button>
-                <button onClick={() => setPage("Sales History")}>
-                  <Receipt /> Sales History
                 </button>
                 <button onClick={() => setPage("Customers")}>
                   <Users /> Customers
