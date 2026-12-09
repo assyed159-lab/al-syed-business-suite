@@ -3,15 +3,17 @@ import React, { useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
-  Settings, TrendingUp, Store, Bell
+  Settings, TrendingUp, Store, Bell, Receipt
 } from "lucide-react";
 
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
+import SalesHistory from "./SalesHistory.jsx";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
   [ShoppingCart, "Sales & POS"],
+  [Receipt, "Sales History"],
   [Package, "Inventory"],
   [Users, "Customers"],
   [Truck, "Suppliers"],
@@ -62,6 +64,8 @@ export default function App() {
           <Inventory />
         ) : page === "Sales & POS" ? (
           <Sales />
+        ) : page === "Sales History" ? (
+          <SalesHistory />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
@@ -97,6 +101,9 @@ export default function App() {
                 </button>
                 <button onClick={() => setPage("Sales & POS")}>
                   <ShoppingCart /> New Sale
+                </button>
+                <button onClick={() => setPage("Sales History")}>
+                  <Receipt /> Sales History
                 </button>
                 <button onClick={() => setPage("Customers")}>
                   <Users /> Customers
