@@ -1,15 +1,13 @@
 
 import React, { useState } from "react";
-import { ShoppingCart, Plus, Trash2, Receipt, Search } from "lucide-react";
-
-const products = [
-  { name: "Mobile Charger", code: "CH-101", price: 1200 },
-  { name: "USB Cable", code: "CB-102", price: 500 },
-  { name: "Wireless Earbuds", code: "EB-103", price: 2500 },
-  { name: "Power Bank", code: "PB-104", price: 3500 },
-  { name: "Bluetooth Speaker", code: "BS-105", price: 2800 },
-  { name: "Mobile Handsfree", code: "HF-106", price: 800 },
-];
+import {
+  ShoppingCart,
+  Plus,
+  Trash2,
+  Receipt,
+  Search
+} from "lucide-react";
+import { getData, saveData } from "./storage.js";
 
 export default function Sales() {
   const [customer, setCustomer] = useState("");
@@ -19,28 +17,70 @@ export default function Sales() {
   const [received, setReceived] = useState(0);
   const [items, setItems] = useState([]);
 
+  const [products, setProducts] = useState(
+    () => getData("products", [])
+  );
+
   const filtered = products.filter(p =>
-    (p.name + " " + p.code).toLowerCase().includes(search.toLowerCase())
+    `${p.name} ${p.code} ${p.category}`
+      .toLowerCase()
+      .includes(search.toLowerCase())
   );
 
   const subtotal = items.reduce(
-    (sum, item) => sum + item.price * item.quantity, 0
+    (sum, item) => sum + item.price * item.quantity,
+    0
   );
-  const total = Math.max(0, subtotal - Number(discount || 0));
-  const remaining = Math.max(0, total - Number(received || 0));
-  const change = Math.max(0, Number(received || 0) - total);
+
+  const total = Math.max(
+    0,
+    subtotal - Number(discount || 0)
+  );
+
+  const remaining = Math.max(
+    0,
+    total - Number(received || 0)
+  );
+
+  const change = Math.max(
+    0,
+    Number(received || 0) - total
+  );
+
+  function quantityInCart(code) {
+    return items
+      .filter(item => item.code === code)
+      .reduce((sum, item) => sum + item.quantity, 0);
+  }
 
   function addItem(product) {
     const qty = Number(quantity);
-    if (!qty || qty < 1) {
+    const available = Number(product.quantity || 0);
+    const alreadyAdded = quantityInCart(product.code);
+
+    if (!Number.isInteger(qty) || qty < 1) {
       alert("Valid quantity enter karein.");
+      return;
+    }
+
+    if (qty + alreadyAdded > available) {
+      alert(
+        `Available stock sirf ${Math.max(0, available - alreadyAdded)} hai.`
+      );
       return;
     }
 
     setItems(old => [
       ...old,
-      { ...product, id: Date.now() + Math.random(), quantity: qty }
+      {
+        id: Date.now() + Math.random(),
+        name: product.name,
+        code: product.code,
+        price: Number(product.sale || 0),
+        quantity: qty
+      }
     ]);
+
     setQuantity(1);
   }
 
@@ -50,14 +90,46 @@ export default function Sales() {
 
   function saveSale() {
     if (!items.length) {
-      alert("Pehle product select karein.");
+      alert("Pehle Inventory se product select karein.");
       return;
+    }
+
+    if (Number(discount || 0) > subtotal) {
+      alert("Discount subtotal se zyada nahi ho sakta.");
+      return;
+    }
+
+    if (Number(received || 0) < 0) {
+      alert("Payment amount valid enter karein.");
+      return;
+    }
+
+    // Latest inventory dobara read karein
+    const latestProducts = getData("products", []);
+
+    // Har product ka stock dobara verify karein
+    for (const item of items) {
+      const product = latestProducts.find(
+        p => p.code === item.code
+      );
+
+      if (!product) {
+        alert(`${item.name} Inventory mein nahi mila.`);
+        return;
+      }
+
+      if (Number(product.quantity || 0) < item.quantity) {
+        alert(
+          `${item.name} ka stock ab sirf ${product.quantity} hai. Sale save nahi hui.`
+        );
+        return;
+      }
     }
 
     const sale = {
       id: "INV-" + Date.now(),
-      customer,
-      items,
+      customer: customer.trim(),
+      items: items.map(({ id, ...item }) => item),
       subtotal,
       discount: Number(discount || 0),
       total,
@@ -67,45 +139,82 @@ export default function Sales() {
       date: new Date().toLocaleString()
     };
 
+    // Inventory se sold quantity minus karein
+    const updatedProducts = latestProducts.map(product => {
+      const sold = items
+        .filter(item => item.code === product.code)
+        .reduce((sum, item) => sum + item.quantity, 0);
+
+      if (!sold) return product;
+
+      return {
+        ...product,
+        quantity: Number(product.quantity || 0) - sold
+      };
+    });
+
+    // Sales aur inventory save karein
     const oldSales = JSON.parse(
       localStorage.getItem("alsyed_suite_sales") || "[]"
     );
+
+    saveData("products", updatedProducts);
 
     localStorage.setItem(
       "alsyed_suite_sales",
       JSON.stringify([...oldSales, sale])
     );
 
-    alert("Sale successfully saved! " + sale.id);
+    setProducts(updatedProducts);
+
+    alert(
+      "Sale successfully saved!\nInvoice: " +
+      sale.id +
+      "\nInventory stock updated."
+    );
+
     setCustomer("");
     setItems([]);
     setDiscount(0);
     setReceived(0);
     setSearch("");
+    setQuantity(1);
   }
 
   return (
     <div className="panel">
-      <h2><ShoppingCart size={22} /> New Sale / POS</h2>
+      <h2>
+        <ShoppingCart size={22} /> New Sale / POS
+      </h2>
 
-      <label>Customer Name</label>
+      <label>Customer Name (Optional)</label>
       <input
         value={customer}
         onChange={e => setCustomer(e.target.value)}
-        placeholder="Customer name"
+        placeholder="Customer name or leave blank"
       />
 
-      <h3>Product List</h3>
+      <h3>Inventory Product List</h3>
 
       <div style={{ position: "relative", marginBottom: 15 }}>
-        <Search size={18} style={{
-          position: "absolute", left: 12, top: 13
-        }} />
+        <Search
+          size={18}
+          style={{
+            position: "absolute",
+            left: 12,
+            top: 13
+          }}
+        />
+
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Search product name or item code..."
-          style={{ paddingLeft: 38, width: "100%", boxSizing: "border-box" }}
+          style={{
+            paddingLeft: 38,
+            width: "100%",
+            boxSizing: "border-box"
+          }}
         />
       </div>
 
@@ -113,57 +222,92 @@ export default function Sales() {
       <input
         type="number"
         min="1"
+        step="1"
         value={quantity}
         onChange={e => setQuantity(e.target.value)}
       />
 
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))",
-        gap: 12,
-        margin: "16px 0"
-      }}>
-        {filtered.map(p => (
-          <button
-            type="button"
-            key={p.code}
-            onClick={() => addItem(p)}
-            style={{
-              display: "block",
-              padding: 16,
-              border: "1px solid #d5dbea",
-              borderRadius: 10,
-              background: "#fff",
-              color: "#172554",
-              textAlign: "left",
-              cursor: "pointer"
-            }}
-          >
-            <strong>{p.name}</strong>
-            <p style={{ margin: "8px 0" }}>Code: {p.code}</p>
-            <p style={{ margin: "8px 0" }}>
-              Rs. {p.price.toLocaleString()}
-            </p>
-            <strong><Plus size={15} /> Add to Sale</strong>
-          </button>
-        ))}
-      </div>
+      {products.length === 0 ? (
+        <p>
+          Inventory empty hai. Pehle Inventory mein products add karein.
+        </p>
+      ) : (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))",
+            gap: 12,
+            margin: "16px 0"
+          }}
+        >
+          {filtered.map(product => {
+            const available =
+              Number(product.quantity || 0) -
+              quantityInCart(product.code);
 
-      {filtered.length === 0 && <p>No product found.</p>}
+            return (
+              <button
+                type="button"
+                key={product.id || product.code}
+                disabled={available <= 0}
+                onClick={() => addItem(product)}
+                style={{
+                  display: "block",
+                  padding: 16,
+                  border: "1px solid #d5dbea",
+                  borderRadius: 10,
+                  background: available > 0 ? "#fff" : "#eeeeee",
+                  color: "#172554",
+                  textAlign: "left",
+                  cursor: available > 0 ? "pointer" : "not-allowed",
+                  opacity: available > 0 ? 1 : 0.6
+                }}
+              >
+                <strong>{product.name}</strong>
+                <p>Code: {product.code}</p>
+                <p>Price: Rs. {Number(product.sale || 0).toLocaleString()}</p>
+                <p>Available Stock: {available}</p>
+                <strong>
+                  {available > 0 ? (
+                    <><Plus size={15} /> Add to Sale</>
+                  ) : (
+                    "Out of Stock"
+                  )}
+                </strong>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {products.length > 0 && filtered.length === 0 && (
+        <p>No product found.</p>
+      )}
 
       <h3>Sale Items</h3>
 
       {items.length === 0 ? (
         <p>No products added yet.</p>
-      ) : items.map(item => (
-        <div key={item.id} className="sale-item">
-          <span>{item.name} × {item.quantity}</span>
-          <strong>Rs. {(item.price * item.quantity).toLocaleString()}</strong>
-          <button type="button" onClick={() => removeItem(item.id)}>
-            <Trash2 size={16} />
-          </button>
-        </div>
-      ))}
+      ) : (
+        items.map(item => (
+          <div key={item.id} className="sale-item">
+            <span>
+              {item.name} × {item.quantity}
+            </span>
+
+            <strong>
+              Rs. {(item.price * item.quantity).toLocaleString()}
+            </strong>
+
+            <button
+              type="button"
+              onClick={() => removeItem(item.id)}
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))
+      )}
 
       <div className="sales-summary">
         <p>Subtotal: Rs. {subtotal.toLocaleString()}</p>
