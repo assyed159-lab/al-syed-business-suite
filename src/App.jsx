@@ -8,12 +8,14 @@ import {
 
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
+import Expenses from "./Expenses.jsx";
 import { getData } from "./storage.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
   [ShoppingCart, "Sales & POS"],
   [Package, "Inventory"],
+  [Wallet, "Expenses"],
   [Users, "Customers"],
   [Truck, "Suppliers"],
   [FileText, "Invoices"],
@@ -35,36 +37,46 @@ function getSaleDate(sale) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function getSaleProfit(sale) {
-  if (sale.profit !== undefined && sale.profit !== null) {
-    return Number(sale.profit || 0);
+function getExpenseDate(expense) {
+  if (!expense.date) return null;
+
+  const parts = expense.date.split("-").map(Number);
+
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return null;
   }
 
-  return 0;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function getSaleProfit(sale) {
+  return Number(sale.profit || 0);
 }
 
 function sumSales(list) {
   return list.reduce(
-    (sum, sale) => sum + Number(sale.total || 0),
-    0
+    (sum, sale) => sum + Number(sale.total || 0), 0
   );
 }
 
 function sumProfit(list) {
   return list.reduce(
-    (sum, sale) => sum + getSaleProfit(sale),
-    0
+    (sum, sale) => sum + getSaleProfit(sale), 0
+  );
+}
+
+function sumExpenses(list) {
+  return list.reduce(
+    (sum, expense) => sum + Number(expense.amount || 0), 0
   );
 }
 
 export default function App() {
   const [page, setPage] = useState("Dashboard");
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    const refreshSales = () => {
-      setRefreshKey(value => value + 1);
-    };
+    const refreshSales = () => setRefreshKey(value => value + 1);
 
     window.addEventListener("salesUpdated", refreshSales);
 
@@ -77,6 +89,7 @@ export default function App() {
     localStorage.getItem("alsyed_suite_sales") || "[]"
   );
 
+  const expenses = getData("expenses", []);
   const products = getData("products", []);
 
   const now = new Date();
@@ -108,6 +121,27 @@ export default function App() {
       date.getMonth() === lastMonthDate.getMonth();
   });
 
+  const todayExpenses = expenses.filter(expense => {
+    const date = getExpenseDate(expense);
+    return date && date.toDateString() === now.toDateString();
+  });
+
+  const currentMonthExpenses = expenses.filter(expense => {
+    const date = getExpenseDate(expense);
+
+    return date &&
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth();
+  });
+
+  const lastMonthExpenses = expenses.filter(expense => {
+    const date = getExpenseDate(expense);
+
+    return date &&
+      date.getFullYear() === lastMonthDate.getFullYear() &&
+      date.getMonth() === lastMonthDate.getMonth();
+  });
+
   const totalRevenue = sumSales(sales);
   const todayRevenue = sumSales(todaySales);
   const currentRevenue = sumSales(currentMonthSales);
@@ -117,32 +151,42 @@ export default function App() {
   const currentProfit = sumProfit(currentMonthSales);
   const lastProfit = sumProfit(lastMonthSales);
 
+  const todayExpenseTotal = sumExpenses(todayExpenses);
+  const totalExpenseTotal = sumExpenses(expenses);
+  const currentExpenseTotal = sumExpenses(currentMonthExpenses);
+  const lastExpenseTotal = sumExpenses(lastMonthExpenses);
+
+  const todayNetProfit = todayProfit - todayExpenseTotal;
+  const currentNetProfit = currentProfit - currentExpenseTotal;
+  const lastNetProfit = lastProfit - lastExpenseTotal;
+
   const totalOrders = sales.length;
 
   const totalCustomers = new Set(
     sales.map(s => s.customer?.trim()).filter(Boolean)
   ).size;
 
-  const profitDifference = currentProfit - lastProfit;
+  const netDifference = currentNetProfit - lastNetProfit;
 
-  const profitGrowth = lastProfit !== 0
-    ? (profitDifference / Math.abs(lastProfit)) * 100
+  const netGrowth = lastNetProfit !== 0
+    ? (netDifference / Math.abs(lastNetProfit)) * 100
     : null;
 
   const comparisonMax = Math.max(
     currentRevenue,
     lastRevenue,
-    currentProfit,
-    lastProfit,
+    Math.abs(currentNetProfit),
+    Math.abs(lastNetProfit),
     1
   );
 
   const stats = [
     ["Total Revenue", money(totalRevenue)],
     ["Today's Sales", money(todayRevenue)],
-    ["Today's Profit", money(todayProfit)],
-    ["Current Month Profit", money(currentProfit)],
-    ["Last Month Profit", money(lastProfit)],
+    ["Today's Net Profit", money(todayNetProfit)],
+    ["Current Month Net Profit", money(currentNetProfit)],
+    ["Last Month Net Profit", money(lastNetProfit)],
+    ["Total Expenses", money(totalExpenseTotal)],
     ["Total Orders", totalOrders],
     ["Total Customers", totalCustomers],
     ["Total Products", products.length]
@@ -186,6 +230,8 @@ export default function App() {
           <Inventory />
         ) : page === "Sales & POS" ? (
           <Sales />
+        ) : page === "Expenses" ? (
+          <Expenses />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
@@ -238,8 +284,7 @@ export default function App() {
                   <div style={{
                     width: `${currentRevenue / comparisonMax * 100}%`,
                     height: "100%",
-                    background: "#2563eb",
-                    borderRadius: 20
+                    background: "#2563eb"
                   }} />
                 </div>
 
@@ -255,16 +300,15 @@ export default function App() {
                   <div style={{
                     width: `${lastRevenue / comparisonMax * 100}%`,
                     height: "100%",
-                    background: "#94a3b8",
-                    borderRadius: 20
+                    background: "#94a3b8"
                   }} />
                 </div>
               </div>
 
               <div style={{ marginTop: 25 }}>
-                <h4>Profit Comparison</h4>
+                <h4>Net Profit Comparison (After Expenses)</h4>
 
-                <p>Current Month: {money(currentProfit)}</p>
+                <p>Current Month: {money(currentNetProfit)}</p>
                 <div style={{
                   height: 12,
                   background: "#e5e7eb",
@@ -272,15 +316,14 @@ export default function App() {
                   overflow: "hidden"
                 }}>
                   <div style={{
-                    width: `${Math.max(0, currentProfit) / comparisonMax * 100}%`,
+                    width: `${Math.max(0, currentNetProfit) / comparisonMax * 100}%`,
                     height: "100%",
-                    background: "#16a34a",
-                    borderRadius: 20
+                    background: "#16a34a"
                   }} />
                 </div>
 
                 <p style={{ marginTop: 15 }}>
-                  Last Month: {money(lastProfit)}
+                  Last Month: {money(lastNetProfit)}
                 </p>
                 <div style={{
                   height: 12,
@@ -289,10 +332,9 @@ export default function App() {
                   overflow: "hidden"
                 }}>
                   <div style={{
-                    width: `${Math.max(0, lastProfit) / comparisonMax * 100}%`,
+                    width: `${Math.max(0, lastNetProfit) / comparisonMax * 100}%`,
                     height: "100%",
-                    background: "#f59e0b",
-                    borderRadius: 20
+                    background: "#f59e0b"
                   }} />
                 </div>
               </div>
@@ -303,19 +345,19 @@ export default function App() {
                 borderRadius: 10,
                 background: "#f1f5f9"
               }}>
-                <h4>Monthly Profit Growth</h4>
+                <h4>Monthly Net Profit Growth</h4>
 
                 <h2 style={{
-                  color: profitDifference >= 0 ? "#15803d" : "#dc2626"
+                  color: netDifference >= 0 ? "#15803d" : "#dc2626"
                 }}>
-                  {profitDifference > 0 ? "+" : ""}
-                  {money(profitDifference)}
+                  {netDifference > 0 ? "+" : ""}
+                  {money(netDifference)}
                 </h2>
 
                 <p>
-                  {profitGrowth === null
-                    ? "Last month profit unavailable for percentage comparison."
-                    : `${profitGrowth > 0 ? "+" : ""}${profitGrowth.toFixed(1)}% compared with last month.`}
+                  {netGrowth === null
+                    ? "Last month net profit unavailable for percentage comparison."
+                    : `${netGrowth > 0 ? "+" : ""}${netGrowth.toFixed(1)}% compared with last month.`}
                 </p>
               </div>
             </section>
@@ -328,6 +370,9 @@ export default function App() {
                 </button>
                 <button onClick={() => setPage("Sales & POS")}>
                   <ShoppingCart /> New Sale
+                </button>
+                <button onClick={() => setPage("Expenses")}>
+                  <Wallet /> Add Expense
                 </button>
                 <button onClick={() => setPage("Customers")}>
                   <Users /> Customers
