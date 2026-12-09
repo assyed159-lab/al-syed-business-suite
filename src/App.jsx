@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
@@ -22,8 +22,56 @@ const menu = [
   [Settings, "Settings"]
 ];
 
+const money = value =>
+  "Rs. " + Number(value || 0).toLocaleString("en-PK", {
+    maximumFractionDigits: 2
+  });
+
+function getSaleDate(sale) {
+  const value = sale.createdAt || sale.date;
+  if (!value) return null;
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function getSaleProfit(sale) {
+  if (sale.profit !== undefined && sale.profit !== null) {
+    return Number(sale.profit || 0);
+  }
+
+  return 0;
+}
+
+function sumSales(list) {
+  return list.reduce(
+    (sum, sale) => sum + Number(sale.total || 0),
+    0
+  );
+}
+
+function sumProfit(list) {
+  return list.reduce(
+    (sum, sale) => sum + getSaleProfit(sale),
+    0
+  );
+}
+
 export default function App() {
   const [page, setPage] = useState("Dashboard");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const refreshSales = () => {
+      setRefreshKey(value => value + 1);
+    };
+
+    window.addEventListener("salesUpdated", refreshSales);
+
+    return () => {
+      window.removeEventListener("salesUpdated", refreshSales);
+    };
+  }, []);
 
   const sales = JSON.parse(
     localStorage.getItem("alsyed_suite_sales") || "[]"
@@ -31,9 +79,43 @@ export default function App() {
 
   const products = getData("products", []);
 
-  const totalRevenue = sales.reduce(
-    (sum, sale) => sum + Number(sale.total || 0), 0
+  const now = new Date();
+
+  const todaySales = sales.filter(sale => {
+    const date = getSaleDate(sale);
+    return date && date.toDateString() === now.toDateString();
+  });
+
+  const currentMonthSales = sales.filter(sale => {
+    const date = getSaleDate(sale);
+
+    return date &&
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth();
+  });
+
+  const lastMonthDate = new Date(
+    now.getFullYear(),
+    now.getMonth() - 1,
+    1
   );
+
+  const lastMonthSales = sales.filter(sale => {
+    const date = getSaleDate(sale);
+
+    return date &&
+      date.getFullYear() === lastMonthDate.getFullYear() &&
+      date.getMonth() === lastMonthDate.getMonth();
+  });
+
+  const totalRevenue = sumSales(sales);
+  const todayRevenue = sumSales(todaySales);
+  const currentRevenue = sumSales(currentMonthSales);
+  const lastRevenue = sumSales(lastMonthSales);
+
+  const todayProfit = sumProfit(todaySales);
+  const currentProfit = sumProfit(currentMonthSales);
+  const lastProfit = sumProfit(lastMonthSales);
 
   const totalOrders = sales.length;
 
@@ -41,8 +123,26 @@ export default function App() {
     sales.map(s => s.customer?.trim()).filter(Boolean)
   ).size;
 
+  const profitDifference = currentProfit - lastProfit;
+
+  const profitGrowth = lastProfit !== 0
+    ? (profitDifference / Math.abs(lastProfit)) * 100
+    : null;
+
+  const comparisonMax = Math.max(
+    currentRevenue,
+    lastRevenue,
+    currentProfit,
+    lastProfit,
+    1
+  );
+
   const stats = [
-    ["Total Sales", `Rs. ${totalRevenue.toLocaleString()}`],
+    ["Total Revenue", money(totalRevenue)],
+    ["Today's Sales", money(todayRevenue)],
+    ["Today's Profit", money(todayProfit)],
+    ["Current Month Profit", money(currentProfit)],
+    ["Last Month Profit", money(lastProfit)],
     ["Total Orders", totalOrders],
     ["Total Customers", totalCustomers],
     ["Total Products", products.length]
@@ -106,6 +206,118 @@ export default function App() {
                   <h2>{value}</h2>
                 </div>
               ))}
+            </section>
+
+            <section className="panel" style={{ marginTop: 25 }}>
+              <h3>Current Month vs Last Month</h3>
+
+              <p>
+                Current Month: {now.toLocaleString("en", {
+                  month: "long",
+                  year: "numeric"
+                })}
+              </p>
+
+              <p>
+                Last Month: {lastMonthDate.toLocaleString("en", {
+                  month: "long",
+                  year: "numeric"
+                })}
+              </p>
+
+              <div style={{ marginTop: 20 }}>
+                <h4>Sales Comparison</h4>
+
+                <p>Current Month: {money(currentRevenue)}</p>
+                <div style={{
+                  height: 12,
+                  background: "#e5e7eb",
+                  borderRadius: 20,
+                  overflow: "hidden"
+                }}>
+                  <div style={{
+                    width: `${currentRevenue / comparisonMax * 100}%`,
+                    height: "100%",
+                    background: "#2563eb",
+                    borderRadius: 20
+                  }} />
+                </div>
+
+                <p style={{ marginTop: 15 }}>
+                  Last Month: {money(lastRevenue)}
+                </p>
+                <div style={{
+                  height: 12,
+                  background: "#e5e7eb",
+                  borderRadius: 20,
+                  overflow: "hidden"
+                }}>
+                  <div style={{
+                    width: `${lastRevenue / comparisonMax * 100}%`,
+                    height: "100%",
+                    background: "#94a3b8",
+                    borderRadius: 20
+                  }} />
+                </div>
+              </div>
+
+              <div style={{ marginTop: 25 }}>
+                <h4>Profit Comparison</h4>
+
+                <p>Current Month: {money(currentProfit)}</p>
+                <div style={{
+                  height: 12,
+                  background: "#e5e7eb",
+                  borderRadius: 20,
+                  overflow: "hidden"
+                }}>
+                  <div style={{
+                    width: `${Math.max(0, currentProfit) / comparisonMax * 100}%`,
+                    height: "100%",
+                    background: "#16a34a",
+                    borderRadius: 20
+                  }} />
+                </div>
+
+                <p style={{ marginTop: 15 }}>
+                  Last Month: {money(lastProfit)}
+                </p>
+                <div style={{
+                  height: 12,
+                  background: "#e5e7eb",
+                  borderRadius: 20,
+                  overflow: "hidden"
+                }}>
+                  <div style={{
+                    width: `${Math.max(0, lastProfit) / comparisonMax * 100}%`,
+                    height: "100%",
+                    background: "#f59e0b",
+                    borderRadius: 20
+                  }} />
+                </div>
+              </div>
+
+              <div style={{
+                marginTop: 25,
+                padding: 16,
+                borderRadius: 10,
+                background: "#f1f5f9"
+              }}>
+                <h4>Monthly Profit Growth</h4>
+
+                <h2 style={{
+                  color: profitDifference >= 0 ? "#15803d" : "#dc2626"
+                }}>
+                  {profitDifference > 0 ? "+" : ""}
+                  {money(profitDifference)}
+                </h2>
+
+                <p>
+                  {profitGrowth === null
+                    ? "Last month profit unavailable for percentage comparison."
+                    : `${profitGrowth > 0 ? "+" : ""}${profitGrowth.toFixed(1)}% compared with last month.`}
+                </p>
+              </div>
             </section>
 
             <section className="panel" style={{ marginTop: 25 }}>
