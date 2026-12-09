@@ -5,7 +5,9 @@ import {
   Users, Truck, FileText, Wallet,
   Settings, TrendingUp, Store, Bell
 } from "lucide-react";
+
 import Inventory from "./Inventory.jsx";
+import Sales from "./Sales.jsx";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
@@ -58,6 +60,8 @@ export default function App() {
 
         {page === "Inventory" ? (
           <Inventory />
+        ) : page === "Sales & POS" ? (
+          <Sales />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
@@ -85,7 +89,7 @@ export default function App() {
               ))}
             </section>
 
-            <section className="panel" style={{marginTop: 25}}>
+            <section className="panel" style={{ marginTop: 25 }}>
               <h3>Quick Actions</h3>
               <div className="quick-actions">
                 <button onClick={() => setPage("Inventory")}>
