@@ -1,63 +1,62 @@
 
 import React, { useState } from "react";
 
-const demoProducts = [
+const products = [
   { name: "Mobile Charger", code: "CH-101", price: 1200 },
   { name: "USB Cable", code: "CB-102", price: 500 },
   { name: "Wireless Earbuds", code: "EB-103", price: 2500 },
   { name: "Power Bank", code: "PB-104", price: 3500 },
+  { name: "Bluetooth Speaker", code: "BS-105", price: 2800 },
+  { name: "Mobile Handsfree", code: "HF-106", price: 800 },
 ];
 
 export default function Sales() {
-  const [customer, setCustomer] = useState("Test Customer");
-  const [productCode, setProductCode] = useState("CH-101");
+  const [customer, setCustomer] = useState("");
+  const [search, setSearch] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [items, setItems] = useState([]);
   const [discount, setDiscount] = useState(0);
   const [payment, setPayment] = useState(0);
   const [lastSale, setLastSale] = useState(null);
 
-  const selectedProduct = demoProducts.find(
-    (p) => p.code === productCode
+  const filteredProducts = products.filter((p) =>
+    (p.name + " " + p.code).toLowerCase().includes(search.toLowerCase())
   );
 
   const subtotal = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
+    (sum, item) => sum + item.price * item.quantity, 0
   );
 
   const total = Math.max(0, subtotal - Number(discount || 0));
-  const remaining = Math.max(0, total - Number(payment || 0));
-  const change = Math.max(0, Number(payment || 0) - total);
+  const received = Number(payment || 0);
+  const remaining = Math.max(0, total - received);
+  const change = Math.max(0, received - total);
 
-  function addProduct() {
-    if (!selectedProduct || Number(quantity) < 1) {
-      alert("Please select a product and valid quantity.");
+  function addProduct(product) {
+    const qty = Number(quantity);
+    if (!qty || qty < 1) {
+      alert("Enter a valid quantity");
       return;
     }
 
     setItems((old) => [
       ...old,
-      {
-        ...selectedProduct,
-        quantity: Number(quantity),
-      },
+      { ...product, quantity: qty }
     ]);
     setQuantity(1);
   }
 
-  function removeItem(index) {
+  function removeProduct(index) {
     setItems((old) => old.filter((_, i) => i !== index));
   }
 
   function saveSale() {
     if (!customer.trim()) {
-      alert("Please enter customer name.");
+      alert("Please enter customer name");
       return;
     }
-
     if (items.length === 0) {
-      alert("Please add at least one product.");
+      alert("Please add a product first");
       return;
     }
 
@@ -68,8 +67,9 @@ export default function Sales() {
       subtotal,
       discount: Number(discount || 0),
       total,
-      payment: Number(payment || 0),
+      payment: received,
       remaining,
+      change,
       date: new Date().toLocaleString(),
     };
 
@@ -83,66 +83,54 @@ export default function Sales() {
     );
 
     setLastSale(sale);
-    alert("Sale saved successfully! Invoice: " + sale.id);
+    alert("Sale saved! Invoice: " + sale.id);
 
+    setCustomer("");
+    setSearch("");
     setItems([]);
     setDiscount(0);
     setPayment(0);
-    setCustomer("");
   }
 
   function printInvoice() {
-    if (!lastSale) {
-      alert("Please save a sale first.");
+    if (!lastSale) return;
+
+    const w = window.open("", "_blank");
+    if (!w) {
+      alert("Please allow pop-ups to print invoice");
       return;
     }
 
-    const invoiceWindow = window.open("", "_blank");
-    if (!invoiceWindow) {
-      alert("Please allow pop-ups to print the invoice.");
-      return;
-    }
-
-    invoiceWindow.document.write(`
-      <html>
-      <head>
-        <title>${lastSale.id}</title>
-        <style>
-          body { font-family: Arial; padding: 30px; }
-          h1 { color: #172554; }
-          table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-          th, td { border: 1px solid #ccc; padding: 10px; text-align: left; }
-          .total { font-size: 20px; font-weight: bold; }
-        </style>
-      </head>
-      <body>
-        <h1>Al Syed Business Suite</h1>
-        <h2>Sales Invoice</h2>
-        <p>Invoice: ${lastSale.id}</p>
-        <p>Customer: ${lastSale.customer}</p>
-        <p>Date: ${lastSale.date}</p>
-        <table>
-          <tr><th>Product</th><th>Code</th><th>Qty</th><th>Price</th><th>Total</th></tr>
-          ${lastSale.items.map(item => `
-            <tr>
-              <td>${item.name}</td>
-              <td>${item.code}</td>
-              <td>${item.quantity}</td>
-              <td>Rs. ${item.price}</td>
-              <td>Rs. ${item.price * item.quantity}</td>
-            </tr>
-          `).join("")}
-        </table>
-        <p>Subtotal: Rs. ${lastSale.subtotal}</p>
-        <p>Discount: Rs. ${lastSale.discount}</p>
-        <p class="total">Total: Rs. ${lastSale.total}</p>
-        <p>Payment Received: Rs. ${lastSale.payment}</p>
-        <p>Remaining: Rs. ${lastSale.remaining}</p>
-        <script>window.onload = () => window.print();</script>
-      </body>
-      </html>
+    w.document.write(`
+      <html><head><title>${lastSale.id}</title>
+      <style>
+        body{font-family:Arial;padding:30px}
+        h1{color:#172554}
+        table{width:100%;border-collapse:collapse;margin-top:20px}
+        th,td{border:1px solid #ccc;padding:10px;text-align:left}
+      </style></head><body>
+      <h1>Al Syed Business Suite</h1>
+      <h2>Sales Invoice</h2>
+      <p>Invoice: ${lastSale.id}</p>
+      <p>Customer: ${lastSale.customer}</p>
+      <p>Date: ${lastSale.date}</p>
+      <table>
+      <tr><th>Product</th><th>Code</th><th>Qty</th><th>Price</th><th>Total</th></tr>
+      ${lastSale.items.map(i => `
+        <tr><td>${i.name}</td><td>${i.code}</td>
+        <td>${i.quantity}</td><td>Rs. ${i.price}</td>
+        <td>Rs. ${i.price * i.quantity}</td></tr>
+      `).join("")}
+      </table>
+      <p>Subtotal: Rs. ${lastSale.subtotal}</p>
+      <p>Discount: Rs. ${lastSale.discount}</p>
+      <h3>Total: Rs. ${lastSale.total}</h3>
+      <p>Payment: Rs. ${lastSale.payment}</p>
+      <p>Remaining: Rs. ${lastSale.remaining}</p>
+      <script>window.onload=()=>window.print();</script>
+      </body></html>
     `);
-    invoiceWindow.document.close();
+    w.document.close();
   }
 
   return (
@@ -156,21 +144,12 @@ export default function Sales() {
         placeholder="Enter customer name"
       />
 
-      <h3>Add Product</h3>
-
-      <label>Product Name / Item Code</label>
-      <select
-        value={productCode}
-        onChange={(e) => setProductCode(e.target.value)}
-      >
-        {demoProducts.map((p) => (
-          <option key={p.code} value={p.code}>
-            {p.name} - {p.code}
-          </option>
-        ))}
-      </select>
-
-      <p><b>Sale Price:</b> Rs. {selectedProduct?.price || 0}</p>
+      <h3>Product List</h3>
+      <input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search product name or item code..."
+      />
 
       <label>Quantity</label>
       <input
@@ -180,10 +159,38 @@ export default function Sales() {
         onChange={(e) => setQuantity(e.target.value)}
       />
 
-      <button onClick={addProduct}>+ Add Product</button>
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
+        gap: "12px",
+        margin: "15px 0"
+      }}>
+        {filteredProducts.map((p) => (
+          <button
+            type="button"
+            key={p.code}
+            onClick={() => addProduct(p)}
+            style={{
+              padding: "16px",
+              textAlign: "left",
+              border: "1px solid #d5dbea",
+              borderRadius: "10px",
+              background: "#fff",
+              color: "#172554",
+              cursor: "pointer"
+            }}
+          >
+            <strong>{p.name}</strong>
+            <div>Code: {p.code}</div>
+            <div>Price: Rs. {p.price.toLocaleString()}</div>
+            <b>+ Add to Sale</b>
+          </button>
+        ))}
+      </div>
+
+      {filteredProducts.length === 0 && <p>No matching products found.</p>}
 
       <h3>Sale Items</h3>
-
       {items.length === 0 ? (
         <p>No products added yet.</p>
       ) : (
@@ -191,12 +198,8 @@ export default function Sales() {
           <table>
             <thead>
               <tr>
-                <th>Product</th>
-                <th>Code</th>
-                <th>Price</th>
-                <th>Qty</th>
-                <th>Total</th>
-                <th>Remove</th>
+                <th>Product</th><th>Code</th><th>Price</th>
+                <th>Qty</th><th>Total</th><th>Remove</th>
               </tr>
             </thead>
             <tbody>
@@ -208,7 +211,9 @@ export default function Sales() {
                   <td>{item.quantity}</td>
                   <td>Rs. {item.price * item.quantity}</td>
                   <td>
-                    <button onClick={() => removeItem(index)}>X</button>
+                    <button type="button" onClick={() => removeProduct(index)}>
+                      Remove
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -237,15 +242,17 @@ export default function Sales() {
         onChange={(e) => setPayment(e.target.value)}
       />
 
-      <p><b>Remaining:</b> Rs. {remaining.toLocaleString()}</p>
-      <p><b>Change:</b> Rs. {change.toLocaleString()}</p>
+      <p>Remaining: Rs. {remaining.toLocaleString()}</p>
+      <p>Change: Rs. {change.toLocaleString()}</p>
 
-      <button onClick={saveSale}>Save Sale</button>
+      <button type="button" onClick={saveSale}>Save Sale</button>
 
       {lastSale && (
         <div style={{ marginTop: 20 }}>
-          <p>Last saved invoice: <b>{lastSale.id}</b></p>
-          <button onClick={printInvoice}>Print Invoice</button>
+          <p>Last Invoice: {lastSale.id}</p>
+          <button type="button" onClick={printInvoice}>
+            Print Invoice
+          </button>
         </div>
       )}
     </div>
