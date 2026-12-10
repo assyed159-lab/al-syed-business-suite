@@ -32,10 +32,7 @@ export default function Sales() {
     0
   );
 
-  const total = Math.max(
-    0,
-    subtotal - Number(discount || 0)
-  );
+  const total = Math.max(0, subtotal - Number(discount || 0));
 
   const remaining = Math.max(
     0,
@@ -77,6 +74,7 @@ export default function Sales() {
         name: product.name,
         code: product.code,
         price: Number(product.sale || 0),
+        purchasePrice: Number(product.purchase || 0),
         quantity: qty
       }
     ]);
@@ -94,8 +92,8 @@ export default function Sales() {
       return;
     }
 
-    if (Number(discount || 0) > subtotal) {
-      alert("Discount subtotal se zyada nahi ho sakta.");
+    if (Number(discount || 0) < 0 || Number(discount || 0) > subtotal) {
+      alert("Valid discount enter karein.");
       return;
     }
 
@@ -104,10 +102,8 @@ export default function Sales() {
       return;
     }
 
-    // Latest inventory dobara read karein
     const latestProducts = getData("products", []);
 
-    // Har product ka stock dobara verify karein
     for (const item of items) {
       const product = latestProducts.find(
         p => p.code === item.code
@@ -126,20 +122,56 @@ export default function Sales() {
       }
     }
 
+    const discountValue = Number(discount || 0);
+
+    const saleItems = items.map(item => {
+      const itemSubtotal = item.price * item.quantity;
+      const itemDiscount = subtotal > 0
+        ? discountValue * (itemSubtotal / subtotal)
+        : 0;
+
+      const itemTotal = itemSubtotal - itemDiscount;
+      const cost = item.purchasePrice * item.quantity;
+
+      return {
+        name: item.name,
+        code: item.code,
+        price: item.price,
+        purchasePrice: item.purchasePrice,
+        quantity: item.quantity,
+        discount: itemDiscount,
+        total: itemTotal,
+        cost,
+        profit: itemTotal - cost
+      };
+    });
+
+    const totalCost = saleItems.reduce(
+      (sum, item) => sum + item.cost, 0
+    );
+
+    const totalProfit = saleItems.reduce(
+      (sum, item) => sum + item.profit, 0
+    );
+
+    const now = new Date();
+
     const sale = {
       id: "INV-" + Date.now(),
       customer: customer.trim(),
-      items: items.map(({ id, ...item }) => item),
+      items: saleItems,
       subtotal,
-      discount: Number(discount || 0),
+      discount: discountValue,
       total,
+      cost: totalCost,
+      profit: totalProfit,
       received: Number(received || 0),
       remaining,
       change,
-      date: new Date().toLocaleString()
+      date: now.toISOString(),
+      createdAt: now.toISOString()
     };
 
-    // Inventory se sold quantity minus karein
     const updatedProducts = latestProducts.map(product => {
       const sold = items
         .filter(item => item.code === product.code)
@@ -153,7 +185,6 @@ export default function Sales() {
       };
     });
 
-    // Sales aur inventory save karein
     const oldSales = JSON.parse(
       localStorage.getItem("alsyed_suite_sales") || "[]"
     );
@@ -167,9 +198,12 @@ export default function Sales() {
 
     setProducts(updatedProducts);
 
+    window.dispatchEvent(new Event("salesUpdated"));
+
     alert(
-      "Sale successfully saved!\nInvoice: " +
-      sale.id +
+      "Sale successfully saved!\n" +
+      "Invoice: " + sale.id +
+      "\nSale Profit: Rs. " + totalProfit.toLocaleString() +
       "\nInventory stock updated."
     );
 
@@ -199,11 +233,7 @@ export default function Sales() {
       <div style={{ position: "relative", marginBottom: 15 }}>
         <Search
           size={18}
-          style={{
-            position: "absolute",
-            left: 12,
-            top: 13
-          }}
+          style={{ position: "absolute", left: 12, top: 13 }}
         />
 
         <input
@@ -291,14 +321,10 @@ export default function Sales() {
       ) : (
         items.map(item => (
           <div key={item.id} className="sale-item">
-            <span>
-              {item.name} × {item.quantity}
-            </span>
-
+            <span>{item.name} × {item.quantity}</span>
             <strong>
               Rs. {(item.price * item.quantity).toLocaleString()}
             </strong>
-
             <button
               type="button"
               onClick={() => removeItem(item.id)}
