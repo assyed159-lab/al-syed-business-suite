@@ -42,11 +42,8 @@ jobs:
       - name: Upload Website
         uses: actions/upload-pages-artifact@v3
         with:
-          name: alsyed-site
           path: ./dist
 
       - name: Deploy Website
         id: deployment
         uses: actions/deploy-pages@v4
-        with:
-          artifact_name: alsyed-site
