@@ -9,6 +9,7 @@ import {
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
 import Expenses from "./Expenses.jsx";
+import Invoices from "./Invoices.jsx";
 import { getData } from "./storage.js";
 
 const menu = [
@@ -232,6 +233,8 @@ export default function App() {
           <Sales />
         ) : page === "Expenses" ? (
           <Expenses />
+        ) : page === "Invoices" ? (
+          <Invoices />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
