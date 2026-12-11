@@ -323,8 +323,8 @@ export default function Invoices() {
           <h2 style={ui.heading}>Invoice Management</h2>
           <p style={ui.muted}>Professional invoice center • Al Syed Business Suite</p>
         </div>
-        <button className="btn btn-secondary" onClick={loadSales}>
-          <RefreshCw size={16}/> Refresh
+        <button style={ui.refreshButton} onClick={loadSales}>
+          <RefreshCw size={17}/> Refresh
         </button>
       </div>
 
@@ -352,8 +352,8 @@ export default function Invoices() {
               style={ui.searchInput}
             />
           </div>
-          <button className="btn btn-secondary" onClick={() => setShowSettings(!showSettings)}>
-            <Settings size={16}/> Invoice Settings
+          <button style={ui.settingsButton} onClick={() => setShowSettings(!showSettings)}>
+            <Settings size={17}/> Invoice Settings
           </button>
         </div>
 
@@ -432,9 +432,9 @@ export default function Invoices() {
                   <td>{money(sale.remaining)}</td>
                   <td>
                     <div style={ui.actions}>
-                      <button title="Preview" style={ui.iconButton} onClick={() => setSelected(sale)}><Eye size={17}/></button>
-                      <button title="Print / PDF" style={ui.iconButton} onClick={() => printInvoice(sale)}><Printer size={17}/></button>
-                      <button title="WhatsApp" style={ui.iconButton} onClick={() => shareWhatsApp(sale)}><MessageCircle size={17}/></button>
+                      <button title="Preview" style={ui.viewButton} onClick={() => setSelected(sale)}><Eye size={18}/></button>
+                      <button title="Print / PDF" style={ui.printIconButton} onClick={() => printInvoice(sale)}><Printer size={18}/></button>
+                      <button title="WhatsApp" style={ui.whatsappIconButton} onClick={() => shareWhatsApp(sale)}><MessageCircle size={18}/></button>
                     </div>
                   </td>
                 </tr>
@@ -457,7 +457,7 @@ export default function Invoices() {
                 <h3 style={ui.sectionTitle}>Invoice Preview</h3>
                 <span style={ui.muted}>{invoiceNumber(selected)}</span>
               </div>
-              <button style={ui.iconButton} onClick={() => setSelected(null)}><X size={20}/></button>
+              <button style={ui.closeButton} onClick={() => setSelected(null)}><X size={20}/></button>
             </div>
 
             <div style={ui.preview}>
@@ -565,11 +565,51 @@ const ui = {
   control: { width: "100%", padding: 10, border: "1px solid #d7deea", borderRadius: 7, background: "#fff", color: "#172844" },
   note: { fontSize: 12, color: "#7d8798", lineHeight: 1.6 },
   table: { width: "100%", borderCollapse: "collapse", minWidth: 780, fontSize: 13 },
-  actions: { display: "flex", gap: 7 },
+  actions: { display: "flex", gap: 8, alignItems: "center" },
+
+  refreshButton: {
+    display: "inline-flex", alignItems: "center", justifyContent: "center",
+    gap: 9, minHeight: 42, padding: "0 18px",
+    border: "1px solid #d1ad65", borderRadius: 10,
+    background: "linear-gradient(135deg,#172844,#0d1930)",
+    color: "#f4d58e", fontSize: 13, fontWeight: 700,
+    cursor: "pointer", boxShadow: "0 4px 12px rgba(16,29,54,.15)"
+  },
+  settingsButton: {
+    display: "inline-flex", alignItems: "center", justifyContent: "center",
+    gap: 9, minHeight: 42, padding: "0 18px",
+    border: "1px solid #d1ad65", borderRadius: 10,
+    background: "linear-gradient(135deg,#172844,#0d1930)",
+    color: "#f4d58e", fontSize: 13, fontWeight: 700,
+    cursor: "pointer", boxShadow: "0 4px 12px rgba(16,29,54,.15)"
+  },
+  viewButton: {
+    display: "inline-flex", alignItems: "center", justifyContent: "center",
+    width: 40, height: 40, border: "1px solid #cbd9f0",
+    borderRadius: 11, background: "#edf4ff",
+    color: "#2456a6", cursor: "pointer"
+  },
+  printIconButton: {
+    display: "inline-flex", alignItems: "center", justifyContent: "center",
+    width: 40, height: 40, border: "1px solid #d1ad65",
+    borderRadius: 11, background: "#172844",
+    color: "#f4d58e", cursor: "pointer"
+  },
+  whatsappIconButton: {
+    display: "inline-flex", alignItems: "center", justifyContent: "center",
+    width: 40, height: 40, border: "1px solid #bce8cd",
+    borderRadius: 11, background: "#e9f9ef",
+    color: "#159653", cursor: "pointer"
+  },
   iconButton: {
     display: "inline-flex", alignItems: "center", justifyContent: "center",
-    width: 35, height: 35, border: "1px solid #dce2eb",
-    borderRadius: 8, background: "#fff", color: "#34435e", cursor: "pointer"
+    width: 40, height: 40, border: "1px solid #dce2eb",
+    borderRadius: 11, background: "#fff", color: "#34435e", cursor: "pointer"
+  },
+  closeButton: {
+    display: "inline-flex", alignItems: "center", justifyContent: "center",
+    width: 40, height: 40, border: "1px solid #dce2eb",
+    borderRadius: 11, background: "#f5f7fa", color: "#34435e", cursor: "pointer"
   },
   empty: { textAlign: "center", padding: 28, color: "#8490a3" },
   overlay: {
@@ -586,7 +626,7 @@ const ui = {
     marginBottom: 16
   },
   preview: {
-    border: "1px solid #e0e5ed", borderRadius: 7,
+    border: "1px solid #e0e5ed", borderRadius: 10,
     padding: 22, background: "#fff", color: "#172844"
   },
   previewHeader: {
@@ -615,7 +655,7 @@ const ui = {
   previewTotals: {
     display: "grid", gap: 10, maxWidth: 340,
     margin: "22px 0 0 auto", padding: 14,
-    background: "#f5f7fa", borderRadius: 5, fontSize: 13
+    background: "#f5f7fa", borderRadius: 8, fontSize: 13
   },
   grand: {
     display: "flex", justifyContent: "space-between",
@@ -635,20 +675,16 @@ const ui = {
     display: "inline-flex", alignItems: "center", justifyContent: "center",
     gap: 10, minHeight: 46, padding: "0 23px",
     border: "none", borderRadius: 12,
-    background: "linear-gradient(135deg, #20c76a, #119b50)",
+    background: "linear-gradient(135deg,#20c76a,#119b50)",
     color: "#fff", fontSize: 14, fontWeight: 700,
-    letterSpacing: ".2px", cursor: "pointer",
-    boxShadow: "0 5px 14px rgba(25,180,95,.25)",
-    transition: "transform .2s, box-shadow .2s"
+    cursor: "pointer", boxShadow: "0 5px 14px rgba(25,180,95,.25)"
   },
   printButton: {
     display: "inline-flex", alignItems: "center", justifyContent: "center",
     gap: 10, minHeight: 46, padding: "0 23px",
     border: "1px solid #d1ad65", borderRadius: 12,
-    background: "linear-gradient(135deg, #172844, #0d1930)",
+    background: "linear-gradient(135deg,#172844,#0d1930)",
     color: "#f4d58e", fontSize: 14, fontWeight: 700,
-    letterSpacing: ".2px", cursor: "pointer",
-    boxShadow: "0 5px 14px rgba(16,29,54,.22)",
-    transition: "transform .2s, box-shadow .2s"
+    cursor: "pointer", boxShadow: "0 5px 14px rgba(16,29,54,.22)"
   }
 };
