@@ -654,3 +654,304 @@ footer {
     font-size: 11px;
   }
 }
+
+/* =========================================
+   AL SYED BUSINESS SUITE - PREMIUM UI UPGRADE
+   ========================================= */
+
+:root {
+  --as-gold: #c9a45c;
+  --as-gold-light: #f5e9ce;
+  --as-navy: #14213a;
+  --as-navy-hover: #243957;
+  --as-bg: #f5f7fb;
+  --as-border: #e3e8f0;
+  --as-shadow: 0 8px 24px rgba(20, 33, 58, .07);
+}
+
+/* Smooth page appearance */
+.main {
+  animation: asFadeIn .3s ease;
+}
+
+@keyframes asFadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Premium cards and panels */
+.panel,
+.stat-card {
+  border-radius: 17px;
+  box-shadow: var(--as-shadow);
+  transition: box-shadow .2s ease, transform .2s ease;
+}
+
+.panel:hover,
+.stat-card:hover {
+  box-shadow: 0 12px 30px rgba(20, 33, 58, .10);
+}
+
+.panel {
+  padding: 25px;
+}
+
+/* All buttons - common professional style */
+button {
+  border-radius: 10px;
+  font-weight: 650;
+  transition: all .2s ease;
+}
+
+button:focus-visible {
+  outline: 3px solid rgba(201, 164, 92, .35);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* Main action buttons */
+.panel button,
+.sales-form button,
+.sales-summary button,
+form button {
+  min-height: 42px;
+  padding: 10px 17px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #172943, #304966);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(20, 33, 58, .13);
+}
+
+.panel button:hover,
+.sales-form button:hover,
+.sales-summary button:hover,
+form button:hover {
+  background: linear-gradient(135deg, #b18a45, #dfc17f);
+  color: #17243a;
+  transform: translateY(-2px);
+  box-shadow: 0 7px 16px rgba(167, 126, 53, .2);
+}
+
+/* Small action buttons inside tables and lists */
+td button,
+.sale-item button,
+button[title],
+button[aria-label] {
+  min-height: 34px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Form fields */
+input,
+select,
+textarea {
+  min-height: 46px;
+  padding: 12px 14px;
+  border: 1px solid #dce3ed;
+  border-radius: 10px;
+  background: #fff;
+  color: #17243a;
+  box-shadow: 0 2px 5px rgba(20, 33, 58, .025);
+}
+
+textarea {
+  min-height: 95px;
+  resize: vertical;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: #c6a765;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--as-gold);
+  box-shadow: 0 0 0 4px rgba(201, 164, 92, .13);
+}
+
+/* Labels */
+label {
+  color: #35445b;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .1px;
+}
+
+/* Tables */
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid var(--as-border);
+  border-radius: 12px;
+  background: white;
+}
+
+th {
+  padding: 15px 13px;
+  background: #f0f3f8;
+  color: #34445c;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .45px;
+}
+
+td {
+  padding: 14px 13px;
+  color: #43516a;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+tbody tr {
+  transition: background .15s ease;
+}
+
+tbody tr:hover {
+  background: #fbf8f1;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Sidebar navigation */
+.nav-item {
+  min-height: 45px;
+  border-radius: 11px;
+  font-weight: 600;
+  transition: all .2s ease;
+}
+
+.nav-item:hover {
+  padding-left: 18px;
+  background: rgba(255,255,255,.09);
+}
+
+.nav-item.active {
+  background: linear-gradient(110deg, #354b68, #263750);
+  border-color: rgba(214,179,106,.22);
+  box-shadow: inset 3px 0 #d6b36a, 0 5px 15px #0002;
+}
+
+/* Quick action cards */
+.quick-actions button {
+  min-height: 58px;
+  padding: 15px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #e6eaf1;
+  box-shadow: 0 3px 10px rgba(20,33,58,.035);
+  font-size: 12px;
+}
+
+.quick-actions button:hover {
+  border-color: var(--as-gold);
+  background: #fffaf0;
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(167,126,53,.12);
+}
+
+/* Summary cards */
+.stat-card {
+  padding: 24px;
+  border: 1px solid #e7ebf2;
+  background: linear-gradient(145deg, #fff, #fcfcfd);
+}
+
+.stat-card h2 {
+  letter-spacing: -.5px;
+}
+
+.stat-card::after {
+  width: 4px;
+  background: linear-gradient(180deg, #e5ca8b, #a77e35);
+}
+
+/* Sales and purchase item rows */
+.sale-item {
+  min-height: 58px;
+  padding: 13px 15px;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(20,33,58,.035);
+}
+
+.sales-summary {
+  border-radius: 15px;
+  background: linear-gradient(145deg, #fff, #f7f8fb);
+  box-shadow: var(--as-shadow);
+}
+
+/* Status labels */
+.status {
+  padding: 7px 12px;
+  border: 1px solid #ccebdc;
+  border-radius: 30px;
+  background: #eaf8f1;
+  color: #13845e;
+  font-weight: 700;
+}
+
+/* Page headings */
+.section-title,
+.panel h2 {
+  color: #172943;
+  letter-spacing: -.3px;
+}
+
+/* Scrollable wide tables on small screens */
+.panel {
+  overflow-x: auto;
+}
+
+.panel table {
+  min-width: 620px;
+}
+
+/* Mobile improvements */
+@media (max-width: 650px) {
+  .panel {
+    padding: 16px;
+    border-radius: 13px;
+  }
+
+  .panel button,
+  .sales-form button,
+  .sales-summary button,
+  form button {
+    min-height: 43px;
+  }
+
+  input,
+  select,
+  textarea {
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  th, td {
+    padding: 11px 9px;
+    white-space: nowrap;
+  }
+
+  .quick-actions button {
+    min-height: 50px;
+  }
+}
