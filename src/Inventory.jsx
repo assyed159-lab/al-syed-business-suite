@@ -49,6 +49,18 @@ const money = value =>
     maximumFractionDigits: 2
   });
 
+const cleanIdentifier = value =>
+  String(value || "").trim().toLowerCase();
+
+const getProductCode = product =>
+  product.code || "";
+
+const getBarcode = product =>
+  product.barcode || "";
+
+const getSku = product =>
+  product.sku || "";
+
 export default function Inventory() {
   const [products, setProducts] = useState(() => getData("products", []));
   const [categories, setCategories] = useState(
@@ -62,6 +74,8 @@ export default function Inventory() {
   const [form, setForm] = useState({
     name: "",
     code: "",
+    barcode: "",
+    sku: "",
     category: "",
     purchase: "",
     sale: "",
@@ -82,13 +96,11 @@ export default function Inventory() {
     return Number(product.minimumStock ?? 5);
   }
 
-  // Save stock changes to browser storage and update the screen.
   function saveProductChanges(updated) {
     setProducts(updated);
     saveData("products", updated);
   }
 
-  // Replace the existing quantity with a new quantity.
   function updateProductQty(product) {
     const current = Number(product.quantity || 0);
     const answer = window.prompt(
@@ -106,16 +118,13 @@ export default function Inventory() {
     }
 
     const updated = products.map(p =>
-      p.id === product.id
-        ? { ...p, quantity }
-        : p
+      p.id === product.id ? { ...p, quantity } : p
     );
 
     saveProductChanges(updated);
     alert(`${product.name} stock updated successfully!`);
   }
 
-  // Add new stock to the existing quantity.
   function addStock(product) {
     const current = Number(product.quantity || 0);
     const answer = window.prompt(
@@ -233,15 +242,40 @@ export default function Inventory() {
       return;
     }
 
-    if (!form.name.trim() || !form.code.trim()) {
-      alert("Product name and code are required.");
+    const name = form.name.trim();
+    const code = form.code.trim();
+    const barcode = form.barcode.trim();
+    const sku = form.sku.trim();
+
+    if (!name || !code) {
+      alert("Product name and Item Code are required.");
       return;
     }
 
-    if (products.some(p =>
-      String(p.code).toLowerCase() === form.code.trim().toLowerCase()
-    )) {
-      alert("Product code already exists!");
+    const duplicateCode = products.some(p =>
+      cleanIdentifier(p.code) === cleanIdentifier(code)
+    );
+
+    const duplicateBarcode = barcode && products.some(p =>
+      cleanIdentifier(p.barcode) === cleanIdentifier(barcode)
+    );
+
+    const duplicateSku = sku && products.some(p =>
+      cleanIdentifier(p.sku) === cleanIdentifier(sku)
+    );
+
+    if (duplicateCode) {
+      alert("This Item Code already exists!");
+      return;
+    }
+
+    if (duplicateBarcode) {
+      alert("This Barcode already exists!");
+      return;
+    }
+
+    if (duplicateSku) {
+      alert("This SKU already exists!");
       return;
     }
 
@@ -260,25 +294,26 @@ export default function Inventory() {
       return;
     }
 
-    const updated = [
-      ...products,
-      {
-        ...form,
-        id: crypto.randomUUID(),
-        name: form.name.trim(),
-        code: form.code.trim(),
-        purchase,
-        sale,
-        quantity,
-        minimumStock
-      }
-    ];
+    const newProduct = {
+      ...form,
+      id: crypto.randomUUID(),
+      name,
+      code,
+      barcode,
+      sku,
+      purchase,
+      sale,
+      quantity,
+      minimumStock
+    };
 
-    saveProductChanges(updated);
+    saveProductChanges([...products, newProduct]);
 
     setForm({
       name: "",
       code: "",
+      barcode: "",
+      sku: "",
       category: "",
       purchase: "",
       sale: "",
@@ -309,7 +344,9 @@ export default function Inventory() {
       "",
       ...reorderDetails.map((p, index) =>
         `${index + 1}. ${p.name}\n` +
-        `Code: ${p.code}\n` +
+        `Item Code: ${getProductCode(p)}\n` +
+        `Barcode: ${getBarcode(p) || "Not set"}\n` +
+        `SKU: ${getSku(p) || "Not set"}\n` +
         `Category: ${p.category}\n` +
         `Current Stock: ${p.current}\n` +
         `Minimum Stock: ${p.minimum}\n` +
@@ -331,10 +368,15 @@ export default function Inventory() {
   }
 
   const filtered = products.filter(p => {
-    const matchesSearch =
-      `${p.name || ""} ${p.code || ""} ${p.category || ""}`
-        .toLowerCase()
-        .includes(search.toLowerCase());
+    const searchable = [
+      p.name,
+      p.code,
+      p.barcode,
+      p.sku,
+      p.category
+    ].join(" ").toLowerCase();
+
+    const matchesSearch = searchable.includes(search.toLowerCase());
 
     const qty = Number(p.quantity || 0);
     const minimum = minimumOf(p);
@@ -472,10 +514,10 @@ export default function Inventory() {
         </div>
 
         <div style={{ overflowX: "auto", marginTop: 16 }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 700 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 850 }}>
             <thead>
               <tr style={{ background: colors.light }}>
-                {["Product", "Code", "Current Stock", "Minimum", "Order Qty", "Purchase Cost"].map(h => (
+                {["Product", "Item Code", "Barcode", "SKU", "Current Stock", "Minimum", "Order Qty", "Purchase Cost"].map(h => (
                   <th key={h} style={cellStyle}>{h}</th>
                 ))}
               </tr>
@@ -484,7 +526,9 @@ export default function Inventory() {
               {reorderDetails.map(p => (
                 <tr key={p.id || p.code}>
                   <td style={cellStyle}>{p.name}</td>
-                  <td style={cellStyle}>{p.code}</td>
+                  <td style={cellStyle}>{getProductCode(p)}</td>
+                  <td style={cellStyle}>{getBarcode(p) || "—"}</td>
+                  <td style={cellStyle}>{getSku(p) || "—"}</td>
                   <td style={cellStyle}>{p.current}</td>
                   <td style={cellStyle}>{p.minimum}</td>
                   <td style={cellStyle}><strong>{p.suggested}</strong></td>
@@ -494,7 +538,7 @@ export default function Inventory() {
 
               {reorderDetails.length === 0 && (
                 <tr>
-                  <td colSpan="6" style={{ padding: 20, textAlign: "center" }}>
+                  <td colSpan="8" style={{ padding: 20, textAlign: "center" }}>
                     No products need reordering right now.
                   </td>
                 </tr>
@@ -567,9 +611,21 @@ export default function Inventory() {
             </label>
 
             <label>
-              Product Code / Barcode
-              <input required placeholder="Enter product code" value={form.code}
+              Item Code (Required)
+              <input required placeholder="Enter unique item code" value={form.code}
                 onChange={e => update("code", e.target.value)} style={inputStyle} />
+            </label>
+
+            <label>
+              Barcode (Optional)
+              <input placeholder="Scan or enter barcode" value={form.barcode}
+                onChange={e => update("barcode", e.target.value)} style={inputStyle} />
+            </label>
+
+            <label>
+              SKU (Optional)
+              <input placeholder="Enter unique SKU" value={form.sku}
+                onChange={e => update("sku", e.target.value)} style={inputStyle} />
             </label>
 
             <label>
@@ -636,7 +692,7 @@ export default function Inventory() {
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search product, code or category..."
+          placeholder="Search name, item code, barcode, SKU or category..."
           style={{ ...inputStyle, marginBottom: 16 }}
         />
 
@@ -645,13 +701,13 @@ export default function Inventory() {
             width: "100%",
             borderCollapse: "collapse",
             background: "white",
-            minWidth: 950
+            minWidth: 1150
           }}>
             <thead>
               <tr style={{ background: colors.light }}>
                 {[
-                  "Product", "Code", "Category", "Purchase",
-                  "Sale", "Stock", "Minimum", "Status", "Action"
+                  "Product", "Item Code", "Barcode", "SKU", "Category",
+                  "Purchase", "Sale", "Stock", "Minimum", "Status", "Action"
                 ].map(h => <th key={h} style={cellStyle}>{h}</th>)}
               </tr>
             </thead>
@@ -664,7 +720,9 @@ export default function Inventory() {
                 return (
                   <tr key={p.id || p.code}>
                     <td style={cellStyle}>{p.name}</td>
-                    <td style={cellStyle}>{p.code}</td>
+                    <td style={cellStyle}>{getProductCode(p)}</td>
+                    <td style={cellStyle}>{getBarcode(p) || "—"}</td>
+                    <td style={cellStyle}>{getSku(p) || "—"}</td>
                     <td style={cellStyle}>{p.category}</td>
                     <td style={cellStyle}>Rs. {money(p.purchase)}</td>
                     <td style={cellStyle}>Rs. {money(p.sale)}</td>
@@ -712,7 +770,7 @@ export default function Inventory() {
 
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan="9" style={{
+                  <td colSpan="11" style={{
                     padding: 20,
                     textAlign: "center",
                     color: "#64748b"
