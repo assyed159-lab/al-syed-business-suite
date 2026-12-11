@@ -12,6 +12,7 @@ const colors = {
   dark: "#25213b",
   green: "#15803d",
   red: "#dc2626",
+  orange: "#d97706",
   light: "#f5f3ff",
   border: "#e5e7eb"
 };
@@ -37,6 +38,17 @@ const inputStyle = {
   marginTop: 6
 };
 
+const cellStyle = {
+  padding: 12,
+  borderBottom: "1px solid #e5e7eb",
+  textAlign: "left"
+};
+
+const money = value =>
+  Number(value || 0).toLocaleString("en-PK", {
+    maximumFractionDigits: 2
+  });
+
 export default function Inventory() {
   const [products, setProducts] = useState(
     () => getData("products", [])
@@ -48,6 +60,7 @@ export default function Inventory() {
 
   const [search, setSearch] = useState("");
   const [newCategory, setNewCategory] = useState("");
+  const [activeTab, setActiveTab] = useState("all");
 
   const [form, setForm] = useState({
     name: "",
@@ -55,12 +68,55 @@ export default function Inventory() {
     category: "",
     purchase: "",
     sale: "",
-    quantity: ""
+    quantity: "",
+    minimumStock: "5"
   });
 
   function update(field, value) {
     setForm(old => ({ ...old, [field]: value }));
   }
+
+  function refreshProducts() {
+    setProducts(getData("products", []));
+    alert("Inventory refreshed successfully!");
+  }
+
+  function minimumOf(product) {
+    return Number(product.minimumStock ?? 5);
+  }
+
+  const lowStockProducts = products.filter(p => {
+    const qty = Number(p.quantity || 0);
+    return qty > 0 && qty <= minimumOf(p);
+  });
+
+  const outOfStockProducts = products.filter(
+    p => Number(p.quantity || 0) <= 0
+  );
+
+  const reorderProducts = products.filter(
+    p => Number(p.quantity || 0) <= minimumOf(p)
+  );
+
+  const reorderDetails = reorderProducts.map(p => {
+    const minimum = minimumOf(p);
+    const current = Number(p.quantity || 0);
+    const suggested = Math.max(0, minimum * 2 - current);
+    const cost = suggested * Number(p.purchase || 0);
+
+    return {
+      ...p,
+      minimum,
+      current,
+      suggested,
+      cost
+    };
+  });
+
+  const totalReorderCost = reorderDetails.reduce(
+    (sum, p) => sum + p.cost,
+    0
+  );
 
   function addCategory(e) {
     e.preventDefault();
@@ -127,10 +183,30 @@ export default function Inventory() {
       return;
     }
 
+    if (!form.name.trim() || !form.code.trim()) {
+      alert("Product name and code are required.");
+      return;
+    }
+
     if (products.some(p =>
       String(p.code).toLowerCase() === form.code.trim().toLowerCase()
     )) {
       alert("Product code already exists!");
+      return;
+    }
+
+    const purchase = Number(form.purchase);
+    const sale = Number(form.sale);
+    const quantity = Number(form.quantity);
+    const minimumStock = Number(form.minimumStock);
+
+    if (
+      !Number.isFinite(purchase) || purchase < 0 ||
+      !Number.isFinite(sale) || sale < 0 ||
+      !Number.isInteger(quantity) || quantity < 0 ||
+      !Number.isInteger(minimumStock) || minimumStock < 0
+    ) {
+      alert("Please enter valid prices and stock quantities.");
       return;
     }
 
@@ -141,9 +217,10 @@ export default function Inventory() {
         id: crypto.randomUUID(),
         name: form.name.trim(),
         code: form.code.trim(),
-        purchase: Number(form.purchase),
-        sale: Number(form.sale),
-        quantity: Number(form.quantity)
+        purchase,
+        sale,
+        quantity,
+        minimumStock
       }
     ];
 
@@ -156,7 +233,8 @@ export default function Inventory() {
       category: "",
       purchase: "",
       sale: "",
-      quantity: ""
+      quantity: "",
+      minimumStock: "5"
     });
 
     alert("Product added successfully!");
@@ -170,11 +248,66 @@ export default function Inventory() {
     saveData("products", updated);
   }
 
-  const filtered = products.filter(p =>
-    `${p.name} ${p.code} ${p.category}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
+  function shareReorderWhatsApp() {
+    if (!reorderDetails.length) {
+      alert("Abhi koi product reorder list mein nahi hai.");
+      return;
+    }
+
+    const lines = [
+      "AL SYED BUSINESS SUITE",
+      "REORDER STOCK LIST",
+      "Date: " + new Date().toLocaleDateString(),
+      "",
+      ...reorderDetails.map((p, index) =>
+        `${index + 1}. ${p.name}\n` +
+        `Code: ${p.code}\n` +
+        `Category: ${p.category}\n` +
+        `Current Stock: ${p.current}\n` +
+        `Minimum Stock: ${p.minimum}\n` +
+        `Order Quantity: ${p.suggested}\n` +
+        `Purchase Price: Rs. ${money(p.purchase)}\n` +
+        `Estimated Cost: Rs. ${money(p.cost)}`
+      ),
+      "",
+      "TOTAL ESTIMATED PURCHASE COST: Rs. " +
+        money(totalReorderCost),
+      "",
+      "Prepared by Al Syed Business Suite"
+    ];
+
+    const message = lines.join("\n");
+    const url =
+      "https://wa.me/?text=" + encodeURIComponent(message);
+
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  const filtered = products.filter(p => {
+    const matchesSearch =
+      `${p.name || ""} ${p.code || ""} ${p.category || ""}`
+        .toLowerCase()
+        .includes(search.toLowerCase());
+
+    const qty = Number(p.quantity || 0);
+    const minimum = minimumOf(p);
+
+    if (!matchesSearch) return false;
+
+    if (activeTab === "low") {
+      return qty > 0 && qty <= minimum;
+    }
+
+    if (activeTab === "out") {
+      return qty <= 0;
+    }
+
+    if (activeTab === "reorder") {
+      return qty <= minimum;
+    }
+
+    return true;
+  });
 
   const cardStyle = {
     background: "white",
@@ -183,6 +316,19 @@ export default function Inventory() {
     padding: 18,
     marginBottom: 20
   };
+
+  const tabButton = (tab, label, count) => (
+    <button
+      type="button"
+      onClick={() => setActiveTab(tab)}
+      style={{
+        ...buttonStyle(activeTab === tab ? colors.primary : "#64748b"),
+        marginBottom: 8
+      }}
+    >
+      {label} ({count})
+    </button>
+  );
 
   return (
     <div style={{
@@ -193,8 +339,153 @@ export default function Inventory() {
     }}>
       <h2 style={{ marginBottom: 5 }}>Inventory Management</h2>
       <p style={{ color: "#64748b", marginTop: 0 }}>
-        Manage products, categories and stock records.
+        Manage products, categories, stock alerts and reorder records.
       </p>
+
+      <section style={cardStyle}>
+        <h3>Stock Overview</h3>
+
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))",
+          gap: 12
+        }}>
+          <div style={{ padding: 16, background: colors.light, borderRadius: 10 }}>
+            <strong>Total Products</strong>
+            <h2>{products.length}</h2>
+          </div>
+
+          <div style={{ padding: 16, background: "#fff7ed", borderRadius: 10 }}>
+            <strong>Low Stock</strong>
+            <h2 style={{ color: colors.orange }}>{lowStockProducts.length}</h2>
+          </div>
+
+          <div style={{ padding: 16, background: "#fef2f2", borderRadius: 10 }}>
+            <strong>Out of Stock</strong>
+            <h2 style={{ color: colors.red }}>{outOfStockProducts.length}</h2>
+          </div>
+
+          <div style={{ padding: 16, background: "#ecfdf5", borderRadius: 10 }}>
+            <strong>Reorder Items</strong>
+            <h2 style={{ color: colors.green }}>{reorderProducts.length}</h2>
+          </div>
+        </div>
+      </section>
+
+      <section style={cardStyle}>
+        <h3>Stock Alerts</h3>
+
+        {lowStockProducts.length === 0 &&
+         outOfStockProducts.length === 0 ? (
+          <p style={{ color: colors.green }}>
+            All products have sufficient stock.
+          </p>
+        ) : (
+          <>
+            {outOfStockProducts.map(p => (
+              <div key={p.id || p.code} style={{
+                padding: 12,
+                background: "#fef2f2",
+                borderRadius: 8,
+                marginBottom: 8,
+                color: colors.red
+              }}>
+                <strong>{p.name}</strong> — Out of Stock (0)
+              </div>
+            ))}
+
+            {lowStockProducts.map(p => (
+              <div key={p.id || p.code} style={{
+                padding: 12,
+                background: "#fff7ed",
+                borderRadius: 8,
+                marginBottom: 8,
+                color: colors.orange
+              }}>
+                <strong>{p.name}</strong> — Low Stock ({p.quantity} left)
+                <span> | Minimum: {minimumOf(p)}</span>
+              </div>
+            ))}
+          </>
+        )}
+      </section>
+
+      <section style={cardStyle}>
+        <h3>Reorder Stock List</h3>
+        <p style={{ color: "#64748b" }}>
+          Products at or below their minimum stock level.
+        </p>
+
+        <button
+          type="button"
+          onClick={shareReorderWhatsApp}
+          style={buttonStyle("#16a34a")}
+        >
+          Share Reorder List on WhatsApp
+        </button>
+
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))",
+          gap: 12,
+          marginTop: 16
+        }}>
+          <div style={{ background: colors.light, padding: 14, borderRadius: 8 }}>
+            <strong>Reorder Products</strong>
+            <h3>{reorderDetails.length}</h3>
+          </div>
+
+          <div style={{ background: "#ecfdf5", padding: 14, borderRadius: 8 }}>
+            <strong>Estimated Cost</strong>
+            <h3>Rs. {money(totalReorderCost)}</h3>
+          </div>
+        </div>
+
+        <div style={{ overflowX: "auto", marginTop: 16 }}>
+          <table style={{
+            width: "100%",
+            borderCollapse: "collapse",
+            minWidth: 700
+          }}>
+            <thead>
+              <tr style={{ background: colors.light }}>
+                {[
+                  "Product", "Code", "Current Stock",
+                  "Minimum", "Order Qty", "Purchase Cost"
+                ].map(h => (
+                  <th key={h} style={cellStyle}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+
+            <tbody>
+              {reorderDetails.map(p => (
+                <tr key={p.id || p.code}>
+                  <td style={cellStyle}>{p.name}</td>
+                  <td style={cellStyle}>{p.code}</td>
+                  <td style={cellStyle}>{p.current}</td>
+                  <td style={cellStyle}>{p.minimum}</td>
+                  <td style={cellStyle}>
+                    <strong>{p.suggested}</strong>
+                  </td>
+                  <td style={cellStyle}>Rs. {money(p.cost)}</td>
+                </tr>
+              ))}
+
+              {reorderDetails.length === 0 && (
+                <tr>
+                  <td colSpan="6" style={{
+                    padding: 20,
+                    textAlign: "center"
+                  }}>
+                    No products need reordering right now.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <section style={cardStyle}>
         <h3>Manage Categories ({categories.length})</h3>
@@ -232,6 +523,7 @@ export default function Inventory() {
               <strong style={{ display: "block", marginBottom: 12 }}>
                 {category}
               </strong>
+
               <div style={{ display: "flex", gap: 8 }}>
                 <button
                   type="button"
@@ -240,6 +532,7 @@ export default function Inventory() {
                 >
                   ✎ Edit
                 </button>
+
                 <button
                   type="button"
                   onClick={() => deleteCategory(category)}
@@ -331,6 +624,17 @@ export default function Inventory() {
                 style={inputStyle}
               />
             </label>
+
+            <label>
+              Minimum Stock Alert Level
+              <input
+                required type="number" min="0" step="1"
+                value={form.minimumStock}
+                onChange={e => update("minimumStock", e.target.value)}
+                placeholder="5"
+                style={inputStyle}
+              />
+            </label>
           </div>
 
           <button
@@ -343,7 +647,35 @@ export default function Inventory() {
       </section>
 
       <section style={cardStyle}>
-        <h3>Product Stock ({products.length})</h3>
+        <div style={{
+          display: "flex",
+          justifyContent: "space-between",
+          gap: 10,
+          flexWrap: "wrap",
+          alignItems: "center"
+        }}>
+          <h3>Product Stock ({products.length})</h3>
+
+          <button
+            type="button"
+            onClick={refreshProducts}
+            style={buttonStyle(colors.primary)}
+          >
+            Refresh Stock
+          </button>
+        </div>
+
+        <div style={{
+          display: "flex",
+          gap: 8,
+          flexWrap: "wrap",
+          margin: "12px 0"
+        }}>
+          {tabButton("all", "All Products", products.length)}
+          {tabButton("low", "Low Stock", lowStockProducts.length)}
+          {tabButton("out", "Out of Stock", outOfStockProducts.length)}
+          {tabButton("reorder", "Reorder", reorderProducts.length)}
+        </div>
 
         <input
           value={search}
@@ -357,42 +689,58 @@ export default function Inventory() {
             width: "100%",
             borderCollapse: "collapse",
             background: "white",
-            minWidth: 650
+            minWidth: 760
           }}>
             <thead>
               <tr style={{ background: colors.light }}>
-                {["Product", "Code", "Category", "Purchase", "Sale", "Stock", "Action"].map(h => (
-                  <th key={h} style={{
-                    padding: 12,
-                    textAlign: "left",
-                    borderBottom: `1px solid ${colors.border}`
-                  }}>{h}</th>
+                {[
+                  "Product", "Code", "Category", "Purchase",
+                  "Sale", "Stock", "Minimum", "Status", "Action"
+                ].map(h => (
+                  <th key={h} style={cellStyle}>{h}</th>
                 ))}
               </tr>
             </thead>
+
             <tbody>
-              {filtered.map(p => (
-                <tr key={p.id}>
-                  <td style={cellStyle}>{p.name}</td>
-                  <td style={cellStyle}>{p.code}</td>
-                  <td style={cellStyle}>{p.category}</td>
-                  <td style={cellStyle}>Rs. {p.purchase}</td>
-                  <td style={cellStyle}>Rs. {p.sale}</td>
-                  <td style={cellStyle}>{p.quantity}</td>
-                  <td style={cellStyle}>
-                    <button
-                      type="button"
-                      onClick={() => deleteProduct(p.id)}
-                      style={buttonStyle(colors.red)}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {filtered.map(p => {
+                const qty = Number(p.quantity || 0);
+                const minimum = minimumOf(p);
+
+                return (
+                  <tr key={p.id || p.code}>
+                    <td style={cellStyle}>{p.name}</td>
+                    <td style={cellStyle}>{p.code}</td>
+                    <td style={cellStyle}>{p.category}</td>
+                    <td style={cellStyle}>Rs. {money(p.purchase)}</td>
+                    <td style={cellStyle}>Rs. {money(p.sale)}</td>
+                    <td style={cellStyle}>{qty}</td>
+                    <td style={cellStyle}>{minimum}</td>
+                    <td style={cellStyle}>
+                      {qty <= 0 ? (
+                        <strong style={{ color: colors.red }}>Out of Stock</strong>
+                      ) : qty <= minimum ? (
+                        <strong style={{ color: colors.orange }}>Low Stock</strong>
+                      ) : (
+                        <strong style={{ color: colors.green }}>In Stock</strong>
+                      )}
+                    </td>
+                    <td style={cellStyle}>
+                      <button
+                        type="button"
+                        onClick={() => deleteProduct(p.id)}
+                        style={buttonStyle(colors.red)}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan="7" style={{
+                  <td colSpan="9" style={{
                     padding: 20,
                     textAlign: "center",
                     color: "#64748b"
@@ -408,9 +756,3 @@ export default function Inventory() {
     </div>
   );
 }
-
-const cellStyle = {
-  padding: 12,
-  borderBottom: "1px solid #e5e7eb",
-  textAlign: "left"
-};
