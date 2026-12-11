@@ -1,80 +1,65 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Search,
-  Printer,
-  Eye,
-  MessageCircle,
-  Settings,
-  RefreshCw,
-  X,
-  FileText,
+  Search, Printer, Eye, MessageCircle, Settings,
+  RefreshCw, X, FileText, Download, Receipt
 } from "lucide-react";
 
 const SALES_KEY = "alsyed_suite_sales";
 const SETTINGS_KEY = "alsyed_suite_invoice_settings";
 
-const defaultSettings = {
+const defaults = {
   paper: "A4",
   customWidth: "80",
   customHeight: "200",
   orientation: "portrait",
   margin: "8",
-  fontSize: "12",
+  fontSize: "12"
 };
 
-function money(value) {
-  return `Rs. ${Number(value || 0).toLocaleString("en-PK", {
-    maximumFractionDigits: 2,
-  })}`;
-}
+const money = value =>
+  "Rs. " + Number(value || 0).toLocaleString("en-PK", {
+    maximumFractionDigits: 2
+  });
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+const escapeHtml = value =>
+  String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
-    "'": "&#39;",
+    "'": "&#39;"
   }[char]));
-}
 
-function getInvoiceNumber(sale) {
-  return sale?.id || "INVOICE";
-}
+const invoiceNumber = sale => sale?.id || "INVOICE";
 
-function getItemAmount(item) {
+function itemAmount(item) {
   if (item.total !== undefined && item.total !== null) {
     return Number(item.total) || 0;
   }
-
-  const gross = Number(item.price || 0) * Number(item.quantity || 0);
-  return Math.max(0, gross - Number(item.discount || 0));
+  return Math.max(
+    0,
+    Number(item.price || 0) * Number(item.quantity || 0) -
+    Number(item.discount || 0)
+  );
 }
 
-function getPaperSize(settings) {
+function paperSize(settings) {
   if (settings.paper === "Custom") {
-    const width = Math.max(20, Number(settings.customWidth) || 80);
-    const height = Math.max(20, Number(settings.customHeight) || 200);
-    return `${width}mm ${height}mm`;
+    return `${Math.max(20, Number(settings.customWidth) || 80)}mm ${Math.max(20, Number(settings.customHeight) || 200)}mm`;
   }
-
   if (settings.paper === "58mm") return "58mm auto";
   if (settings.paper === "80mm") return "80mm auto";
-
   return settings.paper === "A5" ? "A5" : "A4";
 }
 
-function buildInvoiceHtml(sale, settings) {
-  const paperSize = getPaperSize(settings);
+function invoiceHtml(sale, settings) {
+  const thermal = ["58mm", "80mm"].includes(settings.paper);
+  const orientation = settings.orientation === "landscape" ? "landscape" : "portrait";
   const margin = Math.max(0, Number(settings.margin) || 0);
-  const fontSize = Math.min(24, Math.max(7, Number(settings.fontSize) || 12));
-  const landscape = settings.orientation === "landscape";
-  const isThermal = settings.paper === "58mm" || settings.paper === "80mm";
+  const font = Math.min(24, Math.max(7, Number(settings.fontSize) || 12));
 
-  const items = Array.isArray(sale.items) ? sale.items : [];
-
-  const rows = items.map((item) => `
+  const rows = (sale.items || []).map(item => `
     <tr>
       <td>
         ${escapeHtml(item.name || item.productName || "Product")}
@@ -82,114 +67,162 @@ function buildInvoiceHtml(sale, settings) {
       </td>
       <td class="center">${Number(item.quantity || 0)}</td>
       <td class="right">${money(item.price)}</td>
-      <td class="right">${money(getItemAmount(item))}</td>
+      <td class="right">${money(itemAmount(item))}</td>
     </tr>
   `).join("");
-
-  const invoiceDate = sale.date || sale.createdAt || new Date().toLocaleString();
 
   return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8">
-<title>${escapeHtml(getInvoiceNumber(sale))}</title>
+<title>${escapeHtml(invoiceNumber(sale))}</title>
 <style>
-  @page {
-    size: ${paperSize} ${isThermal ? "" : landscape ? "landscape" : "portrait"};
-    margin: ${margin}mm;
-  }
-  * { box-sizing: border-box; }
-  body {
-    font-family: Arial, sans-serif;
-    color: #182033;
-    font-size: ${fontSize}px;
-    margin: 0;
-    padding: 0;
-  }
-  .invoice { width: 100%; max-width: 100%; }
-  .header {
-    text-align: center;
-    border-bottom: 2px solid #c59a42;
-    padding-bottom: 12px;
-    margin-bottom: 14px;
-  }
-  h1 { font-size: 1.8em; margin: 0 0 5px; }
-  .brand { font-size: .9em; color: #687080; }
-  .invoice-title {
-    text-align: center;
-    margin: 12px 0;
-    font-weight: bold;
-    letter-spacing: 2px;
-  }
-  .details { margin: 12px 0; line-height: 1.8; }
-  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-  th, td { border-bottom: 1px solid #ddd; padding: 7px 4px; }
-  th { background: #f2f3f6; text-align: left; }
-  td small { display: block; color: #777; font-size: .8em; }
-  .right { text-align: right; }
-  .center { text-align: center; }
-  .totals { width: 100%; max-width: 330px; margin: 14px 0 0 auto; }
-  .total-row {
-    display: flex; justify-content: space-between;
-    padding: 5px 0; gap: 12px;
-  }
-  .grand {
-    border-top: 2px solid #c59a42;
-    font-size: 1.2em; font-weight: bold; padding-top: 9px;
-  }
-  .footer {
-    text-align: center; margin-top: 28px;
-    border-top: 1px solid #ddd; padding-top: 12px;
-    color: #687080;
-  }
-  @media print {
-    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  }
+@page {
+  size: ${paperSize(settings)} ${thermal ? "" : orientation};
+  margin: ${margin}mm;
+}
+* { box-sizing: border-box; }
+body {
+  font-family: Arial, sans-serif;
+  color: #17243b;
+  font-size: ${font}px;
+  margin: 0;
+}
+.invoice { width: 100%; }
+.header {
+  background: #101d36;
+  color: white;
+  text-align: center;
+  padding: 20px 10px;
+  border-bottom: 4px solid #d3a84e;
+}
+.brand-mark {
+  display: inline-block;
+  border: 2px solid #d3a84e;
+  color: #e4bd70;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  line-height: 40px;
+  font-size: 20px;
+  font-weight: bold;
+  margin-bottom: 7px;
+}
+h1 { margin: 0; font-size: 1.7em; letter-spacing: 2px; }
+.tagline { color: #e3c47e; margin-top: 5px; font-size: .85em; }
+.invoice-title {
+  text-align: center;
+  color: #a77c2d;
+  letter-spacing: 3px;
+  font-weight: bold;
+  margin: 22px 0;
+}
+.details {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+  padding: 12px;
+  background: #f4f6fa;
+  border-left: 3px solid #c69b48;
+  line-height: 1.9;
+}
+table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+th {
+  background: #172844;
+  color: white;
+  text-align: left;
+  padding: 10px 7px;
+}
+td { border-bottom: 1px solid #e1e5eb; padding: 10px 7px; }
+td small { display: block; color: #818a99; margin-top: 3px; }
+.center { text-align: center; }
+.right { text-align: right; }
+.totals {
+  width: 100%;
+  max-width: 340px;
+  margin: 22px 0 0 auto;
+  background: #f5f7fa;
+  padding: 13px;
+  border-radius: 5px;
+}
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 7px 0;
+}
+.total-row span { color: #58657a; }
+.total-row strong { text-align: right; white-space: nowrap; }
+.grand {
+  border-top: 2px solid #c69b48;
+  margin-top: 6px;
+  padding-top: 12px;
+  font-size: 1.2em;
+  color: #172844;
+}
+.footer {
+  text-align: center;
+  margin-top: 30px;
+  padding: 15px 8px;
+  border-top: 1px solid #dce1e8;
+  color: #69758a;
+  line-height: 1.8;
+}
+.footer strong { color: #a77c2d; }
+@media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 </style>
 </head>
 <body>
-  <main class="invoice">
-    <header class="header">
-      <h1>AL SYED BUSINESS SUITE</h1>
-      <div class="brand">AL SYED GROUP</div>
-    </header>
+<div class="invoice">
+  <header class="header">
+    <div class="brand-mark">AS</div>
+    <h1>AL SYED</h1>
+    <div style="letter-spacing:3px">BUSINESS SUITE</div>
+    <div class="tagline">One Platform. Complete Business Control.</div>
+  </header>
 
-    <div class="invoice-title">SALES INVOICE</div>
+  <div class="invoice-title">SALES INVOICE</div>
 
-    <section class="details">
-      <div><strong>Invoice No:</strong> ${escapeHtml(getInvoiceNumber(sale))}</div>
-      <div><strong>Date:</strong> ${escapeHtml(invoiceDate)}</div>
+  <section class="details">
+    <div>
+      <div><strong>Invoice No:</strong> ${escapeHtml(invoiceNumber(sale))}</div>
       <div><strong>Customer:</strong> ${escapeHtml(sale.customer || "Walk-in Customer")}</div>
-    </section>
+    </div>
+    <div>
+      <div><strong>Invoice Date:</strong> ${escapeHtml(sale.date || sale.createdAt || "—")}</div>
+    </div>
+  </section>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Product</th>
-          <th class="center">Qty</th>
-          <th class="right">Price</th>
-          <th class="right">Amount</th>
-        </tr>
-      </thead>
-      <tbody>${rows || "<tr><td colspan='4'>No items</td></tr>"}</tbody>
-    </table>
+  <table>
+    <thead>
+      <tr>
+        <th>Product</th>
+        <th class="center">Qty</th>
+        <th class="right">Price</th>
+        <th class="right">Amount</th>
+      </tr>
+    </thead>
+    <tbody>${rows || "<tr><td colspan='4'>No items</td></tr>"}</tbody>
+  </table>
 
-    <section class="totals">
-      <div class="total-row"><span>Subtotal</span><strong>${money(sale.subtotal)}</strong></div>
-      <div class="total-row"><span>Discount</span><strong>${money(sale.discount)}</strong></div>
-      <div class="total-row grand"><span>Total</span><strong>${money(sale.total)}</strong></div>
-      <div class="total-row"><span>Received</span><strong>${money(sale.received)}</strong></div>
-      <div class="total-row"><span>Remaining</span><strong>${money(sale.remaining)}</strong></div>
-      ${Number(sale.change || 0) > 0
-        ? `<div class="total-row"><span>Change</span><strong>${money(sale.change)}</strong></div>`
-        : ""}
-    </section>
+  <section class="totals">
+    <div class="total-row"><span>Subtotal</span><strong>${money(sale.subtotal)}</strong></div>
+    <div class="total-row"><span>Discount</span><strong>${money(sale.discount)}</strong></div>
+    <div class="total-row grand"><span>Grand Total</span><strong>${money(sale.total)}</strong></div>
+    <div class="total-row"><span>Amount Received</span><strong>${money(sale.received)}</strong></div>
+    <div class="total-row"><span>Remaining Balance</span><strong>${money(sale.remaining)}</strong></div>
+    ${Number(sale.change || 0) > 0 ? `<div class="total-row"><span>Change</span><strong>${money(sale.change)}</strong></div>` : ""}
+  </section>
 
-    <footer class="footer">
-      <strong>Thank you for shopping with us!</strong><br/>
-      Powered by Al Syed Business Suite
-    </footer>
-  </main>
+  <footer class="footer">
+    <strong>Thank You For Your Business!</strong><br/>
+    Powered by Al Syed Group<br/>
+    Al Syed Business Suite
+  </footer>
+</div>
 </body>
 </html>`;
 }
@@ -197,16 +230,17 @@ function buildInvoiceHtml(sale, settings) {
 export default function Invoices() {
   const [sales, setSales] = useState([]);
   const [search, setSearch] = useState("");
-  const [selectedSale, setSelectedSale] = useState(null);
+  const [selected, setSelected] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+
   const [settings, setSettings] = useState(() => {
     try {
       return {
-        ...defaultSettings,
-        ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"),
+        ...defaults,
+        ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")
       };
     } catch {
-      return defaultSettings;
+      return defaults;
     }
   });
 
@@ -224,20 +258,18 @@ export default function Invoices() {
     const refresh = () => loadSales();
     window.addEventListener("salesUpdated", refresh);
     window.addEventListener("storage", refresh);
-
     return () => {
       window.removeEventListener("salesUpdated", refresh);
       window.removeEventListener("storage", refresh);
     };
   }, []);
 
-  const filteredSales = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return sales;
-
-    return sales.filter((sale) =>
-      String(sale.id || "").toLowerCase().includes(query) ||
-      String(sale.customer || "").toLowerCase().includes(query)
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return sales;
+    return sales.filter(sale =>
+      String(sale.id || "").toLowerCase().includes(q) ||
+      String(sale.customer || "").toLowerCase().includes(q)
     );
   }, [sales, search]);
 
@@ -247,101 +279,91 @@ export default function Invoices() {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
   };
 
-  const printInvoice = (sale) => {
-    const printWindow = window.open("", "_blank", "width=900,height=700");
-
-    if (!printWindow) {
-      alert("Print window blocked. Please allow pop-ups for this website.");
+  const printInvoice = sale => {
+    const win = window.open("", "_blank", "width=900,height=700");
+    if (!win) {
+      alert("Please allow pop-ups for this website.");
       return;
     }
-
-    printWindow.document.open();
-    printWindow.document.write(buildInvoiceHtml(sale, settings));
-    printWindow.document.close();
-    printWindow.focus();
-
-    printWindow.onload = () => {
-      printWindow.print();
-    };
+    win.document.open();
+    win.document.write(invoiceHtml(sale, settings));
+    win.document.close();
+    win.focus();
+    win.onload = () => win.print();
   };
 
-  const shareWhatsApp = (sale) => {
-    const lines = [
+  const shareWhatsApp = sale => {
+    const text = [
       "AL SYED BUSINESS SUITE",
-      "Sales Invoice",
-      `Invoice: ${getInvoiceNumber(sale)}`,
+      "SALES INVOICE",
+      `Invoice: ${invoiceNumber(sale)}`,
       `Customer: ${sale.customer || "Walk-in Customer"}`,
       `Date: ${sale.date || sale.createdAt || ""}`,
       `Total: ${money(sale.total)}`,
       `Received: ${money(sale.received)}`,
       `Remaining: ${money(sale.remaining)}`,
-      "Thank you for shopping with us!",
-    ];
+      "Thank you for your business!"
+    ].join("\n");
 
-    const url = `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`;
-    window.open(url, "_blank", "noopener,noreferrer");
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(text)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
   };
 
-  const totalInvoices = sales.length;
-  const totalAmount = sales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+  const totalAmount = sales.reduce(
+    (sum, sale) => sum + Number(sale.total || 0), 0
+  );
 
   return (
     <div className="page-content">
-      <div className="page-header" style={styles.header}>
+      <div style={ui.header}>
         <div>
-          <h2 style={styles.heading}>Invoice Management</h2>
-          <p style={styles.subheading}>Search, preview, print and share sales invoices.</p>
+          <h2 style={ui.heading}>Invoice Management</h2>
+          <p style={ui.muted}>Professional invoice center • Al Syed Business Suite</p>
         </div>
-
         <button className="btn btn-secondary" onClick={loadSales}>
-          <RefreshCw size={16} /> Refresh
+          <RefreshCw size={16}/> Refresh
         </button>
       </div>
 
-      <div style={styles.stats}>
-        <div className="panel" style={styles.statCard}>
-          <FileText size={21} />
+      <div style={ui.stats}>
+        <div className="panel" style={ui.stat}>
+          <Receipt size={23}/>
           <span>Total Invoices</span>
-          <strong>{totalInvoices}</strong>
+          <strong>{sales.length}</strong>
         </div>
-        <div className="panel" style={styles.statCard}>
+        <div className="panel" style={ui.stat}>
+          <FileText size={23}/>
           <span>Total Invoice Sales</span>
           <strong>{money(totalAmount)}</strong>
         </div>
       </div>
 
-      <div className="panel" style={styles.panel}>
-        <div style={styles.toolbar}>
-          <div style={styles.searchBox}>
-            <Search size={18} />
+      <div className="panel" style={ui.panel}>
+        <div style={ui.toolbar}>
+          <div style={ui.search}>
+            <Search size={18}/>
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={e => setSearch(e.target.value)}
               placeholder="Search invoice number or customer..."
-              style={styles.searchInput}
+              style={ui.searchInput}
             />
           </div>
-
-          <button
-            className="btn btn-secondary"
-            onClick={() => setShowSettings(!showSettings)}
-          >
-            <Settings size={16} /> Invoice Settings
+          <button className="btn btn-secondary" onClick={() => setShowSettings(!showSettings)}>
+            <Settings size={16}/> Invoice Settings
           </button>
         </div>
 
         {showSettings && (
-          <div style={styles.settingsBox}>
-            <h3 style={styles.sectionTitle}>Print & Paper Settings</h3>
-
-            <div style={styles.settingsGrid}>
-              <label style={styles.field}>
+          <section style={ui.settings}>
+            <h3 style={ui.sectionTitle}>Print & Paper Settings</h3>
+            <div style={ui.grid}>
+              <label style={ui.field}>
                 Paper Size
-                <select
-                  value={settings.paper}
-                  onChange={(e) => updateSetting("paper", e.target.value)}
-                  style={styles.control}
-                >
+                <select style={ui.control} value={settings.paper} onChange={e => updateSetting("paper", e.target.value)}>
                   <option value="A4">A4</option>
                   <option value="A5">A5</option>
                   <option value="58mm">58mm Thermal</option>
@@ -350,77 +372,44 @@ export default function Invoices() {
                 </select>
               </label>
 
-              {settings.paper === "Custom" && (
-                <>
-                  <label style={styles.field}>
-                    Width (mm)
-                    <input
-                      type="number"
-                      min="20"
-                      value={settings.customWidth}
-                      onChange={(e) => updateSetting("customWidth", e.target.value)}
-                      style={styles.control}
-                    />
-                  </label>
-                  <label style={styles.field}>
-                    Height (mm)
-                    <input
-                      type="number"
-                      min="20"
-                      value={settings.customHeight}
-                      onChange={(e) => updateSetting("customHeight", e.target.value)}
-                      style={styles.control}
-                    />
-                  </label>
-                </>
-              )}
+              {settings.paper === "Custom" && <>
+                <label style={ui.field}>
+                  Width (mm)
+                  <input type="number" min="20" style={ui.control} value={settings.customWidth} onChange={e => updateSetting("customWidth", e.target.value)}/>
+                </label>
+                <label style={ui.field}>
+                  Height (mm)
+                  <input type="number" min="20" style={ui.control} value={settings.customHeight} onChange={e => updateSetting("customHeight", e.target.value)}/>
+                </label>
+              </>}
 
-              <label style={styles.field}>
+              <label style={ui.field}>
                 Orientation
-                <select
-                  value={settings.orientation}
-                  onChange={(e) => updateSetting("orientation", e.target.value)}
-                  style={styles.control}
-                >
+                <select style={ui.control} value={settings.orientation} onChange={e => updateSetting("orientation", e.target.value)}>
                   <option value="portrait">Portrait</option>
                   <option value="landscape">Landscape</option>
                 </select>
               </label>
 
-              <label style={styles.field}>
+              <label style={ui.field}>
                 Margins (mm)
-                <input
-                  type="number"
-                  min="0"
-                  max="30"
-                  value={settings.margin}
-                  onChange={(e) => updateSetting("margin", e.target.value)}
-                  style={styles.control}
-                />
+                <input type="number" min="0" max="30" style={ui.control} value={settings.margin} onChange={e => updateSetting("margin", e.target.value)}/>
               </label>
 
-              <label style={styles.field}>
+              <label style={ui.field}>
                 Font Size (px)
-                <input
-                  type="number"
-                  min="7"
-                  max="24"
-                  value={settings.fontSize}
-                  onChange={(e) => updateSetting("fontSize", e.target.value)}
-                  style={styles.control}
-                />
+                <input type="number" min="7" max="24" style={ui.control} value={settings.fontSize} onChange={e => updateSetting("fontSize", e.target.value)}/>
               </label>
             </div>
-
-            <p style={styles.note}>
-              Printer options and final paper handling also depend on your printer driver and browser print dialog.
-              You can choose “Save as PDF” in that dialog.
+            <p style={ui.note}>
+              Select Save as PDF in your browser print dialog to save a PDF.
+              Actual paper handling depends on your printer and its driver settings.
             </p>
-          </div>
+          </section>
         )}
 
-        <div style={styles.tableWrap}>
-          <table style={styles.table}>
+        <div style={{ overflowX: "auto" }}>
+          <table style={ui.table}>
             <thead>
               <tr>
                 <th>Invoice No.</th>
@@ -433,124 +422,101 @@ export default function Invoices() {
               </tr>
             </thead>
             <tbody>
-              {filteredSales.map((sale, index) => (
+              {filtered.map((sale, index) => (
                 <tr key={sale.id || index}>
-                  <td>{getInvoiceNumber(sale)}</td>
+                  <td><strong>{invoiceNumber(sale)}</strong></td>
                   <td>{sale.customer || "Walk-in Customer"}</td>
                   <td>{sale.date || sale.createdAt || "—"}</td>
                   <td>{money(sale.total)}</td>
                   <td>{money(sale.received)}</td>
                   <td>{money(sale.remaining)}</td>
                   <td>
-                    <div style={styles.actions}>
-                      <button
-                        title="Preview invoice"
-                        style={styles.iconButton}
-                        onClick={() => setSelectedSale(sale)}
-                      >
-                        <Eye size={17} />
-                      </button>
-                      <button
-                        title="Print or save PDF"
-                        style={styles.iconButton}
-                        onClick={() => printInvoice(sale)}
-                      >
-                        <Printer size={17} />
-                      </button>
-                      <button
-                        title="Share on WhatsApp"
-                        style={styles.iconButton}
-                        onClick={() => shareWhatsApp(sale)}
-                      >
-                        <MessageCircle size={17} />
-                      </button>
+                    <div style={ui.actions}>
+                      <button title="Preview" style={ui.iconButton} onClick={() => setSelected(sale)}><Eye size={17}/></button>
+                      <button title="Print / PDF" style={ui.iconButton} onClick={() => printInvoice(sale)}><Printer size={17}/></button>
+                      <button title="WhatsApp" style={ui.iconButton} onClick={() => shareWhatsApp(sale)}><MessageCircle size={17}/></button>
                     </div>
                   </td>
                 </tr>
               ))}
-
-              {filteredSales.length === 0 && (
-                <tr>
-                  <td colSpan="7" style={styles.empty}>
-                    No invoices found. Saved sales will appear here automatically.
-                  </td>
-                </tr>
+              {filtered.length === 0 && (
+                <tr><td colSpan="7" style={ui.empty}>No invoices found. Saved sales will appear here.</td></tr>
               )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {selectedSale && (
-        <div style={styles.overlay} onMouseDown={(e) => {
-          if (e.target === e.currentTarget) setSelectedSale(null);
+      {selected && (
+        <div style={ui.overlay} onMouseDown={e => {
+          if (e.target === e.currentTarget) setSelected(null);
         }}>
-          <div className="panel" style={styles.modal}>
-            <div style={styles.modalHeader}>
+          <div className="panel" style={ui.modal}>
+            <div style={ui.modalHeader}>
               <div>
-                <h3 style={styles.sectionTitle}>Invoice Preview</h3>
-                <span style={styles.note}>{getInvoiceNumber(selectedSale)}</span>
+                <h3 style={ui.sectionTitle}>Invoice Preview</h3>
+                <span style={ui.muted}>{invoiceNumber(selected)}</span>
               </div>
-              <button
-                style={styles.iconButton}
-                onClick={() => setSelectedSale(null)}
-                aria-label="Close preview"
-              >
-                <X size={20} />
-              </button>
+              <button style={ui.iconButton} onClick={() => setSelected(null)}><X size={20}/></button>
             </div>
 
-            <div style={styles.preview}>
-              <div style={styles.previewBrand}>AL SYED BUSINESS SUITE</div>
-              <div style={styles.previewGroup}>AL SYED GROUP</div>
-              <h3 style={styles.previewTitle}>SALES INVOICE</h3>
+            <div style={ui.preview}>
+              <div style={ui.previewHeader}>
+                <div style={ui.logo}>AS</div>
+                <div style={ui.previewBrand}>AL SYED</div>
+                <div style={ui.previewSuite}>BUSINESS SUITE</div>
+                <div style={ui.tagline}>One Platform. Complete Business Control.</div>
+              </div>
 
-              <div style={styles.previewDetails}>
-                <div><strong>Invoice:</strong> {getInvoiceNumber(selectedSale)}</div>
-                <div><strong>Date:</strong> {selectedSale.date || selectedSale.createdAt || "—"}</div>
-                <div><strong>Customer:</strong> {selectedSale.customer || "Walk-in Customer"}</div>
+              <h3 style={ui.invoiceTitle}>SALES INVOICE</h3>
+
+              <div style={ui.details}>
+                <div>
+                  <div><strong>Invoice No:</strong> {invoiceNumber(selected)}</div>
+                  <div><strong>Customer:</strong> {selected.customer || "Walk-in Customer"}</div>
+                </div>
+                <div><strong>Date:</strong> {selected.date || selected.createdAt || "—"}</div>
               </div>
 
               <div style={{ overflowX: "auto" }}>
-                <table style={styles.previewTable}>
+                <table style={ui.previewTable}>
                   <thead>
-                    <tr>
-                      <th>Product</th>
-                      <th>Qty</th>
-                      <th>Price</th>
-                      <th>Amount</th>
-                    </tr>
+                    <tr><th>Product</th><th>Qty</th><th>Price</th><th>Amount</th></tr>
                   </thead>
                   <tbody>
-                    {(selectedSale.items || []).map((item, index) => (
+                    {(selected.items || []).map((item, index) => (
                       <tr key={index}>
-                        <td>{item.name || item.productName || "Product"}</td>
+                        <td>{item.name || item.productName || "Product"}{item.code && <small style={{display:"block",color:"#8992a2"}}>Code: {item.code}</small>}</td>
                         <td>{item.quantity || 0}</td>
                         <td>{money(item.price)}</td>
-                        <td>{money(getItemAmount(item))}</td>
+                        <td>{money(itemAmount(item))}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
 
-              <div style={styles.previewTotals}>
-                <div><span>Subtotal</span><strong>{money(selectedSale.subtotal)}</strong></div>
-                <div><span>Discount</span><strong>{money(selectedSale.discount)}</strong></div>
-                <div style={styles.previewGrand}><span>Total</span><strong>{money(selectedSale.total)}</strong></div>
-                <div><span>Received</span><strong>{money(selectedSale.received)}</strong></div>
-                <div><span>Remaining</span><strong>{money(selectedSale.remaining)}</strong></div>
+              <div style={ui.previewTotals}>
+                <div><span>Subtotal</span><strong>{money(selected.subtotal)}</strong></div>
+                <div><span>Discount</span><strong>{money(selected.discount)}</strong></div>
+                <div style={ui.grand}><span>Grand Total</span><strong>{money(selected.total)}</strong></div>
+                <div><span>Amount Received</span><strong>{money(selected.received)}</strong></div>
+                <div><span>Remaining Balance</span><strong>{money(selected.remaining)}</strong></div>
               </div>
 
-              <p style={styles.thanks}>Thank you for shopping with us!</p>
+              <div style={ui.previewFooter}>
+                <strong>Thank You For Your Business!</strong>
+                <div>Powered by Al Syed Group</div>
+                <div>Al Syed Business Suite</div>
+              </div>
             </div>
 
-            <div style={styles.modalActions}>
-              <button className="btn btn-secondary" onClick={() => shareWhatsApp(selectedSale)}>
-                <MessageCircle size={16} /> WhatsApp
+            <div style={ui.modalActions}>
+              <button className="btn btn-secondary" onClick={() => shareWhatsApp(selected)}>
+                <MessageCircle size={16}/> WhatsApp
               </button>
-              <button className="btn btn-primary" onClick={() => printInvoice(selectedSale)}>
-                <Printer size={16} /> Print / Save PDF
+              <button className="btn btn-primary" onClick={() => printInvoice(selected)}>
+                <Printer size={16}/> Print / Save PDF
               </button>
             </div>
           </div>
@@ -560,180 +526,109 @@ export default function Invoices() {
   );
 }
 
-const styles = {
+const ui = {
   header: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 16,
-    flexWrap: "wrap",
-    marginBottom: 20,
+    display: "flex", alignItems: "center", justifyContent: "space-between",
+    gap: 14, flexWrap: "wrap", marginBottom: 20
   },
-  heading: { margin: 0 },
-  subheading: { margin: "6px 0 0", color: "#778096", fontSize: 13 },
+  heading: { margin: 0, color: "#172844" },
+  muted: { color: "#8490a3", fontSize: 12 },
   stats: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-    gap: 14,
-    marginBottom: 18,
+    display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))",
+    gap: 14, marginBottom: 18
   },
-  statCard: {
-    padding: 18,
-    display: "flex",
-    flexDirection: "column",
-    gap: 8,
-    color: "#647087",
+  stat: {
+    padding: 20, display: "flex", flexDirection: "column",
+    gap: 9, color: "#a77c2d"
   },
   panel: { padding: 18 },
   toolbar: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: 12,
-    marginBottom: 18,
+    display: "flex", alignItems: "center", justifyContent: "space-between",
+    flexWrap: "wrap", gap: 12, marginBottom: 18
   },
-  searchBox: {
-    display: "flex",
-    alignItems: "center",
-    gap: 9,
-    border: "1px solid #dce1ea",
-    borderRadius: 9,
-    padding: "9px 12px",
-    minWidth: 240,
-    flex: 1,
-    maxWidth: 440,
+  search: {
+    display: "flex", alignItems: "center", gap: 9,
+    border: "1px solid #dce2eb", borderRadius: 9,
+    padding: "10px 12px", minWidth: 240, maxWidth: 450, flex: 1
   },
-  searchInput: {
-    border: 0,
-    outline: 0,
-    width: "100%",
-    background: "transparent",
-    color: "inherit",
+  searchInput: { border: 0, outline: 0, width: "100%", background: "transparent", color: "#172844" },
+  settings: {
+    background: "#f5f7fb", border: "1px solid #e1e6ee",
+    borderRadius: 10, padding: 17, marginBottom: 18
   },
-  settingsBox: {
-    background: "#f7f8fb",
-    border: "1px solid #e2e6ee",
-    borderRadius: 10,
-    padding: 16,
-    marginBottom: 18,
+  sectionTitle: { margin: 0, fontSize: 17, color: "#172844" },
+  grid: {
+    display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))",
+    gap: 13, marginTop: 15
   },
-  sectionTitle: { margin: 0, fontSize: 17 },
-  settingsGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-    gap: 13,
-    marginTop: 15,
-  },
-  field: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 7,
-    fontSize: 13,
-    fontWeight: 600,
-    color: "#59647a",
-  },
-  control: {
-    width: "100%",
-    padding: "10px",
-    border: "1px solid #d7dce6",
-    borderRadius: 7,
-    background: "#fff",
-    color: "#182033",
-  },
-  note: { color: "#7b8495", fontSize: 12, lineHeight: 1.6 },
-  tableWrap: { width: "100%", overflowX: "auto" },
+  field: { display: "flex", flexDirection: "column", gap: 7, fontSize: 13, color: "#58657a", fontWeight: 600 },
+  control: { width: "100%", padding: 10, border: "1px solid #d7deea", borderRadius: 7, background: "#fff", color: "#172844" },
+  note: { fontSize: 12, color: "#7d8798", lineHeight: 1.6 },
   table: { width: "100%", borderCollapse: "collapse", minWidth: 780, fontSize: 13 },
   actions: { display: "flex", gap: 7 },
   iconButton: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: 34,
-    height: 34,
-    border: "1px solid #dce1ea",
-    borderRadius: 7,
-    background: "#fff",
-    color: "#34405a",
-    cursor: "pointer",
+    display: "inline-flex", alignItems: "center", justifyContent: "center",
+    width: 35, height: 35, border: "1px solid #dce2eb",
+    borderRadius: 8, background: "#fff", color: "#34435e", cursor: "pointer"
   },
-  empty: { textAlign: "center", padding: 28, color: "#858da0" },
+  empty: { textAlign: "center", padding: 28, color: "#8490a3" },
   overlay: {
-    position: "fixed",
-    inset: 0,
-    zIndex: 1000,
-    background: "rgba(15, 23, 42, .65)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 15,
+    position: "fixed", inset: 0, zIndex: 1000,
+    background: "rgba(10,20,39,.72)", display: "flex",
+    alignItems: "center", justifyContent: "center", padding: 15
   },
   modal: {
-    width: "100%",
-    maxWidth: 760,
-    maxHeight: "92vh",
-    overflowY: "auto",
-    padding: 20,
-    background: "#fff",
+    width: "100%", maxWidth: 780, maxHeight: "92vh",
+    overflowY: "auto", padding: 20, background: "#fff"
   },
   modalHeader: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
+    display: "flex", alignItems: "center", justifyContent: "space-between",
+    marginBottom: 16
   },
   preview: {
-    border: "1px solid #e0e3e9",
-    padding: 22,
-    color: "#182033",
-    background: "#fff",
+    border: "1px solid #e0e5ed", borderRadius: 7,
+    padding: 22, background: "#fff", color: "#172844"
   },
-  previewBrand: {
-    textAlign: "center",
-    fontWeight: 800,
-    fontSize: 22,
-    letterSpacing: 1,
+  previewHeader: {
+    textAlign: "center", background: "#101d36", color: "#fff",
+    padding: 20, borderBottom: "4px solid #d3a84e"
   },
-  previewGroup: {
-    textAlign: "center",
-    color: "#7b8495",
-    fontSize: 12,
-    marginTop: 4,
+  logo: {
+    width: 42, height: 42, lineHeight: "38px", borderRadius: "50%",
+    border: "2px solid #d3a84e", color: "#e4bd70",
+    fontWeight: 800, margin: "0 auto 8px"
   },
-  previewTitle: {
-    textAlign: "center",
-    letterSpacing: 2,
-    borderBottom: "2px solid #c59a42",
-    paddingBottom: 12,
+  previewBrand: { fontSize: 25, fontWeight: 900, letterSpacing: 3 },
+  previewSuite: { fontSize: 13, letterSpacing: 4, marginTop: 3 },
+  tagline: { color: "#e4bd70", fontSize: 11, marginTop: 7 },
+  invoiceTitle: {
+    textAlign: "center", color: "#a77c2d",
+    letterSpacing: 3, margin: "22px 0"
   },
-  previewDetails: { lineHeight: 1.9, fontSize: 13, marginBottom: 15 },
-  previewTable: { width: "100%", borderCollapse: "collapse", fontSize: 12 },
+  details: {
+    display: "flex", justifyContent: "space-between",
+    gap: 14, flexWrap: "wrap", background: "#f4f6fa",
+    borderLeft: "3px solid #c69b48", padding: 13,
+    fontSize: 13, lineHeight: 1.9
+  },
+  previewTable: { width: "100%", borderCollapse: "collapse", marginTop: 20, fontSize: 12 },
   previewTotals: {
-    display: "grid",
-    gap: 8,
-    maxWidth: 300,
-    margin: "18px 0 0 auto",
-    fontSize: 13,
+    display: "grid", gap: 10, maxWidth: 340,
+    margin: "22px 0 0 auto", padding: 14,
+    background: "#f5f7fa", borderRadius: 5, fontSize: 13
   },
-  previewGrand: {
-    borderTop: "2px solid #c59a42",
-    paddingTop: 8,
-    fontSize: 16,
-    fontWeight: 800,
+  grand: {
+    display: "flex", justifyContent: "space-between",
+    gap: 16, borderTop: "2px solid #c69b48",
+    paddingTop: 12, fontSize: 16, color: "#172844"
   },
-  thanks: {
-    textAlign: "center",
-    borderTop: "1px solid #ddd",
-    paddingTop: 14,
-    marginTop: 25,
-    color: "#687080",
-    fontSize: 13,
+  previewFooter: {
+    textAlign: "center", borderTop: "1px solid #dce1e8",
+    marginTop: 28, paddingTop: 15, color: "#69758a",
+    fontSize: 12, lineHeight: 1.8
   },
   modalActions: {
-    display: "flex",
-    justifyContent: "flex-end",
-    flexWrap: "wrap",
-    gap: 10,
-    marginTop: 16,
-  },
+    display: "flex", justifyContent: "flex-end",
+    flexWrap: "wrap", gap: 10, marginTop: 16
+  }
 };
