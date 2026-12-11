@@ -1,0 +1,365 @@
+
+import React, { useEffect, useMemo, useState } from "react";
+import { getData, saveData } from "./storage";
+
+const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
+const CUSTOMER_KEY = "customers";
+const SALES_KEY = "sales";
+
+const emptyForm = {
+  name: "",
+  phone: "",
+  address: "",
+  membership: "Basic",
+  notes: "",
+};
+
+const styles = {
+  page: { padding: 20, color: "#1f2937", fontFamily: "Arial, sans-serif" },
+  header: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 20 },
+  title: { fontSize: 25, fontWeight: 800, margin: 0 },
+  subtitle: { color: "#64748b", marginTop: 6, fontSize: 13 },
+  stats: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12, marginBottom: 20 },
+  stat: { background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16 },
+  statLabel: { color: "#64748b", fontSize: 12, marginBottom: 8 },
+  statValue: { fontSize: 23, fontWeight: 800 },
+  panel: { background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16, marginBottom: 18 },
+  input: { width: "100%", boxSizing: "border-box", padding: "11px 12px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14, marginTop: 6, background: "#fff" },
+  label: { display: "block", fontSize: 13, fontWeight: 700, marginBottom: 12 },
+  button: { border: 0, borderRadius: 8, padding: "11px 15px", fontWeight: 700, cursor: "pointer", background: "#0f766e", color: "#fff" },
+  secondary: { background: "#e2e8f0", color: "#1e293b" },
+  danger: { background: "#fee2e2", color: "#991b1b" },
+  tableWrap: { overflowX: "auto" },
+  table: { width: "100%", borderCollapse: "collapse", minWidth: 680 },
+  th: { textAlign: "left", padding: 12, background: "#f8fafc", color: "#475569", fontSize: 12, borderBottom: "1px solid #e2e8f0" },
+  td: { padding: 12, borderBottom: "1px solid #f1f5f9", fontSize: 13, verticalAlign: "top" },
+  badge: { display: "inline-block", padding: "5px 9px", borderRadius: 20, background: "#e0f2fe", color: "#075985", fontSize: 11, fontWeight: 700 },
+};
+
+function makeId() {
+  return "CUS-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
+}
+
+function money(value) {
+  return "Rs. " + Number(value || 0).toLocaleString("en-PK");
+}
+
+export default function Customers() {
+  const [customers, setCustomers] = useState(() => getData(CUSTOMER_KEY, []));
+  const [sales] = useState(() => getData(SALES_KEY, []));
+  const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState(null);
+  const [search, setSearch] = useState("");
+  const [membershipFilter, setMembershipFilter] = useState("All");
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    saveData(CUSTOMER_KEY, customers);
+  }, [customers]);
+
+  const updateField = (field, value) => {
+    setForm((old) => ({ ...old, [field]: value }));
+  };
+
+  const resetForm = () => {
+    setForm(emptyForm);
+    setEditingId(null);
+  };
+
+  const normalizePhone = (value) => String(value || "").replace(/\D/g, "");
+
+  const saveCustomer = (event) => {
+    event.preventDefault();
+    const name = form.name.trim();
+
+    if (!name) {
+      setMessage("Customer name is required.");
+      return;
+    }
+
+    const phone = form.phone.trim();
+    const normalized = normalizePhone(phone);
+
+    const duplicate = customers.find((customer) => {
+      if (customer.id === editingId) return false;
+      if (!normalized) return false;
+      return normalizePhone(customer.phone) === normalized;
+    });
+
+    if (duplicate) {
+      setMessage("This phone number is already registered to " + duplicate.name + ".");
+      return;
+    }
+
+    if (editingId) {
+      setCustomers((old) =>
+        old.map((customer) =>
+          customer.id === editingId
+            ? { ...customer, ...form, name, phone, updatedAt: new Date().toISOString() }
+            : customer
+        )
+      );
+      setMessage("Customer updated successfully.");
+    } else {
+      const newCustomer = {
+        ...form,
+        id: makeId(),
+        name,
+        phone,
+        createdAt: new Date().toISOString(),
+      };
+      setCustomers((old) => [newCustomer, ...old]);
+      setMessage("Customer registered successfully.");
+    }
+
+    resetForm();
+  };
+
+  const editCustomer = (customer) => {
+    setForm({
+      name: customer.name || "",
+      phone: customer.phone || "",
+      address: customer.address || "",
+      membership: customer.membership || "Basic",
+      notes: customer.notes || "",
+    });
+    setEditingId(customer.id);
+    setSelectedCustomer(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const deleteCustomer = (customer) => {
+    const confirmed = window.confirm(
+      "Delete " + customer.name + "? Existing sales records will not be deleted."
+    );
+    if (!confirmed) return;
+
+    setCustomers((old) => old.filter((item) => item.id !== customer.id));
+    if (selectedCustomer?.id === customer.id) setSelectedCustomer(null);
+    setMessage("Customer deleted. Existing sales history remains محفوظ.");
+  };
+
+  const customerSales = (customer) => {
+    return sales.filter((sale) => {
+      if (sale.customerId && sale.customerId === customer.id) return true;
+
+      const samePhone =
+        customer.phone &&
+        sale.customerPhone &&
+        normalizePhone(customer.phone) === normalizePhone(sale.customerPhone);
+
+      const sameName =
+        sale.customer &&
+        String(sale.customer).trim().toLowerCase() === customer.name.trim().toLowerCase();
+
+      return Boolean(samePhone || sameName);
+    });
+  };
+
+  const filteredCustomers = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return customers.filter((customer) => {
+      const matchesSearch =
+        !query ||
+        (customer.name || "").toLowerCase().includes(query) ||
+        (customer.phone || "").toLowerCase().includes(query) ||
+        (customer.address || "").toLowerCase().includes(query);
+
+      const matchesMembership =
+        membershipFilter === "All" ||
+        (customer.membership || "Basic") === membershipFilter;
+
+      return matchesSearch && matchesMembership;
+    });
+  }, [customers, search, membershipFilter]);
+
+  const totalSales = (customer) =>
+    customerSales(customer).reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+
+  const totalCustomers = customers.length;
+  const platinumCustomers = customers.filter((c) => c.membership === "Platinum").length;
+  const totalCustomerSales = customers.reduce((sum, customer) => sum + totalSales(customer), 0);
+
+  return (
+    <div style={styles.page}>
+      <div style={styles.header}>
+        <div>
+          <h1 style={styles.title}>Customer Management</h1>
+          <p style={styles.subtitle}>Manage customer profiles, memberships and purchase history.</p>
+        </div>
+        <button
+          style={styles.button}
+          onClick={() => {
+            resetForm();
+            setMessage("");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        >
+          + Add Customer
+        </button>
+      </div>
+
+      <div style={styles.stats}>
+        <div style={styles.stat}>
+          <div style={styles.statLabel}>Total Customers</div>
+          <div style={styles.statValue}>{totalCustomers}</div>
+        </div>
+        <div style={styles.stat}>
+          <div style={styles.statLabel}>Platinum Members</div>
+          <div style={styles.statValue}>{platinumCustomers}</div>
+        </div>
+        <div style={styles.stat}>
+          <div style={styles.statLabel}>Customer Sales (matched)</div>
+          <div style={styles.statValue}>{money(totalCustomerSales)}</div>
+        </div>
+      </div>
+
+      <div style={styles.panel}>
+        <h3 style={{ marginTop: 0 }}>{editingId ? "Edit Customer" : "Register New Customer"}</h3>
+
+        <form onSubmit={saveCustomer}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12 }}>
+            <label style={styles.label}>
+              Customer Name *
+              <input style={styles.input} value={form.name} onChange={(e) => updateField("name", e.target.value)} placeholder="Enter customer name" required />
+            </label>
+
+            <label style={styles.label}>
+              Phone Number (Optional)
+              <input style={styles.input} value={form.phone} onChange={(e) => updateField("phone", e.target.value)} placeholder="03XXXXXXXXX" type="tel" />
+            </label>
+
+            <label style={styles.label}>
+              Membership Level
+              <select style={styles.input} value={form.membership} onChange={(e) => updateField("membership", e.target.value)}>
+                {MEMBERSHIPS.map((level) => <option key={level} value={level}>{level}</option>)}
+              </select>
+            </label>
+
+            <label style={styles.label}>
+              Address
+              <input style={styles.input} value={form.address} onChange={(e) => updateField("address", e.target.value)} placeholder="Customer address" />
+            </label>
+          </div>
+
+          <label style={styles.label}>
+            Notes
+            <textarea style={{ ...styles.input, minHeight: 75, resize: "vertical" }} value={form.notes} onChange={(e) => updateField("notes", e.target.value)} placeholder="Additional customer information" />
+          </label>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="submit" style={styles.button}>{editingId ? "Update Customer" : "Save Customer"}</button>
+            <button type="button" style={{ ...styles.button, ...styles.secondary }} onClick={resetForm}>Clear Form</button>
+          </div>
+        </form>
+
+        {message && <p style={{ marginBottom: 0, color: "#0f766e", fontWeight: 700 }}>{message}</p>}
+      </div>
+
+      <div style={styles.panel}>
+        <h3 style={{ marginTop: 0 }}>Customer Directory</h3>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 10, marginBottom: 15 }}>
+          <input style={styles.input} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone or address..." />
+          <select style={styles.input} value={membershipFilter} onChange={(e) => setMembershipFilter(e.target.value)}>
+            <option value="All">All Memberships</option>
+            {MEMBERSHIPS.map((level) => <option key={level}>{level}</option>)}
+          </select>
+        </div>
+
+        <div style={styles.tableWrap}>
+          <table style={styles.table}>
+            <thead>
+              <tr>
+                <th style={styles.th}>Customer</th>
+                <th style={styles.th}>Phone</th>
+                <th style={styles.th}>Membership</th>
+                <th style={styles.th}>Purchases</th>
+                <th style={styles.th}>Sales Total</th>
+                <th style={styles.th}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredCustomers.map((customer) => {
+                const history = customerSales(customer);
+                return (
+                  <tr key={customer.id}>
+                    <td style={styles.td}>
+                      <strong>{customer.name}</strong>
+                      <div style={{ color: "#64748b", fontSize: 11 }}>{customer.address || "No address"}</div>
+                    </td>
+                    <td style={styles.td}>{customer.phone || "Not provided"}</td>
+                    <td style={styles.td}><span style={styles.badge}>{customer.membership || "Basic"}</span></td>
+                    <td style={styles.td}>{history.length}</td>
+                    <td style={styles.td}>{money(totalSales(customer))}</td>
+                    <td style={styles.td}>
+                      <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                        <button style={{ ...styles.button, ...styles.secondary, padding: "7px 9px" }} onClick={() => setSelectedCustomer(customer)}>View</button>
+                        <button style={{ ...styles.button, ...styles.secondary, padding: "7px 9px" }} onClick={() => editCustomer(customer)}>Edit</button>
+                        <button style={{ ...styles.button, ...styles.danger, padding: "7px 9px" }} onClick={() => deleteCustomer(customer)}>Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {filteredCustomers.length === 0 && (
+                <tr><td style={styles.td} colSpan="6">No customers found. Register your first customer above.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {selectedCustomer && (
+        <div style={styles.panel}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <div>
+              <h3 style={{ margin: 0 }}>{selectedCustomer.name}</h3>
+              <p style={styles.subtitle}>Customer Profile & Purchase History</p>
+            </div>
+            <button style={{ ...styles.button, ...styles.secondary }} onClick={() => setSelectedCustomer(null)}>Close</button>
+          </div>
+
+          <p><strong>Phone:</strong> {selectedCustomer.phone || "Not provided"}</p>
+          <p><strong>Address:</strong> {selectedCustomer.address || "Not provided"}</p>
+          <p><strong>Membership:</strong> {selectedCustomer.membership || "Basic"}</p>
+          <p><strong>Notes:</strong> {selectedCustomer.notes || "No notes"}</p>
+          <p><strong>Total Matched Sales:</strong> {money(totalSales(selectedCustomer))}</p>
+
+          <h4>Purchase History</h4>
+          <div style={styles.tableWrap}>
+            <table style={styles.table}>
+              <thead>
+                <tr>
+                  <th style={styles.th}>Invoice</th>
+                  <th style={styles.th}>Date</th>
+                  <th style={styles.th}>Items</th>
+                  <th style={styles.th}>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {customerSales(selectedCustomer).map((sale, index) => (
+                  <tr key={sale.id || index}>
+                    <td style={styles.td}>{sale.id || "Sale"}</td>
+                    <td style={styles.td}>{sale.date || sale.createdAt || "—"}</td>
+                    <td style={styles.td}>{(sale.items || []).map((item) => item.name || item.productName || "Item").join(", ") || "—"}</td>
+                    <td style={styles.td}>{money(sale.total)}</td>
+                  </tr>
+                ))}
+                {customerSales(selectedCustomer).length === 0 && (
+                  <tr><td style={styles.td} colSpan="4">No matching sales found yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p style={{ color: "#64748b", fontSize: 12 }}>
+            Older sales are matched by customer name. New sales can be linked more accurately after we connect Customer Management to POS.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
