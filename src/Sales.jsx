@@ -7,17 +7,26 @@ import {
   Trash2,
   Receipt,
   Search,
-  RefreshCw
+  RefreshCw,
+  UserRound
 } from "lucide-react";
 import { getData, saveData } from "./storage.js";
 
 export default function Sales() {
   const [customer, setCustomer] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+
+  const [customers, setCustomers] = useState(
+    () => getData("customers", [])
+  );
+
   const [search, setSearch] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [discount, setDiscount] = useState(0);
   const [received, setReceived] = useState(0);
   const [items, setItems] = useState([]);
+
   const [products, setProducts] = useState(
     () => getData("products", [])
   );
@@ -25,6 +34,42 @@ export default function Sales() {
   function refreshProducts() {
     setProducts(getData("products", []));
     alert("Inventory stock refreshed.");
+  }
+
+  function refreshCustomers() {
+    const latestCustomers = getData("customers", []);
+    setCustomers(latestCustomers);
+    alert(
+      latestCustomers.length +
+      " registered customers loaded."
+    );
+  }
+
+  function getCustomerId(c) {
+    return String(c.id ?? c._id ?? "");
+  }
+
+  const selectedCustomer = customers.find(
+    c => getCustomerId(c) === selectedCustomerId
+  );
+
+  function handleCustomerChange(value) {
+    setSelectedCustomerId(value);
+
+    if (!value) {
+      setCustomer("");
+      setCustomerPhone("");
+      return;
+    }
+
+    const found = customers.find(
+      c => getCustomerId(c) === value
+    );
+
+    if (found) {
+      setCustomer(found.name || "");
+      setCustomerPhone(found.phone || "");
+    }
   }
 
   const filtered = products.filter(p =>
@@ -88,7 +133,6 @@ export default function Sales() {
     if (!item) return;
 
     const nextQuantity = item.quantity + amount;
-
     if (nextQuantity < 1) return;
 
     const latestProducts = getData("products", []);
@@ -198,9 +242,31 @@ export default function Sales() {
       saleItems.reduce((sum, item) => sum + item.profit, 0).toFixed(2)
     );
 
+    const now = new Date();
+
     const sale = {
       id: "INV-" + Date.now(),
-      customer: customer.trim(),
+
+      customer: selectedCustomer
+        ? selectedCustomer.name || ""
+        : customer.trim(),
+
+      customerId: selectedCustomer
+        ? selectedCustomer.id ?? selectedCustomer._id ?? null
+        : null,
+
+      customerPhone: selectedCustomer
+        ? selectedCustomer.phone || ""
+        : customerPhone.trim(),
+
+      customerAddress: selectedCustomer
+        ? selectedCustomer.address || ""
+        : "",
+
+      customerMembership: selectedCustomer
+        ? selectedCustomer.membership || "Basic"
+        : "",
+
       items: saleItems,
       subtotal,
       discount: discountAmount,
@@ -212,8 +278,8 @@ export default function Sales() {
       received: receivedAmount,
       remaining,
       change,
-      date: new Date().toLocaleString(),
-      createdAt: new Date().toISOString()
+      date: now.toLocaleString(),
+      createdAt: now.toISOString()
     };
 
     const updatedProducts = latestProducts.map(product => {
@@ -248,6 +314,8 @@ export default function Sales() {
     );
 
     setCustomer("");
+    setCustomerPhone("");
+    setSelectedCustomerId("");
     setItems([]);
     setDiscount(0);
     setReceived(0);
@@ -261,12 +329,79 @@ export default function Sales() {
         <ShoppingCart size={22} /> New Sale / POS
       </h2>
 
-      <label>Customer Name (Optional)</label>
-      <input
-        value={customer}
-        onChange={e => setCustomer(e.target.value)}
-        placeholder="Customer name or leave blank"
-      />
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          flexWrap: "wrap"
+        }}
+      >
+        <h3>
+          <UserRound size={18} /> Customer Details
+        </h3>
+
+        <button type="button" onClick={refreshCustomers}>
+          <RefreshCw size={16} /> Refresh Customers
+        </button>
+      </div>
+
+      <label>Select Registered Customer</label>
+
+      <select
+        value={selectedCustomerId}
+        onChange={e => handleCustomerChange(e.target.value)}
+        style={{ width: "100%", marginBottom: 12 }}
+      >
+        <option value="">Walk-in / New Customer</option>
+
+        {customers.map(c => (
+          <option
+            key={getCustomerId(c)}
+            value={getCustomerId(c)}
+          >
+            {c.name || "Unnamed Customer"}
+            {c.phone ? ` - ${c.phone}` : " - No phone"}
+          </option>
+        ))}
+      </select>
+
+      {!selectedCustomer && (
+        <>
+          <label>Customer Name (Optional)</label>
+          <input
+            value={customer}
+            onChange={e => setCustomer(e.target.value)}
+            placeholder="Customer name or leave blank"
+          />
+
+          <label>Phone Number (Optional)</label>
+          <input
+            type="tel"
+            value={customerPhone}
+            onChange={e => setCustomerPhone(e.target.value)}
+            placeholder="Phone number or leave blank"
+          />
+        </>
+      )}
+
+      {selectedCustomer && (
+        <div
+          style={{
+            padding: 12,
+            marginBottom: 15,
+            borderRadius: 8,
+            background: "#f0fdf4",
+            border: "1px solid #bbf7d0"
+          }}
+        >
+          <strong>{selectedCustomer.name}</strong>
+          <p>Phone: {selectedCustomer.phone || "Not provided"}</p>
+          <p>Membership: {selectedCustomer.membership || "Basic"}</p>
+          <p>Address: {selectedCustomer.address || "Not provided"}</p>
+        </div>
+      )}
 
       <div
         style={{
