@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ShoppingCart,
   Plus,
@@ -8,9 +8,26 @@ import {
   Receipt,
   Search,
   RefreshCw,
-  UserRound
+  UserRound,
+  Camera,
+  CameraOff,
+  Mic,
+  MicOff,
+  ScanBarcode,
+  X,
+  Volume2
 } from "lucide-react";
 import { getData, saveData } from "./storage.js";
+
+const speechLanguages = {
+  English: "en-US",
+  Urdu: "ur-PK",
+  "Roman Urdu": "en-PK",
+  Chinese: "zh-CN"
+};
+
+const normalize = value =>
+  String(value || "").toLowerCase().trim();
 
 export default function Sales() {
   const [customer, setCustomer] = useState("");
@@ -31,6 +48,62 @@ export default function Sales() {
     () => getData("products", [])
   );
 
+  const [scanInput, setScanInput] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraMessage, setCameraMessage] = useState("");
+  const [voiceLanguage, setVoiceLanguage] = useState("English");
+  const [listening, setListening] = useState(false);
+  const [voiceMessage, setVoiceMessage] = useState(
+    "Voice commands ready."
+  );
+
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const detectorRef = useRef(null);
+  const cameraTimerRef = useRef(null);
+  const lastCameraCodeRef = useRef("");
+  const lastCameraTimeRef = useRef(0);
+  const recognitionRef = useRef(null);
+  const scannerInputRef = useRef(null);
+  const listeningRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      stopCamera();
+      stopVoice();
+    };
+  }, []);
+
+  function stopCamera() {
+    if (cameraTimerRef.current) {
+      clearInterval(cameraTimerRef.current);
+      cameraTimerRef.current = null;
+    }
+
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+
+    detectorRef.current = null;
+    setCameraOpen(false);
+  }
+
+  function stopVoice() {
+    listeningRef.current = false;
+
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch (error) {
+        // Recognition may already be stopped.
+      }
+    }
+
+    recognitionRef.current = null;
+    setListening(false);
+  }
+
   function refreshProducts() {
     setProducts(getData("products", []));
     alert("Inventory stock refreshed.");
@@ -39,10 +112,7 @@ export default function Sales() {
   function refreshCustomers() {
     const latestCustomers = getData("customers", []);
     setCustomers(latestCustomers);
-    alert(
-      latestCustomers.length +
-      " registered customers loaded."
-    );
+    alert(latestCustomers.length + " registered customers loaded.");
   }
 
   function getCustomerId(c) {
@@ -72,8 +142,126 @@ export default function Sales() {
     }
   }
 
+  function findProduct(identifier) {
+    const value = normalize(identifier);
+
+    if (!value) return null;
+
+    const latestProducts = getData("products", products);
+
+    return latestProducts.find(p =>
+      [
+        p.code,
+        p.barcode,
+        p.sku
+      ].some(identifierValue =>
+        normalize(identifierValue) === value
+      )
+    ) || latestProducts.find(p =>
+      normalize(p.name) === value
+    );
+  }
+
+  function quantityInCart(code) {
+    return items
+      .filter(item => item.code === code)
+      .reduce((sum, item) => sum + item.quantity, 0);
+  }
+
+  function addItem(product, requestedQuantity = quantity) {
+    const qty = Number(requestedQuantity);
+    const latestProducts = getData("products", products);
+
+    const currentProduct = latestProducts.find(
+      p => p.code === product.code
+    );
+
+    if (!currentProduct) {
+      alert("Product Inventory mein nahi mila.");
+      return false;
+    }
+
+    const available = Number(currentProduct.quantity || 0);
+    const alreadyAdded = quantityInCart(currentProduct.code);
+
+    if (!Number.isInteger(qty) || qty < 1) {
+      alert("Valid quantity enter karein.");
+      return false;
+    }
+
+    if (qty + alreadyAdded > available) {
+      alert(
+        `Available stock sirf ${Math.max(0, available - alreadyAdded)} hai.`
+      );
+      return false;
+    }
+
+    setProducts(latestProducts);
+
+    setItems(old => {
+      const existing = old.find(
+        item => item.code === currentProduct.code
+      );
+
+      if (existing) {
+        return old.map(item =>
+          item.code === currentProduct.code
+            ? { ...item, quantity: item.quantity + qty }
+            : item
+        );
+      }
+
+      return [
+        ...old,
+        {
+          id: Date.now() + Math.random(),
+          name: currentProduct.name,
+          code: currentProduct.code,
+          barcode: currentProduct.barcode || "",
+          sku: currentProduct.sku || "",
+          price: Number(currentProduct.sale || 0),
+          purchasePrice: Number(currentProduct.purchase || 0),
+          quantity: qty
+        }
+      ];
+    });
+
+    setQuantity(1);
+    return true;
+  }
+
+  function scanAndAdd(value) {
+    const product = findProduct(value);
+
+    if (!product) {
+      setSearch(value);
+      setVoiceMessage("Product not found: " + value);
+      return false;
+    }
+
+    const success = addItem(product, 1);
+
+    if (success) {
+      setSearch("");
+      setVoiceMessage(product.name + " added to cart.");
+    }
+
+    return success;
+  }
+
+  function handleScannerSubmit(e) {
+    e.preventDefault();
+
+    const value = scanInput.trim();
+    if (!value) return;
+
+    scanAndAdd(value);
+    setScanInput("");
+    scannerInputRef.current?.focus();
+  }
+
   const filtered = products.filter(p =>
-    `${p.name || ""} ${p.code || ""} ${p.category || ""}`
+    `${p.name || ""} ${p.code || ""} ${p.barcode || ""} ${p.sku || ""} ${p.category || ""}`
       .toLowerCase()
       .includes(search.toLowerCase())
   );
@@ -90,44 +278,6 @@ export default function Sales() {
   const remaining = Math.max(0, total - receivedAmount);
   const change = Math.max(0, receivedAmount - total);
 
-  function quantityInCart(code) {
-    return items
-      .filter(item => item.code === code)
-      .reduce((sum, item) => sum + item.quantity, 0);
-  }
-
-  function addItem(product) {
-    const qty = Number(quantity);
-    const available = Number(product.quantity || 0);
-    const alreadyAdded = quantityInCart(product.code);
-
-    if (!Number.isInteger(qty) || qty < 1) {
-      alert("Valid quantity enter karein.");
-      return;
-    }
-
-    if (qty + alreadyAdded > available) {
-      alert(
-        `Available stock sirf ${Math.max(0, available - alreadyAdded)} hai.`
-      );
-      return;
-    }
-
-    setItems(old => [
-      ...old,
-      {
-        id: Date.now() + Math.random(),
-        name: product.name,
-        code: product.code,
-        price: Number(product.sale || 0),
-        purchasePrice: Number(product.purchase || 0),
-        quantity: qty
-      }
-    ]);
-
-    setQuantity(1);
-  }
-
   function changeCartQuantity(id, amount) {
     const item = items.find(i => i.id === id);
     if (!item) return;
@@ -135,7 +285,7 @@ export default function Sales() {
     const nextQuantity = item.quantity + amount;
     if (nextQuantity < 1) return;
 
-    const latestProducts = getData("products", []);
+    const latestProducts = getData("products", products);
     const product = latestProducts.find(p => p.code === item.code);
 
     if (!product) {
@@ -169,6 +319,330 @@ export default function Sales() {
 
   function removeItem(id) {
     setItems(old => old.filter(item => item.id !== id));
+  }
+
+  function clearCart() {
+    if (!items.length) {
+      setVoiceMessage("Cart is already empty.");
+      return;
+    }
+
+    if (!window.confirm("Clear all products from this sale?")) return;
+
+    setItems([]);
+    setVoiceMessage("Cart cleared.");
+  }
+
+  function changeQuantityByVoice(product, amount) {
+    const cartItem = items.find(
+      item => item.code === product.code
+    );
+
+    if (!cartItem) {
+      setVoiceMessage(product.name + " is not in cart.");
+      return;
+    }
+
+    changeCartQuantity(cartItem.id, amount);
+    setVoiceMessage(
+      amount > 0
+        ? "Quantity increased for " + product.name
+        : "Quantity decreased for " + product.name
+    );
+  }
+
+  function removeProductByVoice(product) {
+    const cartItem = items.find(
+      item => item.code === product.code
+    );
+
+    if (!cartItem) {
+      setVoiceMessage(product.name + " is not in cart.");
+      return;
+    }
+
+    removeItem(cartItem.id);
+    setVoiceMessage(product.name + " removed from cart.");
+  }
+
+  function processVoiceCommand(transcript) {
+    const spoken = normalize(transcript);
+    if (!spoken) return;
+
+    setVoiceMessage("Heard: " + transcript);
+
+    const clearCommands = [
+      "clear cart",
+      "empty cart",
+      "remove all",
+      "cart clear",
+      "saf cart",
+      "cart khali",
+      "sab hatao",
+      "sab remove karo",
+      "清空购物车",
+      "清空购物車"
+    ];
+
+    if (clearCommands.some(command => spoken.includes(command))) {
+      clearCart();
+      return;
+    }
+
+    const increaseCommands = [
+      "increase",
+      "add one",
+      "plus one",
+      "quantity barhao",
+      "quantity badhao",
+      "ziyada karo",
+      "数量增加",
+      "增加数量"
+    ];
+
+    const decreaseCommands = [
+      "decrease",
+      "minus one",
+      "reduce",
+      "quantity kam",
+      "kam karo",
+      "数量减少",
+      "减少数量"
+    ];
+
+    const removeCommands = [
+      "remove",
+      "delete",
+      "hatao",
+      "nikal do",
+      "remove product",
+      "删除商品",
+      "移除商品"
+    ];
+
+    const addCommands = [
+      "add",
+      "add product",
+      "add item",
+      "cart mein dalo",
+      "cart me dalo",
+      "shamil karo",
+      "商品添加",
+      "添加商品"
+    ];
+
+    const product = products.find(p => {
+      const name = normalize(p.name);
+      const code = normalize(p.code);
+      const barcode = normalize(p.barcode);
+      const sku = normalize(p.sku);
+
+      return (
+        (name && spoken.includes(name)) ||
+        (code && spoken.includes(code)) ||
+        (barcode && spoken.includes(barcode)) ||
+        (sku && spoken.includes(sku))
+      );
+    });
+
+    if (!product) {
+      setVoiceMessage(
+        "Product nahi mila. Product name ya code dobara bolain."
+      );
+      return;
+    }
+
+    if (removeCommands.some(command => spoken.includes(command))) {
+      removeProductByVoice(product);
+      return;
+    }
+
+    if (increaseCommands.some(command => spoken.includes(command))) {
+      changeQuantityByVoice(product, 1);
+      return;
+    }
+
+    if (decreaseCommands.some(command => spoken.includes(command))) {
+      changeQuantityByVoice(product, -1);
+      return;
+    }
+
+    if (addCommands.some(command => spoken.includes(command))) {
+      addItem(product, 1);
+      setVoiceMessage(product.name + " added to cart.");
+      return;
+    }
+
+    // If the spoken words match a product name or identifier,
+    // add one unit by default.
+    addItem(product, 1);
+    setVoiceMessage(product.name + " added to cart.");
+  }
+
+  function startVoice() {
+    const SpeechRecognition =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setVoiceMessage(
+        "Voice recognition is not supported in this browser. Try Chrome."
+      );
+      return;
+    }
+
+    stopVoice();
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = speechLanguages[voiceLanguage];
+    recognition.continuous = true;
+    recognition.interimResults = false;
+
+    recognition.onresult = event => {
+      const result = event.results[event.results.length - 1];
+      if (result && result.isFinal) {
+        processVoiceCommand(result[0].transcript);
+      }
+    };
+
+    recognition.onerror = event => {
+      setVoiceMessage("Voice error: " + event.error);
+    };
+
+    recognition.onend = () => {
+      if (listeningRef.current) {
+        try {
+          recognition.start();
+        } catch (error) {
+          listeningRef.current = false;
+          setListening(false);
+        }
+      } else {
+        setListening(false);
+      }
+    };
+
+    recognitionRef.current = recognition;
+    listeningRef.current = true;
+
+    try {
+      recognition.start();
+      setListening(true);
+      setVoiceMessage("Listening in " + voiceLanguage + "...");
+    } catch (error) {
+      listeningRef.current = false;
+      setListening(false);
+      setVoiceMessage("Could not start microphone.");
+    }
+  }
+
+  async function startCamera() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraMessage(
+        "Camera requires HTTPS and a supported browser."
+      );
+      return;
+    }
+
+    if (!("BarcodeDetector" in window)) {
+      setCameraMessage(
+        "This browser does not support built-in barcode scanning. Use Chrome on a supported device or a USB/Bluetooth scanner."
+      );
+      return;
+    }
+
+    try {
+      const supportedFormats =
+        await window.BarcodeDetector.getSupportedFormats();
+
+      const preferredFormats = [
+        "ean_13",
+        "ean_8",
+        "upc_a",
+        "upc_e",
+        "code_128",
+        "code_39",
+        "qr_code",
+        "itf",
+        "codabar"
+      ];
+
+      const formats = preferredFormats.filter(
+        format => supportedFormats.includes(format)
+      );
+
+      if (!formats.length) {
+        setCameraMessage("No supported barcode formats found.");
+        return;
+      }
+
+      const detector = new window.BarcodeDetector({ formats });
+      detectorRef.current = detector;
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" }
+        },
+        audio: false
+      });
+
+      streamRef.current = stream;
+      setCameraOpen(true);
+      setCameraMessage("Camera ready. Barcode ko frame mein rakhein.");
+
+      setTimeout(() => {
+        if (!videoRef.current || !streamRef.current) return;
+
+        videoRef.current.srcObject = streamRef.current;
+        videoRef.current.play().catch(() => {});
+      }, 150);
+
+      cameraTimerRef.current = setInterval(async () => {
+        if (!videoRef.current || !detectorRef.current) return;
+
+        if (
+          videoRef.current.readyState <
+          HTMLMediaElement.HAVE_ENOUGH_DATA
+        ) return;
+
+        try {
+          const results = await detectorRef.current.detect(
+            videoRef.current
+          );
+
+          if (results.length) {
+            const code = results[0].rawValue;
+            const now = Date.now();
+
+            if (
+              code &&
+              (
+                code !== lastCameraCodeRef.current ||
+                now - lastCameraTimeRef.current > 1800
+              )
+            ) {
+              lastCameraCodeRef.current = code;
+              lastCameraTimeRef.current = now;
+
+              const success = scanAndAdd(code);
+
+              if (success) {
+                setCameraMessage("Scanned: " + code);
+              } else {
+                setCameraMessage("Barcode not found: " + code);
+              }
+            }
+          }
+        } catch (error) {
+          // Continue camera scanning.
+        }
+      }, 350);
+    } catch (error) {
+      stopCamera();
+      setCameraMessage(
+        "Camera access failed. Please allow camera permission and try again."
+      );
+    }
   }
 
   function saveSale() {
@@ -228,6 +702,8 @@ export default function Sales() {
       return {
         name: item.name,
         code: item.code,
+        barcode: item.barcode || "",
+        sku: item.sku || "",
         price: item.price,
         purchasePrice: item.purchasePrice,
         quantity: item.quantity,
@@ -321,6 +797,7 @@ export default function Sales() {
     setReceived(0);
     setSearch("");
     setQuantity(1);
+    setScanInput("");
   }
 
   return (
@@ -329,15 +806,13 @@ export default function Sales() {
         <ShoppingCart size={22} /> New Sale / POS
       </h2>
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 10,
-          flexWrap: "wrap"
-        }}
-      >
+      <div style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 10,
+        flexWrap: "wrap"
+      }}>
         <h3>
           <UserRound size={18} /> Customer Details
         </h3>
@@ -355,12 +830,8 @@ export default function Sales() {
         style={{ width: "100%", marginBottom: 12 }}
       >
         <option value="">Walk-in / New Customer</option>
-
         {customers.map(c => (
-          <option
-            key={getCustomerId(c)}
-            value={getCustomerId(c)}
-          >
+          <option key={getCustomerId(c)} value={getCustomerId(c)}>
             {c.name || "Unnamed Customer"}
             {c.phone ? ` - ${c.phone}` : " - No phone"}
           </option>
@@ -387,15 +858,13 @@ export default function Sales() {
       )}
 
       {selectedCustomer && (
-        <div
-          style={{
-            padding: 12,
-            marginBottom: 15,
-            borderRadius: 8,
-            background: "#f0fdf4",
-            border: "1px solid #bbf7d0"
-          }}
-        >
+        <div style={{
+          padding: 12,
+          marginBottom: 15,
+          borderRadius: 8,
+          background: "#f0fdf4",
+          border: "1px solid #bbf7d0"
+        }}>
           <strong>{selectedCustomer.name}</strong>
           <p>Phone: {selectedCustomer.phone || "Not provided"}</p>
           <p>Membership: {selectedCustomer.membership || "Basic"}</p>
@@ -403,36 +872,172 @@ export default function Sales() {
         </div>
       )}
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 10,
-          flexWrap: "wrap"
-        }}
-      >
+      <div style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: 10,
+        flexWrap: "wrap"
+      }}>
         <h3>Inventory Product List</h3>
-
         <button type="button" onClick={refreshProducts}>
           <RefreshCw size={16} /> Refresh Stock
         </button>
       </div>
 
-      <div style={{ position: "relative", marginBottom: 15 }}>
-        <Search
-          size={18}
+      <section style={{
+        border: "1px solid #ddd6fe",
+        borderRadius: 12,
+        padding: 16,
+        marginBottom: 18,
+        background: "#faf5ff"
+      }}>
+        <h3><ScanBarcode size={19} /> Barcode Scanner</h3>
+
+        <p style={{ color: "#64748b" }}>
+          Camera, USB ya Bluetooth scanner se Item Code, Barcode ya SKU scan karein.
+        </p>
+
+        <form
+          onSubmit={handleScannerSubmit}
           style={{
-            position: "absolute",
-            left: 12,
-            top: 13
+            display: "flex",
+            gap: 8,
+            flexWrap: "wrap"
           }}
-        />
+        >
+          <input
+            ref={scannerInputRef}
+            value={scanInput}
+            onChange={e => setScanInput(e.target.value)}
+            placeholder="Scan barcode / SKU / item code and press Enter"
+            autoComplete="off"
+            style={{ flex: 1, minWidth: 220 }}
+          />
+
+          <button type="submit">
+            <Plus size={16} /> Scan & Add
+          </button>
+        </form>
+
+        <div style={{
+          display: "flex",
+          gap: 8,
+          flexWrap: "wrap",
+          marginTop: 12
+        }}>
+          {!cameraOpen ? (
+            <button type="button" onClick={startCamera}>
+              <Camera size={17} /> Start Camera Scanner
+            </button>
+          ) : (
+            <button type="button" onClick={stopCamera}>
+              <CameraOff size={17} /> Stop Camera
+            </button>
+          )}
+        </div>
+
+        {cameraOpen && (
+          <div style={{ marginTop: 12 }}>
+            <video
+              ref={videoRef}
+              muted
+              playsInline
+              autoPlay
+              style={{
+                width: "100%",
+                maxWidth: 480,
+                borderRadius: 10,
+                background: "#111"
+              }}
+            />
+          </div>
+        )}
+
+        {cameraMessage && (
+          <p style={{ color: "#6d28d9" }}>{cameraMessage}</p>
+        )}
+
+        <p style={{ fontSize: 13, color: "#64748b" }}>
+          USB/Bluetooth scanners that type into the input field are supported.
+          Scan karne ke baad scanner ka Enter key product add karega.
+        </p>
+      </section>
+
+      <section style={{
+        border: "1px solid #bfdbfe",
+        borderRadius: 12,
+        padding: 16,
+        marginBottom: 18,
+        background: "#eff6ff"
+      }}>
+        <h3><Mic size={19} /> Voice Commands</h3>
+
+        <label>Voice Language</label>
+        <select
+          value={voiceLanguage}
+          onChange={e => {
+            setVoiceLanguage(e.target.value);
+            if (listening) stopVoice();
+          }}
+          style={{ width: "100%", marginBottom: 12 }}
+        >
+          {Object.keys(speechLanguages).map(language => (
+            <option key={language} value={language}>
+              {language}
+            </option>
+          ))}
+        </select>
+
+        {!listening ? (
+          <button type="button" onClick={startVoice}>
+            <Mic size={17} /> Start Voice Commands
+          </button>
+        ) : (
+          <button type="button" onClick={stopVoice}>
+            <MicOff size={17} /> Stop Listening
+          </button>
+        )}
+
+        <p style={{ marginBottom: 5 }}>
+          <Volume2 size={16} /> {voiceMessage}
+        </p>
+
+        <div style={{
+          fontSize: 13,
+          color: "#475569",
+          lineHeight: 1.7
+        }}>
+          <strong>Examples:</strong>
+          <ul>
+            <li>English: "Add MODS LOTION"</li>
+            <li>English: "Increase MODS LOTION"</li>
+            <li>English: "Decrease MODS LOTION"</li>
+            <li>English: "Remove MODS LOTION"</li>
+            <li>English: "Clear cart"</li>
+            <li>Roman Urdu: "MODS LOTION add karo"</li>
+            <li>Roman Urdu: "MODS LOTION hatao"</li>
+            <li>Urdu: "کارٹ خالی کرو"</li>
+            <li>Chinese: "清空购物车"</li>
+          </ul>
+          <p>
+            Voice recognition product name ya identifier ko pehchanne ki koshish karegi.
+            Commands ki accuracy browser aur selected language par depend karti hai.
+          </p>
+        </div>
+      </section>
+
+      <div style={{ position: "relative", marginBottom: 15 }}>
+        <Search size={18} style={{
+          position: "absolute",
+          left: 12,
+          top: 13
+        }} />
 
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search product name or item code..."
+          placeholder="Search name, item code, barcode or SKU..."
           style={{
             paddingLeft: 38,
             width: "100%",
@@ -451,18 +1056,14 @@ export default function Sales() {
       />
 
       {products.length === 0 ? (
-        <p>
-          Inventory empty hai. Pehle Inventory mein products add karein.
-        </p>
+        <p>Inventory empty hai. Pehle Inventory mein products add karein.</p>
       ) : (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))",
-            gap: 12,
-            margin: "16px 0"
-          }}
-        >
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))",
+          gap: 12,
+          margin: "16px 0"
+        }}>
           {filtered.map(product => {
             const available =
               Number(product.quantity || 0) -
@@ -487,7 +1088,9 @@ export default function Sales() {
                 }}
               >
                 <strong>{product.name}</strong>
-                <p>Code: {product.code}</p>
+                <p>Item Code: {product.code}</p>
+                {product.barcode && <p>Barcode: {product.barcode}</p>}
+                {product.sku && <p>SKU: {product.sku}</p>}
                 <p>
                   Price: Rs. {Number(product.sale || 0).toLocaleString()}
                 </p>
@@ -509,7 +1112,20 @@ export default function Sales() {
         <p>No product found.</p>
       )}
 
-      <h3>Sale Items</h3>
+      <div style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        flexWrap: "wrap",
+        gap: 10
+      }}>
+        <h3>Sale Items</h3>
+        {items.length > 0 && (
+          <button type="button" onClick={clearCart}>
+            <Trash2 size={16} /> Clear Cart
+          </button>
+        )}
+      </div>
 
       {items.length === 0 ? (
         <p>No products added yet.</p>
@@ -529,18 +1145,18 @@ export default function Sales() {
             <span>
               <strong>{item.name}</strong>
               <br />
-              Code: {item.code}
+              Item Code: {item.code}
+              {item.barcode && <><br />Barcode: {item.barcode}</>}
+              {item.sku && <><br />SKU: {item.sku}</>}
               <br />
               Rs. {item.price.toLocaleString()} each
             </span>
 
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8
-              }}
-            >
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8
+            }}>
               <button
                 type="button"
                 onClick={() => changeCartQuantity(item.id, -1)}
