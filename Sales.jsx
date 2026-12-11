@@ -5,12 +5,16 @@ import {
   Plus,
   Trash2,
   Receipt,
-  Search
+  Search,
+  UserRound
 } from "lucide-react";
 import { getData, saveData } from "./storage.js";
 
 export default function Sales() {
   const [customer, setCustomer] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+
   const [search, setSearch] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [discount, setDiscount] = useState(0);
@@ -21,8 +25,21 @@ export default function Sales() {
     () => getData("products", [])
   );
 
+  const [customers] = useState(
+    () => getData("customers", [])
+  );
+
+  function getCustomerId(c, index) {
+    return String(c.id ?? c._id ?? `customer-${index}`);
+  }
+
+  const selectedCustomer = customers.find(
+    (c, index) =>
+      getCustomerId(c, index) === selectedCustomerId
+  );
+
   const filtered = products.filter(p =>
-    `${p.name} ${p.code} ${p.category}`
+    `${p.name || ""} ${p.code || ""} ${p.category || ""}`
       .toLowerCase()
       .includes(search.toLowerCase())
   );
@@ -48,6 +65,25 @@ export default function Sales() {
     return items
       .filter(item => item.code === code)
       .reduce((sum, item) => sum + item.quantity, 0);
+  }
+
+  function handleCustomerChange(value) {
+    setSelectedCustomerId(value);
+
+    if (!value) {
+      setCustomer("");
+      setCustomerPhone("");
+      return;
+    }
+
+    const found = customers.find(
+      (c, index) => getCustomerId(c, index) === value
+    );
+
+    if (found) {
+      setCustomer(found.name || "");
+      setCustomerPhone(found.phone || "");
+    }
   }
 
   function addItem(product) {
@@ -92,7 +128,10 @@ export default function Sales() {
       return;
     }
 
-    if (Number(discount || 0) < 0 || Number(discount || 0) > subtotal) {
+    if (
+      Number(discount || 0) < 0 ||
+      Number(discount || 0) > subtotal
+    ) {
       alert("Valid discount enter karein.");
       return;
     }
@@ -126,6 +165,7 @@ export default function Sales() {
 
     const saleItems = items.map(item => {
       const itemSubtotal = item.price * item.quantity;
+
       const itemDiscount = subtotal > 0
         ? discountValue * (itemSubtotal / subtotal)
         : 0;
@@ -147,18 +187,42 @@ export default function Sales() {
     });
 
     const totalCost = saleItems.reduce(
-      (sum, item) => sum + item.cost, 0
+      (sum, item) => sum + item.cost,
+      0
     );
 
     const totalProfit = saleItems.reduce(
-      (sum, item) => sum + item.profit, 0
+      (sum, item) => sum + item.profit,
+      0
     );
 
     const now = new Date();
 
     const sale = {
       id: "INV-" + Date.now(),
-      customer: customer.trim(),
+
+      // Existing field: old reports and invoices remain compatible.
+      customer: selectedCustomer
+        ? selectedCustomer.name || ""
+        : customer.trim(),
+
+      // Customer profile connection.
+      customerId: selectedCustomer
+        ? selectedCustomer.id ?? selectedCustomer._id ?? null
+        : null,
+
+      customerPhone: selectedCustomer
+        ? selectedCustomer.phone || ""
+        : customerPhone.trim(),
+
+      customerAddress: selectedCustomer
+        ? selectedCustomer.address || ""
+        : "",
+
+      customerMembership: selectedCustomer
+        ? selectedCustomer.membership || "Basic"
+        : "",
+
       items: saleItems,
       subtotal,
       discount: discountValue,
@@ -185,16 +249,10 @@ export default function Sales() {
       };
     });
 
-    const oldSales = JSON.parse(
-      localStorage.getItem("alsyed_suite_sales") || "[]"
-    );
+    const oldSales = getData("sales", []);
 
     saveData("products", updatedProducts);
-
-    localStorage.setItem(
-      "alsyed_suite_sales",
-      JSON.stringify([...oldSales, sale])
-    );
+    saveData("sales", [...oldSales, sale]);
 
     setProducts(updatedProducts);
 
@@ -208,6 +266,8 @@ export default function Sales() {
     );
 
     setCustomer("");
+    setCustomerPhone("");
+    setSelectedCustomerId("");
     setItems([]);
     setDiscount(0);
     setReceived(0);
@@ -221,12 +281,68 @@ export default function Sales() {
         <ShoppingCart size={22} /> New Sale / POS
       </h2>
 
-      <label>Customer Name (Optional)</label>
-      <input
-        value={customer}
-        onChange={e => setCustomer(e.target.value)}
-        placeholder="Customer name or leave blank"
-      />
+      <h3>
+        <UserRound size={18} /> Customer Details
+      </h3>
+
+      <label>Select Registered Customer</label>
+      <select
+        value={selectedCustomerId}
+        onChange={e => handleCustomerChange(e.target.value)}
+        style={{ width: "100%", marginBottom: 12 }}
+      >
+        <option value="">Walk-in / New Customer</option>
+
+        {customers.map((c, index) => (
+          <option
+            key={getCustomerId(c, index)}
+            value={getCustomerId(c, index)}
+          >
+            {c.name || "Unnamed Customer"}
+            {c.phone ? ` - ${c.phone}` : " - No phone"}
+          </option>
+        ))}
+      </select>
+
+      {!selectedCustomer && (
+        <>
+          <label>Customer Name (Optional)</label>
+          <input
+            value={customer}
+            onChange={e => setCustomer(e.target.value)}
+            placeholder="Customer name or leave blank"
+          />
+
+          <label>Phone Number (Optional)</label>
+          <input
+            type="tel"
+            value={customerPhone}
+            onChange={e => setCustomerPhone(e.target.value)}
+            placeholder="Customer phone number"
+          />
+        </>
+      )}
+
+      {selectedCustomer && (
+        <div
+          style={{
+            padding: 12,
+            marginBottom: 15,
+            borderRadius: 8,
+            background: "#f0fdf4",
+            border: "1px solid #bbf7d0"
+          }}
+        >
+          <strong>{selectedCustomer.name}</strong>
+          <p>Phone: {selectedCustomer.phone || "Not provided"}</p>
+          <p>
+            Membership: {selectedCustomer.membership || "Basic"}
+          </p>
+          <p>
+            Address: {selectedCustomer.address || "Not provided"}
+          </p>
+        </div>
+      )}
 
       <h3>Inventory Product List</h3>
 
@@ -295,7 +411,9 @@ export default function Sales() {
               >
                 <strong>{product.name}</strong>
                 <p>Code: {product.code}</p>
-                <p>Price: Rs. {Number(product.sale || 0).toLocaleString()}</p>
+                <p>
+                  Price: Rs. {Number(product.sale || 0).toLocaleString()}
+                </p>
                 <p>Available Stock: {available}</p>
                 <strong>
                   {available > 0 ? (
