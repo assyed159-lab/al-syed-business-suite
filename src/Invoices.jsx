@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Search, Printer, Eye, MessageCircle, Settings,
-  RefreshCw, X, FileText, Download, Receipt
+  RefreshCw, X, FileText, Receipt
 } from "lucide-react";
 
 const SALES_KEY = "alsyed_suite_sales";
@@ -512,11 +512,11 @@ export default function Invoices() {
             </div>
 
             <div style={ui.modalActions}>
-              <button className="btn btn-secondary" onClick={() => shareWhatsApp(selected)}>
-                <MessageCircle size={16}/> WhatsApp
+              <button style={ui.whatsappButton} onClick={() => shareWhatsApp(selected)}>
+                <MessageCircle size={19}/> WhatsApp
               </button>
-              <button className="btn btn-primary" onClick={() => printInvoice(selected)}>
-                <Printer size={16}/> Print / Save PDF
+              <button style={ui.printButton} onClick={() => printInvoice(selected)}>
+                <Printer size={19}/> Print / Save PDF
               </button>
             </div>
           </div>
@@ -629,6 +629,26 @@ const ui = {
   },
   modalActions: {
     display: "flex", justifyContent: "flex-end",
-    flexWrap: "wrap", gap: 10, marginTop: 16
+    flexWrap: "wrap", gap: 12, marginTop: 20
+  },
+  whatsappButton: {
+    display: "inline-flex", alignItems: "center", justifyContent: "center",
+    gap: 10, minHeight: 46, padding: "0 23px",
+    border: "none", borderRadius: 12,
+    background: "linear-gradient(135deg, #20c76a, #119b50)",
+    color: "#fff", fontSize: 14, fontWeight: 700,
+    letterSpacing: ".2px", cursor: "pointer",
+    boxShadow: "0 5px 14px rgba(25,180,95,.25)",
+    transition: "transform .2s, box-shadow .2s"
+  },
+  printButton: {
+    display: "inline-flex", alignItems: "center", justifyContent: "center",
+    gap: 10, minHeight: 46, padding: "0 23px",
+    border: "1px solid #d1ad65", borderRadius: 12,
+    background: "linear-gradient(135deg, #172844, #0d1930)",
+    color: "#f4d58e", fontSize: 14, fontWeight: 700,
+    letterSpacing: ".2px", cursor: "pointer",
+    boxShadow: "0 5px 14px rgba(16,29,54,.22)",
+    transition: "transform .2s, box-shadow .2s"
   }
 };
