@@ -3,13 +3,14 @@ import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
-  Settings, TrendingUp, Store, Bell
+  Settings, TrendingUp, Store, Bell, ShoppingBag
 } from "lucide-react";
 
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
 import Expenses from "./Expenses.jsx";
 import Invoices from "./Invoices.jsx";
+import Purchases from "./Purchases.jsx";
 import { getData } from "./storage.js";
 
 const menu = [
@@ -17,6 +18,7 @@ const menu = [
   [ShoppingCart, "Sales & POS"],
   [Package, "Inventory"],
   [Wallet, "Expenses"],
+  [ShoppingBag, "Purchases"],
   [Users, "Customers"],
   [Truck, "Suppliers"],
   [FileText, "Invoices"],
@@ -77,12 +79,14 @@ export default function App() {
   const [, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    const refreshSales = () => setRefreshKey(value => value + 1);
+    const refreshData = () => setRefreshKey(value => value + 1);
 
-    window.addEventListener("salesUpdated", refreshSales);
+    window.addEventListener("salesUpdated", refreshData);
+    window.addEventListener("purchaseUpdated", refreshData);
 
     return () => {
-      window.removeEventListener("salesUpdated", refreshSales);
+      window.removeEventListener("salesUpdated", refreshData);
+      window.removeEventListener("purchaseUpdated", refreshData);
     };
   }, []);
 
@@ -233,6 +237,8 @@ export default function App() {
           <Sales />
         ) : page === "Expenses" ? (
           <Expenses />
+        ) : page === "Purchases" ? (
+          <Purchases />
         ) : page === "Invoices" ? (
           <Invoices />
         ) : page === "Dashboard" ? (
@@ -376,6 +382,9 @@ export default function App() {
                 </button>
                 <button onClick={() => setPage("Expenses")}>
                   <Wallet /> Add Expense
+                </button>
+                <button onClick={() => setPage("Purchases")}>
+                  <ShoppingBag /> New Purchase
                 </button>
                 <button onClick={() => setPage("Customers")}>
                   <Users /> Customers
