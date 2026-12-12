@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
-  Settings, TrendingUp, Store, Bell, ShoppingBag
+  Settings, TrendingUp, Store, Bell, ShoppingBag, Menu, X
 } from "lucide-react";
 
 import Inventory from "./Inventory.jsx";
@@ -77,7 +77,22 @@ function sumExpenses(list) {
 
 export default function App() {
   const [page, setPage] = useState("Dashboard");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [, setRefreshKey] = useState(0);
+
+  const selectPage = name => {
+    setPage(name);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    const closeOnEscape = event => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, []);
 
   useEffect(() => {
     const refreshData = () => setRefreshKey(value => value + 1);
@@ -142,273 +157,3 @@ export default function App() {
 
   const lastMonthExpenses = expenses.filter(expense => {
     const date = getExpenseDate(expense);
-
-    return date &&
-      date.getFullYear() === lastMonthDate.getFullYear() &&
-      date.getMonth() === lastMonthDate.getMonth();
-  });
-
-  const totalRevenue = sumSales(sales);
-  const todayRevenue = sumSales(todaySales);
-  const currentRevenue = sumSales(currentMonthSales);
-  const lastRevenue = sumSales(lastMonthSales);
-
-  const todayProfit = sumProfit(todaySales);
-  const currentProfit = sumProfit(currentMonthSales);
-  const lastProfit = sumProfit(lastMonthSales);
-
-  const todayExpenseTotal = sumExpenses(todayExpenses);
-  const totalExpenseTotal = sumExpenses(expenses);
-  const currentExpenseTotal = sumExpenses(currentMonthExpenses);
-  const lastExpenseTotal = sumExpenses(lastMonthExpenses);
-
-  const todayNetProfit = todayProfit - todayExpenseTotal;
-  const currentNetProfit = currentProfit - currentExpenseTotal;
-  const lastNetProfit = lastProfit - lastExpenseTotal;
-
-  const totalOrders = sales.length;
-
-  const totalCustomers = new Set(
-    sales.map(s => s.customer?.trim()).filter(Boolean)
-  ).size;
-
-  const netDifference = currentNetProfit - lastNetProfit;
-
-  const netGrowth = lastNetProfit !== 0
-    ? (netDifference / Math.abs(lastNetProfit)) * 100
-    : null;
-
-  const comparisonMax = Math.max(
-    currentRevenue,
-    lastRevenue,
-    Math.abs(currentNetProfit),
-    Math.abs(lastNetProfit),
-    1
-  );
-
-  const stats = [
-    ["Total Revenue", money(totalRevenue)],
-    ["Today's Sales", money(todayRevenue)],
-    ["Today's Net Profit", money(todayNetProfit)],
-    ["Current Month Net Profit", money(currentNetProfit)],
-    ["Last Month Net Profit", money(lastNetProfit)],
-    ["Total Expenses", money(totalExpenseTotal)],
-    ["Total Orders", totalOrders],
-    ["Total Customers", totalCustomers],
-    ["Total Products", products.length]
-  ];
-
-  return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-logo">AS</div>
-          <div>
-            <h2>AL SYED</h2>
-            <small>BUSINESS SUITE</small>
-          </div>
-        </div>
-
-        <p className="menu-label">MAIN MENU</p>
-
-        {menu.map(([Icon, name]) => (
-          <button
-            key={name}
-            className={`nav-item ${page === name ? "active" : ""}`}
-            onClick={() => setPage(name)}
-          >
-            <Icon size={19} />
-            <span>{name}</span>
-          </button>
-        ))}
-      </aside>
-
-      <main className="main">
-        <header className="topbar">
-          <div>
-            <h2>{page}</h2>
-            <p>Al Syed Business Suite</p>
-          </div>
-          <Bell size={22} />
-        </header>
-
-        {page === "Inventory" ? (
-          <Inventory />
-        ) : page === "Sales & POS" ? (
-          <Sales />
-        ) : page === "Expenses" ? (
-          <Expenses />
-        ) : page === "Purchases" ? (
-          <Purchases />
-        ) : page === "Invoices" ? (
-          <Invoices />
-        ) : page === "Customers" ? (
-          <Customers />
-        ) : page === "Dashboard" ? (
-          <>
-            <section className="welcome">
-              <div>
-                <span>BUSINESS OVERVIEW</span>
-                <h1>Welcome Back!</h1>
-                <p>Manage your business from one platform.</p>
-              </div>
-              <Store size={55} />
-            </section>
-
-            <h3 className="section-title">Business Summary</h3>
-
-            <section className="stats">
-              {stats.map(([label, value]) => (
-                <div className="stat-card" key={label}>
-                  <span>{label}</span>
-                  <h2>{value}</h2>
-                </div>
-              ))}
-            </section>
-
-            <section className="panel" style={{ marginTop: 25 }}>
-              <h3>Current Month vs Last Month</h3>
-
-              <p>
-                Current Month: {now.toLocaleString("en", {
-                  month: "long",
-                  year: "numeric"
-                })}
-              </p>
-
-              <p>
-                Last Month: {lastMonthDate.toLocaleString("en", {
-                  month: "long",
-                  year: "numeric"
-                })}
-              </p>
-
-              <div style={{ marginTop: 20 }}>
-                <h4>Sales Comparison</h4>
-
-                <p>Current Month: {money(currentRevenue)}</p>
-                <div style={{
-                  height: 12,
-                  background: "#e5e7eb",
-                  borderRadius: 20,
-                  overflow: "hidden"
-                }}>
-                  <div style={{
-                    width: `${currentRevenue / comparisonMax * 100}%`,
-                    height: "100%",
-                    background: "#2563eb"
-                  }} />
-                </div>
-
-                <p style={{ marginTop: 15 }}>
-                  Last Month: {money(lastRevenue)}
-                </p>
-                <div style={{
-                  height: 12,
-                  background: "#e5e7eb",
-                  borderRadius: 20,
-                  overflow: "hidden"
-                }}>
-                  <div style={{
-                    width: `${lastRevenue / comparisonMax * 100}%`,
-                    height: "100%",
-                    background: "#94a3b8"
-                  }} />
-                </div>
-              </div>
-
-              <div style={{ marginTop: 25 }}>
-                <h4>Net Profit Comparison (After Expenses)</h4>
-
-                <p>Current Month: {money(currentNetProfit)}</p>
-                <div style={{
-                  height: 12,
-                  background: "#e5e7eb",
-                  borderRadius: 20,
-                  overflow: "hidden"
-                }}>
-                  <div style={{
-                    width: `${Math.max(0, currentNetProfit) / comparisonMax * 100}%`,
-                    height: "100%",
-                    background: "#16a34a"
-                  }} />
-                </div>
-
-                <p style={{ marginTop: 15 }}>
-                  Last Month: {money(lastNetProfit)}
-                </p>
-                <div style={{
-                  height: 12,
-                  background: "#e5e7eb",
-                  borderRadius: 20,
-                  overflow: "hidden"
-                }}>
-                  <div style={{
-                    width: `${Math.max(0, lastNetProfit) / comparisonMax * 100}%`,
-                    height: "100%",
-                    background: "#f59e0b"
-                  }} />
-                </div>
-              </div>
-
-              <div style={{
-                marginTop: 25,
-                padding: 16,
-                borderRadius: 10,
-                background: "#f1f5f9"
-              }}>
-                <h4>Monthly Net Profit Growth</h4>
-
-                <h2 style={{
-                  color: netDifference >= 0 ? "#15803d" : "#dc2626"
-                }}>
-                  {netDifference > 0 ? "+" : ""}
-                  {money(netDifference)}
-                </h2>
-
-                <p>
-                  {netGrowth === null
-                    ? "Last month net profit unavailable for percentage comparison."
-                    : `${netGrowth > 0 ? "+" : ""}${netGrowth.toFixed(1)}% compared with last month.`}
-                </p>
-              </div>
-            </section>
-
-            <section className="panel" style={{ marginTop: 25 }}>
-              <h3>Quick Actions</h3>
-              <div className="quick-actions">
-                <button onClick={() => setPage("Inventory")}>
-                  <Package /> Manage Inventory
-                </button>
-                <button onClick={() => setPage("Sales & POS")}>
-                  <ShoppingCart /> New Sale
-                </button>
-                <button onClick={() => setPage("Expenses")}>
-                  <Wallet /> Add Expense
-                </button>
-                <button onClick={() => setPage("Purchases")}>
-                  <ShoppingBag /> New Purchase
-                </button>
-                <button onClick={() => setPage("Customers")}>
-                  <Users /> Customers
-                </button>
-                <button onClick={() => setPage("Invoices")}>
-                  <FileText /> Invoices
-                </button>
-              </div>
-            </section>
-          </>
-        ) : (
-          <section className="panel">
-            <h3>{page}</h3>
-            <p>This module is coming in the next development stage.</p>
-          </section>
-        )}
-
-        <footer>
-          © 2026 Al Syed Group. All rights reserved.
-        </footer>
-      </main>
-    </div>
-  );
-}
