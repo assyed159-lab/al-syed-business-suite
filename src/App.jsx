@@ -6,154 +6,256 @@ import {
   Settings, TrendingUp, Store, Bell, ShoppingBag, Menu, X
 } from "lucide-react";
 
-import Inventory from "./Inventory.jsx";
-import Sales from "./Sales.jsx";
-import Expenses from "./Expenses.jsx";
-import Invoices from "./Invoices.jsx";
-import Purchases from "./Purchases.jsx";
-import Customers from "./Customers.jsx";
-import { getData } from "./storage.js";
+import Inventory from "./Inventory";
+import Sales from "./Sales";
+import Expenses from "./Expenses";
+import Purchases from "./Purchases";
+import Invoices from "./Invoices";
+import Customers from "./Customers";
 
 const menu = [
-  [LayoutDashboard, "Dashboard"],
-  [ShoppingCart, "Sales & POS"],
-  [Package, "Inventory"],
-  [Wallet, "Expenses"],
-  [ShoppingBag, "Purchases"],
-  [Users, "Customers"],
-  [Truck, "Suppliers"],
-  [FileText, "Invoices"],
-  [Wallet, "Accounts"],
-  [TrendingUp, "Reports"],
-  [Settings, "Settings"]
+  { name: "Dashboard", icon: LayoutDashboard },
+  { name: "Sales & POS", icon: ShoppingCart },
+  { name: "Inventory", icon: Package },
+  { name: "Expenses", icon: Wallet },
+  { name: "Purchases", icon: ShoppingBag },
+  { name: "Customers", icon: Users },
+  { name: "Suppliers", icon: Truck },
+  { name: "Invoices", icon: FileText },
+  { name: "Accounts", icon: Wallet },
+  { name: "Reports", icon: TrendingUp },
+  { name: "Settings", icon: Settings }
 ];
 
-const money = value =>
-  "Rs. " + Number(value || 0).toLocaleString("en-PK", {
-    maximumFractionDigits: 2
-  });
-
-function getSaleDate(sale) {
-  const value = sale.createdAt || sale.date;
-  if (!value) return null;
-
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function getExpenseDate(expense) {
-  if (!expense.date) return null;
-
-  const parts = expense.date.split("-").map(Number);
-
-  if (parts.length !== 3 || parts.some(Number.isNaN)) {
-    return null;
-  }
-
-  return new Date(parts[0], parts[1] - 1, parts[2]);
-}
-
-function getSaleProfit(sale) {
-  return Number(sale.profit || 0);
-}
-
-function sumSales(list) {
-  return list.reduce(
-    (sum, sale) => sum + Number(sale.total || 0), 0
-  );
-}
-
-function sumProfit(list) {
-  return list.reduce(
-    (sum, sale) => sum + getSaleProfit(sale), 0
-  );
-}
-
-function sumExpenses(list) {
-  return list.reduce(
-    (sum, expense) => sum + Number(expense.amount || 0), 0
-  );
-}
-
-export default function App() {
+function App() {
   const [page, setPage] = useState("Dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [, setRefreshKey] = useState(0);
 
-  const selectPage = name => {
+  const selectPage = (name) => {
     setPage(name);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   useEffect(() => {
-    const closeOnEscape = event => {
-      if (event.key === "Escape") setMobileMenuOpen(false);
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
     };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
   }, []);
 
-  useEffect(() => {
-    const refreshData = () => setRefreshKey(value => value + 1);
+  const renderPage = () => {
+    switch (page) {
+      case "Inventory":
+        return <Inventory />;
+      case "Sales & POS":
+        return <Sales />;
+      case "Expenses":
+        return <Expenses />;
+      case "Purchases":
+        return <Purchases />;
+      case "Invoices":
+        return <Invoices />;
+      case "Customers":
+        return <Customers />;
+      default:
+        return <Dashboard onNavigate={selectPage} />;
+    }
+  };
 
-    window.addEventListener("salesUpdated", refreshData);
-    window.addEventListener("purchaseUpdated", refreshData);
+  return (
+    <div className="app">
 
-    return () => {
-      window.removeEventListener("salesUpdated", refreshData);
-      window.removeEventListener("purchaseUpdated", refreshData);
-    };
-  }, []);
+      {mobileMenuOpen && (
+        <button
+          className="mobile-menu-overlay"
+          aria-label="Close navigation menu"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
 
-  const sales = JSON.parse(
-    localStorage.getItem("alsyed_suite_sales") || "[]"
+      <aside className={`sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
+
+        <div className="brand">
+          <div className="brand-logo">AS</div>
+
+          <div>
+            <h2>AL SYED</h2>
+            <small>BUSINESS SUITE</small>
+          </div>
+
+          <button
+            className="mobile-close-button"
+            aria-label="Close menu"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <X size={21} />
+          </button>
+        </div>
+
+        <div className="menu-label">MAIN MENU</div>
+
+        <nav>
+          {menu.map(({ name, icon: Icon }) => (
+            <button
+              key={name}
+              className={`nav-item ${page === name ? "active" : ""}`}
+              onClick={() => selectPage(name)}
+            >
+              <Icon size={19} />
+              <span>{name}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div style={{ marginTop: "auto", padding: "20px 10px 5px" }}>
+          <small style={{ color: "#8795ab", fontSize: "10px" }}>
+            POWERED BY AL SYED GROUP
+          </small>
+        </div>
+
+      </aside>
+
+      <main className="main">
+
+        <header className="topbar">
+
+          <div className="topbar-heading">
+
+            <button
+              className="mobile-menu-button"
+              aria-label="Open navigation menu"
+              onClick={() => setMobileMenuOpen(true)}
+            >
+              <Menu size={22} />
+            </button>
+
+            <div>
+              <h2>{page}</h2>
+              <p>Al Syed Business Suite</p>
+            </div>
+
+          </div>
+
+          <Bell size={21} />
+
+        </header>
+
+        {renderPage()}
+
+        <footer>
+          © {new Date().getFullYear()} Al Syed Group. All rights reserved.
+        </footer>
+
+      </main>
+
+    </div>
+  );
+}
+
+function Dashboard({ onNavigate }) {
+  const products = JSON.parse(localStorage.getItem("alsyed_suite_products") || "[]");
+  const sales = JSON.parse(localStorage.getItem("alsyed_suite_sales") || "[]");
+  const expenses = JSON.parse(localStorage.getItem("alsyed_suite_expenses") || "[]");
+
+  const today = new Date().toDateString();
+
+  const todaySales = sales.filter((sale) => {
+    const date = new Date(sale.createdAt || sale.date);
+    return !isNaN(date) && date.toDateString() === today;
+  });
+
+  const todayRevenue = todaySales.reduce(
+    (sum, sale) => sum + Number(sale.total || 0), 0
   );
 
-  const expenses = getData("expenses", []);
-  const products = getData("products", []);
-
-  const now = new Date();
-
-  const todaySales = sales.filter(sale => {
-    const date = getSaleDate(sale);
-    return date && date.toDateString() === now.toDateString();
+  const todayExpenses = expenses.filter((expense) => {
+    const date = new Date(expense.createdAt || expense.date);
+    return !isNaN(date) && date.toDateString() === today;
   });
 
-  const currentMonthSales = sales.filter(sale => {
-    const date = getSaleDate(sale);
-
-    return date &&
-      date.getFullYear() === now.getFullYear() &&
-      date.getMonth() === now.getMonth();
-  });
-
-  const lastMonthDate = new Date(
-    now.getFullYear(),
-    now.getMonth() - 1,
-    1
+  const expenseTotal = todayExpenses.reduce(
+    (sum, expense) => sum + Number(expense.amount || 0), 0
   );
 
-  const lastMonthSales = sales.filter(sale => {
-    const date = getSaleDate(sale);
+  const lowStock = products.filter(
+    (product) => Number(product.quantity || 0) <= Number(product.minimumStock || 0)
+  );
 
-    return date &&
-      date.getFullYear() === lastMonthDate.getFullYear() &&
-      date.getMonth() === lastMonthDate.getMonth();
-  });
+  const quickActions = [
+    { name: "New Sale", icon: ShoppingCart, page: "Sales & POS" },
+    { name: "Add Product", icon: Package, page: "Inventory" },
+    { name: "Add Customer", icon: Users, page: "Customers" },
+    { name: "Add Expense", icon: Wallet, page: "Expenses" }
+  ];
 
-  const todayExpenses = expenses.filter(expense => {
-    const date = getExpenseDate(expense);
-    return date && date.toDateString() === now.toDateString();
-  });
+  return (
+    <>
+      <section className="welcome">
+        <div>
+          <span>WELCOME TO YOUR BUSINESS</span>
+          <h1>Al Syed Business Suite</h1>
+          <p>Manage your business with confidence.</p>
+        </div>
+        <Store size={55} />
+      </section>
 
-  const currentMonthExpenses = expenses.filter(expense => {
-    const date = getExpenseDate(expense);
+      <h3 className="section-title">Business Overview</h3>
 
-    return date &&
-      date.getFullYear() === now.getFullYear() &&
-      date.getMonth() === now.getMonth();
-  });
+      <section className="stats">
 
-  const lastMonthExpenses = expenses.filter(expense => {
-    const date = getExpenseDate(expense);
+        <div className="stat-card">
+          <span>Today's Sales</span>
+          <h2>Rs. {todayRevenue.toLocaleString()}</h2>
+          <small>{todaySales.length} sales today</small>
+        </div>
+
+        <div className="stat-card">
+          <span>Total Products</span>
+          <h2>{products.length}</h2>
+          <small>Products in inventory</small>
+        </div>
+
+        <div className="stat-card">
+          <span>Low Stock Items</span>
+          <h2>{lowStock.length}</h2>
+          <small>Items need attention</small>
+        </div>
+
+        <div className="stat-card">
+          <span>Today's Expenses</span>
+          <h2>Rs. {expenseTotal.toLocaleString()}</h2>
+          <small>Expenses recorded today</small>
+        </div>
+
+      </section>
+
+      <section className="panel">
+        <h2>Quick Actions</h2>
+
+        <div className="quick-actions">
+          {quickActions.map(({ name, icon: Icon, page }) => (
+            <button key={name} onClick={() => onNavigate(page)}>
+              <Icon size={19} />
+              {name}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2>Business Information</h2>
+        <p><strong>Company:</strong> Al Syed Group</p>
+        <p><strong>Software:</strong> Al Syed Business Suite</p>
+        <p><strong>Inventory Items:</strong> {products.length}</p>
+        <p><strong>Today's Transactions:</strong> {todaySales.length}</p>
+      </section>
+    </>
+  );
+}
+
+export default App;
