@@ -3,9 +3,11 @@ import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
-  Settings, TrendingUp, Store, Bell, ShoppingBag, Menu, X
+  Settings, TrendingUp, Store, Bell, ShoppingBag,
+  Menu, X, LogOut
 } from "lucide-react";
 
+import Login from "./Login.jsx";
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
 import Expenses from "./Expenses.jsx";
@@ -29,6 +31,17 @@ const menu = [
   [Wallet, "Accounts"],
   [TrendingUp, "Reports"],
   [Settings, "Settings"]
+];
+
+const staffPages = [
+  "Dashboard",
+  "Sales & POS",
+  "Inventory",
+  "Expenses",
+  "Purchases",
+  "Customers",
+  "Suppliers",
+  "Invoices"
 ];
 
 const money = value =>
@@ -79,14 +92,32 @@ function sumExpenses(list) {
 }
 
 export default function App() {
+  const [user, setUser] = useState(null);
   const [page, setPage] = useState("Dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [, setRefreshKey] = useState(0);
 
+  const isAdmin = user?.role === "admin";
+
+  const allowedMenu = isAdmin
+    ? menu
+    : menu.filter(([, name]) => staffPages.includes(name));
+
   const selectPage = name => {
+    if (!isAdmin && !staffPages.includes(name)) {
+      setPage("Dashboard");
+      return;
+    }
+
     setPage(name);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    setPage("Dashboard");
+    setMobileMenuOpen(false);
   };
 
   useEffect(() => {
@@ -109,6 +140,10 @@ export default function App() {
       window.removeEventListener("purchaseUpdated", refreshData);
     };
   }, []);
+
+  if (!user) {
+    return <Login onLogin={setUser} />;
+  }
 
   const sales = JSON.parse(
     localStorage.getItem("alsyed_suite_sales") || "[]"
@@ -245,7 +280,7 @@ export default function App() {
 
         <p className="menu-label">MAIN MENU</p>
 
-        {menu.map(([Icon, name]) => (
+        {allowedMenu.map(([Icon, name]) => (
           <button
             key={name}
             className={`nav-item ${page === name ? "active" : ""}`}
@@ -272,7 +307,35 @@ export default function App() {
               <p>Al Syed Business Suite</p>
             </div>
           </div>
-          <Bell size={22} />
+
+          <div style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 14
+          }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>
+              {user.username} ({isAdmin ? "Admin" : "Staff"})
+            </span>
+            <Bell size={22} />
+            <button
+              onClick={handleLogout}
+              title="Logout"
+              aria-label="Logout"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 11px",
+                border: "1px solid #cbd5e1",
+                borderRadius: 8,
+                background: "#fff",
+                cursor: "pointer"
+              }}
+            >
+              <LogOut size={17} />
+              <span>Logout</span>
+            </button>
+          </div>
         </header>
 
         {page === "Inventory" ? (
@@ -289,9 +352,9 @@ export default function App() {
           <Customers />
         ) : page === "Suppliers" ? (
           <Suppliers />
-        ) : page === "Accounts" ? (
+        ) : page === "Accounts" && isAdmin ? (
           <Accounts />
-        ) : page === "Reports" ? (
+        ) : page === "Reports" && isAdmin ? (
           <Reports />
         ) : page === "Dashboard" ? (
           <>
@@ -450,7 +513,7 @@ export default function App() {
         ) : (
           <section className="panel">
             <h3>{page}</h3>
-            <p>This module is coming in the next development stage.</p>
+            <p>You do not have permission to open this module.</p>
           </section>
         )}
 
