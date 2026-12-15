@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { ShieldCheck, Store, Eye, EyeOff } from "lucide-react";
 
 const USERS_KEY = "alsyed_suite_users";
+const SESSION_KEY = "alsyed_suite_session";
 
 function getUsers() {
   try {
@@ -58,11 +59,24 @@ export default function Login({ onLogin }) {
       return;
     }
 
-    onLogin({
+    const sessionUser = {
       id: user.id,
       username: user.username,
       role: user.role
-    });
+    };
+
+    try {
+      localStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify(sessionUser)
+      );
+    } catch (storageError) {
+      console.error("Session save failed:", storageError);
+      setError("Session save nahi ho saka. Browser storage check karein.");
+      return;
+    }
+
+    onLogin(sessionUser);
   }
 
   return (
