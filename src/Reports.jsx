@@ -8,7 +8,10 @@ import {
   Wallet,
   CalendarDays,
   Package,
-  Truck
+  Truck,
+  FileSpreadsheet,
+  FileText,
+  Printer
 } from "lucide-react";
 import { getData } from "./storage.js";
 
@@ -53,6 +56,32 @@ function isInRange(record, start, end) {
   );
 
   return day >= start && day <= end;
+}
+
+function csvCell(value) {
+  const text = String(value ?? "");
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function downloadCSV(rows, filename) {
+  const csv = "\uFEFF" + rows
+    .map(row => row.map(csvCell).join(","))
+    .join("\r\n");
+
+  const blob = new Blob([csv], {
+    type: "text/csv;charset=utf-8;"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  URL.revokeObjectURL(url);
 }
 
 function ReportCard({ title, value, icon: Icon, color }) {
@@ -257,8 +286,121 @@ export default function Reports() {
     .sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0))
     .slice(0, 30);
 
+  const periodLabel = {
+    today: "Today",
+    month: "This Month",
+    all: "All Time"
+  }[period];
+
+  const handleExcelExport = () => {
+    const rows = [
+      ["AL SYED BUSINESS SUITE"],
+      ["Business Reports"],
+      ["Report Period", periodLabel],
+      ["Generated On", new Date().toLocaleString()],
+      [],
+      ["FINANCIAL SUMMARY"],
+      ["Report", "Amount (PKR)"],
+      ["Total Sales", totalSales],
+      ["Sales Received", received],
+      ["Customer Outstanding", customerDue],
+      ["Gross Profit", grossProfit],
+      ["Operating Expenses", expenseTotal],
+      ["Net Profit", netProfit],
+      ["Supplier Purchases", purchaseTotal],
+      ["Paid on Purchases", purchasePaid],
+      ["Supplier Payments", supplierPaymentTotal],
+      [],
+      ["BUSINESS COUNTS"],
+      ["Total Orders", filteredSales.length],
+      ["Items Sold", totalItemsSold],
+      ["Expense Entries", filteredExpenses.length],
+      ["Purchase Entries", filteredPurchases.length],
+      [],
+      ["BEST SELLING PRODUCTS"],
+      ["Product", "Quantity Sold", "Sales Value (PKR)"],
+      ...topProducts.map(item => [
+        item.name,
+        item.quantity,
+        item.revenue
+      ]),
+      [],
+      ["RECENT BUSINESS ACTIVITY"],
+      ["Date", "Type", "Details", "Amount (PKR)"],
+      ...activity.map(item => [
+        item.date ? item.date.toLocaleDateString() : "",
+        item.type,
+        item.detail,
+        item.amount
+      ]),
+      [],
+      ["REPORT NOTES"],
+      ["Net profit is gross profit minus operating expenses."],
+      ["Supplier purchases and supplier payments are shown separately."],
+      ["Cash and bank balances are not calculated because transactions do not identify payment method."]
+    ];
+
+    const filename = `Al-Syed-Reports-${period}-${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+
+    downloadCSV(rows, filename);
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
   return (
     <div style={{ display: "grid", gap: 20 }}>
+      <style>{`
+        @media print {
+          @page {
+            size: A4;
+            margin: 12mm;
+          }
+
+          body {
+            background: #fff !important;
+            color: #111 !important;
+          }
+
+          .sidebar,
+          .topbar,
+          .mobile-menu-overlay,
+          footer,
+          .report-actions {
+            display: none !important;
+          }
+
+          .main {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+          }
+
+          .app {
+            display: block !important;
+          }
+
+          .panel {
+            break-inside: avoid;
+            box-shadow: none !important;
+            background: #fff !important;
+            color: #111 !important;
+          }
+
+          table {
+            font-size: 10px !important;
+          }
+
+          button,
+          select {
+            display: none !important;
+          }
+        }
+      `}</style>
+
       <section>
         <h2 style={{ margin: 0 }}>Business Reports</h2>
         <p style={{
@@ -284,6 +426,79 @@ export default function Reports() {
           <option value="month">This Month</option>
           <option value="all">All Time</option>
         </select>
+
+        <div
+          className="report-actions"
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 10,
+            marginTop: 14
+          }}
+        >
+          <button
+            type="button"
+            onClick={handlePrint}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              padding: "11px 15px",
+              border: 0,
+              borderRadius: 8,
+              background: "#2563eb",
+              color: "#fff",
+              cursor: "pointer",
+              fontWeight: 600
+            }}
+          >
+            <FileText size={18} />
+            Download PDF
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExcelExport}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              padding: "11px 15px",
+              border: 0,
+              borderRadius: 8,
+              background: "#15803d",
+              color: "#fff",
+              cursor: "pointer",
+              fontWeight: 600
+            }}
+          >
+            <FileSpreadsheet size={18} />
+            Export Excel
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePrint}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              padding: "11px 15px",
+              border: 0,
+              borderRadius: 8,
+              background: "#475569",
+              color: "#fff",
+              cursor: "pointer",
+              fontWeight: 600
+            }}
+          >
+            <Printer size={18} />
+            Print Report
+          </button>
+        </div>
       </section>
 
       <section style={{
