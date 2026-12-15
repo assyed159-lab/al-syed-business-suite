@@ -6,7 +6,8 @@ import {
 } from "lucide-react";
 
 const SALES_KEY = "alsyed_suite_sales";
-const SETTINGS_KEY = "alsyed_suite_invoice_settings";
+const INVOICE_SETTINGS_KEY = "alsyed_suite_invoice_settings";
+const BUSINESS_SETTINGS_KEY = "alsyed_suite_business_settings";
 
 const defaults = {
   paper: "A4",
@@ -17,10 +18,40 @@ const defaults = {
   fontSize: "12"
 };
 
-const money = value =>
-  "Rs. " + Number(value || 0).toLocaleString("en-PK", {
+const businessDefaults = {
+  businessName: "Al Syed Business Suite",
+  phone: "",
+  address: "",
+  currency: "PKR",
+  dateFormat: "DD/MM/YYYY",
+  invoiceFooter: "Thank you for your business!",
+  receiptMessage: "We appreciate your trust."
+};
+
+function readSettings(key, fallback) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || "{}");
+    return { ...fallback, ...saved };
+  } catch {
+    return { ...fallback };
+  }
+}
+
+function money(value, currency = "PKR") {
+  const amount = Number(value || 0);
+  const symbols = {
+    PKR: "Rs.",
+    USD: "$",
+    AED: "AED",
+    SAR: "SAR",
+    GBP: "£"
+  };
+
+  return `${symbols[currency] || currency} ${amount.toLocaleString("en-PK", {
+    minimumFractionDigits: 0,
     maximumFractionDigits: 2
-  });
+  })}`;
+}
 
 const escapeHtml = value =>
   String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -37,6 +68,7 @@ function itemAmount(item) {
   if (item.total !== undefined && item.total !== null) {
     return Number(item.total) || 0;
   }
+
   return Math.max(
     0,
     Number(item.price || 0) * Number(item.quantity || 0) -
@@ -53,11 +85,30 @@ function paperSize(settings) {
   return settings.paper === "A5" ? "A5" : "A4";
 }
 
-function invoiceHtml(sale, settings) {
-  const thermal = ["58mm", "80mm"].includes(settings.paper);
-  const orientation = settings.orientation === "landscape" ? "landscape" : "portrait";
-  const margin = Math.max(0, Number(settings.margin) || 0);
-  const font = Math.min(24, Math.max(7, Number(settings.fontSize) || 12));
+function formatDate(value, format) {
+  if (!value) return "—";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const year = date.getFullYear();
+
+  if (format === "MM/DD/YYYY") return `${month}/${day}/${year}`;
+  if (format === "YYYY-MM-DD") return `${year}-${month}-${day}`;
+  return `${day}/${month}/${year}`;
+}
+
+function invoiceHtml(sale, printSettings, business) {
+  const thermal = ["58mm", "80mm"].includes(printSettings.paper);
+  const orientation = printSettings.orientation === "landscape"
+    ? "landscape"
+    : "portrait";
+
+  const margin = Math.max(0, Number(printSettings.margin) || 0);
+  const font = Math.min(24, Math.max(7, Number(printSettings.fontSize) || 12));
+  const currency = business.currency || "PKR";
 
   const rows = (sale.items || []).map(item => `
     <tr>
@@ -66,10 +117,14 @@ function invoiceHtml(sale, settings) {
         <small>${escapeHtml(item.code || "")}</small>
       </td>
       <td class="center">${Number(item.quantity || 0)}</td>
-      <td class="right">${money(item.price)}</td>
-      <td class="right">${money(itemAmount(item))}</td>
+      <td class="right">${money(item.price, currency)}</td>
+      <td class="right">${money(itemAmount(item), currency)}</td>
     </tr>
   `).join("");
+
+  const businessName = business.businessName || "Business";
+  const footer = business.invoiceFooter || "Thank you for your business!";
+  const receipt = business.receiptMessage || "";
 
   return `<!DOCTYPE html>
 <html>
@@ -78,7 +133,7 @@ function invoiceHtml(sale, settings) {
 <title>${escapeHtml(invoiceNumber(sale))}</title>
 <style>
 @page {
-  size: ${paperSize(settings)} ${thermal ? "" : orientation};
+  size: ${paperSize(printSettings)} ${thermal ? "" : orientation};
   margin: ${margin}mm;
 }
 * { box-sizing: border-box; }
@@ -110,6 +165,13 @@ body {
 }
 h1 { margin: 0; font-size: 1.7em; letter-spacing: 2px; }
 .tagline { color: #e3c47e; margin-top: 5px; font-size: .85em; }
+.shop-info {
+  text-align: center;
+  padding: 13px 8px;
+  line-height: 1.7;
+  background: #f4f6fa;
+  overflow-wrap: anywhere;
+}
 .invoice-title {
   text-align: center;
   color: #a77c2d;
@@ -168,6 +230,7 @@ td small { display: block; color: #818a99; margin-top: 3px; }
   border-top: 1px solid #dce1e8;
   color: #69758a;
   line-height: 1.8;
+  overflow-wrap: anywhere;
 }
 .footer strong { color: #a77c2d; }
 @media print {
@@ -184,6 +247,12 @@ td small { display: block; color: #818a99; margin-top: 3px; }
     <div class="tagline">One Platform. Complete Business Control.</div>
   </header>
 
+  <section class="shop-info">
+    <strong>${escapeHtml(businessName)}</strong>
+    ${business.phone ? `<div>Phone: ${escapeHtml(business.phone)}</div>` : ""}
+    ${business.address ? `<div>${escapeHtml(business.address)}</div>` : ""}
+  </section>
+
   <div class="invoice-title">SALES INVOICE</div>
 
   <section class="details">
@@ -192,7 +261,7 @@ td small { display: block; color: #818a99; margin-top: 3px; }
       <div><strong>Customer:</strong> ${escapeHtml(sale.customer || "Walk-in Customer")}</div>
     </div>
     <div>
-      <div><strong>Invoice Date:</strong> ${escapeHtml(sale.date || sale.createdAt || "—")}</div>
+      <div><strong>Invoice Date:</strong> ${escapeHtml(formatDate(sale.date || sale.createdAt, business.dateFormat))}</div>
     </div>
   </section>
 
@@ -209,18 +278,19 @@ td small { display: block; color: #818a99; margin-top: 3px; }
   </table>
 
   <section class="totals">
-    <div class="total-row"><span>Subtotal</span><strong>${money(sale.subtotal)}</strong></div>
-    <div class="total-row"><span>Discount</span><strong>${money(sale.discount)}</strong></div>
-    <div class="total-row grand"><span>Grand Total</span><strong>${money(sale.total)}</strong></div>
-    <div class="total-row"><span>Amount Received</span><strong>${money(sale.received)}</strong></div>
-    <div class="total-row"><span>Remaining Balance</span><strong>${money(sale.remaining)}</strong></div>
-    ${Number(sale.change || 0) > 0 ? `<div class="total-row"><span>Change</span><strong>${money(sale.change)}</strong></div>` : ""}
+    <div class="total-row"><span>Subtotal</span><strong>${money(sale.subtotal, currency)}</strong></div>
+    <div class="total-row"><span>Discount</span><strong>${money(sale.discount, currency)}</strong></div>
+    <div class="total-row grand"><span>Grand Total</span><strong>${money(sale.total, currency)}</strong></div>
+    <div class="total-row"><span>Amount Received</span><strong>${money(sale.received, currency)}</strong></div>
+    <div class="total-row"><span>Remaining Balance</span><strong>${money(sale.remaining, currency)}</strong></div>
+    ${Number(sale.change || 0) > 0 ? `<div class="total-row"><span>Change</span><strong>${money(sale.change, currency)}</strong></div>` : ""}
   </section>
 
   <footer class="footer">
-    <strong>Thank You For Your Business!</strong><br/>
-    Powered by Al Syed Group<br/>
-    Al Syed Business Suite
+    <strong>${escapeHtml(footer)}</strong>
+    ${receipt ? `<div>${escapeHtml(receipt)}</div>` : ""}
+    <div>Powered by Al Syed Group</div>
+    <div>Al Syed Business Suite</div>
   </footer>
 </div>
 </body>
@@ -233,16 +303,13 @@ export default function Invoices() {
   const [selected, setSelected] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
 
-  const [settings, setSettings] = useState(() => {
-    try {
-      return {
-        ...defaults,
-        ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")
-      };
-    } catch {
-      return defaults;
-    }
-  });
+  const [settings, setSettings] = useState(() =>
+    readSettings(INVOICE_SETTINGS_KEY, defaults)
+  );
+
+  const [business, setBusiness] = useState(() =>
+    readSettings(BUSINESS_SETTINGS_KEY, businessDefaults)
+  );
 
   const loadSales = () => {
     try {
@@ -253,20 +320,32 @@ export default function Invoices() {
     }
   };
 
+  const loadBusinessSettings = () => {
+    setBusiness(readSettings(BUSINESS_SETTINGS_KEY, businessDefaults));
+  };
+
   useEffect(() => {
     loadSales();
+    loadBusinessSettings();
+
     const refresh = () => loadSales();
+    const refreshSettings = () => loadBusinessSettings();
+
     window.addEventListener("salesUpdated", refresh);
     window.addEventListener("storage", refresh);
+    window.addEventListener("businessSettingsUpdated", refreshSettings);
+
     return () => {
       window.removeEventListener("salesUpdated", refresh);
       window.removeEventListener("storage", refresh);
+      window.removeEventListener("businessSettingsUpdated", refreshSettings);
     };
   }, []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return sales;
+
     return sales.filter(sale =>
       String(sale.id || "").toLowerCase().includes(q) ||
       String(sale.customer || "").toLowerCase().includes(q)
@@ -276,34 +355,42 @@ export default function Invoices() {
   const updateSetting = (key, value) => {
     const next = { ...settings, [key]: value };
     setSettings(next);
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+    localStorage.setItem(INVOICE_SETTINGS_KEY, JSON.stringify(next));
   };
 
   const printInvoice = sale => {
     const win = window.open("", "_blank", "width=900,height=700");
+
     if (!win) {
       alert("Please allow pop-ups for this website.");
       return;
     }
+
     win.document.open();
-    win.document.write(invoiceHtml(sale, settings));
+    win.document.write(invoiceHtml(sale, settings, business));
     win.document.close();
     win.focus();
     win.onload = () => win.print();
   };
 
   const shareWhatsApp = sale => {
+    const currency = business.currency || "PKR";
+
     const text = [
       "AL SYED BUSINESS SUITE",
+      business.businessName || "",
+      business.phone ? `Phone: ${business.phone}` : "",
+      business.address || "",
       "SALES INVOICE",
       `Invoice: ${invoiceNumber(sale)}`,
       `Customer: ${sale.customer || "Walk-in Customer"}`,
-      `Date: ${sale.date || sale.createdAt || ""}`,
-      `Total: ${money(sale.total)}`,
-      `Received: ${money(sale.received)}`,
-      `Remaining: ${money(sale.remaining)}`,
-      "Thank you for your business!"
-    ].join("\n");
+      `Date: ${formatDate(sale.date || sale.createdAt, business.dateFormat)}`,
+      `Total: ${money(sale.total, currency)}`,
+      `Received: ${money(sale.received, currency)}`,
+      `Remaining: ${money(sale.remaining, currency)}`,
+      business.invoiceFooter || "Thank you for your business!",
+      business.receiptMessage || ""
+    ].filter(Boolean).join("\n");
 
     window.open(
       `https://wa.me/?text=${encodeURIComponent(text)}`,
@@ -337,7 +424,7 @@ export default function Invoices() {
         <div className="panel" style={ui.stat}>
           <FileText size={23}/>
           <span>Total Invoice Sales</span>
-          <strong>{money(totalAmount)}</strong>
+          <strong>{money(totalAmount, business.currency)}</strong>
         </div>
       </div>
 
@@ -426,10 +513,10 @@ export default function Invoices() {
                 <tr key={sale.id || index}>
                   <td><strong>{invoiceNumber(sale)}</strong></td>
                   <td>{sale.customer || "Walk-in Customer"}</td>
-                  <td>{sale.date || sale.createdAt || "—"}</td>
-                  <td>{money(sale.total)}</td>
-                  <td>{money(sale.received)}</td>
-                  <td>{money(sale.remaining)}</td>
+                  <td>{formatDate(sale.date || sale.createdAt, business.dateFormat)}</td>
+                  <td>{money(sale.total, business.currency)}</td>
+                  <td>{money(sale.received, business.currency)}</td>
+                  <td>{money(sale.remaining, business.currency)}</td>
                   <td>
                     <div style={ui.actions}>
                       <button title="Preview" style={ui.viewButton} onClick={() => setSelected(sale)}><Eye size={18}/></button>
@@ -468,6 +555,12 @@ export default function Invoices() {
                 <div style={ui.tagline}>One Platform. Complete Business Control.</div>
               </div>
 
+              <div style={ui.shopInfo}>
+                <strong>{business.businessName || "Business"}</strong>
+                {business.phone && <div>Phone: {business.phone}</div>}
+                {business.address && <div>{business.address}</div>}
+              </div>
+
               <h3 style={ui.invoiceTitle}>SALES INVOICE</h3>
 
               <div style={ui.details}>
@@ -475,7 +568,7 @@ export default function Invoices() {
                   <div><strong>Invoice No:</strong> {invoiceNumber(selected)}</div>
                   <div><strong>Customer:</strong> {selected.customer || "Walk-in Customer"}</div>
                 </div>
-                <div><strong>Date:</strong> {selected.date || selected.createdAt || "—"}</div>
+                <div><strong>Date:</strong> {formatDate(selected.date || selected.createdAt, business.dateFormat)}</div>
               </div>
 
               <div style={{ overflowX: "auto" }}>
@@ -488,8 +581,8 @@ export default function Invoices() {
                       <tr key={index}>
                         <td>{item.name || item.productName || "Product"}{item.code && <small style={{display:"block",color:"#8992a2"}}>Code: {item.code}</small>}</td>
                         <td>{item.quantity || 0}</td>
-                        <td>{money(item.price)}</td>
-                        <td>{money(itemAmount(item))}</td>
+                        <td>{money(item.price, business.currency)}</td>
+                        <td>{money(itemAmount(item), business.currency)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -497,15 +590,16 @@ export default function Invoices() {
               </div>
 
               <div style={ui.previewTotals}>
-                <div><span>Subtotal</span><strong>{money(selected.subtotal)}</strong></div>
-                <div><span>Discount</span><strong>{money(selected.discount)}</strong></div>
-                <div style={ui.grand}><span>Grand Total</span><strong>{money(selected.total)}</strong></div>
-                <div><span>Amount Received</span><strong>{money(selected.received)}</strong></div>
-                <div><span>Remaining Balance</span><strong>{money(selected.remaining)}</strong></div>
+                <div><span>Subtotal</span><strong>{money(selected.subtotal, business.currency)}</strong></div>
+                <div><span>Discount</span><strong>{money(selected.discount, business.currency)}</strong></div>
+                <div style={ui.grand}><span>Grand Total</span><strong>{money(selected.total, business.currency)}</strong></div>
+                <div><span>Amount Received</span><strong>{money(selected.received, business.currency)}</strong></div>
+                <div><span>Remaining Balance</span><strong>{money(selected.remaining, business.currency)}</strong></div>
               </div>
 
               <div style={ui.previewFooter}>
-                <strong>Thank You For Your Business!</strong>
+                <strong>{business.invoiceFooter || "Thank you for your business!"}</strong>
+                {business.receiptMessage && <div>{business.receiptMessage}</div>}
                 <div>Powered by Al Syed Group</div>
                 <div>Al Syed Business Suite</div>
               </div>
@@ -601,11 +695,6 @@ const ui = {
     borderRadius: 11, background: "#e9f9ef",
     color: "#159653", cursor: "pointer"
   },
-  iconButton: {
-    display: "inline-flex", alignItems: "center", justifyContent: "center",
-    width: 40, height: 40, border: "1px solid #dce2eb",
-    borderRadius: 11, background: "#fff", color: "#34435e", cursor: "pointer"
-  },
   closeButton: {
     display: "inline-flex", alignItems: "center", justifyContent: "center",
     width: 40, height: 40, border: "1px solid #dce2eb",
@@ -641,6 +730,10 @@ const ui = {
   previewBrand: { fontSize: 25, fontWeight: 900, letterSpacing: 3 },
   previewSuite: { fontSize: 13, letterSpacing: 4, marginTop: 3 },
   tagline: { color: "#e4bd70", fontSize: 11, marginTop: 7 },
+  shopInfo: {
+    textAlign: "center", padding: 13, background: "#f4f6fa",
+    lineHeight: 1.7, overflowWrap: "anywhere", fontSize: 13
+  },
   invoiceTitle: {
     textAlign: "center", color: "#a77c2d",
     letterSpacing: 3, margin: "22px 0"
@@ -665,7 +758,7 @@ const ui = {
   previewFooter: {
     textAlign: "center", borderTop: "1px solid #dce1e8",
     marginTop: 28, paddingTop: 15, color: "#69758a",
-    fontSize: 12, lineHeight: 1.8
+    fontSize: 12, lineHeight: 1.8, overflowWrap: "anywhere"
   },
   modalActions: {
     display: "flex", justifyContent: "flex-end",
