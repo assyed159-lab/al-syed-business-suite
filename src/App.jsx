@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
-  Settings, TrendingUp, Store, Bell, ShoppingBag,
+  Settings as SettingsIcon, TrendingUp, Store, Bell, ShoppingBag,
   Menu, X, LogOut, Database
 } from "lucide-react";
 
@@ -19,6 +19,7 @@ import Accounts from "./Accounts.jsx";
 import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
+import SettingsPage from "./Settings.jsx";
 import { getData } from "./storage.js";
 
 const SESSION_KEY = "alsyed_suite_session";
@@ -37,7 +38,7 @@ const menu = [
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
   [Users, "User Management"],
-  [Settings, "Settings"]
+  [SettingsIcon, "Settings"]
 ];
 
 const staffPages = [
@@ -408,6 +409,8 @@ export default function App() {
           <Backup user={user} />
         ) : page === "User Management" && isAdmin ? (
           <UserManagement user={user} />
+        ) : page === "Settings" && isAdmin ? (
+          <SettingsPage />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
