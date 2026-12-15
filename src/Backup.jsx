@@ -1,5 +1,18 @@
 
 import React, { useRef, useState } from "react";
+import {
+  Database,
+  Download,
+  Upload,
+  ShieldCheck,
+  FileJson,
+  RefreshCw,
+  AlertTriangle,
+  CheckCircle2,
+  LockKeyhole,
+  HardDrive,
+  Clock3
+} from "lucide-react";
 
 const PREFIX = "alsyed_suite_";
 const USERS_KEY = "alsyed_suite_users";
@@ -9,9 +22,15 @@ export default function Backup({ user }) {
   const [backupInfo, setBackupInfo] = useState(null);
   const [restoreData, setRestoreData] = useState(null);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("info");
   const [busy, setBusy] = useState(false);
 
   const isAdmin = user?.role === "admin";
+
+  function showMessage(text, type = "info") {
+    setMessage(text);
+    setMessageType(type);
+  }
 
   function collectBusinessData() {
     const data = {};
@@ -33,12 +52,14 @@ export default function Backup({ user }) {
 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
+
     link.href = url;
     link.download = filename;
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function createBackup() {
@@ -50,33 +71,46 @@ export default function Backup({ user }) {
         format: "alsyed-business-backup",
         version: 1,
         exportedAt: new Date().toISOString(),
-        data,
+        data
       };
 
       const date = new Date().toISOString().slice(0, 10);
-      downloadJSON(backup, `Al-Syed-Backup-${date}.json`);
+
+      downloadJSON(
+        backup,
+        `Al-Syed-Backup-${date}.json`
+      );
 
       setBackupInfo({
         date: new Date().toLocaleString(),
-        records: Object.keys(data).length,
+        records: Object.keys(data).length
       });
 
-      setMessage("Backup file download ho gayi. Isay safe jagah par rakhain.");
+      showMessage(
+        "Backup successfully download ke liye tayyar hai. File ko safe jagah par rakhein.",
+        "success"
+      );
     } catch (error) {
       console.error("Backup failed:", error);
-      setMessage("Backup nahi ban saki. Dobara koshish karein.");
+      showMessage(
+        "Backup nahi ban saki. Dobara koshish karein.",
+        "error"
+      );
     }
   }
 
   function handleFileSelect(event) {
-    setMessage("");
+    showMessage("");
     setRestoreData(null);
 
     const file = event.target.files?.[0];
     if (!file) return;
 
     if (file.size > 20 * 1024 * 1024) {
-      setMessage("File 20 MB se bari hai. Restore nahi ho sakta.");
+      showMessage(
+        "File 20 MB se bari hai. Restore nahi ho sakta.",
+        "error"
+      );
       event.target.value = "";
       return;
     }
@@ -112,18 +146,24 @@ export default function Backup({ user }) {
         setRestoreData({
           backup: parsed,
           fileName: file.name,
-          count: entries.length,
+          count: entries.length
         });
 
-        setMessage("Backup file verify ho gayi. Restore se pehle details check karein.");
+        showMessage(
+          "Backup file verify ho gayi. Restore se pehle details check karein.",
+          "success"
+        );
       } catch (error) {
         console.error("Invalid backup:", error);
-        setMessage("Ye valid Al Syed backup file nahi hai.");
+        showMessage(
+          "Ye valid Al Syed Business Suite backup file nahi hai.",
+          "error"
+        );
       }
     };
 
     reader.onerror = () => {
-      setMessage("File read nahi ho saki.");
+      showMessage("File read nahi ho saki.", "error");
     };
 
     reader.readAsText(file);
@@ -133,13 +173,13 @@ export default function Backup({ user }) {
     if (!restoreData || busy) return;
 
     const confirmed = window.confirm(
-      "Restore karne se current business data replace ho sakta hai. Pehle current data ka safety backup download hoga. Kya aap continue karna chahte hain?"
+      "Restore karne se current business data replace ho sakta hai. Pehle current data ki safety backup download hogi. Kya aap continue karna chahte hain?"
     );
 
     if (!confirmed) return;
 
     setBusy(true);
-    setMessage("");
+    showMessage("");
 
     try {
       const currentData = collectBusinessData();
@@ -149,7 +189,7 @@ export default function Backup({ user }) {
         format: "alsyed-business-backup",
         version: 1,
         exportedAt: new Date().toISOString(),
-        data: currentData,
+        data: currentData
       };
 
       downloadJSON(
@@ -169,16 +209,21 @@ export default function Backup({ user }) {
         localStorage.setItem(key, value);
       });
 
-      setMessage(
-        "Restore complete. App ko refresh karein. Login accounts preserve kiye gaye hain."
-      );
-
       setRestoreData(null);
-      if (fileRef.current) fileRef.current.value = "";
+
+      if (fileRef.current) {
+        fileRef.current.value = "";
+      }
+
+      showMessage(
+        "Restore complete. App refresh karein. Login accounts preserve kiye gaye hain.",
+        "success"
+      );
     } catch (error) {
       console.error("Restore failed:", error);
-      setMessage(
-        "Restore complete nahi ho saka. Safety backup file download hui ho to use safe rakhein."
+      showMessage(
+        "Restore complete nahi ho saka. Safety backup file ko safe rakhein.",
+        "error"
       );
     } finally {
       setBusy(false);
@@ -187,86 +232,368 @@ export default function Backup({ user }) {
 
   if (!isAdmin) {
     return (
-      <div className="p-6">
+      <div className="p-6 rounded-2xl border bg-white">
         <h2 className="text-xl font-bold">Access Denied</h2>
         <p>Backup & Restore sirf Admin use kar sakta hai.</p>
       </div>
     );
   }
 
+  const cardStyle = {
+    background: "#ffffff",
+    border: "1px solid #e2e8f0",
+    borderRadius: 20,
+    padding: 24,
+    boxShadow: "0 5px 20px rgba(15,23,42,0.04)"
+  };
+
+  const primaryButton = {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    padding: "13px 20px",
+    border: "none",
+    borderRadius: 12,
+    background: "linear-gradient(135deg,#1d4ed8,#2563eb)",
+    color: "#ffffff",
+    fontWeight: 700,
+    cursor: "pointer",
+    boxShadow: "0 5px 14px rgba(37,99,235,0.22)"
+  };
+
   return (
-    <div className="space-y-6 p-4">
-      <div>
-        <h1 className="text-2xl font-bold">Backup & Restore</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Business data ki backup copy banayein ya pehle se saved backup restore karein.
-        </p>
-      </div>
+    <div style={{
+      padding: "24px",
+      maxWidth: 1100,
+      margin: "0 auto",
+      color: "#0f172a"
+    }}>
+      <div style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 16,
+        marginBottom: 28,
+        flexWrap: "wrap"
+      }}>
+        <div style={{
+          width: 58,
+          height: 58,
+          borderRadius: 17,
+          background: "linear-gradient(135deg,#1e3a8a,#3b82f6)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "white"
+        }}>
+          <Database size={29} />
+        </div>
 
-      <div className="rounded-xl border p-5 space-y-3">
-        <h2 className="text-lg font-semibold">Create Backup</h2>
-        <p className="text-sm text-gray-600">
-          Current browser mein saved business data ki JSON file download hogi.
-          Login accounts aur PINs is file mein shamil nahi honge.
-        </p>
-
-        <button
-          onClick={createBackup}
-          className="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white"
-        >
-          Download Backup
-        </button>
-
-        {backupInfo && (
-          <p className="text-sm text-green-700">
-            Last backup: {backupInfo.date} · Data sections: {backupInfo.records}
+        <div>
+          <h1 style={{
+            fontSize: 27,
+            fontWeight: 800,
+            margin: 0
+          }}>
+            Backup & Restore
+          </h1>
+          <p style={{
+            color: "#64748b",
+            margin: "5px 0 0",
+            fontSize: 14
+          }}>
+            Al Syed Business Suite · Data Protection Center
           </p>
-        )}
+        </div>
+
+        <div style={{
+          marginLeft: "auto",
+          display: "flex",
+          alignItems: "center",
+          gap: 7,
+          background: "#ecfdf5",
+          color: "#047857",
+          padding: "9px 13px",
+          borderRadius: 30,
+          fontSize: 12,
+          fontWeight: 700
+        }}>
+          <ShieldCheck size={17} />
+          ADMIN ACCESS
+        </div>
       </div>
 
-      <div className="rounded-xl border p-5 space-y-3">
-        <h2 className="text-lg font-semibold">Restore Backup</h2>
-        <p className="text-sm text-gray-600">
-          Sirf Al Syed Business Suite ki JSON backup file select karein.
-          Restore se pehle current data ki safety backup file download hogi.
-        </p>
-
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".json,application/json"
-          onChange={handleFileSelect}
-          className="block w-full text-sm"
-        />
-
-        {restoreData && (
-          <div className="rounded-lg bg-gray-100 p-4 text-sm">
-            <p><strong>File:</strong> {restoreData.fileName}</p>
-            <p><strong>Backup date:</strong> {restoreData.backup.exportedAt || "Not available"}</p>
-            <p><strong>Data sections:</strong> {restoreData.count}</p>
-
-            <button
-              onClick={restoreBackup}
-              disabled={busy}
-              className="mt-4 rounded-lg bg-red-600 px-5 py-3 font-semibold text-white disabled:opacity-50"
-            >
-              {busy ? "Restoring..." : "Confirm Restore"}
-            </button>
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))",
+        gap: 16,
+        marginBottom: 22
+      }}>
+        <div style={cardStyle}>
+          <div style={{ color: "#2563eb", marginBottom: 12 }}>
+            <HardDrive size={25} />
           </div>
-        )}
+          <p style={{ color: "#64748b", fontSize: 13, margin: 0 }}>
+            Saved Data Sections
+          </p>
+          <h2 style={{ fontSize: 27, margin: "7px 0 0" }}>
+            {backupInfo?.records ?? "—"}
+          </h2>
+        </div>
+
+        <div style={cardStyle}>
+          <div style={{ color: "#059669", marginBottom: 12 }}>
+            <Clock3 size={25} />
+          </div>
+          <p style={{ color: "#64748b", fontSize: 13, margin: 0 }}>
+            Last Backup
+          </p>
+          <h2 style={{ fontSize: 17, margin: "10px 0 0" }}>
+            {backupInfo?.date || "Not created yet"}
+          </h2>
+        </div>
+
+        <div style={cardStyle}>
+          <div style={{ color: "#7c3aed", marginBottom: 12 }}>
+            <LockKeyhole size={25} />
+          </div>
+          <p style={{ color: "#64748b", fontSize: 13, margin: 0 }}>
+            Login Security
+          </p>
+          <h2 style={{ fontSize: 17, margin: "10px 0 0" }}>
+            Accounts excluded
+          </h2>
+        </div>
+      </div>
+
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))",
+        gap: 20
+      }}>
+        <section style={cardStyle}>
+          <div style={{
+            width: 48,
+            height: 48,
+            borderRadius: 14,
+            background: "#eff6ff",
+            color: "#2563eb",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            marginBottom: 18
+          }}>
+            <Download size={25} />
+          </div>
+
+          <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>
+            Create Backup
+          </h2>
+
+          <p style={{
+            color: "#64748b",
+            fontSize: 14,
+            lineHeight: 1.7,
+            margin: "12px 0 22px"
+          }}>
+            Apne current browser mein saved business data ki JSON backup file download karein.
+          </p>
+
+          <button
+            onClick={createBackup}
+            style={{ ...primaryButton, width: "100%" }}
+          >
+            <Download size={19} />
+            Download Backup
+          </button>
+
+          <p style={{
+            color: "#94a3b8",
+            fontSize: 12,
+            marginTop: 15
+          }}>
+            Login accounts aur PINs backup mein shamil nahi honge.
+          </p>
+        </section>
+
+        <section style={cardStyle}>
+          <div style={{
+            width: 48,
+            height: 48,
+            borderRadius: 14,
+            background: "#fef2f2",
+            color: "#dc2626",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            marginBottom: 18
+          }}>
+            <RefreshCw size={25} />
+          </div>
+
+          <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>
+            Restore Backup
+          </h2>
+
+          <p style={{
+            color: "#64748b",
+            fontSize: 14,
+            lineHeight: 1.7,
+            margin: "12px 0 18px"
+          }}>
+            Pehle se saved Al Syed JSON backup select karke restore ke liye verify karein.
+          </p>
+
+          <button
+            onClick={() => fileRef.current?.click()}
+            style={{
+              width: "100%",
+              padding: 19,
+              borderRadius: 14,
+              border: "2px dashed #cbd5e1",
+              background: "#f8fafc",
+              cursor: "pointer",
+              color: "#334155",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 9
+            }}
+          >
+            <Upload size={27} color="#2563eb" />
+            <strong>Choose Backup File</strong>
+            <span style={{ color: "#94a3b8", fontSize: 12 }}>
+              JSON file · Maximum 20 MB
+            </span>
+          </button>
+
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleFileSelect}
+            style={{ display: "none" }}
+          />
+
+          {restoreData && (
+            <div style={{
+              marginTop: 17,
+              padding: 15,
+              background: "#f1f5f9",
+              borderRadius: 13
+            }}>
+              <div style={{
+                display: "flex",
+                gap: 9,
+                alignItems: "center",
+                marginBottom: 10
+              }}>
+                <FileJson color="#2563eb" size={22} />
+                <strong style={{ fontSize: 14 }}>
+                  Backup Verified
+                </strong>
+              </div>
+
+              <p style={{ fontSize: 13, margin: "6px 0" }}>
+                File: {restoreData.fileName}
+              </p>
+              <p style={{ fontSize: 13, margin: "6px 0" }}>
+                Sections: {restoreData.count}
+              </p>
+              <p style={{ fontSize: 13, margin: "6px 0" }}>
+                Date: {restoreData.backup.exportedAt || "Not available"}
+              </p>
+
+              <button
+                onClick={restoreBackup}
+                disabled={busy}
+                style={{
+                  ...primaryButton,
+                  width: "100%",
+                  marginTop: 12,
+                  background: "linear-gradient(135deg,#b91c1c,#ef4444)",
+                  opacity: busy ? 0.6 : 1
+                }}
+              >
+                <RefreshCw size={18} />
+                {busy ? "Restoring..." : "Confirm Restore"}
+              </button>
+            </div>
+          )}
+        </section>
       </div>
 
       {message && (
-        <div className="rounded-lg border p-4 text-sm" role="status">
-          {message}
+        <div style={{
+          marginTop: 20,
+          padding: 16,
+          borderRadius: 13,
+          display: "flex",
+          alignItems: "flex-start",
+          gap: 11,
+          background: messageType === "success"
+            ? "#ecfdf5"
+            : messageType === "error"
+            ? "#fef2f2"
+            : "#eff6ff",
+          color: messageType === "success"
+            ? "#047857"
+            : messageType === "error"
+            ? "#b91c1c"
+            : "#1d4ed8"
+        }}>
+          {messageType === "success" ? (
+            <CheckCircle2 size={21} />
+          ) : (
+            <AlertTriangle size={21} />
+          )}
+          <span style={{ fontSize: 14, lineHeight: 1.6 }}>
+            {message}
+          </span>
         </div>
       )}
 
-      <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-        <strong>Important:</strong> Backup file ko apne computer ya kisi safe
-        external location par bhi save karein. Ye backup sirf isi browser ke
-        local data ka hai; doosre device ka data is mein automatically nahi aata.
-        Restore current business data replace kar sakta hai.
+      <div style={{
+        marginTop: 22,
+        padding: 18,
+        borderRadius: 15,
+        background: "#fffbeb",
+        border: "1px solid #fde68a",
+        display: "flex",
+        gap: 12,
+        alignItems: "flex-start"
+      }}>
+        <AlertTriangle
+          size={22}
+          color="#b45309"
+          style={{ flexShrink: 0 }}
+        />
+        <div>
+          <strong style={{ color: "#92400e", fontSize: 14 }}>
+            Important Data Safety Notice
+          </strong>
+          <p style={{
+            color: "#92400e",
+            fontSize: 13,
+            lineHeight: 1.7,
+            margin: "6px 0 0"
+          }}>
+            Ye backup isi browser ke local business data ki copy hai.
+            Doosre mobile ya computer ka data automatically is mein nahi aata.
+            Restore current business data replace kar sakta hai.
+            Restore se pehle safety backup download hoti hai.
+            Backup file ko apne computer ya kisi safe external location par rakhein.
+          </p>
+        </div>
+      </div>
+
+      <div style={{
+        textAlign: "center",
+        color: "#94a3b8",
+        fontSize: 12,
+        marginTop: 24
+      }}>
+        Al Syed Group · Al Syed Business Suite
       </div>
     </div>
   );
