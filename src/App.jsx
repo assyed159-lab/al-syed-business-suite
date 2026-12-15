@@ -20,6 +20,9 @@ import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
 import { getData } from "./storage.js";
 
+const SESSION_KEY = "alsyed_suite_session";
+const USERS_KEY = "alsyed_suite_users";
+
 const menu = [
   [LayoutDashboard, "Dashboard"],
   [ShoppingCart, "Sales & POS"],
@@ -50,6 +53,46 @@ const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
     maximumFractionDigits: 2
   });
+
+function getValidSession() {
+  try {
+    const saved = localStorage.getItem(SESSION_KEY);
+    if (!saved) return null;
+
+    const session = JSON.parse(saved);
+
+    if (!session?.id || !session?.username || !session?.role) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+
+    const users = JSON.parse(
+      localStorage.getItem(USERS_KEY) || "[]"
+    );
+
+    const currentUser = users.find(item =>
+      item.id === session.id &&
+      item.active !== false &&
+      item.username === session.username &&
+      item.role === session.role
+    );
+
+    if (!currentUser) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+
+    return {
+      id: currentUser.id,
+      username: currentUser.username,
+      role: currentUser.role
+    };
+  } catch (error) {
+    console.error("Session check failed:", error);
+    localStorage.removeItem(SESSION_KEY);
+    return null;
+  }
+}
 
 function getSaleDate(sale) {
   const value = sale.createdAt || sale.date;
@@ -94,7 +137,7 @@ function sumExpenses(list) {
 }
 
 export default function App() {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => getValidSession());
   const [page, setPage] = useState("Dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [, setRefreshKey] = useState(0);
@@ -117,6 +160,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    localStorage.removeItem(SESSION_KEY);
     setUser(null);
     setPage("Dashboard");
     setMobileMenuOpen(false);
