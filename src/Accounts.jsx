@@ -128,8 +128,15 @@ export default function Accounts() {
     (sum, item) => sum + Number(item.total || 0), 0
   );
 
+  // Actual received amount = tendered amount minus returned change.
+  // Older records without a change value remain unchanged.
   const salesReceived = filteredSales.reduce(
-    (sum, item) => sum + Number(item.received || 0), 0
+    (sum, item) =>
+      sum + Math.max(
+        0,
+        Number(item.received || 0) - Number(item.change || 0)
+      ),
+    0
   );
 
   const customerDue = filteredSales.reduce(
@@ -260,7 +267,7 @@ export default function Accounts() {
         }}
       >
         <StatCard title="Total Sales" value={totalSales} icon={TrendingUp} color="#2563eb" />
-        <StatCard title="Sales Received" value={salesReceived} icon={Wallet} color="#16a34a" />
+        <StatCard title="Sales Received" value={salesReceived} icon={Wallet} color="#16a34a" note="Received amount after returned change" />
         <StatCard title="Customer Outstanding" value={customerDue} icon={Users} color="#d97706" />
         <StatCard title="Gross Profit" value={grossProfit} icon={TrendingUp} color="#0891b2" />
         <StatCard title="Total Expenses" value={totalExpenses} icon={Receipt} color="#dc2626" />
