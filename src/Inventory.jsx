@@ -52,14 +52,9 @@ const money = value =>
 const cleanIdentifier = value =>
   String(value || "").trim().toLowerCase();
 
-const getProductCode = product =>
-  product.code || "";
-
-const getBarcode = product =>
-  product.barcode || "";
-
-const getSku = product =>
-  product.sku || "";
+const getProductCode = product => product.code || "";
+const getBarcode = product => product.barcode || "";
+const getSku = product => product.sku || "";
 
 export default function Inventory() {
   const [products, setProducts] = useState(() => getData("products", []));
@@ -175,6 +170,25 @@ export default function Inventory() {
 
   const totalReorderCost = reorderDetails.reduce(
     (sum, p) => sum + p.cost,
+    0
+  );
+
+  // Total value of stock currently available in the shop.
+  const totalStockPurchaseValue = products.reduce(
+    (sum, p) => sum + Number(p.quantity || 0) * Number(p.purchase || 0),
+    0
+  );
+
+  const totalStockSaleValue = products.reduce(
+    (sum, p) => sum + Number(p.quantity || 0) * Number(p.sale || 0),
+    0
+  );
+
+  const totalExpectedStockProfit =
+    totalStockSaleValue - totalStockPurchaseValue;
+
+  const totalStockUnits = products.reduce(
+    (sum, p) => sum + Number(p.quantity || 0),
     0
   );
 
@@ -445,6 +459,24 @@ export default function Inventory() {
             <strong>Reorder Items</strong>
             <h2 style={{ color: colors.green }}>{reorderProducts.length}</h2>
           </div>
+          <div style={{ padding: 16, background: "#eff6ff", borderRadius: 10 }}>
+            <strong>Total Stock Pieces</strong>
+            <h2>{totalStockUnits}</h2>
+          </div>
+          <div style={{ padding: 16, background: "#fefce8", borderRadius: 10 }}>
+            <strong>Total Stock Purchase Value</strong>
+            <h2>Rs. {money(totalStockPurchaseValue)}</h2>
+          </div>
+          <div style={{ padding: 16, background: "#f0fdf4", borderRadius: 10 }}>
+            <strong>Total Stock Sale Value</strong>
+            <h2>Rs. {money(totalStockSaleValue)}</h2>
+          </div>
+          <div style={{ padding: 16, background: "#ecfdf5", borderRadius: 10 }}>
+            <strong>Expected Profit on Current Stock</strong>
+            <h2 style={{ color: totalExpectedStockProfit >= 0 ? colors.green : colors.red }}>
+              Rs. {money(totalExpectedStockProfit)}
+            </h2>
+          </div>
         </div>
       </section>
 
@@ -701,13 +733,15 @@ export default function Inventory() {
             width: "100%",
             borderCollapse: "collapse",
             background: "white",
-            minWidth: 1150
+            minWidth: 1450
           }}>
             <thead>
               <tr style={{ background: colors.light }}>
                 {[
                   "Product", "Item Code", "Barcode", "SKU", "Category",
-                  "Purchase", "Sale", "Stock", "Minimum", "Status", "Action"
+                  "Purchase / Piece", "Sale / Piece", "Stock",
+                  "Total Purchase Cost", "Total Sale Value", "Expected Profit",
+                  "Minimum", "Status", "Action"
                 ].map(h => <th key={h} style={cellStyle}>{h}</th>)}
               </tr>
             </thead>
@@ -716,6 +750,9 @@ export default function Inventory() {
               {filtered.map(p => {
                 const qty = Number(p.quantity || 0);
                 const minimum = minimumOf(p);
+                const productPurchaseTotal = qty * Number(p.purchase || 0);
+                const productSaleTotal = qty * Number(p.sale || 0);
+                const productExpectedProfit = productSaleTotal - productPurchaseTotal;
 
                 return (
                   <tr key={p.id || p.code}>
@@ -727,6 +764,15 @@ export default function Inventory() {
                     <td style={cellStyle}>Rs. {money(p.purchase)}</td>
                     <td style={cellStyle}>Rs. {money(p.sale)}</td>
                     <td style={cellStyle}><strong>{qty}</strong></td>
+                    <td style={cellStyle}>Rs. {money(productPurchaseTotal)}</td>
+                    <td style={cellStyle}>Rs. {money(productSaleTotal)}</td>
+                    <td style={cellStyle}>
+                      <strong style={{
+                        color: productExpectedProfit >= 0 ? colors.green : colors.red
+                      }}>
+                        Rs. {money(productExpectedProfit)}
+                      </strong>
+                    </td>
                     <td style={cellStyle}>{minimum}</td>
                     <td style={cellStyle}>
                       {qty <= 0 ? (
@@ -770,7 +816,7 @@ export default function Inventory() {
 
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan="11" style={{
+                  <td colSpan="14" style={{
                     padding: 20,
                     textAlign: "center",
                     color: "#64748b"
