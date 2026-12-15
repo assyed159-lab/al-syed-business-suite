@@ -4,7 +4,7 @@ import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
   Settings, TrendingUp, Store, Bell, ShoppingBag,
-  Menu, X, LogOut
+  Menu, X, LogOut, Database
 } from "lucide-react";
 
 import Login from "./Login.jsx";
@@ -17,6 +17,7 @@ import Customers from "./Customers.jsx";
 import Suppliers from "./Suppliers.jsx";
 import Accounts from "./Accounts.jsx";
 import Reports from "./Reports.jsx";
+import Backup from "./Backup.jsx";
 import { getData } from "./storage.js";
 
 const menu = [
@@ -30,6 +31,7 @@ const menu = [
   [FileText, "Invoices"],
   [Wallet, "Accounts"],
   [TrendingUp, "Reports"],
+  [Database, "Backup & Restore"],
   [Settings, "Settings"]
 ];
 
@@ -356,6 +358,8 @@ export default function App() {
           <Accounts />
         ) : page === "Reports" && isAdmin ? (
           <Reports />
+        ) : page === "Backup & Restore" && isAdmin ? (
+          <Backup user={user} />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
