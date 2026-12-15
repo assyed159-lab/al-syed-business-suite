@@ -18,6 +18,7 @@ import Suppliers from "./Suppliers.jsx";
 import Accounts from "./Accounts.jsx";
 import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
+import UserManagement from "./UserManagement.jsx";
 import { getData } from "./storage.js";
 
 const SESSION_KEY = "alsyed_suite_session";
@@ -35,6 +36,7 @@ const menu = [
   [Wallet, "Accounts"],
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
+  [Users, "User Management"],
   [Settings, "Settings"]
 ];
 
@@ -404,6 +406,8 @@ export default function App() {
           <Reports />
         ) : page === "Backup & Restore" && isAdmin ? (
           <Backup user={user} />
+        ) : page === "User Management" && isAdmin ? (
+          <UserManagement user={user} />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
