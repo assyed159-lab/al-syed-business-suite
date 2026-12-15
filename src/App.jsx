@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
-  Settings as SettingsIcon, TrendingUp, Store, Bell, ShoppingBag,
+  Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
   Menu, X, LogOut, Database
 } from "lucide-react";
 
@@ -313,11 +313,17 @@ export default function App() {
 
       <aside className={`sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
         <div className="brand">
-          <div className="brand-logo">AS</div>
-          <div>
+          <img
+            src={`${import.meta.env.BASE_URL}al-syed-icon.svg`}
+            alt="Al Syed Group Logo"
+            className="brand-logo"
+          />
+
+          <div className="brand-text">
             <h2>AL SYED</h2>
             <small>BUSINESS SUITE</small>
           </div>
+
           <button
             className="mobile-close-button"
             onClick={() => setMobileMenuOpen(false)}
@@ -351,35 +357,25 @@ export default function App() {
             >
               <Menu size={23} />
             </button>
+
             <div>
               <h2>{page}</h2>
               <p>Al Syed Business Suite</p>
             </div>
           </div>
 
-          <div style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 14
-          }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>
+          <div className="topbar-actions">
+            <span className="user-role">
               {user.username} ({isAdmin ? "Admin" : "Staff"})
             </span>
-            <Bell size={22} />
+
+            <Bell className="topbar-bell" size={22} />
+
             <button
+              className="logout-button"
               onClick={handleLogout}
               title="Logout"
               aria-label="Logout"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "8px 11px",
-                border: "1px solid #cbd5e1",
-                borderRadius: 8,
-                background: "#fff",
-                cursor: "pointer"
-              }}
             >
               <LogOut size={17} />
               <span>Logout</span>
@@ -419,7 +415,11 @@ export default function App() {
                 <h1>Welcome Back!</h1>
                 <p>Manage your business from one platform.</p>
               </div>
-              <Store size={55} />
+              <img
+                src={`${import.meta.env.BASE_URL}al-syed-icon.svg`}
+                alt="Al Syed"
+                className="welcome-logo"
+              />
             </section>
 
             <h3 className="section-title">Business Summary</h3>
@@ -454,33 +454,21 @@ export default function App() {
                 <h4>Sales Comparison</h4>
 
                 <p>Current Month: {money(currentRevenue)}</p>
-                <div style={{
-                  height: 12,
-                  background: "#e5e7eb",
-                  borderRadius: 20,
-                  overflow: "hidden"
-                }}>
-                  <div style={{
-                    width: `${currentRevenue / comparisonMax * 100}%`,
-                    height: "100%",
-                    background: "#2563eb"
-                  }} />
+                <div className="comparison-track">
+                  <div
+                    className="comparison-fill current-sales-fill"
+                    style={{ width: `${currentRevenue / comparisonMax * 100}%` }}
+                  />
                 </div>
 
                 <p style={{ marginTop: 15 }}>
                   Last Month: {money(lastRevenue)}
                 </p>
-                <div style={{
-                  height: 12,
-                  background: "#e5e7eb",
-                  borderRadius: 20,
-                  overflow: "hidden"
-                }}>
-                  <div style={{
-                    width: `${lastRevenue / comparisonMax * 100}%`,
-                    height: "100%",
-                    background: "#94a3b8"
-                  }} />
+                <div className="comparison-track">
+                  <div
+                    className="comparison-fill last-sales-fill"
+                    style={{ width: `${lastRevenue / comparisonMax * 100}%` }}
+                  />
                 </div>
               </div>
 
@@ -488,42 +476,29 @@ export default function App() {
                 <h4>Net Profit Comparison (After Expenses)</h4>
 
                 <p>Current Month: {money(currentNetProfit)}</p>
-                <div style={{
-                  height: 12,
-                  background: "#e5e7eb",
-                  borderRadius: 20,
-                  overflow: "hidden"
-                }}>
-                  <div style={{
-                    width: `${Math.max(0, currentNetProfit) / comparisonMax * 100}%`,
-                    height: "100%",
-                    background: "#16a34a"
-                  }} />
+                <div className="comparison-track">
+                  <div
+                    className="comparison-fill current-profit-fill"
+                    style={{
+                      width: `${Math.max(0, currentNetProfit) / comparisonMax * 100}%`
+                    }}
+                  />
                 </div>
 
                 <p style={{ marginTop: 15 }}>
                   Last Month: {money(lastNetProfit)}
                 </p>
-                <div style={{
-                  height: 12,
-                  background: "#e5e7eb",
-                  borderRadius: 20,
-                  overflow: "hidden"
-                }}>
-                  <div style={{
-                    width: `${Math.max(0, lastNetProfit) / comparisonMax * 100}%`,
-                    height: "100%",
-                    background: "#f59e0b"
-                  }} />
+                <div className="comparison-track">
+                  <div
+                    className="comparison-fill last-profit-fill"
+                    style={{
+                      width: `${Math.max(0, lastNetProfit) / comparisonMax * 100}%`
+                    }}
+                  />
                 </div>
               </div>
 
-              <div style={{
-                marginTop: 25,
-                padding: 16,
-                borderRadius: 10,
-                background: "#f1f5f9"
-              }}>
+              <div className="growth-card">
                 <h4>Monthly Net Profit Growth</h4>
 
                 <h2 style={{
@@ -543,22 +518,28 @@ export default function App() {
 
             <section className="panel" style={{ marginTop: 25 }}>
               <h3>Quick Actions</h3>
+
               <div className="quick-actions">
                 <button onClick={() => selectPage("Inventory")}>
                   <Package /> Manage Inventory
                 </button>
+
                 <button onClick={() => selectPage("Sales & POS")}>
                   <ShoppingCart /> New Sale
                 </button>
+
                 <button onClick={() => selectPage("Expenses")}>
                   <Wallet /> Add Expense
                 </button>
+
                 <button onClick={() => selectPage("Purchases")}>
                   <ShoppingBag /> New Purchase
                 </button>
+
                 <button onClick={() => selectPage("Customers")}>
                   <Users /> Customers
                 </button>
+
                 <button onClick={() => selectPage("Invoices")}>
                   <FileText /> Invoices
                 </button>
