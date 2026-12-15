@@ -14,6 +14,7 @@ import Purchases from "./Purchases.jsx";
 import Customers from "./Customers.jsx";
 import Suppliers from "./Suppliers.jsx";
 import Accounts from "./Accounts.jsx";
+import Reports from "./Reports.jsx";
 import { getData } from "./storage.js";
 
 const menu = [
@@ -290,6 +291,8 @@ export default function App() {
           <Suppliers />
         ) : page === "Accounts" ? (
           <Accounts />
+        ) : page === "Reports" ? (
+          <Reports />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
