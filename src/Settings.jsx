@@ -1,0 +1,394 @@
+
+import React, { useEffect, useState } from "react";
+import {
+  Store, Phone, MapPin, Globe, Receipt,
+  Save, RotateCcw, CheckCircle, Settings as SettingsIcon
+} from "lucide-react";
+
+const STORAGE_KEY = "alsyed_suite_business_settings";
+
+const defaultSettings = {
+  businessName: "Al Syed Business Suite",
+  phone: "",
+  address: "",
+  currency: "PKR",
+  dateFormat: "DD/MM/YYYY",
+  invoiceFooter: "Thank you for your business!",
+  receiptMessage: "We appreciate your trust."
+};
+
+function loadSettings() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved
+      ? { ...defaultSettings, ...JSON.parse(saved) }
+      : defaultSettings;
+  } catch {
+    return defaultSettings;
+  }
+}
+
+export default function Settings() {
+  const [form, setForm] = useState(loadSettings);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    const saved = loadSettings();
+    setForm(saved);
+  }, []);
+
+  const updateField = (field, value) => {
+    setForm(previous => ({
+      ...previous,
+      [field]: value
+    }));
+    setMessage("");
+  };
+
+  const saveSettings = event => {
+    event.preventDefault();
+
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(form)
+      );
+      setMessage("Settings saved successfully.");
+    } catch (error) {
+      console.error("Settings save failed:", error);
+      setMessage("Unable to save settings. Please try again.");
+    }
+  };
+
+  const resetSettings = () => {
+    const confirmed = window.confirm(
+      "Reset business settings to their default values?"
+    );
+
+    if (!confirmed) return;
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(defaultSettings)
+    );
+
+    setForm(defaultSettings);
+    setMessage("Default settings restored.");
+  };
+
+  const inputStyle = {
+    width: "100%",
+    padding: "12px 13px",
+    border: "1px solid #dbe2ea",
+    borderRadius: 9,
+    fontSize: 14,
+    background: "#fff",
+    boxSizing: "border-box",
+    outline: "none"
+  };
+
+  const labelStyle = {
+    display: "block",
+    fontSize: 13,
+    fontWeight: 650,
+    color: "#334155",
+    marginBottom: 7
+  };
+
+  const cardStyle = {
+    background: "#fff",
+    border: "1px solid #e2e8f0",
+    borderRadius: 14,
+    padding: 22,
+    marginBottom: 20
+  };
+
+  return (
+    <div style={{ padding: "22px 0" }}>
+      <section style={{
+        background: "linear-gradient(120deg, #102b50, #2563a6)",
+        color: "#fff",
+        padding: 25,
+        borderRadius: 16,
+        marginBottom: 24
+      }}>
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 13
+        }}>
+          <div style={{
+            background: "rgba(255,255,255,.15)",
+            padding: 13,
+            borderRadius: 12
+          }}>
+            <SettingsIcon size={29} />
+          </div>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 23 }}>
+              Business Settings
+            </h2>
+            <p style={{
+              margin: "6px 0 0",
+              color: "#dbeafe",
+              fontSize: 13
+            }}>
+              Manage your business profile and preferences.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <form onSubmit={saveSettings}>
+        <section style={cardStyle}>
+          <h3 style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            marginTop: 0,
+            marginBottom: 22
+          }}>
+            <Store size={20} color="#2563eb" />
+            Business Profile
+          </h3>
+
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+            gap: 18
+          }}>
+            <div>
+              <label style={labelStyle}>Business / Shop Name</label>
+              <input
+                style={inputStyle}
+                value={form.businessName}
+                onChange={e => updateField("businessName", e.target.value)}
+                placeholder="Enter business name"
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Phone Number</label>
+              <div style={{ position: "relative" }}>
+                <Phone
+                  size={17}
+                  style={{
+                    position: "absolute",
+                    left: 12,
+                    top: 13,
+                    color: "#64748b"
+                  }}
+                />
+                <input
+                  style={{ ...inputStyle, paddingLeft: 38 }}
+                  value={form.phone}
+                  onChange={e => updateField("phone", e.target.value)}
+                  placeholder="Enter phone number"
+                />
+              </div>
+            </div>
+
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={labelStyle}>Business Address</label>
+              <div style={{ position: "relative" }}>
+                <MapPin
+                  size={17}
+                  style={{
+                    position: "absolute",
+                    left: 12,
+                    top: 13,
+                    color: "#64748b"
+                  }}
+                />
+                <textarea
+                  style={{
+                    ...inputStyle,
+                    paddingLeft: 38,
+                    minHeight: 85,
+                    resize: "vertical"
+                  }}
+                  value={form.address}
+                  onChange={e => updateField("address", e.target.value)}
+                  placeholder="Enter complete business address"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section style={cardStyle}>
+          <h3 style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            marginTop: 0,
+            marginBottom: 22
+          }}>
+            <Globe size={20} color="#2563eb" />
+            Business Preferences
+          </h3>
+
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+            gap: 18
+          }}>
+            <div>
+              <label style={labelStyle}>Currency</label>
+              <select
+                style={inputStyle}
+                value={form.currency}
+                onChange={e => updateField("currency", e.target.value)}
+              >
+                <option value="PKR">PKR - Pakistani Rupee</option>
+                <option value="USD">USD - US Dollar</option>
+                <option value="AED">AED - UAE Dirham</option>
+                <option value="SAR">SAR - Saudi Riyal</option>
+                <option value="GBP">GBP - British Pound</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={labelStyle}>Date Format</label>
+              <select
+                style={inputStyle}
+                value={form.dateFormat}
+                onChange={e => updateField("dateFormat", e.target.value)}
+              >
+                <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+                <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section style={cardStyle}>
+          <h3 style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            marginTop: 0,
+            marginBottom: 22
+          }}>
+            <Receipt size={20} color="#2563eb" />
+            Invoice & Receipt Settings
+          </h3>
+
+          <div style={{ marginBottom: 18 }}>
+            <label style={labelStyle}>Invoice Footer</label>
+            <textarea
+              style={{
+                ...inputStyle,
+                minHeight: 75,
+                resize: "vertical"
+              }}
+              value={form.invoiceFooter}
+              onChange={e => updateField("invoiceFooter", e.target.value)}
+              placeholder="Enter invoice footer message"
+            />
+          </div>
+
+          <div>
+            <label style={labelStyle}>Receipt Message</label>
+            <textarea
+              style={{
+                ...inputStyle,
+                minHeight: 75,
+                resize: "vertical"
+              }}
+              value={form.receiptMessage}
+              onChange={e => updateField("receiptMessage", e.target.value)}
+              placeholder="Enter receipt message"
+            />
+          </div>
+        </section>
+
+        {message && (
+          <div style={{
+            padding: 13,
+            borderRadius: 9,
+            marginBottom: 18,
+            background: message.includes("Unable")
+              ? "#fee2e2"
+              : "#dcfce7",
+            color: message.includes("Unable")
+              ? "#991b1b"
+              : "#166534",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            fontSize: 14,
+            fontWeight: 600
+          }}>
+            <CheckCircle size={18} />
+            {message}
+          </div>
+        )}
+
+        <div style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 12
+        }}>
+          <button
+            type="submit"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              padding: "12px 22px",
+              background: "#2563eb",
+              color: "#fff",
+              border: 0,
+              borderRadius: 9,
+              fontWeight: 700,
+              cursor: "pointer"
+            }}
+          >
+            <Save size={18} />
+            Save Settings
+          </button>
+
+          <button
+            type="button"
+            onClick={resetSettings}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              padding: "12px 18px",
+              background: "#fff",
+              color: "#b91c1c",
+              border: "1px solid #fecaca",
+              borderRadius: 9,
+              fontWeight: 650,
+              cursor: "pointer"
+            }}
+          >
+            <RotateCcw size={17} />
+            Reset Settings
+          </button>
+        </div>
+      </form>
+
+      <p style={{
+        marginTop: 22,
+        padding: 14,
+        background: "#fff7ed",
+        border: "1px solid #fed7aa",
+        borderRadius: 10,
+        color: "#9a3412",
+        fontSize: 12,
+        lineHeight: 1.6
+      }}>
+        Note: These settings are currently saved in this browser only.
+        They do not automatically sync to other devices. Invoice and
+        receipt modules will need a separate connection to use these
+        saved details.
+      </p>
+    </div>
+  );
+}
