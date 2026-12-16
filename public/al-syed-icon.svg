@@ -1,15 +1,50 @@
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#101827" />
-    <meta name="description" content="Al Syed Business Suite - Professional Business Management Software" />
-    <title>Al Syed Business Suite</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
-</html>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#243b60"/>
+      <stop offset="55%" stop-color="#101b30"/>
+      <stop offset="100%" stop-color="#080f1d"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff0b0"/>
+      <stop offset="35%" stop-color="#e4c477"/>
+      <stop offset="70%" stop-color="#b88736"/>
+      <stop offset="100%" stop-color="#f5dfa0"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7"/>
+      <feOffset dy="5"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope=".35"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect x="12" y="12" width="488" height="488" rx="105" fill="url(#navy)"/>
+  <rect x="25" y="25" width="462" height="462" rx="94" fill="none" stroke="url(#gold)" stroke-width="5"/>
+  <rect x="39" y="39" width="434" height="434" rx="82" fill="none" stroke="#d6b36a" stroke-opacity=".35" stroke-width="2"/>
+
+  <g filter="url(#shadow)" fill="url(#gold)" stroke="#f7e4aa" stroke-width="2">
+    <path d="M145 153 L185 91 L246 143 L256 77 L266 143 L327 91 L367 153 L351 215 L161 215 Z"/>
+    <circle cx="145" cy="150" r="10"/>
+    <circle cx="185" cy="91" r="10"/>
+    <circle cx="256" cy="77" r="11"/>
+    <circle cx="327" cy="91" r="10"/>
+    <circle cx="367" cy="150" r="10"/>
+    <path d="M161 222 H351 V239 H161 Z" stroke="none"/>
+  </g>
+
+  <text x="256" y="365" text-anchor="middle"
+        font-family="Georgia,serif" font-size="174"
+        font-weight="bold" letter-spacing="-15"
+        fill="url(#gold)" stroke="#9b702d" stroke-width="2">AS</text>
+
+  <path d="M115 398 H397" stroke="url(#gold)" stroke-width="3"/>
+  <circle cx="105" cy="398" r="5" fill="#e4c477"/>
+  <circle cx="407" cy="398" r="5" fill="#e4c477"/>
+</svg>
