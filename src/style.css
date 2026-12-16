@@ -1117,3 +1117,46 @@ tbody tr:last-child td {
   .sales-summary { max-width: 100%; }
   .sale-item { gap: 7px; font-size: 11px; }
 }
+
+/* AL SYED - COMPACT DASHBOARD WELCOME */
+.welcome {
+  min-height: 220px;
+  padding: 28px 34px;
+  margin-bottom: 20px;
+  gap: 24px;
+}
+
+.welcome-logo {
+  width: 180px;
+  height: 180px;
+  max-width: 28%;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.welcome h1 {
+  font-size: 27px;
+  margin: 9px 0;
+}
+
+.welcome p {
+  font-size: 13px;
+}
+
+@media (max-width: 650px) {
+  .welcome {
+    min-height: 145px;
+    padding: 20px 16px;
+    gap: 10px;
+  }
+
+  .welcome-logo {
+    width: 105px;
+    height: 105px;
+    max-width: 35%;
+  }
+
+  .welcome h1 {
+    font-size: 21px;
+  }
+}
