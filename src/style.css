@@ -1274,6 +1274,48 @@ tbody tr:last-child td {
   }
 }
 
+/* AL SYED - DESKTOP TOPBAR SPACING FIX */
+
+@media (min-width: 651px) {
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 25px;
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 24px;
+    margin-left: auto;
+  }
+
+  .user-role {
+    max-width: 280px;
+    margin-right: 8px;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  .topbar-bell {
+    flex-shrink: 0;
+    padding: 10px;
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background: white;
+    box-shadow: 0 3px 12px #15233b12;
+  }
+
+  .logout-button {
+    min-width: 95px;
+    margin-left: 4px;
+  }
+}
+
   .welcome h1 {
     font-size: 21px;
   }
