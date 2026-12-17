@@ -1316,6 +1316,38 @@ tbody tr:last-child td {
   }
 }
 
+/* DESKTOP - TOPBAR ELEMENTS CLEAR SEPARATION */
+
+@media (min-width: 651px) {
+  .topbar-actions {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 32px !important;
+    flex-wrap: nowrap !important;
+    padding: 8px 0 8px 20px;
+  }
+
+  .user-role {
+    margin: 0 8px 0 0 !important;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #ffffff;
+    white-space: nowrap;
+  }
+
+  .topbar-bell {
+    margin: 0 8px !important;
+    flex-shrink: 0;
+  }
+
+  .logout-button {
+    margin: 0 0 0 8px !important;
+    flex-shrink: 0;
+  }
+}
+
   .welcome h1 {
     font-size: 21px;
   }
