@@ -1,82 +1,28 @@
 
 import React, { useState } from "react";
 import { ShieldCheck, Store, Eye, EyeOff } from "lucide-react";
-
-const USERS_KEY = "alsyed_suite_users";
-const SESSION_KEY = "alsyed_suite_session";
-
-function getUsers() {
-  try {
-    const saved = localStorage.getItem(USERS_KEY);
-
-    if (saved) return JSON.parse(saved);
-
-    const defaults = [
-      {
-        id: "admin-1",
-        username: "admin",
-        pin: "admin",
-        role: "admin",
-        active: true
-      },
-      {
-        id: "staff-1",
-        username: "staff",
-        pin: "staff",
-        role: "staff",
-        active: true
-      }
-    ];
-
-    localStorage.setItem(USERS_KEY, JSON.stringify(defaults));
-    return defaults;
-  } catch (error) {
-    console.error("Login setup failed:", error);
-    return [];
-  }
-}
+import { signInWithEmail } from "./supabase.js";
 
 export default function Login({ onLogin }) {
-  const [username, setUsername] = useState("");
-  const [pin, setPin] = useState("");
-  const [showPin, setShowPin] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleLogin(event) {
+  async function handleLogin(event) {
     event.preventDefault();
     setError("");
-
-    const users = getUsers();
-
-    const user = users.find(item =>
-      item.username.toLowerCase() === username.trim().toLowerCase() &&
-      item.pin === pin &&
-      item.active !== false
-    );
-
-    if (!user) {
-      setError("Username ya PIN ghalat hai.");
-      return;
-    }
-
-    const sessionUser = {
-      id: user.id,
-      username: user.username,
-      role: user.role
-    };
+    setLoading(true);
 
     try {
-      localStorage.setItem(
-        SESSION_KEY,
-        JSON.stringify(sessionUser)
-      );
-    } catch (storageError) {
-      console.error("Session save failed:", storageError);
-      setError("Session save nahi ho saka. Browser storage check karein.");
-      return;
+      const session = await signInWithEmail(email, password);
+      onLogin(session);
+    } catch (err) {
+      setError(err.message || "Login nahi ho saka.");
+    } finally {
+      setLoading(false);
     }
-
-    onLogin(sessionUser);
   }
 
   return (
@@ -87,17 +33,15 @@ export default function Login({ onLogin }) {
       padding: 20,
       background: "linear-gradient(135deg, #0f172a, #1e3a5f)"
     }}>
-      <form
-        onSubmit={handleLogin}
-        style={{
-          width: "100%",
-          maxWidth: 410,
-          background: "#fff",
-          padding: 32,
-          borderRadius: 18,
-          boxShadow: "0 20px 60px rgba(0,0,0,.25)"
-        }}
-      >
+      <form onSubmit={handleLogin} style={{
+        width: "100%",
+        maxWidth: 410,
+        background: "#fff",
+        padding: 32,
+        borderRadius: 18,
+        boxShadow: "0 20px 60px rgba(0,0,0,.25)",
+        boxSizing: "border-box"
+      }}>
         <div style={{ textAlign: "center", marginBottom: 28 }}>
           <div style={{
             width: 65,
@@ -112,25 +56,24 @@ export default function Login({ onLogin }) {
             <ShieldCheck size={34} />
           </div>
 
-          <h2 style={{ margin: 0, color: "#0f172a" }}>
-            AL SYED
-          </h2>
+          <h2 style={{ margin: 0, color: "#0f172a" }}>AL SYED</h2>
           <p style={{ margin: "5px 0", color: "#64748b" }}>
             BUSINESS SUITE
           </p>
           <h3 style={{ marginTop: 25 }}>Secure Login</h3>
           <p style={{ color: "#64748b", fontSize: 14 }}>
-            Apna username aur PIN enter karein
+            Apna registered email aur password enter karein
           </p>
         </div>
 
         <label style={{ display: "block", marginBottom: 7 }}>
-          Username
+          Email Address
         </label>
         <input
-          value={username}
-          onChange={event => setUsername(event.target.value)}
-          placeholder="Username"
+          type="email"
+          value={email}
+          onChange={event => setEmail(event.target.value)}
+          placeholder="Enter your email"
           autoComplete="username"
           required
           style={{
@@ -144,14 +87,15 @@ export default function Login({ onLogin }) {
         />
 
         <label style={{ display: "block", marginBottom: 7 }}>
-          PIN
+          Password
         </label>
+
         <div style={{ position: "relative", marginBottom: 20 }}>
           <input
-            type={showPin ? "text" : "password"}
-            value={pin}
-            onChange={event => setPin(event.target.value)}
-            placeholder="Enter PIN"
+            type={showPassword ? "text" : "password"}
+            value={password}
+            onChange={event => setPassword(event.target.value)}
+            placeholder="Enter password"
             autoComplete="current-password"
             required
             style={{
@@ -163,10 +107,11 @@ export default function Login({ onLogin }) {
               borderRadius: 9
             }}
           />
+
           <button
             type="button"
-            onClick={() => setShowPin(!showPin)}
-            aria-label="Show or hide PIN"
+            onClick={() => setShowPassword(!showPassword)}
+            aria-label="Show or hide password"
             style={{
               position: "absolute",
               right: 10,
@@ -176,30 +121,35 @@ export default function Login({ onLogin }) {
               cursor: "pointer"
             }}
           >
-            {showPin ? <EyeOff size={20} /> : <Eye size={20} />}
+            {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
           </button>
         </div>
 
         {error && (
-          <p style={{ color: "#dc2626", fontSize: 14 }}>
+          <p style={{
+            color: "#dc2626",
+            fontSize: 14,
+            lineHeight: 1.5
+          }}>
             {error}
           </p>
         )}
 
         <button
           type="submit"
+          disabled={loading}
           style={{
             width: "100%",
             padding: 14,
             border: 0,
             borderRadius: 9,
-            background: "#0f172a",
+            background: loading ? "#64748b" : "#0f172a",
             color: "#fff",
             fontWeight: 700,
-            cursor: "pointer"
+            cursor: loading ? "wait" : "pointer"
           }}
         >
-          Login
+          {loading ? "Please wait..." : "Login"}
         </button>
 
         <p style={{
