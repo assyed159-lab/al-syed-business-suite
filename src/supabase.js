@@ -2,17 +2,13 @@
 /**
  * Al Syed Business Suite
  * Supabase Authentication and Business Access
- *
- * IMPORTANT:
- * Browser mein sirf Publishable Key use karein.
- * Service Role Key kabhi yahan paste na karein.
  */
 
 const SUPABASE_URL =
   "https://aislofgcolnmkredddab.supabase.co";
 
 const SUPABASE_PUBLISHABLE_KEY =
-  "sb_publishable_FXD-93dpE2pVwMmZMD5Oqw_hgk44cRz";
+  "sb_publishable_FXD-93dpE2eVpMmZMD5Oqw_hgk44cRz";
 
 const SESSION_KEY = "alsyed_suite_supabase_session";
 const LEGACY_SESSION_KEY = "alsyed_suite_session";
@@ -46,9 +42,9 @@ async function request(path, options = {}, token = null) {
       ...options,
       headers
     });
-  } catch (error) {
+  } catch {
     throw new Error(
-      "Supabase connection nahi ho saka. Internet connection check karein."
+      "Supabase connection nahi ho saka. Internet check karein."
     );
   }
 
@@ -64,14 +60,13 @@ async function request(path, options = {}, token = null) {
   }
 
   if (!response.ok) {
-    const message =
+    throw new Error(
       body?.msg ||
       body?.message ||
       body?.error_description ||
       body?.error ||
-      `Supabase error (${response.status})`;
-
-    throw new Error(message);
+      `Supabase error (${response.status})`
+    );
   }
 
   return body;
@@ -108,9 +103,7 @@ async function getAuthorizedMembership(userId, accessToken) {
   const groupMembership = groupRows[0];
 
   if (!membership.business_id || !groupMembership.group_id) {
-    throw new Error(
-      "Business aur Group mapping mukammal nahi."
-    );
+    throw new Error("Business aur Group mapping mukammal nahi.");
   }
 
   const businessRowsById = await request(
@@ -125,9 +118,7 @@ async function getAuthorizedMembership(userId, accessToken) {
     !business?.id ||
     business.group_id !== groupMembership.group_id
   ) {
-    throw new Error(
-      "Business aur Group mapping match nahi karti."
-    );
+    throw new Error("Business aur Group mapping match nahi karti.");
   }
 
   const isAdmin =
@@ -262,7 +253,7 @@ export async function restoreSession() {
       }
 
       return next;
-    } catch (refreshError) {
+    } catch {
       saveSession(null);
 
       if (/network|connection|fetch/i.test(String(error.message))) {
