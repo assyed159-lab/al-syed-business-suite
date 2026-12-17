@@ -201,8 +201,7 @@ export async function signInWithEmail(email, password) {
 
 /**
  * Request a Supabase email change.
- * Supabase handles the configured email confirmation flow.
- * The local session is not changed until confirmation succeeds.
+ * Explicitly sends the live GitHub Pages URL as redirect_to.
  */
 export async function requestEmailChange(newEmail) {
   const email = String(newEmail || "").trim().toLowerCase();
@@ -211,9 +210,15 @@ export async function requestEmailChange(newEmail) {
     throw new Error("Naya email address durust nahi hai.");
   }
 
-  const saved = JSON.parse(
-    localStorage.getItem(SESSION_KEY) || "null"
-  );
+  let saved;
+
+  try {
+    saved = JSON.parse(
+      localStorage.getItem(SESSION_KEY) || "null"
+    );
+  } catch {
+    throw new Error("Login session read nahi ho saki. Dobara login karein.");
+  }
 
   if (!saved?.access_token || !saved?.user?.id) {
     throw new Error("Login session nahi mili. Pehle login karein.");
@@ -223,8 +228,11 @@ export async function requestEmailChange(newEmail) {
     throw new Error("Ye email pehle se account par maujood hai.");
   }
 
+  const redirectTo =
+    `${window.location.origin}${window.location.pathname}`;
+
   const result = await request(
-    "/auth/v1/user",
+    `/auth/v1/user?redirect_to=${encodeURIComponent(redirectTo)}`,
     {
       method: "PUT",
       body: JSON.stringify({ email })
@@ -233,7 +241,8 @@ export async function requestEmailChange(newEmail) {
   );
 
   return {
-    message: "Email change request bhej di gayi hai. Supabase ki confirmation email check karein.",
+    message:
+      "Email change request bhej di gayi hai. Naye email par confirmation link check karein.",
     user: result
   };
 }
