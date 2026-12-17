@@ -7,8 +7,8 @@
 const SUPABASE_URL =
   "https://aislofgcolnmkredddab.supabase.co";
 
-const SUPABASE_PUBLISHABLE_KEY =
-  "sb_publishable_FXD-93dpE2eVpMmZMD5Oqw_hgk44cRz";
+const SUPABASE_ANON_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFpc2xvZmdjb2xubWtyZWRkZGFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0MTU2MTUsImV4cCI6MjExMjk5MTYxNX0.Cl-54jmVkng11lUvhQ6eFkxH3XKK2JkqVmUwtq1fEGo";
 
 const SESSION_KEY = "alsyed_suite_supabase_session";
 const LEGACY_SESSION_KEY = "alsyed_suite_session";
@@ -24,11 +24,11 @@ function saveSession(session) {
 async function request(path, options = {}, token = null) {
   const headers = new Headers(options.headers || {});
 
-  headers.set("apikey", SUPABASE_PUBLISHABLE_KEY);
+  headers.set("apikey", SUPABASE_ANON_KEY);
   headers.set("Accept", "application/json");
   headers.set(
     "Authorization",
-    `Bearer ${token || SUPABASE_PUBLISHABLE_KEY}`
+    `Bearer ${token || SUPABASE_ANON_KEY}`
   );
 
   if (options.body && !headers.has("Content-Type")) {
@@ -43,9 +43,7 @@ async function request(path, options = {}, token = null) {
       headers
     });
   } catch {
-    throw new Error(
-      "Supabase connection nahi ho saka. Internet check karein."
-    );
+    throw new Error("Supabase connection nahi ho saka. Internet check karein.");
   }
 
   const raw = await response.text();
@@ -153,8 +151,7 @@ async function completeSession(auth) {
   const session = {
     access_token: auth.access_token,
     refresh_token: auth.refresh_token,
-    expires_at:
-      Date.now() + Number(auth.expires_in || 3600) * 1000,
+    expires_at: Date.now() + Number(auth.expires_in || 3600) * 1000,
     token_type: auth.token_type || "bearer",
     user: {
       id: auth.user.id,
@@ -206,9 +203,7 @@ export async function restoreSession() {
   let saved;
 
   try {
-    saved = JSON.parse(
-      localStorage.getItem(SESSION_KEY) || "null"
-    );
+    saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
   } catch {
     saveSession(null);
     return null;
@@ -301,9 +296,7 @@ export async function signOut() {
   let saved;
 
   try {
-    saved = JSON.parse(
-      localStorage.getItem(SESSION_KEY) || "null"
-    );
+    saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
   } catch {
     saved = null;
   }
