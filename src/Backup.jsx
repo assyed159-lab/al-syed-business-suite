@@ -15,17 +15,101 @@ import {
 } from "lucide-react";
 
 const PREFIX = "alsyed_suite_";
+const BACKUP_FORMAT = "alsyed-business-backup";
+const BACKUP_VERSION = 1;
+const MAX_FILE_SIZE = 20 * 1024 * 1024;
+
 const PROTECTED_KEYS = new Set([
   "alsyed_suite_users",
-  "alsyed_suite_session"
+  "alsyed_suite_session",
+  "alsyed_suite_supabase_session"
 ]);
 
 function isBackupKey(key) {
-  return key.startsWith(PREFIX) && !PROTECTED_KEYS.has(key);
+  return (
+    typeof key === "string" &&
+    key.startsWith(PREFIX) &&
+    !PROTECTED_KEYS.has(key)
+  );
+}
+
+function collectBusinessData() {
+  const data = {};
+
+  Object.keys(localStorage).forEach(key => {
+    if (isBackupKey(key)) {
+      const value = localStorage.getItem(key);
+
+      if (value !== null) {
+        data[key] = value;
+      }
+    }
+  });
+
+  return data;
+}
+
+function makeBackup(data) {
+  return {
+    app: "Al Syed Business Suite",
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    data
+  };
+}
+
+function downloadJSON(data, filename) {
+  const blob = new Blob(
+    [JSON.stringify(data, null, 2)],
+    { type: "application/json" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = filename;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function validateBackup(parsed) {
+  if (
+    !parsed ||
+    parsed.format !== BACKUP_FORMAT ||
+    parsed.version !== BACKUP_VERSION ||
+    !parsed.data ||
+    typeof parsed.data !== "object" ||
+    Array.isArray(parsed.data)
+  ) {
+    throw new Error("Backup format valid nahi hai.");
+  }
+
+  const entries = Object.entries(parsed.data);
+
+  for (const [key, value] of entries) {
+    if (!isBackupKey(key) || typeof value !== "string") {
+      throw new Error("Backup mein invalid ya protected data mila.");
+    }
+
+    try {
+      JSON.parse(value);
+    } catch {
+      throw new Error("Backup ke andar data corrupt hai.");
+    }
+  }
+
+  return entries;
 }
 
 export default function Backup({ user }) {
   const fileRef = useRef(null);
+
   const [backupInfo, setBackupInfo] = useState(null);
   const [restoreData, setRestoreData] = useState(null);
   const [message, setMessage] = useState("");
@@ -39,68 +123,30 @@ export default function Backup({ user }) {
     setMessageType(type);
   }
 
-  function collectBusinessData() {
-    const data = {};
-
-    Object.keys(localStorage).forEach((key) => {
-      if (isBackupKey(key)) {
-        data[key] = localStorage.getItem(key);
-      }
-    });
-
-    return data;
-  }
-
-  function downloadJSON(data, filename) {
-    const blob = new Blob(
-      [JSON.stringify(data, null, 2)],
-      { type: "application/json" }
-    );
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   function createBackup() {
     try {
       const data = collectBusinessData();
-
-      const backup = {
-        app: "Al Syed Business Suite",
-        format: "alsyed-business-backup",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        data
-      };
-
-      const date = new Date().toISOString().slice(0, 10);
+      const backup = makeBackup(data);
+      const date = new Date();
 
       downloadJSON(
         backup,
-        `Al-Syed-Backup-${date}.json`
+        `Al-Syed-Backup-${date.toISOString().slice(0, 10)}.json`
       );
 
       setBackupInfo({
-        date: new Date().toLocaleString(),
+        date: date.toLocaleString(),
         records: Object.keys(data).length
       });
 
       showMessage(
-        "Backup successfully download ke liye tayyar hai. File ko safe jagah par rakhein.",
+        "Backup file download ke liye tayyar hai. Downloads folder mein file check karein.",
         "success"
       );
     } catch (error) {
       console.error("Backup failed:", error);
       showMessage(
-        "Backup nahi ban saki. Dobara koshish karein.",
+        error.message || "Backup nahi ban saki.",
         "error"
       );
     }
@@ -113,11 +159,8 @@ export default function Backup({ user }) {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 20 * 1024 * 1024) {
-      showMessage(
-        "File 20 MB se bari hai. Restore nahi ho sakta.",
-        "error"
-      );
+    if (file.size > MAX_FILE_SIZE) {
+      showMessage("Backup file 20 MB se bari hai.", "error");
       event.target.value = "";
       return;
     }
@@ -127,27 +170,7 @@ export default function Backup({ user }) {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
-
-        if (
-          parsed.format !== "alsyed-business-backup" ||
-          parsed.version !== 1 ||
-          !parsed.data ||
-          typeof parsed.data !== "object" ||
-          Array.isArray(parsed.data)
-        ) {
-          throw new Error("Invalid backup format");
-        }
-
-        const entries = Object.entries(parsed.data);
-
-        if (
-          entries.some(([key, value]) =>
-            !isBackupKey(key) ||
-            typeof value !== "string"
-          )
-        ) {
-          throw new Error("Invalid backup data");
-        }
+        const entries = validateBackup(parsed);
 
         setRestoreData({
           backup: parsed,
@@ -156,13 +179,13 @@ export default function Backup({ user }) {
         });
 
         showMessage(
-          "Backup file verify ho gayi. Restore se pehle details check karein.",
+          "Backup verify ho gayi. Restore se pehle details check karein.",
           "success"
         );
       } catch (error) {
-        console.error("Invalid backup:", error);
+        console.error("Backup verification failed:", error);
         showMessage(
-          "Ye valid Al Syed Business Suite backup file nahi hai.",
+          error.message || "Ye valid backup file nahi hai.",
           "error"
         );
       }
@@ -179,7 +202,7 @@ export default function Backup({ user }) {
     if (!restoreData || busy) return;
 
     const confirmed = window.confirm(
-      "Restore karne se current business data replace ho sakta hai. Pehle current data ki safety backup download hogi. Kya aap continue karna chahte hain?"
+      "WARNING: Restore current business data replace kar sakta hai. Pehle safety backup download hogi. Kya aap waqai continue karna chahte hain?"
     );
 
     if (!confirmed) return;
@@ -187,16 +210,12 @@ export default function Backup({ user }) {
     setBusy(true);
     showMessage("");
 
-    try {
-      const currentData = collectBusinessData();
+    let oldData = {};
 
-      const safetyBackup = {
-        app: "Al Syed Business Suite",
-        format: "alsyed-business-backup",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        data: currentData
-      };
+    try {
+      oldData = collectBusinessData();
+
+      const safetyBackup = makeBackup(oldData);
 
       downloadJSON(
         safetyBackup,
@@ -205,7 +224,9 @@ export default function Backup({ user }) {
 
       const incoming = restoreData.backup.data;
 
-      Object.keys(localStorage).forEach((key) => {
+      // Remove only application business data.
+      // Login accounts and Supabase sessions are preserved.
+      Object.keys(localStorage).forEach(key => {
         if (isBackupKey(key)) {
           localStorage.removeItem(key);
         }
@@ -222,15 +243,36 @@ export default function Backup({ user }) {
       }
 
       showMessage(
-        "Restore complete. Login users aur current session preserve rahe. App refresh karein.",
+        "Restore complete. Login account aur Supabase session preserve rahe. App refresh karein.",
         "success"
       );
     } catch (error) {
       console.error("Restore failed:", error);
-      showMessage(
-        "Restore complete nahi ho saka. Safety backup file ko safe rakhein.",
-        "error"
-      );
+
+      // Attempt to recover the previous business data.
+      try {
+        Object.keys(localStorage).forEach(key => {
+          if (isBackupKey(key)) {
+            localStorage.removeItem(key);
+          }
+        });
+
+        Object.entries(oldData).forEach(([key, value]) => {
+          localStorage.setItem(key, value);
+        });
+
+        showMessage(
+          "Restore fail hua. Purana browser data wapas restore karne ki koshish ki gayi. Safety backup file bhi check karein.",
+          "error"
+        );
+      } catch (rollbackError) {
+        console.error("Recovery failed:", rollbackError);
+
+        showMessage(
+          "Restore aur recovery dono mein error aaya. Safety backup file ko delete na karein.",
+          "error"
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -264,13 +306,12 @@ export default function Backup({ user }) {
     background: "linear-gradient(135deg,#1d4ed8,#2563eb)",
     color: "#ffffff",
     fontWeight: 700,
-    cursor: "pointer",
-    boxShadow: "0 5px 14px rgba(37,99,235,0.22)"
+    cursor: "pointer"
   };
 
   return (
     <div style={{
-      padding: "24px",
+      padding: 24,
       maxWidth: 1100,
       margin: "0 auto",
       color: "#0f172a"
@@ -296,18 +337,10 @@ export default function Backup({ user }) {
         </div>
 
         <div>
-          <h1 style={{
-            fontSize: 27,
-            fontWeight: 800,
-            margin: 0
-          }}>
+          <h1 style={{ fontSize: 27, fontWeight: 800, margin: 0 }}>
             Backup & Restore
           </h1>
-          <p style={{
-            color: "#64748b",
-            margin: "5px 0 0",
-            fontSize: 14
-          }}>
+          <p style={{ color: "#64748b", margin: "5px 0 0", fontSize: 14 }}>
             Al Syed Business Suite · Data Protection Center
           </p>
         </div>
@@ -367,7 +400,7 @@ export default function Backup({ user }) {
             Login Security
           </p>
           <h2 style={{ fontSize: 17, margin: "10px 0 0" }}>
-            Accounts excluded
+            Accounts and sessions excluded
           </h2>
         </div>
       </div>
@@ -402,7 +435,7 @@ export default function Backup({ user }) {
             lineHeight: 1.7,
             margin: "12px 0 22px"
           }}>
-            Apne current browser mein saved business data ki JSON backup file download karein.
+            Is browser mein saved business data ki JSON backup file download karein.
           </p>
 
           <button
@@ -413,12 +446,8 @@ export default function Backup({ user }) {
             Download Backup
           </button>
 
-          <p style={{
-            color: "#94a3b8",
-            fontSize: 12,
-            marginTop: 15
-          }}>
-            Login users, PINs aur current session backup mein shamil nahi honge. Business settings backup mein shamil ho sakti hain.
+          <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 15 }}>
+            Login accounts, passwords aur Supabase session tokens backup mein shamil nahi honge.
           </p>
         </section>
 
@@ -447,7 +476,7 @@ export default function Backup({ user }) {
             lineHeight: 1.7,
             margin: "12px 0 18px"
           }}>
-            Pehle se saved Al Syed JSON backup select karke restore ke liye verify karein.
+            Pehle se saved Al Syed JSON backup select karke verify karein.
           </p>
 
           <button
@@ -548,11 +577,9 @@ export default function Backup({ user }) {
             ? "#b91c1c"
             : "#1d4ed8"
         }}>
-          {messageType === "success" ? (
-            <CheckCircle2 size={21} />
-          ) : (
-            <AlertTriangle size={21} />
-          )}
+          {messageType === "success"
+            ? <CheckCircle2 size={21} />
+            : <AlertTriangle size={21} />}
           <span style={{ fontSize: 14, lineHeight: 1.6 }}>
             {message}
           </span>
@@ -569,11 +596,7 @@ export default function Backup({ user }) {
         gap: 12,
         alignItems: "flex-start"
       }}>
-        <AlertTriangle
-          size={22}
-          color="#b45309"
-          style={{ flexShrink: 0 }}
-        />
+        <AlertTriangle size={22} color="#b45309" />
         <div>
           <strong style={{ color: "#92400e", fontSize: 14 }}>
             Important Data Safety Notice
@@ -585,10 +608,10 @@ export default function Backup({ user }) {
             margin: "6px 0 0"
           }}>
             Ye backup isi browser ke local business data ki copy hai.
-            Doosre mobile ya computer ka data automatically is mein nahi aata.
-            Restore current business data replace kar sakta hai.
-            Restore se pehle safety backup download hoti hai.
-            Backup file ko apne computer ya kisi safe external location par rakhein.
+            Supabase cloud database ka backup nahi hai.
+            Doosre mobile ya computer ka data is mein automatically nahi aata.
+            Restore current browser business data replace kar sakta hai.
+            Backup file ko safe jagah par rakhein.
           </p>
         </div>
       </div>
