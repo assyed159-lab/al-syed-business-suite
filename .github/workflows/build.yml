@@ -5,7 +5,13 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -25,3 +31,13 @@ jobs:
 
       - name: Build Application
         run: npm run build
+
+      - name: Verify Build Output
+        run: test -f dist/index.html
+
+      - name: Upload Build Files
+        uses: actions/upload-artifact@v4
+        with:
+          name: al-syed-business-suite-build
+          path: dist/
+          if-no-files-found: error
