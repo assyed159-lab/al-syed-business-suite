@@ -15,7 +15,14 @@ import {
 } from "lucide-react";
 
 const PREFIX = "alsyed_suite_";
-const USERS_KEY = "alsyed_suite_users";
+const PROTECTED_KEYS = new Set([
+  "alsyed_suite_users",
+  "alsyed_suite_session"
+]);
+
+function isBackupKey(key) {
+  return key.startsWith(PREFIX) && !PROTECTED_KEYS.has(key);
+}
 
 export default function Backup({ user }) {
   const fileRef = useRef(null);
@@ -36,7 +43,7 @@ export default function Backup({ user }) {
     const data = {};
 
     Object.keys(localStorage).forEach((key) => {
-      if (key.startsWith(PREFIX) && key !== USERS_KEY) {
+      if (isBackupKey(key)) {
         data[key] = localStorage.getItem(key);
       }
     });
@@ -135,8 +142,7 @@ export default function Backup({ user }) {
 
         if (
           entries.some(([key, value]) =>
-            !key.startsWith(PREFIX) ||
-            key === USERS_KEY ||
+            !isBackupKey(key) ||
             typeof value !== "string"
           )
         ) {
@@ -200,7 +206,7 @@ export default function Backup({ user }) {
       const incoming = restoreData.backup.data;
 
       Object.keys(localStorage).forEach((key) => {
-        if (key.startsWith(PREFIX) && key !== USERS_KEY) {
+        if (isBackupKey(key)) {
           localStorage.removeItem(key);
         }
       });
@@ -216,7 +222,7 @@ export default function Backup({ user }) {
       }
 
       showMessage(
-        "Restore complete. App refresh karein. Login accounts preserve kiye gaye hain.",
+        "Restore complete. Login users aur current session preserve rahe. App refresh karein.",
         "success"
       );
     } catch (error) {
@@ -412,7 +418,7 @@ export default function Backup({ user }) {
             fontSize: 12,
             marginTop: 15
           }}>
-            Login accounts aur PINs backup mein shamil nahi honge.
+            Login users, PINs aur current session backup mein shamil nahi honge. Business settings backup mein shamil ho sakti hain.
           </p>
         </section>
 
