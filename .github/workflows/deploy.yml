@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
@@ -25,19 +26,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Install Dependencies
         run: npm install
 
-      - name: Build Website
+      - name: Build Application
         run: npm run build
+
+      - name: Verify Build
+        run: test -f dist/index.html
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
 
       - name: Upload Website
         uses: actions/upload-pages-artifact@v3
@@ -47,4 +55,3 @@ jobs:
       - name: Deploy Website
         id: deployment
         uses: actions/deploy-pages@v4
-# Fresh deployment run
