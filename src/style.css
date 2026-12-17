@@ -1156,6 +1156,124 @@ tbody tr:last-child td {
     max-width: 35%;
   }
 
+/* =====================================
+   AL SYED - TOPBAR RESPONSIVE FIX
+   ===================================== */
+
+.topbar {
+  gap: 20px;
+  min-width: 0;
+}
+
+.topbar-heading {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.user-role {
+  display: inline-block;
+  max-width: 260px;
+  overflow-wrap: anywhere;
+  color: #526178;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.topbar-bell {
+  flex-shrink: 0;
+  color: #a77e35;
+}
+
+.logout-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 42px;
+  padding: 9px 14px;
+  border: 1px solid #e3e8f0;
+  border-radius: 10px;
+  background: white;
+  color: #17243a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.logout-button:hover {
+  background: #14213a;
+  color: white;
+}
+
+@media (max-width: 650px) {
+  .topbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .topbar-heading {
+    width: 100%;
+  }
+
+  .topbar-actions {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid #e7ebf2;
+    border-radius: 12px;
+    background: white;
+  }
+
+  .user-role {
+    flex: 1 1 150px;
+    max-width: 100%;
+    text-align: left;
+    overflow-wrap: anywhere;
+    font-size: 11px;
+  }
+
+  .topbar-bell {
+    width: 22px;
+    height: 22px;
+  }
+
+  .logout-button {
+    min-height: 39px;
+    padding: 8px 11px;
+  }
+}
+
+@media (max-width: 360px) {
+  .topbar-actions {
+    gap: 8px;
+    padding: 9px;
+  }
+
+  .user-role {
+    flex-basis: 120px;
+    font-size: 10px;
+  }
+
+  .logout-button {
+    padding: 7px 9px;
+  }
+}
+
   .welcome h1 {
     font-size: 21px;
   }
