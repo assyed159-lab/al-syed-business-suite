@@ -2,10 +2,14 @@
 import React, { useEffect, useState } from "react";
 import {
   Store, Phone, MapPin, Globe, Receipt,
-  Save, RotateCcw, CheckCircle, Settings as SettingsIcon
+  Save, RotateCcw, CheckCircle, Settings as SettingsIcon,
+  Mail, ShieldCheck
 } from "lucide-react";
 
+import { requestEmailChange } from "./supabase.js";
+
 const STORAGE_KEY = "alsyed_suite_business_settings";
+const SESSION_KEY = "alsyed_suite_supabase_session";
 
 const defaultSettings = {
   businessName: "Al Syed Business Suite",
@@ -28,13 +32,29 @@ function loadSettings() {
   }
 }
 
+function getCurrentAccountEmail() {
+  try {
+    const session = JSON.parse(
+      localStorage.getItem(SESSION_KEY) || "null"
+    );
+    return session?.user?.email || "";
+  } catch {
+    return "";
+  }
+}
+
 export default function Settings() {
   const [form, setForm] = useState(loadSettings);
   const [message, setMessage] = useState("");
 
+  const [currentEmail, setCurrentEmail] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const [emailLoading, setEmailLoading] = useState(false);
+
   useEffect(() => {
-    const saved = loadSettings();
-    setForm(saved);
+    setForm(loadSettings());
+    setCurrentEmail(getCurrentAccountEmail());
   }, []);
 
   const updateField = (field, value) => {
@@ -74,6 +94,51 @@ export default function Settings() {
 
     setForm(defaultSettings);
     setMessage("Default settings restored.");
+  };
+
+  const handleEmailChange = async event => {
+    event.preventDefault();
+
+    const email = newEmail.trim().toLowerCase();
+
+    if (!email) {
+      setEmailMessage("Please enter your new email address.");
+      return;
+    }
+
+    if (email === currentEmail.toLowerCase()) {
+      setEmailMessage("This is already your current account email.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Request account email change to ${email}? You may need to confirm the change through your email inbox.`
+    );
+
+    if (!confirmed) return;
+
+    setEmailLoading(true);
+    setEmailMessage("");
+
+    try {
+      const result = await requestEmailChange(email);
+
+      setEmailMessage(
+        result?.message ||
+        "Email change request submitted. Please check your email inbox for confirmation."
+      );
+
+      setNewEmail("");
+    } catch (error) {
+      console.error("Email change request failed:", error);
+
+      setEmailMessage(
+        error?.message ||
+        "Unable to request email change. Please try again."
+      );
+    } finally {
+      setEmailLoading(false);
+    }
   };
 
   const inputStyle = {
@@ -374,6 +439,126 @@ export default function Settings() {
         </div>
       </form>
 
+      <section style={cardStyle}>
+        <h3 style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 9,
+          marginTop: 0,
+          marginBottom: 10
+        }}>
+          <ShieldCheck size={21} color="#2563eb" />
+          Account Email Settings
+        </h3>
+
+        <p style={{
+          color: "#64748b",
+          fontSize: 13,
+          lineHeight: 1.6,
+          marginTop: 0,
+          marginBottom: 20
+        }}>
+          Change the email address used to sign in to Al Syed Business Suite.
+          Email confirmation may be required.
+        </p>
+
+        <div style={{ marginBottom: 18 }}>
+          <label style={labelStyle}>Current Account Email</label>
+          <input
+            style={{
+              ...inputStyle,
+              background: "#f1f5f9",
+              color: "#475569"
+            }}
+            value={currentEmail}
+            readOnly
+          />
+        </div>
+
+        <form onSubmit={handleEmailChange}>
+          <div style={{ marginBottom: 18 }}>
+            <label style={labelStyle}>New Email Address</label>
+            <div style={{ position: "relative" }}>
+              <Mail
+                size={17}
+                style={{
+                  position: "absolute",
+                  left: 12,
+                  top: 13,
+                  color: "#64748b"
+                }}
+              />
+              <input
+                type="email"
+                required
+                style={{ ...inputStyle, paddingLeft: 38 }}
+                value={newEmail}
+                onChange={e => {
+                  setNewEmail(e.target.value);
+                  setEmailMessage("");
+                }}
+                placeholder="Enter correct email address"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={emailLoading}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              padding: "12px 22px",
+              background: emailLoading ? "#94a3b8" : "#0f766e",
+              color: "#fff",
+              border: 0,
+              borderRadius: 9,
+              fontWeight: 700,
+              cursor: emailLoading ? "not-allowed" : "pointer"
+            }}
+          >
+            <Mail size={18} />
+            {emailLoading ? "Please wait..." : "Request Email Change"}
+          </button>
+        </form>
+
+        {emailMessage && (
+          <div style={{
+            padding: 13,
+            borderRadius: 9,
+            marginTop: 16,
+            background: emailMessage.toLowerCase().includes("unable") ||
+              emailMessage.toLowerCase().includes("error") ||
+              emailMessage.toLowerCase().includes("already")
+              ? "#fee2e2"
+              : "#dcfce7",
+            color: emailMessage.toLowerCase().includes("unable") ||
+              emailMessage.toLowerCase().includes("error") ||
+              emailMessage.toLowerCase().includes("already")
+              ? "#991b1b"
+              : "#166534",
+            fontSize: 13,
+            lineHeight: 1.6
+          }}>
+            {emailMessage}
+          </div>
+        )}
+
+        <p style={{
+          color: "#64748b",
+          fontSize: 12,
+          lineHeight: 1.6,
+          marginBottom: 0,
+          marginTop: 16
+        }}>
+          Important: Your account email will not change just by submitting
+          this request. Follow the confirmation instructions sent by
+          Supabase before signing in with the new email.
+        </p>
+      </section>
+
       <p style={{
         marginTop: 22,
         padding: 14,
@@ -384,7 +569,7 @@ export default function Settings() {
         fontSize: 12,
         lineHeight: 1.6
       }}>
-        Note: These settings are currently saved in this browser only.
+        Note: Business settings are currently saved in this browser only.
         They do not automatically sync to other devices. Invoice and
         receipt modules will need a separate connection to use these
         saved details.
