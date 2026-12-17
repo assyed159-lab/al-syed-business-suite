@@ -21,9 +21,7 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getData } from "./storage.js";
-
-const SESSION_KEY = "alsyed_suite_session";
-const USERS_KEY = "alsyed_suite_users";
+import { restoreSession, signOut } from "./supabase.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
@@ -56,46 +54,6 @@ const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
     maximumFractionDigits: 2
   });
-
-function getValidSession() {
-  try {
-    const saved = localStorage.getItem(SESSION_KEY);
-    if (!saved) return null;
-
-    const session = JSON.parse(saved);
-
-    if (!session?.id || !session?.username || !session?.role) {
-      localStorage.removeItem(SESSION_KEY);
-      return null;
-    }
-
-    const users = JSON.parse(
-      localStorage.getItem(USERS_KEY) || "[]"
-    );
-
-    const currentUser = users.find(item =>
-      item.id === session.id &&
-      item.active !== false &&
-      item.username === session.username &&
-      item.role === session.role
-    );
-
-    if (!currentUser) {
-      localStorage.removeItem(SESSION_KEY);
-      return null;
-    }
-
-    return {
-      id: currentUser.id,
-      username: currentUser.username,
-      role: currentUser.role
-    };
-  } catch (error) {
-    console.error("Session check failed:", error);
-    localStorage.removeItem(SESSION_KEY);
-    return null;
-  }
-}
 
 function getSaleDate(sale) {
   const value = sale.createdAt || sale.date;
@@ -140,10 +98,30 @@ function sumExpenses(list) {
 }
 
 export default function App() {
-  const [user, setUser] = useState(() => getValidSession());
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [page, setPage] = useState("Dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    restoreSession()
+      .then(session => {
+        if (active) setUser(session);
+      })
+      .catch(error => {
+        console.error("Session restore failed:", error);
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const isAdmin = user?.role === "admin";
 
@@ -162,8 +140,8 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem(SESSION_KEY);
+  const handleLogout = async () => {
+    await signOut();
     setUser(null);
     setPage("Dashboard");
     setMobileMenuOpen(false);
@@ -189,6 +167,19 @@ export default function App() {
       window.removeEventListener("purchaseUpdated", refreshData);
     };
   }, []);
+
+  if (authLoading) {
+    return (
+      <div style={{
+        minHeight: "100vh",
+        display: "grid",
+        placeItems: "center",
+        fontSize: 18
+      }}>
+        Loading Al Syed Business Suite...
+      </div>
+    );
+  }
 
   if (!user) {
     return <Login onLogin={setUser} />;
@@ -366,7 +357,7 @@ export default function App() {
 
           <div className="topbar-actions">
             <span className="user-role">
-              {user.username} ({isAdmin ? "Admin" : "Staff"})
+              {user.email || "Account"} ({isAdmin ? "Admin" : "Staff"})
             </span>
 
             <Bell className="topbar-bell" size={22} />
