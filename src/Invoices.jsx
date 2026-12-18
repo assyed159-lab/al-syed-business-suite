@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useState } from "react";
+import { getBranchData } from "./storage.js";
 import {
   Search, Printer, Eye, MessageCircle, Settings,
   RefreshCw, X, FileText, Receipt
@@ -297,7 +298,7 @@ td small { display: block; color: #818a99; margin-top: 3px; }
 </html>`;
 }
 
-export default function Invoices() {
+export default function Invoices({ branchId = "", branchIsDefault = false }) {
   const [sales, setSales] = useState([]);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
@@ -313,7 +314,7 @@ export default function Invoices() {
 
   const loadSales = () => {
     try {
-      const saved = JSON.parse(localStorage.getItem(SALES_KEY) || "[]");
+      const saved = getBranchData("sales", branchId, [], branchIsDefault);
       setSales(Array.isArray(saved) ? [...saved].reverse() : []);
     } catch {
       setSales([]);
@@ -340,7 +341,7 @@ export default function Invoices() {
       window.removeEventListener("storage", refresh);
       window.removeEventListener("businessSettingsUpdated", refreshSettings);
     };
-  }, []);
+  }, [branchId, branchIsDefault]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
