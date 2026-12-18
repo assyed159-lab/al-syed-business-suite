@@ -1,41 +1,57 @@
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ShoppingCart,
-  Plus,
-  Minus,
-  Trash2,
-  Receipt,
-  Search,
-  RefreshCw,
-  UserRound,
-  Camera,
-  CameraOff,
-  Mic,
-  MicOff,
-  ScanBarcode,
-  X,
-  Volume2
+  ShoppingCart, Plus, Minus, Trash2, Receipt, Search,
+  RefreshCw, UserRound, Camera, CameraOff, ScanBarcode,
+  X, Package, CreditCard, Wallet, CheckCircle2, QrCode
 } from "lucide-react";
+import { Html5Qrcode } from "html5-qrcode";
 import { getData, saveData } from "./storage.js";
 
-const speechLanguages = {
-  English: "en-US",
-  Urdu: "ur-PK",
-  "Roman Urdu": "en-PK",
-  Chinese: "zh-CN"
+const normalize = value => String(value || "").toLowerCase().trim();
+
+const money = value =>
+  Number(value || 0).toLocaleString("en-PK", {
+    maximumFractionDigits: 2
+  });
+
+const inputStyle = {
+  width: "100%",
+  minWidth: 0,
+  padding: "11px 12px",
+  border: "1px solid #d7deea",
+  borderRadius: 9,
+  fontSize: 14,
+  boxSizing: "border-box",
+  background: "#fff"
 };
 
-const normalize = value =>
-  String(value || "").toLowerCase().trim();
+const buttonStyle = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 7,
+  padding: "10px 13px",
+  border: "1px solid #d7deea",
+  borderRadius: 9,
+  background: "#fff",
+  color: "#172554",
+  fontWeight: 600,
+  cursor: "pointer",
+  fontSize: 13
+};
 
 export default function Sales() {
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
 
-  const [customers, setCustomers] = useState(
-    () => getData("customers", [])
+  const [customers, setCustomers] = useState(() =>
+    getData("customers", [])
+  );
+
+  const [products, setProducts] = useState(() =>
+    getData("products", [])
   );
 
   const [search, setSearch] = useState("");
@@ -43,85 +59,46 @@ export default function Sales() {
   const [discount, setDiscount] = useState(0);
   const [received, setReceived] = useState(0);
   const [items, setItems] = useState([]);
-
-  const [products, setProducts] = useState(
-    () => getData("products", [])
-  );
-
   const [scanInput, setScanInput] = useState("");
+
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraMessage, setCameraMessage] = useState("");
-  const [voiceLanguage, setVoiceLanguage] = useState("English");
-  const [listening, setListening] = useState(false);
-  const [voiceMessage, setVoiceMessage] = useState(
-    "Voice commands ready."
-  );
+  const [cameraLoading, setCameraLoading] = useState(false);
+  const [scanMessage, setScanMessage] = useState("");
 
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
-  const detectorRef = useRef(null);
-  const cameraTimerRef = useRef(null);
-  const lastCameraCodeRef = useRef("");
-  const lastCameraTimeRef = useRef(0);
-  const recognitionRef = useRef(null);
+  const scannerRef = useRef(null);
+  const scannerElementId = "alsyed-pos-camera-reader";
   const scannerInputRef = useRef(null);
-  const listeningRef = useRef(false);
+  const scanLockRef = useRef(false);
 
   useEffect(() => {
     return () => {
-      stopCamera();
-      stopVoice();
+      const scanner = scannerRef.current;
+      if (scanner) {
+        scanner.stop().catch(() => {}).finally(() => {
+          scanner.clear().catch(() => {});
+        });
+      }
     };
   }, []);
 
-  function stopCamera() {
-    if (cameraTimerRef.current) {
-      clearInterval(cameraTimerRef.current);
-      cameraTimerRef.current = null;
-    }
-
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
-    }
-
-    detectorRef.current = null;
-    setCameraOpen(false);
-  }
-
-  function stopVoice() {
-    listeningRef.current = false;
-
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch (error) {
-        // Recognition may already be stopped.
-      }
-    }
-
-    recognitionRef.current = null;
-    setListening(false);
-  }
-
-  function refreshProducts() {
-    setProducts(getData("products", []));
-    alert("Inventory stock refreshed.");
-  }
-
-  function refreshCustomers() {
-    const latestCustomers = getData("customers", []);
-    setCustomers(latestCustomers);
-    alert(latestCustomers.length + " registered customers loaded.");
-  }
-
-  function getCustomerId(c) {
-    return String(c.id ?? c._id ?? "");
-  }
+  const getCustomerId = c => String(c.id ?? c._id ?? "");
 
   const selectedCustomer = customers.find(
     c => getCustomerId(c) === selectedCustomerId
   );
+
+  function refreshProducts() {
+    const latest = getData("products", []);
+    setProducts(latest);
+    setScanMessage("Inventory stock refreshed.");
+  }
+
+  function refreshCustomers() {
+    const latest = getData("customers", []);
+    setCustomers(latest);
+    setScanMessage(latest.length + " registered customers loaded.");
+  }
 
   function handleCustomerChange(value) {
     setSelectedCustomerId(value);
@@ -132,9 +109,7 @@ export default function Sales() {
       return;
     }
 
-    const found = customers.find(
-      c => getCustomerId(c) === value
-    );
+    const found = customers.find(c => getCustomerId(c) === value);
 
     if (found) {
       setCustomer(found.name || "");
@@ -144,22 +119,15 @@ export default function Sales() {
 
   function findProduct(identifier) {
     const value = normalize(identifier);
-
     if (!value) return null;
 
-    const latestProducts = getData("products", products);
+    const latest = getData("products", products);
 
-    return latestProducts.find(p =>
-      [
-        p.code,
-        p.barcode,
-        p.sku
-      ].some(identifierValue =>
-        normalize(identifierValue) === value
+    return latest.find(p =>
+      [p.code, p.barcode, p.sku].some(
+        item => normalize(item) === value
       )
-    ) || latestProducts.find(p =>
-      normalize(p.name) === value
-    );
+    ) || latest.find(p => normalize(p.name) === value);
   }
 
   function quantityInCart(code) {
@@ -181,13 +149,13 @@ export default function Sales() {
       return false;
     }
 
-    const available = Number(currentProduct.quantity || 0);
-    const alreadyAdded = quantityInCart(currentProduct.code);
-
     if (!Number.isInteger(qty) || qty < 1) {
       alert("Valid quantity enter karein.");
       return false;
     }
+
+    const available = Number(currentProduct.quantity || 0);
+    const alreadyAdded = quantityInCart(currentProduct.code);
 
     if (qty + alreadyAdded > available) {
       alert(
@@ -227,6 +195,7 @@ export default function Sales() {
     });
 
     setQuantity(1);
+    setScanMessage(currentProduct.name + " added to cart.");
     return true;
   }
 
@@ -235,7 +204,7 @@ export default function Sales() {
 
     if (!product) {
       setSearch(value);
-      setVoiceMessage("Product not found: " + value);
+      setScanMessage("Product not found: " + value);
       return false;
     }
 
@@ -243,14 +212,14 @@ export default function Sales() {
 
     if (success) {
       setSearch("");
-      setVoiceMessage(product.name + " added to cart.");
+      setScanMessage(product.name + " successfully added.");
     }
 
     return success;
   }
 
-  function handleScannerSubmit(e) {
-    e.preventDefault();
+  function handleScannerSubmit(event) {
+    event.preventDefault();
 
     const value = scanInput.trim();
     if (!value) return;
@@ -260,11 +229,120 @@ export default function Sales() {
     scannerInputRef.current?.focus();
   }
 
-  const filtered = products.filter(p =>
-    `${p.name || ""} ${p.code || ""} ${p.barcode || ""} ${p.sku || ""} ${p.category || ""}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
+  async function stopCamera() {
+    const scanner = scannerRef.current;
+
+    if (!scanner) {
+      setCameraOpen(false);
+      return;
+    }
+
+    setCameraLoading(true);
+
+    try {
+      await scanner.stop();
+    } catch (error) {
+      // Scanner may already be stopped.
+    }
+
+    try {
+      scanner.clear();
+    } catch (error) {
+      // Reader may already be cleared.
+    }
+
+    scannerRef.current = null;
+    setCameraOpen(false);
+    setCameraLoading(false);
+    setCameraMessage("Camera scanner stopped.");
+  }
+
+  async function startCamera() {
+    if (!window.isSecureContext) {
+      setCameraMessage("Camera ke liye HTTPS website zaroori hai.");
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraMessage("Is browser mein camera access available nahi.");
+      return;
+    }
+
+    if (scannerRef.current) {
+      await stopCamera();
+    }
+
+    setCameraLoading(true);
+    setCameraMessage("Camera start ho raha hai...");
+
+    try {
+      const scanner = new Html5Qrcode(scannerElementId);
+      scannerRef.current = scanner;
+
+      const config = {
+        fps: 10,
+        qrbox: (width, height) => {
+          const side = Math.floor(Math.min(width, height) * 0.7);
+          return { width: side, height: side };
+        },
+        aspectRatio: 1
+      };
+
+      await scanner.start(
+        { facingMode: "environment" },
+        config,
+        decodedText => {
+          if (scanLockRef.current) return;
+
+          scanLockRef.current = true;
+          const success = scanAndAdd(decodedText);
+
+          setCameraMessage(
+            success
+              ? "Scanned successfully: " + decodedText
+              : "Code mila, lekin product nahi mila: " + decodedText
+          );
+
+          setTimeout(() => {
+            scanLockRef.current = false;
+          }, 1600);
+        },
+        () => {}
+      );
+
+      setCameraOpen(true);
+      setCameraMessage("Camera ready. Barcode ya QR code scan karein.");
+    } catch (error) {
+      const scannerToClear = scannerRef.current;
+
+      try {
+        if (scannerToClear) {
+          await scannerToClear.stop();
+          scannerToClear.clear();
+        }
+      } catch (cleanupError) {
+        // Camera cleanup attempted.
+      }
+
+      scannerRef.current = null;
+      setCameraOpen(false);
+      setCameraMessage(
+        "Camera start nahi hua. Permission allow karein aur dobara try karein."
+      );
+    } finally {
+      setCameraLoading(false);
+    }
+  }
+
+  const filtered = useMemo(() => {
+    const term = normalize(search);
+
+    return products.filter(p =>
+      `${p.name || ""} ${p.code || ""} ${p.barcode || ""} ${p.sku || ""} ${p.category || ""}`
+        .toLowerCase()
+        .includes(term)
+    );
+  }, [products, search]);
 
   const subtotal = items.reduce(
     (sum, item) => sum + item.price * item.quantity,
@@ -273,7 +351,6 @@ export default function Sales() {
 
   const discountAmount = Number(discount || 0);
   const receivedAmount = Number(received || 0);
-
   const total = Math.max(0, subtotal - discountAmount);
   const remaining = Math.max(0, total - receivedAmount);
   const change = Math.max(0, receivedAmount - total);
@@ -322,327 +399,12 @@ export default function Sales() {
   }
 
   function clearCart() {
-    if (!items.length) {
-      setVoiceMessage("Cart is already empty.");
-      return;
-    }
+    if (!items.length) return;
 
     if (!window.confirm("Clear all products from this sale?")) return;
 
     setItems([]);
-    setVoiceMessage("Cart cleared.");
-  }
-
-  function changeQuantityByVoice(product, amount) {
-    const cartItem = items.find(
-      item => item.code === product.code
-    );
-
-    if (!cartItem) {
-      setVoiceMessage(product.name + " is not in cart.");
-      return;
-    }
-
-    changeCartQuantity(cartItem.id, amount);
-    setVoiceMessage(
-      amount > 0
-        ? "Quantity increased for " + product.name
-        : "Quantity decreased for " + product.name
-    );
-  }
-
-  function removeProductByVoice(product) {
-    const cartItem = items.find(
-      item => item.code === product.code
-    );
-
-    if (!cartItem) {
-      setVoiceMessage(product.name + " is not in cart.");
-      return;
-    }
-
-    removeItem(cartItem.id);
-    setVoiceMessage(product.name + " removed from cart.");
-  }
-
-  function processVoiceCommand(transcript) {
-    const spoken = normalize(transcript);
-    if (!spoken) return;
-
-    setVoiceMessage("Heard: " + transcript);
-
-    const clearCommands = [
-      "clear cart",
-      "empty cart",
-      "remove all",
-      "cart clear",
-      "saf cart",
-      "cart khali",
-      "sab hatao",
-      "sab remove karo",
-      "清空购物车",
-      "清空购物車"
-    ];
-
-    if (clearCommands.some(command => spoken.includes(command))) {
-      clearCart();
-      return;
-    }
-
-    const increaseCommands = [
-      "increase",
-      "add one",
-      "plus one",
-      "quantity barhao",
-      "quantity badhao",
-      "ziyada karo",
-      "数量增加",
-      "增加数量"
-    ];
-
-    const decreaseCommands = [
-      "decrease",
-      "minus one",
-      "reduce",
-      "quantity kam",
-      "kam karo",
-      "数量减少",
-      "减少数量"
-    ];
-
-    const removeCommands = [
-      "remove",
-      "delete",
-      "hatao",
-      "nikal do",
-      "remove product",
-      "删除商品",
-      "移除商品"
-    ];
-
-    const addCommands = [
-      "add",
-      "add product",
-      "add item",
-      "cart mein dalo",
-      "cart me dalo",
-      "shamil karo",
-      "商品添加",
-      "添加商品"
-    ];
-
-    const product = products.find(p => {
-      const name = normalize(p.name);
-      const code = normalize(p.code);
-      const barcode = normalize(p.barcode);
-      const sku = normalize(p.sku);
-
-      return (
-        (name && spoken.includes(name)) ||
-        (code && spoken.includes(code)) ||
-        (barcode && spoken.includes(barcode)) ||
-        (sku && spoken.includes(sku))
-      );
-    });
-
-    if (!product) {
-      setVoiceMessage(
-        "Product nahi mila. Product name ya code dobara bolain."
-      );
-      return;
-    }
-
-    if (removeCommands.some(command => spoken.includes(command))) {
-      removeProductByVoice(product);
-      return;
-    }
-
-    if (increaseCommands.some(command => spoken.includes(command))) {
-      changeQuantityByVoice(product, 1);
-      return;
-    }
-
-    if (decreaseCommands.some(command => spoken.includes(command))) {
-      changeQuantityByVoice(product, -1);
-      return;
-    }
-
-    if (addCommands.some(command => spoken.includes(command))) {
-      addItem(product, 1);
-      setVoiceMessage(product.name + " added to cart.");
-      return;
-    }
-
-    // If the spoken words match a product name or identifier,
-    // add one unit by default.
-    addItem(product, 1);
-    setVoiceMessage(product.name + " added to cart.");
-  }
-
-  function startVoice() {
-    const SpeechRecognition =
-      window.SpeechRecognition ||
-      window.webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      setVoiceMessage(
-        "Voice recognition is not supported in this browser. Try Chrome."
-      );
-      return;
-    }
-
-    stopVoice();
-
-    const recognition = new SpeechRecognition();
-    recognition.lang = speechLanguages[voiceLanguage];
-    recognition.continuous = true;
-    recognition.interimResults = false;
-
-    recognition.onresult = event => {
-      const result = event.results[event.results.length - 1];
-      if (result && result.isFinal) {
-        processVoiceCommand(result[0].transcript);
-      }
-    };
-
-    recognition.onerror = event => {
-      setVoiceMessage("Voice error: " + event.error);
-    };
-
-    recognition.onend = () => {
-      if (listeningRef.current) {
-        try {
-          recognition.start();
-        } catch (error) {
-          listeningRef.current = false;
-          setListening(false);
-        }
-      } else {
-        setListening(false);
-      }
-    };
-
-    recognitionRef.current = recognition;
-    listeningRef.current = true;
-
-    try {
-      recognition.start();
-      setListening(true);
-      setVoiceMessage("Listening in " + voiceLanguage + "...");
-    } catch (error) {
-      listeningRef.current = false;
-      setListening(false);
-      setVoiceMessage("Could not start microphone.");
-    }
-  }
-
-  async function startCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraMessage(
-        "Camera requires HTTPS and a supported browser."
-      );
-      return;
-    }
-
-    if (!("BarcodeDetector" in window)) {
-      setCameraMessage(
-        "This browser does not support built-in barcode scanning. Use Chrome on a supported device or a USB/Bluetooth scanner."
-      );
-      return;
-    }
-
-    try {
-      const supportedFormats =
-        await window.BarcodeDetector.getSupportedFormats();
-
-      const preferredFormats = [
-        "ean_13",
-        "ean_8",
-        "upc_a",
-        "upc_e",
-        "code_128",
-        "code_39",
-        "qr_code",
-        "itf",
-        "codabar"
-      ];
-
-      const formats = preferredFormats.filter(
-        format => supportedFormats.includes(format)
-      );
-
-      if (!formats.length) {
-        setCameraMessage("No supported barcode formats found.");
-        return;
-      }
-
-      const detector = new window.BarcodeDetector({ formats });
-      detectorRef.current = detector;
-
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: "environment" }
-        },
-        audio: false
-      });
-
-      streamRef.current = stream;
-      setCameraOpen(true);
-      setCameraMessage("Camera ready. Barcode ko frame mein rakhein.");
-
-      setTimeout(() => {
-        if (!videoRef.current || !streamRef.current) return;
-
-        videoRef.current.srcObject = streamRef.current;
-        videoRef.current.play().catch(() => {});
-      }, 150);
-
-      cameraTimerRef.current = setInterval(async () => {
-        if (!videoRef.current || !detectorRef.current) return;
-
-        if (
-          videoRef.current.readyState <
-          HTMLMediaElement.HAVE_ENOUGH_DATA
-        ) return;
-
-        try {
-          const results = await detectorRef.current.detect(
-            videoRef.current
-          );
-
-          if (results.length) {
-            const code = results[0].rawValue;
-            const now = Date.now();
-
-            if (
-              code &&
-              (
-                code !== lastCameraCodeRef.current ||
-                now - lastCameraTimeRef.current > 1800
-              )
-            ) {
-              lastCameraCodeRef.current = code;
-              lastCameraTimeRef.current = now;
-
-              const success = scanAndAdd(code);
-
-              if (success) {
-                setCameraMessage("Scanned: " + code);
-              } else {
-                setCameraMessage("Barcode not found: " + code);
-              }
-            }
-          }
-        } catch (error) {
-          // Continue camera scanning.
-        }
-      }, 350);
-    } catch (error) {
-      stopCamera();
-      setCameraMessage(
-        "Camera access failed. Please allow camera permission and try again."
-      );
-    }
+    setScanMessage("Cart cleared.");
   }
 
   function saveSale() {
@@ -660,10 +422,7 @@ export default function Sales() {
       return;
     }
 
-    if (
-      !Number.isFinite(receivedAmount) ||
-      receivedAmount < 0
-    ) {
+    if (!Number.isFinite(receivedAmount) || receivedAmount < 0) {
       alert("Payment amount valid enter karein.");
       return;
     }
@@ -671,9 +430,7 @@ export default function Sales() {
     const latestProducts = getData("products", []);
 
     for (const item of items) {
-      const product = latestProducts.find(
-        p => p.code === item.code
-      );
+      const product = latestProducts.find(p => p.code === item.code);
 
       if (!product) {
         alert(`${item.name} Inventory mein nahi mila.`);
@@ -692,9 +449,7 @@ export default function Sales() {
     const saleItems = items.map(item => {
       const gross = item.price * item.quantity;
       const itemDiscount =
-        subtotal > 0
-          ? discountAmount * (gross / subtotal)
-          : 0;
+        subtotal > 0 ? discountAmount * (gross / subtotal) : 0;
 
       const netSale = gross - itemDiscount;
       const cost = item.purchasePrice * item.quantity;
@@ -722,27 +477,21 @@ export default function Sales() {
 
     const sale = {
       id: "INV-" + Date.now(),
-
       customer: selectedCustomer
         ? selectedCustomer.name || ""
         : customer.trim(),
-
       customerId: selectedCustomer
         ? selectedCustomer.id ?? selectedCustomer._id ?? null
         : null,
-
       customerPhone: selectedCustomer
         ? selectedCustomer.phone || ""
         : customerPhone.trim(),
-
       customerAddress: selectedCustomer
         ? selectedCustomer.address || ""
         : "",
-
       customerMembership: selectedCustomer
         ? selectedCustomer.membership || "Basic"
         : "",
-
       items: saleItems,
       subtotal,
       discount: discountAmount,
@@ -773,19 +522,23 @@ export default function Sales() {
 
     const oldSales = getData("sales", []);
 
-    saveData("products", updatedProducts);
-    saveData("sales", [...oldSales, sale]);
+    const productsSaved = saveData("products", updatedProducts);
+    const salesSaved = saveData("sales", [...oldSales, sale]);
+
+    if (!productsSaved || !salesSaved) {
+      alert("Sale save karne mein storage error aaya. Dobara check karein.");
+      return;
+    }
 
     window.dispatchEvent(new Event("salesUpdated"));
-
     setProducts(updatedProducts);
 
     alert(
       "Sale successfully saved!\n" +
       "Invoice: " + sale.id +
-      "\nTotal: Rs. " + total.toLocaleString() +
-      "\nProfit: Rs. " + totalProfit.toLocaleString() +
-      "\nRemaining: Rs. " + remaining.toLocaleString() +
+      "\nTotal: Rs. " + money(total) +
+      "\nProfit: Rs. " + money(totalProfit) +
+      "\nRemaining: Rs. " + money(remaining) +
       "\nInventory stock updated."
     );
 
@@ -798,425 +551,572 @@ export default function Sales() {
     setSearch("");
     setQuantity(1);
     setScanInput("");
+    setScanMessage("Sale saved successfully.");
   }
 
+  const cardStyle = {
+    background: "#fff",
+    border: "1px solid #e2e8f0",
+    borderRadius: 14,
+    padding: 16,
+    minWidth: 0
+  };
+
+  const sectionTitle = {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    fontSize: 16,
+    fontWeight: 750,
+    margin: "0 0 15px",
+    color: "#172554"
+  };
+
   return (
-    <div className="panel">
-      <h2>
-        <ShoppingCart size={22} /> New Sale / POS
-      </h2>
+    <div className="panel" style={{ maxWidth: 1500, margin: "0 auto" }}>
+      <style>{`
+        .pos-layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr); gap:18px; align-items:start; }
+        .pos-products { display:grid; grid-template-columns:repeat(auto-fill,minmax(165px,1fr)); gap:11px; }
+        .pos-product { text-align:left; padding:13px; border:1px solid #dbe3ef; border-radius:11px; background:#fff; color:#172554; cursor:pointer; min-width:0; }
+        .pos-product:disabled { opacity:.5; cursor:not-allowed; }
+        .pos-cart-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:13px 0; border-bottom:1px solid #e8edf4; }
+        .pos-stat-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+        .pos-stat { padding:12px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; min-width:0; }
+        .pos-stat strong { display:block; font-size:16px; overflow-wrap:anywhere; }
+        .pos-cart-controls { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+        .pos-cart-controls button { min-width:34px; min-height:34px; }
+        @media(max-width:900px) { .pos-layout { grid-template-columns:1fr; } }
+        @media(max-width:520px) {
+          .pos-products { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+          .pos-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+          .pos-cart-row { align-items:flex-start; flex-direction:column; }
+          .pos-cart-controls { width:100%; justify-content:space-between; }
+        }
+      `}</style>
 
       <div style={{
         display: "flex",
-        alignItems: "center",
         justifyContent: "space-between",
-        gap: 10,
-        flexWrap: "wrap"
+        alignItems: "center",
+        gap: 12,
+        flexWrap: "wrap",
+        marginBottom: 18
       }}>
-        <h3>
-          <UserRound size={18} /> Customer Details
-        </h3>
-
-        <button type="button" onClick={refreshCustomers}>
-          <RefreshCw size={16} /> Refresh Customers
-        </button>
-      </div>
-
-      <label>Select Registered Customer</label>
-
-      <select
-        value={selectedCustomerId}
-        onChange={e => handleCustomerChange(e.target.value)}
-        style={{ width: "100%", marginBottom: 12 }}
-      >
-        <option value="">Walk-in / New Customer</option>
-        {customers.map(c => (
-          <option key={getCustomerId(c)} value={getCustomerId(c)}>
-            {c.name || "Unnamed Customer"}
-            {c.phone ? ` - ${c.phone}` : " - No phone"}
-          </option>
-        ))}
-      </select>
-
-      {!selectedCustomer && (
-        <>
-          <label>Customer Name (Optional)</label>
-          <input
-            value={customer}
-            onChange={e => setCustomer(e.target.value)}
-            placeholder="Customer name or leave blank"
-          />
-
-          <label>Phone Number (Optional)</label>
-          <input
-            type="tel"
-            value={customerPhone}
-            onChange={e => setCustomerPhone(e.target.value)}
-            placeholder="Phone number or leave blank"
-          />
-        </>
-      )}
-
-      {selectedCustomer && (
-        <div style={{
-          padding: 12,
-          marginBottom: 15,
-          borderRadius: 8,
-          background: "#f0fdf4",
-          border: "1px solid #bbf7d0"
-        }}>
-          <strong>{selectedCustomer.name}</strong>
-          <p>Phone: {selectedCustomer.phone || "Not provided"}</p>
-          <p>Membership: {selectedCustomer.membership || "Basic"}</p>
-          <p>Address: {selectedCustomer.address || "Not provided"}</p>
+        <div>
+          <h2 style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            margin: "0 0 5px",
+            color: "#172554"
+          }}>
+            <ShoppingCart size={23} /> Professional POS
+          </h2>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>
+            Sales billing, inventory scanning and payment management
+          </p>
         </div>
-      )}
-
-      <div style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 10,
-        flexWrap: "wrap"
-      }}>
-        <h3>Inventory Product List</h3>
-        <button type="button" onClick={refreshProducts}>
+        <button type="button" style={buttonStyle} onClick={refreshProducts}>
           <RefreshCw size={16} /> Refresh Stock
         </button>
       </div>
 
-      <section style={{
-        border: "1px solid #ddd6fe",
-        borderRadius: 12,
-        padding: 16,
-        marginBottom: 18,
-        background: "#faf5ff"
-      }}>
-        <h3><ScanBarcode size={19} /> Barcode Scanner</h3>
-
-        <p style={{ color: "#64748b" }}>
-          Camera, USB ya Bluetooth scanner se Item Code, Barcode ya SKU scan karein.
-        </p>
-
-        <form
-          onSubmit={handleScannerSubmit}
-          style={{
-            display: "flex",
-            gap: 8,
-            flexWrap: "wrap"
-          }}
-        >
-          <input
-            ref={scannerInputRef}
-            value={scanInput}
-            onChange={e => setScanInput(e.target.value)}
-            placeholder="Scan barcode / SKU / item code and press Enter"
-            autoComplete="off"
-            style={{ flex: 1, minWidth: 220 }}
-          />
-
-          <button type="submit">
-            <Plus size={16} /> Scan & Add
-          </button>
-        </form>
-
-        <div style={{
-          display: "flex",
-          gap: 8,
-          flexWrap: "wrap",
-          marginTop: 12
-        }}>
-          {!cameraOpen ? (
-            <button type="button" onClick={startCamera}>
-              <Camera size={17} /> Start Camera Scanner
-            </button>
-          ) : (
-            <button type="button" onClick={stopCamera}>
-              <CameraOff size={17} /> Stop Camera
-            </button>
-          )}
-        </div>
-
-        {cameraOpen && (
-          <div style={{ marginTop: 12 }}>
-            <video
-              ref={videoRef}
-              muted
-              playsInline
-              autoPlay
-              style={{
-                width: "100%",
-                maxWidth: 480,
-                borderRadius: 10,
-                background: "#111"
-              }}
-            />
-          </div>
-        )}
-
-        {cameraMessage && (
-          <p style={{ color: "#6d28d9" }}>{cameraMessage}</p>
-        )}
-
-        <p style={{ fontSize: 13, color: "#64748b" }}>
-          USB/Bluetooth scanners that type into the input field are supported.
-          Scan karne ke baad scanner ka Enter key product add karega.
-        </p>
-      </section>
-
-      <section style={{
-        border: "1px solid #bfdbfe",
-        borderRadius: 12,
-        padding: 16,
-        marginBottom: 18,
-        background: "#eff6ff"
-      }}>
-        <h3><Mic size={19} /> Voice Commands</h3>
-
-        <label>Voice Language</label>
-        <select
-          value={voiceLanguage}
-          onChange={e => {
-            setVoiceLanguage(e.target.value);
-            if (listening) stopVoice();
-          }}
-          style={{ width: "100%", marginBottom: 12 }}
-        >
-          {Object.keys(speechLanguages).map(language => (
-            <option key={language} value={language}>
-              {language}
-            </option>
-          ))}
-        </select>
-
-        {!listening ? (
-          <button type="button" onClick={startVoice}>
-            <Mic size={17} /> Start Voice Commands
-          </button>
-        ) : (
-          <button type="button" onClick={stopVoice}>
-            <MicOff size={17} /> Stop Listening
-          </button>
-        )}
-
-        <p style={{ marginBottom: 5 }}>
-          <Volume2 size={16} /> {voiceMessage}
-        </p>
-
-        <div style={{
-          fontSize: 13,
-          color: "#475569",
-          lineHeight: 1.7
-        }}>
-          <strong>Examples:</strong>
-          <ul>
-            <li>English: "Add MODS LOTION"</li>
-            <li>English: "Increase MODS LOTION"</li>
-            <li>English: "Decrease MODS LOTION"</li>
-            <li>English: "Remove MODS LOTION"</li>
-            <li>English: "Clear cart"</li>
-            <li>Roman Urdu: "MODS LOTION add karo"</li>
-            <li>Roman Urdu: "MODS LOTION hatao"</li>
-            <li>Urdu: "کارٹ خالی کرو"</li>
-            <li>Chinese: "清空购物车"</li>
-          </ul>
-          <p>
-            Voice recognition product name ya identifier ko pehchanne ki koshish karegi.
-            Commands ki accuracy browser aur selected language par depend karti hai.
-          </p>
-        </div>
-      </section>
-
-      <div style={{ position: "relative", marginBottom: 15 }}>
-        <Search size={18} style={{
-          position: "absolute",
-          left: 12,
-          top: 13
-        }} />
-
-        <input
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Search name, item code, barcode or SKU..."
-          style={{
-            paddingLeft: 38,
-            width: "100%",
-            boxSizing: "border-box"
-          }}
-        />
-      </div>
-
-      <label>Quantity for next product</label>
-      <input
-        type="number"
-        min="1"
-        step="1"
-        value={quantity}
-        onChange={e => setQuantity(e.target.value)}
-      />
-
-      {products.length === 0 ? (
-        <p>Inventory empty hai. Pehle Inventory mein products add karein.</p>
-      ) : (
-        <div style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))",
-          gap: 12,
-          margin: "16px 0"
-        }}>
-          {filtered.map(product => {
-            const available =
-              Number(product.quantity || 0) -
-              quantityInCart(product.code);
-
-            return (
-              <button
-                type="button"
-                key={product.id || product.code}
-                disabled={available <= 0}
-                onClick={() => addItem(product)}
-                style={{
-                  display: "block",
-                  padding: 16,
-                  border: "1px solid #d5dbea",
-                  borderRadius: 10,
-                  background: available > 0 ? "#fff" : "#eeeeee",
-                  color: "#172554",
-                  textAlign: "left",
-                  cursor: available > 0 ? "pointer" : "not-allowed",
-                  opacity: available > 0 ? 1 : 0.6
-                }}
-              >
-                <strong>{product.name}</strong>
-                <p>Item Code: {product.code}</p>
-                {product.barcode && <p>Barcode: {product.barcode}</p>}
-                {product.sku && <p>SKU: {product.sku}</p>}
-                <p>
-                  Price: Rs. {Number(product.sale || 0).toLocaleString()}
-                </p>
-                <p>Available Stock: {available}</p>
-                <strong>
-                  {available > 0 ? (
-                    <><Plus size={15} /> Add to Sale</>
-                  ) : (
-                    "Out of Stock"
-                  )}
-                </strong>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {products.length > 0 && filtered.length === 0 && (
-        <p>No product found.</p>
-      )}
-
-      <div style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        flexWrap: "wrap",
-        gap: 10
-      }}>
-        <h3>Sale Items</h3>
-        {items.length > 0 && (
-          <button type="button" onClick={clearCart}>
-            <Trash2 size={16} /> Clear Cart
-          </button>
-        )}
-      </div>
-
-      {items.length === 0 ? (
-        <p>No products added yet.</p>
-      ) : (
-        items.map(item => (
-          <div
-            key={item.id}
-            className="sale-item"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              flexWrap: "wrap"
-            }}
-          >
-            <span>
-              <strong>{item.name}</strong>
-              <br />
-              Item Code: {item.code}
-              {item.barcode && <><br />Barcode: {item.barcode}</>}
-              {item.sku && <><br />SKU: {item.sku}</>}
-              <br />
-              Rs. {item.price.toLocaleString()} each
-            </span>
+      <div className="pos-layout">
+        <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
+          <section style={cardStyle}>
+            <h3 style={sectionTitle}>
+              <UserRound size={19} /> Customer Details
+            </h3>
 
             <div style={{
               display: "flex",
+              justifyContent: "space-between",
               alignItems: "center",
-              gap: 8
+              gap: 10,
+              flexWrap: "wrap"
             }}>
-              <button
-                type="button"
-                onClick={() => changeCartQuantity(item.id, -1)}
-                disabled={item.quantity <= 1}
-              >
-                <Minus size={15} />
-              </button>
-
-              <strong>{item.quantity}</strong>
-
-              <button
-                type="button"
-                onClick={() => changeCartQuantity(item.id, 1)}
-              >
-                <Plus size={15} />
-              </button>
-
-              <strong>
-                Rs. {(item.price * item.quantity).toLocaleString()}
-              </strong>
-
-              <button
-                type="button"
-                onClick={() => removeItem(item.id)}
-                title="Remove item"
-              >
-                <Trash2 size={16} />
+              <label style={{ fontSize: 13, fontWeight: 650 }}>
+                Registered Customer
+              </label>
+              <button type="button" style={buttonStyle} onClick={refreshCustomers}>
+                <RefreshCw size={14} /> Refresh Customers
               </button>
             </div>
-          </div>
-        ))
-      )}
 
-      <div className="sales-summary">
-        <p>Subtotal: Rs. {subtotal.toLocaleString()}</p>
+            <select
+              value={selectedCustomerId}
+              onChange={e => handleCustomerChange(e.target.value)}
+              style={{ ...inputStyle, marginTop: 8, marginBottom: 12 }}
+            >
+              <option value="">Walk-in / New Customer</option>
+              {customers.map(c => (
+                <option key={getCustomerId(c)} value={getCustomerId(c)}>
+                  {c.name || "Unnamed Customer"}
+                  {c.phone ? ` - ${c.phone}` : " - No phone"}
+                </option>
+              ))}
+            </select>
 
-        <label>Discount (Rs.)</label>
-        <input
-          type="number"
-          min="0"
-          value={discount}
-          onChange={e => setDiscount(e.target.value)}
-        />
+            {!selectedCustomer && (
+              <div style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
+                gap: 10
+              }}>
+                <div>
+                  <label style={{ fontSize: 13, fontWeight: 600 }}>Customer Name</label>
+                  <input
+                    style={{ ...inputStyle, marginTop: 6 }}
+                    value={customer}
+                    onChange={e => setCustomer(e.target.value)}
+                    placeholder="Optional customer name"
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: 13, fontWeight: 600 }}>Phone Number</label>
+                  <input
+                    type="tel"
+                    style={{ ...inputStyle, marginTop: 6 }}
+                    value={customerPhone}
+                    onChange={e => setCustomerPhone(e.target.value)}
+                    placeholder="Optional phone number"
+                  />
+                </div>
+              </div>
+            )}
 
-        <h3>Total: Rs. {total.toLocaleString()}</h3>
+            {selectedCustomer && (
+              <div style={{
+                padding: 12,
+                borderRadius: 10,
+                background: "#f0fdf4",
+                border: "1px solid #bbf7d0",
+                fontSize: 13
+              }}>
+                <strong>{selectedCustomer.name}</strong>
+                <p>Phone: {selectedCustomer.phone || "Not provided"}</p>
+                <p>Membership: {selectedCustomer.membership || "Basic"}</p>
+                <p>Address: {selectedCustomer.address || "Not provided"}</p>
+              </div>
+            )}
+          </section>
 
-        <label>Payment Received (Rs.)</label>
-        <input
-          type="number"
-          min="0"
-          value={received}
-          onChange={e => setReceived(e.target.value)}
-        />
+          <section style={{
+            ...cardStyle,
+            background: "#f8faff",
+            borderColor: "#dbeafe"
+          }}>
+            <h3 style={sectionTitle}>
+              <ScanBarcode size={19} /> Barcode & QR Scanner
+            </h3>
 
-        <p>Remaining: Rs. {remaining.toLocaleString()}</p>
-        <p>Change: Rs. {change.toLocaleString()}</p>
+            <p style={{ fontSize: 13, color: "#64748b", marginTop: -7 }}>
+              Camera, USB ya Bluetooth scanner se barcode, QR code, SKU ya item code scan karein.
+            </p>
 
-        <button type="button" onClick={saveSale}>
-          <Receipt size={18} /> Save Sale
-        </button>
+            <form
+              onSubmit={handleScannerSubmit}
+              style={{
+                display: "flex",
+                gap: 8,
+                flexWrap: "wrap"
+              }}
+            >
+              <input
+                ref={scannerInputRef}
+                value={scanInput}
+                onChange={e => setScanInput(e.target.value)}
+                placeholder="Scan code here and press Enter"
+                autoComplete="off"
+                style={{ ...inputStyle, flex: "1 1 220px" }}
+              />
+              <button type="submit" style={{
+                ...buttonStyle,
+                background: "#1d4ed8",
+                color: "#fff",
+                borderColor: "#1d4ed8"
+              }}>
+                <Plus size={16} /> Scan & Add
+              </button>
+            </form>
+
+            <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+              {!cameraOpen ? (
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  disabled={cameraLoading}
+                  style={{
+                    ...buttonStyle,
+                    background: "#0f766e",
+                    color: "#fff",
+                    borderColor: "#0f766e"
+                  }}
+                >
+                  <Camera size={16} />
+                  {cameraLoading ? "Starting..." : "Start Camera"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={stopCamera}
+                  disabled={cameraLoading}
+                  style={{
+                    ...buttonStyle,
+                    background: "#b91c1c",
+                    color: "#fff",
+                    borderColor: "#b91c1c"
+                  }}
+                >
+                  <CameraOff size={16} /> Stop Camera
+                </button>
+              )}
+              <span style={{
+                ...buttonStyle,
+                cursor: "default",
+                color: "#475569"
+              }}>
+                <QrCode size={15} /> Barcode + QR
+              </span>
+            </div>
+
+            <div
+              id={scannerElementId}
+              style={{
+                display: cameraOpen || cameraLoading ? "block" : "none",
+                width: "100%",
+                maxWidth: 520,
+                marginTop: 14,
+                overflow: "hidden",
+                borderRadius: 10
+              }}
+            />
+
+            {cameraMessage && (
+              <p style={{ fontSize: 13, color: "#1d4ed8", marginBottom: 0 }}>
+                {cameraMessage}
+              </p>
+            )}
+
+            <p style={{ fontSize: 12, color: "#64748b", marginBottom: 0 }}>
+              USB/Bluetooth scanner input field mein code type karke Enter press kar sakta hai.
+            </p>
+          </section>
+
+          <section style={cardStyle}>
+            <h3 style={sectionTitle}>
+              <Package size={19} /> Inventory Products
+            </h3>
+
+            <div style={{ position: "relative", marginBottom: 12 }}>
+              <Search size={17} style={{
+                position: "absolute",
+                left: 12,
+                top: 13,
+                color: "#64748b"
+              }} />
+              <input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search name, code, barcode, SKU or category..."
+                style={{ ...inputStyle, paddingLeft: 38 }}
+              />
+            </div>
+
+            <div style={{ maxWidth: 180, marginBottom: 13 }}>
+              <label style={{ fontSize: 13, fontWeight: 600 }}>
+                Quantity for next product
+              </label>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={quantity}
+                onChange={e => setQuantity(e.target.value)}
+                style={{ ...inputStyle, marginTop: 6 }}
+              />
+            </div>
+
+            {products.length === 0 ? (
+              <p style={{ color: "#64748b" }}>
+                Inventory empty hai. Pehle products add karein.
+              </p>
+            ) : filtered.length === 0 ? (
+              <p style={{ color: "#64748b" }}>No product found.</p>
+            ) : (
+              <div className="pos-products">
+                {filtered.map(product => {
+                  const available =
+                    Number(product.quantity || 0) -
+                    quantityInCart(product.code);
+
+                  return (
+                    <button
+                      type="button"
+                      key={product.id || product.code}
+                      className="pos-product"
+                      disabled={available <= 0}
+                      onClick={() => addItem(product)}
+                    >
+                      <strong style={{
+                        display: "block",
+                        fontSize: 14,
+                        marginBottom: 7,
+                        overflowWrap: "anywhere"
+                      }}>
+                        {product.name}
+                      </strong>
+                      <span style={{ display: "block", fontSize: 11, color: "#64748b" }}>
+                        Code: {product.code}
+                      </span>
+                      {product.barcode && (
+                        <span style={{ display: "block", fontSize: 11, color: "#64748b" }}>
+                          Barcode: {product.barcode}
+                        </span>
+                      )}
+                      {product.sku && (
+                        <span style={{ display: "block", fontSize: 11, color: "#64748b" }}>
+                          SKU: {product.sku}
+                        </span>
+                      )}
+                      <strong style={{
+                        display: "block",
+                        marginTop: 9,
+                        color: "#1d4ed8"
+                      }}>
+                        Rs. {money(product.sale)}
+                      </strong>
+                      <span style={{
+                        display: "block",
+                        fontSize: 12,
+                        marginTop: 5,
+                        color: available > 0 ? "#15803d" : "#b91c1c"
+                      }}>
+                        {available > 0
+                          ? `Stock: ${available} · Add to Sale`
+                          : "Out of Stock"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
+          <section style={cardStyle}>
+            <div style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 8,
+              flexWrap: "wrap"
+            }}>
+              <h3 style={sectionTitle}>
+                <ShoppingCart size={19} /> Sale Cart ({items.length})
+              </h3>
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearCart}
+                  style={{ ...buttonStyle, color: "#b91c1c" }}
+                >
+                  <Trash2 size={15} /> Clear Cart
+                </button>
+              )}
+            </div>
+
+            {items.length === 0 ? (
+              <div style={{
+                textAlign: "center",
+                padding: "35px 12px",
+                color: "#94a3b8"
+              }}>
+                <ShoppingCart size={36} />
+                <p>Cart is empty</p>
+                <span style={{ fontSize: 12 }}>
+                  Inventory se product select ya scan karein.
+                </span>
+              </div>
+            ) : (
+              items.map(item => (
+                <div className="pos-cart-row" key={item.id}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <strong style={{ overflowWrap: "anywhere" }}>
+                      {item.name}
+                    </strong>
+                    <div style={{ color: "#64748b", fontSize: 12, marginTop: 4 }}>
+                      Code: {item.code}
+                    </div>
+                    <div style={{ fontSize: 12, marginTop: 4 }}>
+                      Rs. {money(item.price)} each
+                    </div>
+                    <strong style={{ display: "block", marginTop: 5, color: "#1d4ed8" }}>
+                      Rs. {money(item.price * item.quantity)}
+                    </strong>
+                  </div>
+
+                  <div className="pos-cart-controls">
+                    <button
+                      type="button"
+                      style={buttonStyle}
+                      onClick={() => changeCartQuantity(item.id, -1)}
+                      disabled={item.quantity <= 1}
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <strong>{item.quantity}</strong>
+                    <button
+                      type="button"
+                      style={buttonStyle}
+                      onClick={() => changeCartQuantity(item.id, 1)}
+                    >
+                      <Plus size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      title="Remove item"
+                      style={{ ...buttonStyle, color: "#b91c1c" }}
+                      onClick={() => removeItem(item.id)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </section>
+
+          <section style={{
+            ...cardStyle,
+            background: "#f8fafc",
+            borderColor: "#cbd5e1"
+          }}>
+            <h3 style={sectionTitle}>
+              <CreditCard size={19} /> Payment Summary
+            </h3>
+
+            <div className="pos-stat-grid">
+              <div className="pos-stat">
+                <span style={{ fontSize: 11, color: "#64748b" }}>Subtotal</span>
+                <strong>Rs. {money(subtotal)}</strong>
+              </div>
+              <div className="pos-stat">
+                <span style={{ fontSize: 11, color: "#64748b" }}>Items</span>
+                <strong>{items.reduce((sum, item) => sum + item.quantity, 0)}</strong>
+              </div>
+              <div className="pos-stat">
+                <span style={{ fontSize: 11, color: "#64748b" }}>Discount</span>
+                <strong>Rs. {money(discountAmount)}</strong>
+              </div>
+            </div>
+
+            <label style={{ display: "block", marginTop: 15, fontSize: 13, fontWeight: 650 }}>
+              Discount (Rs.)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={discount}
+              onChange={e => setDiscount(e.target.value)}
+              style={{ ...inputStyle, marginTop: 6 }}
+            />
+
+            <div style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 8,
+              margin: "16px 0",
+              padding: 14,
+              borderRadius: 10,
+              background: "#172554",
+              color: "#fff"
+            }}>
+              <strong style={{ fontSize: 15 }}>Grand Total</strong>
+              <strong style={{ fontSize: 22 }}>Rs. {money(total)}</strong>
+            </div>
+
+            <label style={{ display: "block", fontSize: 13, fontWeight: 650 }}>
+              Payment Received (Rs.)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={received}
+              onChange={e => setReceived(e.target.value)}
+              style={{ ...inputStyle, marginTop: 6 }}
+            />
+
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2,minmax(0,1fr))",
+              gap: 9,
+              marginTop: 13
+            }}>
+              <div className="pos-stat">
+                <span style={{ fontSize: 11, color: "#64748b" }}>Remaining Due</span>
+                <strong style={{ color: remaining > 0 ? "#b91c1c" : "#15803d" }}>
+                  Rs. {money(remaining)}
+                </strong>
+              </div>
+              <div className="pos-stat">
+                <span style={{ fontSize: 11, color: "#64748b" }}>Change Return</span>
+                <strong style={{ color: "#15803d" }}>
+                  Rs. {money(change)}
+                </strong>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={saveSale}
+              disabled={!items.length}
+              style={{
+                width: "100%",
+                marginTop: 16,
+                padding: 14,
+                border: 0,
+                borderRadius: 10,
+                background: items.length ? "#15803d" : "#94a3b8",
+                color: "#fff",
+                fontSize: 15,
+                fontWeight: 750,
+                cursor: items.length ? "pointer" : "not-allowed",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 9
+              }}
+            >
+              <Receipt size={19} /> Save Sale
+            </button>
+
+            <p style={{
+              fontSize: 11,
+              color: "#64748b",
+              textAlign: "center",
+              marginBottom: 0
+            }}>
+              Sale save hone par inventory stock update hoga.
+            </p>
+          </section>
+
+          {scanMessage && (
+            <div style={{
+              ...cardStyle,
+              display: "flex",
+              gap: 8,
+              alignItems: "flex-start",
+              color: "#166534",
+              fontSize: 13
+            }}>
+              <CheckCircle2 size={17} />
+              <span>{scanMessage}</span>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
