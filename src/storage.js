@@ -4,7 +4,8 @@ const PREFIX = "alsyed_suite_";
 const PROTECTED_KEYS = new Set([
   "alsyed_suite_users",
   "alsyed_suite_session",
-  "alsyed_suite_supabase_session"
+  "alsyed_suite_supabase_session",
+  "alsyed_suite_local_recovery_journal"
 ]);
 
 const JOURNAL_KEY = PREFIX + "local_recovery_journal";
