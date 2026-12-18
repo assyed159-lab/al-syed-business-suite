@@ -13,7 +13,7 @@ import {
   FileText,
   Printer
 } from "lucide-react";
-import { getData } from "./storage.js";
+import { getBranchData } from "./storage.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -126,13 +126,13 @@ function ReportCard({ title, value, icon: Icon, color }) {
   );
 }
 
-export default function Reports() {
+export default function Reports({ branchId = "", branchIsDefault = false }) {
   const [period, setPeriod] = useState("month");
 
-  const sales = getData("sales", []);
-  const expenses = getData("expenses", []);
-  const purchases = getData("purchases", []);
-  const supplierPayments = getData("supplier_payments", []);
+  const sales = getBranchData("sales", branchId, [], branchIsDefault);
+  const expenses = getBranchData("expenses", branchId, [], branchIsDefault);
+  const purchases = getBranchData("purchases", branchId, [], branchIsDefault);
+  const supplierPayments = getBranchData("supplier_payments", branchId, [], branchIsDefault);
 
   const today = new Date();
 
