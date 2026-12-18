@@ -22,7 +22,7 @@ import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
-import { getData } from "./storage.js";
+import { getBranchData } from "./storage.js";
 import { restoreSession, signOut, getBusinessBranches } from "./supabase.js";
 
 const menu = [
@@ -248,12 +248,10 @@ export default function App() {
     return <Login onLogin={setUser} />;
   }
 
-  const sales = JSON.parse(
-    localStorage.getItem("alsyed_suite_sales") || "[]"
-  );
-
-  const expenses = getData("expenses", []);
-  const products = getData("products", []);
+  const branchIsDefault = branches.some(branch => branch.id === selectedBranchId && branch.is_default);
+  const sales = getBranchData("sales", selectedBranchId, [], branchIsDefault);
+  const expenses = getBranchData("expenses", selectedBranchId, [], branchIsDefault);
+  const products = getBranchData("products", selectedBranchId, [], branchIsDefault);
 
   const now = new Date();
 
