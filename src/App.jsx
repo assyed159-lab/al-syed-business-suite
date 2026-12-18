@@ -23,7 +23,7 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getData } from "./storage.js";
-import { restoreSession, signOut } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches } from "./supabase.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
@@ -107,6 +107,9 @@ export default function App() {
   const [page, setPage] = useState("Dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
+  const [branches, setBranches] = useState([]);
+  const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem("alsyed_suite_selected_branch") || "");
+  const [branchLoadError, setBranchLoadError] = useState("");
   const [, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -155,6 +158,33 @@ export default function App() {
       window.removeEventListener("online", handleOnline);
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!user || user.offline) return () => { active = false; };
+    getBusinessBranches()
+      .then(rows => {
+        if (!active) return;
+        const activeBranches = (Array.isArray(rows) ? rows : []).filter(branch => branch.is_active);
+        setBranches(activeBranches);
+        setBranchLoadError("");
+        const savedId = localStorage.getItem("alsyed_suite_selected_branch");
+        const nextId = activeBranches.some(branch => branch.id === savedId)
+          ? savedId
+          : (activeBranches.find(branch => branch.is_default)?.id || activeBranches[0]?.id || "");
+        setSelectedBranchId(nextId);
+        if (nextId) localStorage.setItem("alsyed_suite_selected_branch", nextId);
+      })
+      .catch(error => { if (active) setBranchLoadError(error.message || "Branches load nahi ho sakin."); });
+    return () => { active = false; };
+  }, [user]);
+
+  function handleBranchChange(event) {
+    const nextId = event.target.value;
+    setSelectedBranchId(nextId);
+    if (nextId) localStorage.setItem("alsyed_suite_selected_branch", nextId);
+    else localStorage.removeItem("alsyed_suite_selected_branch");
+  }
 
   const isAdmin = user?.role === "admin";
 
@@ -389,6 +419,16 @@ export default function App() {
           </div>
 
           <div className="topbar-actions">
+            {isAdmin && branches.length > 0 && (
+              <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, color: "#475569" }}>
+                <Store size={16} />
+                <select aria-label="Select active branch" value={selectedBranchId} onChange={handleBranchChange} style={{ maxWidth: 170, padding: "7px 9px", border: "1px solid #cbd5e1", borderRadius: 8, background: "#fff" }}>
+                  {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                </select>
+              </label>
+            )}
+            {branchLoadError && <span title={branchLoadError} style={{ color: "#b45309", fontSize: 11 }}>Branch list unavailable</span>}
+
             <span className="user-role">
               {user.email || "Account"} ({isAdmin ? "Admin" : "Staff"})
             </span>
@@ -426,9 +466,9 @@ export default function App() {
         {page === "Branches" && isAdmin ? (
           <BranchManagement />
         ) : page === "Inventory" ? (
-          <Inventory />
+          <Inventory branchId={selectedBranchId} />
         ) : page === "Sales & POS" ? (
-          <Sales />
+          <Sales branchId={selectedBranchId} />
         ) : page === "Expenses" ? (
           <Expenses />
         ) : page === "Purchases" ? (
