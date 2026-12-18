@@ -247,6 +247,17 @@ export async function requestEmailChange(newEmail) {
   };
 }
 
+function isNetworkError(error) {
+  const message = String(error?.message || error || "").toLowerCase();
+  return (
+    message.includes("connection nahi ho saka") ||
+    message.includes("failed to fetch") ||
+    message.includes("networkerror") ||
+    message.includes("network request failed") ||
+    message.includes("internet check")
+  );
+}
+
 export async function restoreSession() {
   let saved;
 
@@ -260,10 +271,19 @@ export async function restoreSession() {
   if (
     !saved?.access_token ||
     !saved?.refresh_token ||
-    !saved?.user?.id
+    !saved?.user?.id ||
+    !saved?.business_id
   ) {
     return null;
   }
+
+  // Offline access is limited to the previously cached workspace.
+  // Server-side RLS remains responsible for authorizing every cloud request.
+  const offlineSession = {
+    ...saved,
+    offline: true,
+    session_status: "offline_cached"
+  };
 
   let auth;
 
@@ -274,6 +294,10 @@ export async function restoreSession() {
       saved.access_token
     );
   } catch (error) {
+    if (isNetworkError(error)) {
+      return offlineSession;
+    }
+
     try {
       const refreshed = await request(
         "/auth/v1/token?grant_type=refresh_token",
@@ -285,24 +309,19 @@ export async function restoreSession() {
         }
       );
 
-      if (!refreshed?.user?.id) {
-        throw new Error("Session refresh nahi ho saka.");
-      }
-
-      const next = await completeSession(refreshed);
-
-      if (next.user.id !== saved.user.id) {
+      if (!refreshed?.user?.id || refreshed.user.id !== saved.user.id) {
         throw new Error("Session user mismatch.");
       }
 
-      return next;
-    } catch {
-      saveSession(null);
-
-      if (/network|connection|fetch/i.test(String(error.message))) {
-        throw error;
+      const next = await completeSession(refreshed);
+      return { ...next, offline: false, session_status: "online" };
+    } catch (refreshError) {
+      // A temporary network outage must never erase a valid cached session.
+      if (isNetworkError(refreshError)) {
+        return offlineSession;
       }
 
+      saveSession(null);
       return null;
     }
   }
@@ -325,14 +344,16 @@ export async function restoreSession() {
         id: auth.id,
         email: auth.email || null
       },
-      email: auth.email || null
+      email: auth.email || null,
+      offline: false,
+      session_status: "online"
     };
 
     saveSession(restored);
     return restored;
   } catch (error) {
-    if (/network|connection|fetch/i.test(String(error.message))) {
-      throw error;
+    if (isNetworkError(error)) {
+      return offlineSession;
     }
 
     saveSession(null);
