@@ -96,15 +96,31 @@ export default function StockTransfers({ branches = [], selectedBranchId = "" })
       createdAt: timestamp
     };
 
+    // Keep both branch inventories and the transfer ledger consistent if
+    // any localStorage write fails. Browser storage writes are synchronous.
+    const sourceBefore = sourceProducts;
+    const destinationBefore = Array.isArray(destinationProducts) ? destinationProducts : [];
     const sourceSaved = saveBranchData("products", sourceId, sourceUpdated);
+    if (!sourceSaved) {
+      setError("Source branch stock save nahi ho saka; transfer cancel kar diya gaya.");
+      return;
+    }
+
     const destinationSaved = saveBranchData("products", destinationId, destinationUpdated);
-    if (!sourceSaved || !destinationSaved) {
-      setError("Transfer save nahi ho saka. Stock totals dobara check karein; zaroorat par backup restore karein.");
+    if (!destinationSaved) {
+      saveBranchData("products", sourceId, sourceBefore);
+      setError("Destination branch save nahi hui; source stock restore kar diya gaya.");
       return;
     }
 
     const nextTransfers = [record, ...transfers].slice(0, 500);
-    saveData(transfersKey, nextTransfers);
+    const ledgerSaved = saveData(transfersKey, nextTransfers);
+    if (!ledgerSaved) {
+      saveBranchData("products", sourceId, sourceBefore);
+      saveBranchData("products", destinationId, destinationBefore);
+      setError("Transfer history save nahi hui; dono branches ka stock pehli state mein restore kar diya gaya.");
+      return;
+    }
     setTransfers(nextTransfers);
     setSourceProducts(sourceUpdated);
     setQuantity("1");
