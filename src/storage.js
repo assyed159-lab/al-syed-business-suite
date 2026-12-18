@@ -87,3 +87,46 @@ export function clearBusinessData() {
 
   return keysToDelete.length;
 }
+
+
+/**
+ * Branch-scoped business records. Existing records are adopted by the
+ * default branch on first read; other branches start with an empty dataset.
+ */
+function branchStorageKey(key, branchId) {
+  return `${PREFIX}branch_${branchId}_${key}`;
+}
+
+export function getBranchData(key, branchId, fallback = [], isDefaultBranch = false) {
+  if (!branchId) return getData(key, fallback);
+  try {
+    const scopedKey = branchStorageKey(key, branchId);
+    const scoped = localStorage.getItem(scopedKey);
+    if (scoped !== null) return JSON.parse(scoped);
+    if (isDefaultBranch) {
+      const legacy = localStorage.getItem(PREFIX + key);
+      if (legacy !== null) {
+        localStorage.setItem(scopedKey, legacy);
+        recordLocalChange(`branch:${branchId}:${key}:legacy-import`, legacy);
+        return JSON.parse(legacy);
+      }
+    }
+    return fallback;
+  } catch (error) {
+    console.error("Branch data read failed:", error);
+    return fallback;
+  }
+}
+
+export function saveBranchData(key, branchId, data) {
+  if (!branchId) return saveData(key, data);
+  try {
+    const serialized = JSON.stringify(data);
+    localStorage.setItem(branchStorageKey(key, branchId), serialized);
+    recordLocalChange(`branch:${branchId}:${key}`, serialized);
+    return true;
+  } catch (error) {
+    console.error("Branch data save failed:", error);
+    return false;
+  }
+}
