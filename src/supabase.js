@@ -469,3 +469,72 @@ export async function reviewCashRegisterRequest(id, status, reviewNote = "") {
   }
   return rows[0];
 }
+
+export async function getBusinessBranches() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id) {
+    throw new Error("Login session ya business access nahi mila.");
+  }
+
+  return request(
+    `/rest/v1/branches?select=id,business_id,name,code,is_default,is_active,created_at&business_id=eq.${encodeURIComponent(session.business_id)}&order=is_default.desc,name.asc`,
+    {},
+    session.access_token
+  );
+}
+
+export async function createBusinessBranch({ name, code }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id) {
+    throw new Error("Login session ya business access nahi mila.");
+  }
+
+  const branchName = String(name || "").trim();
+  const branchCode = String(code || "").trim().toUpperCase();
+
+  if (!branchName) throw new Error("Branch ka naam zaroori hai.");
+  if (branchName.length > 80 || branchCode.length > 20) {
+    throw new Error("Branch name ya code bohat lamba hai.");
+  }
+
+  const rows = await request(
+    "/rest/v1/branches",
+    {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        business_id: session.business_id,
+        name: branchName,
+        code: branchCode || null,
+        is_default: false,
+        is_active: true
+      })
+    },
+    session.access_token
+  );
+
+  return rows?.[0] || null;
+}
+
+export async function setBusinessBranchActive(branchId, isActive) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id) {
+    throw new Error("Login session ya business access nahi mila.");
+  }
+
+  const rows = await request(
+    `/rest/v1/branches?id=eq.${encodeURIComponent(branchId)}&business_id=eq.${encodeURIComponent(session.business_id)}&is_default=eq.false`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ is_active: Boolean(isActive), updated_at: new Date().toISOString() })
+    },
+    session.access_token
+  );
+
+  if (!Array.isArray(rows) || rows.length !== 1) {
+    throw new Error("Branch update nahi hui. Default branch ko deactivate nahi kar sakte.");
+  }
+  return rows[0];
+}
+
