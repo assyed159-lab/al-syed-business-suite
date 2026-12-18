@@ -1,7 +1,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Wallet, TrendingUp, TrendingDown, Users, Truck, Receipt, CalendarDays } from "lucide-react";
-import { getData } from "./storage.js";
+import { getBranchData } from "./storage.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -82,13 +82,13 @@ function StatCard({ title, value, icon: Icon, color, note }) {
   );
 }
 
-export default function Accounts() {
+export default function Accounts({ branchId = "", branchIsDefault = false }) {
   const [period, setPeriod] = useState("month");
 
-  const sales = getData("sales", []);
-  const expenses = getData("expenses", []);
-  const purchases = getData("purchases", []);
-  const supplierPayments = getData("supplier_payments", []);
+  const sales = getBranchData("sales", branchId, [], branchIsDefault);
+  const expenses = getBranchData("expenses", branchId, [], branchIsDefault);
+  const purchases = getBranchData("purchases", branchId, [], branchIsDefault);
+  const supplierPayments = getBranchData("supplier_payments", branchId, [], branchIsDefault);
 
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), 1);
