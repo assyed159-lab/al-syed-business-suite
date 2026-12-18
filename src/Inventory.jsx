@@ -1,6 +1,6 @@
 
-import React, { useState } from "react";
-import { getData, saveData } from "./storage.js";
+import React, { useEffect, useState } from "react";
+import { getBranchData, saveBranchData } from "./storage.js";
 
 const defaultCategories = [
   "Cosmetics", "Jewelry", "Skincare", "Makeup",
@@ -56,11 +56,16 @@ const getProductCode = product => product.code || "";
 const getBarcode = product => product.barcode || "";
 const getSku = product => product.sku || "";
 
-export default function Inventory() {
-  const [products, setProducts] = useState(() => getData("products", []));
+export default function Inventory({ branchId = "", branchIsDefault = false }) {
+  const [products, setProducts] = useState(() => getBranchData("products", branchId, [], branchIsDefault));
   const [categories, setCategories] = useState(
-    () => getData("categories", null) || defaultCategories
+    () => getBranchData("categories", branchId, defaultCategories, branchIsDefault) || defaultCategories
   );
+
+  useEffect(() => {
+    setProducts(getBranchData("products", branchId, [], branchIsDefault));
+    setCategories(getBranchData("categories", branchId, defaultCategories, branchIsDefault) || defaultCategories);
+  }, [branchId, branchIsDefault]);
 
   const [search, setSearch] = useState("");
   const [newCategory, setNewCategory] = useState("");
@@ -83,7 +88,7 @@ export default function Inventory() {
   }
 
   function refreshProducts() {
-    setProducts(getData("products", []));
+    setProducts(getBranchData("products", branchId, [], branchIsDefault));
     alert("Inventory refreshed successfully!");
   }
 
@@ -93,7 +98,7 @@ export default function Inventory() {
 
   function saveProductChanges(updated) {
     setProducts(updated);
-    saveData("products", updated);
+    saveBranchData("products", branchId, updated);
   }
 
   function updateProductQty(product) {
@@ -204,7 +209,7 @@ export default function Inventory() {
 
     const updated = [...categories, name];
     setCategories(updated);
-    saveData("categories", updated);
+    saveBranchData("categories", branchId, updated);
     setNewCategory("");
     alert("Category added successfully!");
   }
@@ -232,7 +237,7 @@ export default function Inventory() {
 
     setCategories(updatedCategories);
     saveProductChanges(updatedProducts);
-    saveData("categories", updatedCategories);
+    saveBranchData("categories", branchId, updatedCategories);
   }
 
   function deleteCategory(name) {
@@ -245,7 +250,7 @@ export default function Inventory() {
 
     const updated = categories.filter(c => c !== name);
     setCategories(updated);
-    saveData("categories", updated);
+    saveBranchData("categories", branchId, updated);
   }
 
   function addProduct(e) {
