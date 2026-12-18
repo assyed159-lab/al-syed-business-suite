@@ -517,6 +517,39 @@ export async function createBusinessBranch({ name, code }) {
   return rows?.[0] || null;
 }
 
+export async function updateBusinessBranch(branchId, { name, code }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id) {
+    throw new Error("Login session ya business access nahi mila.");
+  }
+
+  const branchName = String(name || "").trim();
+  const branchCode = String(code || "").trim().toUpperCase();
+  if (!branchName) throw new Error("Branch ka naam zaroori hai.");
+  if (branchName.length > 80 || branchCode.length > 20) {
+    throw new Error("Branch name ya code bohat lamba hai.");
+  }
+
+  const rows = await request(
+    `/rest/v1/branches?id=eq.${encodeURIComponent(branchId)}&business_id=eq.${encodeURIComponent(session.business_id)}&is_default=eq.false`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        name: branchName,
+        code: branchCode || null,
+        updated_at: new Date().toISOString()
+      })
+    },
+    session.access_token
+  );
+
+  if (!Array.isArray(rows) || rows.length !== 1) {
+    throw new Error("Branch update nahi hui. Default branch ka naam yahan se change nahi hota.");
+  }
+  return rows[0];
+}
+
 export async function setBusinessBranchActive(branchId, isActive) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id) {
