@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createCashRegisterRequest,
   getCashRegisterTransactions,
-  reviewCashRegisterRequest
+  reviewCashRegisterRequest,
+  getBusinessBranches
 } from "./supabase.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -17,7 +18,11 @@ const buttonStyle = {
 
 export default function CashRegister({ user }) {
   const isAdmin = user?.role === "admin";
-  const [rows, setRows] = useState([]);\n  const [branches, setBranches] = useState([]);\n  const [branchId, setBranchId] = useState("");
+  const [rows, setRows] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [branchId, setBranchId] = useState("");
+  const [branches, setBranches] = useState([]);
+  const [branchId, setBranchId] = useState("");
   const [type, setType] = useState("cash_out");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -39,9 +44,20 @@ export default function CashRegister({ user }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [branchId]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    getBusinessBranches().then(list => {
+      if (!active) return;
+      const available = Array.isArray(list) ? list.filter(branch => branch.is_active) : [];
+      setBranches(available);
+      setBranchId(current => current || available.find(branch => branch.is_default)?.id || available[0]?.id || "");
+    }).catch(e => { if (active) setError(e.message || "Branches load nahi ho sakin."); });
+    return () => { active = false; };
+  }, []);
 
   const totals = useMemo(() => {
     const approved = rows.filter(row => row.status === "approved");
@@ -94,6 +110,7 @@ export default function CashRegister({ user }) {
       <form onSubmit={submitRequest} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
         <h3 style={{ marginTop: 0 }}>New Cash Request</h3>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
+          <label>Branch<select required value={branchId} onChange={e => setBranchId(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}><option value="">Select branch</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
           <label>Type<select value={type} onChange={e => setType(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}><option value="cash_out">Cash Out</option><option value="cash_in">Cash In</option></select></label>
           <label>Amount (PKR)<input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter amount" /></label>
           <label>Reason<input required value={reason} onChange={e => setReason(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. Shop expense / opening cash" /></label>
@@ -113,7 +130,7 @@ export default function CashRegister({ user }) {
           {rows.map(row => (
             <article key={row.id} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <div><strong>{row.transaction_type === "cash_in" ? "Cash In" : "Cash Out"} · {money(row.amount)} · {branches.find(branch => branch.id === row.branch_id)?.name || "Branch"}</strong><p style={{ margin: "5px 0", color: "#475569" }}>{row.reason}</p>{row.notes && <p style={{ margin: "4px 0", color: "#64748b" }}>{row.notes}</p>}<small style={{ color: "#64748b" }}>{new Date(row.created_at).toLocaleString("en-PK")}</small></div>
+                <div><strong>{row.transaction_type === "cash_in" ? "Cash In" : "Cash Out"} · {money(row.amount)} · {branches.find(branch => branch.id === row.branch_id)?.name || "Branch"} · {branches.find(branch => branch.id === row.branch_id)?.name || "Branch"}</strong><p style={{ margin: "5px 0", color: "#475569" }}>{row.reason}</p>{row.notes && <p style={{ margin: "4px 0", color: "#64748b" }}>{row.notes}</p>}<small style={{ color: "#64748b" }}>{new Date(row.created_at).toLocaleString("en-PK")}</small></div>
                 <strong style={{ color: row.status === "approved" ? "#047857" : row.status === "rejected" ? "#b91c1c" : "#b45309", textTransform: "capitalize" }}>{row.status}</strong>
               </div>
               {row.review_note && <p style={{ marginBottom: 0, color: "#64748b" }}>Admin note: {row.review_note}</p>}
