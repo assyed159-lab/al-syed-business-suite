@@ -102,6 +102,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [page, setPage] = useState("Dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
   const [, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -120,6 +121,34 @@ export default function App() {
 
     return () => {
       active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const handleOffline = () => setNetworkOnline(false);
+
+    const handleOnline = async () => {
+      setNetworkOnline(true);
+      // Revalidate the cached session when connectivity returns.
+      // navigator.onLine is only a hint; Supabase confirms actual access.
+      try {
+        const session = await restoreSession();
+        if (active && session) setUser(session);
+        if (active && !session) setUser(null);
+      } catch (error) {
+        console.warn("Connection restored, but session revalidation failed:", error);
+      }
+    };
+
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+
+    return () => {
+      active = false;
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
     };
   }, []);
 
@@ -373,6 +402,22 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        {(!networkOnline || user?.offline) && (
+          <div role="status" style={{
+            margin: "14px 20px 0",
+            padding: "12px 15px",
+            borderRadius: 10,
+            background: "#fff7ed",
+            border: "1px solid #fed7aa",
+            color: "#9a3412",
+            fontSize: 13,
+            lineHeight: 1.5
+          }}>
+            <strong>Offline / Cloud connection unavailable.</strong>{" "}
+            Aapka saved local data browser mein available hai. Cloud sync abhi configure nahi hui; internet wapas aane par login session recheck hoga.
+          </div>
+        )}
 
         {page === "Inventory" ? (
           <Inventory />
