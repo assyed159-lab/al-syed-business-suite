@@ -6,7 +6,7 @@ import {
   Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
-import { getData, saveData } from "./storage.js";
+import { getBranchData, saveBranchData } from "./storage.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -39,14 +39,14 @@ const buttonStyle = {
   fontSize: 13
 };
 
-export default function Sales() {
+export default function Sales({ branchId = "", branchIsDefault = false }) {
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [customerExpanded, setCustomerExpanded] = useState(false);
   const [productsExpanded, setProductsExpanded] = useState(false);
-  const [customers, setCustomers] = useState(() => getData("customers", []));
-  const [products, setProducts] = useState(() => getData("products", []));
+  const [customers, setCustomers] = useState(() => getBranchData("customers", branchId, [], branchIsDefault));
+  const [products, setProducts] = useState(() => getBranchData("products", branchId, [], branchIsDefault));
   const [search, setSearch] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [discount, setDiscount] = useState(0);
@@ -63,6 +63,15 @@ export default function Sales() {
   const scannerElementId = "alsyed-pos-camera-reader";
   const searchTimerRef = useRef(null);
   const lastScanRef = useRef({ value: "", time: 0 });
+
+  useEffect(() => {
+    setProducts(getBranchData("products", branchId, [], branchIsDefault));
+    setCustomers(getBranchData("customers", branchId, [], branchIsDefault));
+    setItems([]);
+    setCustomer("");
+    setCustomerPhone("");
+    setSelectedCustomerId("");
+  }, [branchId, branchIsDefault]);
 
   useEffect(() => {
     return () => {
@@ -84,12 +93,12 @@ export default function Sales() {
   );
 
   function refreshProducts() {
-    setProducts(getData("products", []));
+    setProducts(getBranchData("products", branchId, [], branchIsDefault));
     setScanMessage("Inventory stock refreshed.");
   }
 
   function refreshCustomers() {
-    const latest = getData("customers", []);
+    const latest = getBranchData("customers", branchId, [], branchIsDefault);
     setCustomers(latest);
     setScanMessage(latest.length + " registered customers loaded.");
   }
@@ -115,7 +124,7 @@ export default function Sales() {
     const value = normalize(identifier);
     if (!value) return null;
 
-    const latest = getData("products", products);
+    const latest = getBranchData("products", branchId, products, branchIsDefault);
 
     return latest.find(p =>
       [p.code, p.barcode, p.sku].some(
@@ -132,7 +141,7 @@ export default function Sales() {
 
   function addItem(product, requestedQuantity = quantity) {
     const qty = Number(requestedQuantity);
-    const latestProducts = getData("products", products);
+    const latestProducts = getBranchData("products", branchId, products, branchIsDefault);
 
     const currentProduct = latestProducts.find(
       p => p.code === product.code
@@ -372,7 +381,7 @@ export default function Sales() {
     const nextQuantity = item.quantity + amount;
     if (nextQuantity < 1) return;
 
-    const latestProducts = getData("products", products);
+    const latestProducts = getBranchData("products", branchId, products, branchIsDefault);
     const product = latestProducts.find(p => p.code === item.code);
 
     if (!product) {
@@ -437,7 +446,7 @@ export default function Sales() {
       return;
     }
 
-    const latestProducts = getData("products", []);
+    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
 
     for (const item of items) {
       const product = latestProducts.find(p => p.code === item.code);
@@ -530,10 +539,10 @@ export default function Sales() {
       };
     });
 
-    const oldSales = getData("sales", []);
+    const oldSales = getBranchData("sales", branchId, [], branchIsDefault);
 
-    const productsSaved = saveData("products", updatedProducts);
-    const salesSaved = saveData("sales", [...oldSales, sale]);
+    const productsSaved = saveBranchData("products", branchId, updatedProducts);
+    const salesSaved = saveBranchData("sales", branchId, [...oldSales, sale]);
 
     if (!productsSaved || !salesSaved) {
       alert("Sale save karne mein storage error aaya. Data verify karein.");
