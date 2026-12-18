@@ -121,7 +121,7 @@ create index if not exists products_branch_idx on public.products (business_id, 
 create index if not exists sales_branch_created_idx on public.sales (business_id, branch_id, created_at desc);
 create index if not exists purchases_branch_created_idx on public.purchases (business_id, branch_id, created_at desc);
 create index if not exists customers_branch_idx on public.customers (business_id, branch_id);
-create index if not exists expenses_branch_date_idx on public.expenses (business_id, branch_id, expense_date);
+create index if not exists expenses_branch_idx on public.expenses (business_id, branch_id);
 create index if not exists suppliers_branch_idx on public.suppliers (business_id, branch_id);
 create index if not exists cash_register_branch_created_idx
   on public.cash_register_transactions (business_id, branch_id, created_at desc);
