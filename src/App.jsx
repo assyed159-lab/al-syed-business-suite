@@ -4,7 +4,7 @@ import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
   Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
-  Menu, X, LogOut, Database
+  Menu, X, LogOut, Database, Store
 } from "lucide-react";
 
 import Login from "./Login.jsx";
@@ -17,6 +17,7 @@ import Customers from "./Customers.jsx";
 import Suppliers from "./Suppliers.jsx";
 import Accounts from "./Accounts.jsx";
 import CashRegister from "./CashRegister.jsx";
+import BranchManagement from "./BranchManagement.jsx";
 import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
@@ -35,6 +36,7 @@ const menu = [
   [FileText, "Invoices"],
   [Wallet, "Accounts"],
   [Wallet, "Cash Register"],
+  [Store, "Branches"],
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
   [Users, "User Management"],
@@ -421,7 +423,9 @@ export default function App() {
           </div>
         )}
 
-        {page === "Inventory" ? (
+        {page === "Branches" && isAdmin ? (
+          <BranchManagement />
+        ) : page === "Inventory" ? (
           <Inventory />
         ) : page === "Sales & POS" ? (
           <Sales />
