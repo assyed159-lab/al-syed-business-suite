@@ -1,12 +1,17 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Wallet, Plus, Trash2, Pencil, X } from "lucide-react";
-import { getData, saveData } from "./storage.js";
+import { getBranchData, saveBranchData } from "./storage.js";
 
-export default function Expenses() {
+export default function Expenses({ branchId = "", branchIsDefault = false }) {
   const [expenses, setExpenses] = useState(
-    () => getData("expenses", [])
+    () => getBranchData("expenses", branchId, [], branchIsDefault)
   );
+
+  useEffect(() => {
+    setExpenses(getBranchData("expenses", branchId, [], branchIsDefault));
+    setEditingId(null);
+  }, [branchId, branchIsDefault]);
 
   const [category, setCategory] = useState("Shop Rent");
   const [description, setDescription] = useState("");
@@ -55,7 +60,7 @@ export default function Expenses() {
       ? expenses.map(item => item.id === editingId ? expense : item)
       : [expense, ...expenses];
 
-    saveData("expenses", updated);
+    saveBranchData("expenses", branchId, updated);
     setExpenses(updated);
 
     setDescription("");
@@ -88,7 +93,7 @@ export default function Expenses() {
 
     const updated = expenses.filter(item => item.id !== id);
 
-    saveData("expenses", updated);
+    saveBranchData("expenses", branchId, updated);
     setExpenses(updated);
   }
 
