@@ -226,8 +226,24 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
 
     const updatedPurchases = [purchase, ...purchases];
 
-    // Every supplier entered on a purchase is also registered, so it can be
-    // edited and managed from Supplier Management without losing history.
+    // Save the stock and purchase record as a guarded local operation.
+    // If the purchase record cannot be written, restore the original stock.
+    if (!saveBranchData("products", branchId, updatedProducts)) {
+      alert("Purchase save nahi hui: stock update save nahi ho saka.");
+      return;
+    }
+
+    if (!saveBranchData("purchases", branchId, updatedPurchases)) {
+      const stockRolledBack = saveBranchData("products", branchId, products);
+      alert(
+        stockRolledBack
+          ? "Purchase save nahi hui. Purana stock restore kar diya gaya hai."
+          : "Critical storage error: purchase save nahi hui aur stock rollback confirm nahi ho saka. Inventory verify karein."
+      );
+      return;
+    }
+
+    // Register the supplier only after the purchase and stock are saved.
     const matchingSupplier = suppliers.find(s =>
       supplierKey(s.name, s.phone) === supplierKey(purchase.supplier, purchase.phone)
     );
@@ -243,12 +259,14 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       }, ...suppliers];
-      saveBranchData("suppliers", branchId, updatedSuppliers);
-      setSuppliers(updatedSuppliers);
+      if (!saveBranchData("suppliers", branchId, updatedSuppliers)) {
+        // Supplier registration is secondary; retain the valid purchase and stock.
+        alert("Purchase save ho gayi, lekin supplier register update nahi ho saka. Supplier ko baad mein add karein.");
+      } else {
+        setSuppliers(updatedSuppliers);
+      }
     }
 
-    saveBranchData("products", branchId, updatedProducts);
-    saveBranchData("purchases", branchId, updatedPurchases);
     setProducts(updatedProducts);
     setPurchases(updatedPurchases);
     window.dispatchEvent(new Event("purchaseUpdated"));
