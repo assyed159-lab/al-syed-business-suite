@@ -541,11 +541,25 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
     const oldSales = getBranchData("sales", branchId, [], branchIsDefault);
 
+    // Save stock and invoice as one guarded local operation. If the invoice
+    // write fails after stock was saved, restore the previous stock snapshot.
     const productsSaved = saveBranchData("products", branchId, updatedProducts);
+
+    if (!productsSaved) {
+      alert("Sale save nahi hui: inventory update save nahi ho saka. Stock unchanged rakhein aur dobara koshish karein.");
+      return;
+    }
+
     const salesSaved = saveBranchData("sales", branchId, [...oldSales, sale]);
 
-    if (!productsSaved || !salesSaved) {
-      alert("Sale save karne mein storage error aaya. Data verify karein.");
+    if (!salesSaved) {
+      const stockRolledBack = saveBranchData("products", branchId, latestProducts);
+
+      alert(
+        stockRolledBack
+          ? "Sale save nahi hui. Inventory ka purana stock restore kar diya gaya hai."
+          : "Critical storage error: invoice save nahi hui aur stock rollback confirm nahi ho saka. Dobara sale enter na karein; pehle inventory verify karein."
+      );
       return;
     }
 
