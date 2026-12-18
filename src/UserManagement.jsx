@@ -119,7 +119,7 @@ export default function UserManagement({ user }) {
   function startEdit(item) {
     setEditing(item.id);
     setNewUsername(item.username);
-    setNewPin(item.pin);
+    setNewPin("");
     setMessage("");
     setError("");
   }
@@ -346,6 +346,8 @@ export default function UserManagement({ user }) {
           <label>Staff PIN</label>
           <input
             style={{ ...inputStyle, marginTop: 7, marginBottom: 17 }}
+            type="password"
+            autoComplete="new-password"
             value={staffForm.pin}
             onChange={event => setStaffForm({
               ...staffForm,
@@ -402,7 +404,7 @@ export default function UserManagement({ user }) {
         }}>
           <h3 style={{ margin: 0 }}>Staff Accounts</h3>
           <p style={{ color: "#64748b", margin: "6px 0 0", fontSize: 13 }}>
-            Staff ki login details aur account status.
+            Staff account records saved in this browser. PINs are masked on screen; this is not secure cloud staff login.
           </p>
         </div>
 
@@ -430,9 +432,11 @@ export default function UserManagement({ user }) {
                   />
                   <input
                     style={inputStyle}
+                    type="password"
+                    autoComplete="new-password"
                     value={newPin}
                     onChange={event => setNewPin(event.target.value)}
-                    placeholder="New PIN"
+                    placeholder="Enter replacement PIN"
                   />
                   <button
                     onClick={() => saveEdit(item)}
