@@ -1,6 +1,6 @@
 
 import React, { useState } from "react";
-import { Wallet, Plus, Trash2 } from "lucide-react";
+import { Wallet, Plus, Trash2, Pencil, X } from "lucide-react";
 import { getData, saveData } from "./storage.js";
 
 export default function Expenses() {
@@ -14,6 +14,7 @@ export default function Expenses() {
   const [date, setDate] = useState(
     new Date().toISOString().slice(0, 10)
   );
+  const [editingId, setEditingId] = useState(null);
 
   const totalExpenses = expenses.reduce(
     (sum, item) => sum + Number(item.amount || 0),
@@ -39,23 +40,45 @@ export default function Expenses() {
     }
 
     const expense = {
-      id: "EXP-" + Date.now(),
+      id: editingId || "EXP-" + Date.now(),
       category,
       description: description.trim(),
       amount: value,
       date,
-      createdAt: new Date().toISOString()
+      createdAt: editingId
+        ? (expenses.find(item => item.id === editingId)?.createdAt || new Date().toISOString())
+        : new Date().toISOString(),
+      updatedAt: editingId ? new Date().toISOString() : null
     };
 
-    const updated = [expense, ...expenses];
+    const updated = editingId
+      ? expenses.map(item => item.id === editingId ? expense : item)
+      : [expense, ...expenses];
 
     saveData("expenses", updated);
     setExpenses(updated);
 
     setDescription("");
     setAmount("");
+    setEditingId(null);
 
-    alert("Expense successfully saved!");
+    alert(editingId ? "Expense successfully updated!" : "Expense successfully saved!");
+  }
+
+  function editExpense(item) {
+    setEditingId(item.id);
+    setCategory(item.category || "Other");
+    setDescription(item.description || "");
+    setAmount(String(item.amount ?? ""));
+    setDate(item.date || new Date().toISOString().slice(0, 10));
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setCategory("Shop Rent");
+    setDescription("");
+    setAmount("");
+    setDate(new Date().toISOString().slice(0, 10));
   }
 
   function deleteExpense(id) {
@@ -82,7 +105,7 @@ export default function Expenses() {
         </h2>
       </div>
 
-      <h3>Add New Expense</h3>
+      <h3>{editingId ? "Edit Expense" : "Add New Expense"}</h3>
 
       <label>Expense Category</label>
       <select
@@ -124,9 +147,17 @@ export default function Expenses() {
         onChange={e => setDate(e.target.value)}
       />
 
-      <button type="button" onClick={addExpense}>
-        <Plus size={18} /> Save Expense
-      </button>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" onClick={addExpense}>
+          {editingId ? <Pencil size={18} /> : <Plus size={18} />}
+          {editingId ? "Update Expense" : "Save Expense"}
+        </button>
+        {editingId && (
+          <button type="button" onClick={cancelEdit}>
+            <X size={18} /> Cancel Edit
+          </button>
+        )}
+      </div>
 
       <h3 style={{ marginTop: 30 }}>Expense History</h3>
 
@@ -153,13 +184,22 @@ export default function Expenses() {
               Rs. {Number(item.amount).toLocaleString()}
             </strong>
 
-            <button
-              type="button"
-              onClick={() => deleteExpense(item.id)}
-              title="Delete expense"
-            >
-              <Trash2 size={16} />
-            </button>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button
+                type="button"
+                onClick={() => editExpense(item)}
+                title="Edit expense"
+              >
+                <Pencil size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteExpense(item.id)}
+                title="Delete expense"
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
           </div>
         ))
       )}
