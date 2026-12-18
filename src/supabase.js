@@ -572,3 +572,78 @@ export async function setBusinessBranchActive(branchId, isActive) {
   return rows[0];
 }
 
+/**
+ * Secure branch assignment APIs. These records are protected by branch_memberships
+ * RLS; only a signed-in business admin can create, edit, or remove assignments.
+ * userId must already belong to Supabase Auth (staff invitation is a separate flow).
+ */
+export async function getBranchMemberships(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id) {
+    throw new Error("Login session ya business access nahi mila.");
+  }
+  if (!branchId) throw new Error("Branch select karein.");
+
+  return request(
+    `/rest/v1/branch_memberships?select=business_id,branch_id,user_id,role,permissions,is_active,created_at,updated_at&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc`,
+    {},
+    session.access_token
+  );
+}
+
+export async function saveBranchMembership({ branchId, userId, role = "staff", permissions = {}, isActive = true }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id) {
+    throw new Error("Login session ya business access nahi mila.");
+  }
+  if (!branchId || !userId) throw new Error("Branch aur existing Auth user ID zaroori hain.");
+  if (!["admin", "manager", "staff"].includes(role)) {
+    throw new Error("Staff role durust nahi.");
+  }
+  if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
+    throw new Error("Permissions object durust nahi.");
+  }
+  const allowedPermissions = ["view", "create", "edit", "delete"];
+  const normalizedPermissions = {};
+  for (const key of allowedPermissions) {
+    normalizedPermissions[key] = permissions[key] === true;
+  }
+
+  const rows = await request(
+    "/rest/v1/branch_memberships?on_conflict=branch_id,user_id",
+    {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({
+        business_id: session.business_id,
+        branch_id: branchId,
+        user_id: userId,
+        role,
+        permissions: normalizedPermissions,
+        is_active: Boolean(isActive),
+        updated_at: new Date().toISOString()
+      })
+    },
+    session.access_token
+  );
+  if (!Array.isArray(rows) || rows.length !== 1) {
+    throw new Error("Branch staff assignment save nahi hui.");
+  }
+  return rows[0];
+}
+
+export async function removeBranchMembership(branchId, userId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id) {
+    throw new Error("Login session ya business access nahi mila.");
+  }
+  if (!branchId || !userId) throw new Error("Branch aur user ID zaroori hain.");
+
+  await request(
+    `/rest/v1/branch_memberships?business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&user_id=eq.${encodeURIComponent(userId)}`,
+    { method: "DELETE" },
+    session.access_token
+  );
+  return true;
+}
+
