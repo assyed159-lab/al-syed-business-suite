@@ -18,6 +18,7 @@ import Suppliers from "./Suppliers.jsx";
 import Accounts from "./Accounts.jsx";
 import CashRegister from "./CashRegister.jsx";
 import BranchManagement from "./BranchManagement.jsx";
+import StockTransfers from "./StockTransfers.jsx";
 import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
@@ -37,6 +38,7 @@ const menu = [
   [Wallet, "Accounts"],
   [Wallet, "Cash Register"],
   [Store, "Branches"],
+  [Truck, "Stock Transfers"],
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
   [Users, "User Management"],
@@ -463,6 +465,8 @@ export default function App() {
 
         {page === "Branches" && isAdmin ? (
           <BranchManagement />
+        ) : page === "Stock Transfers" && isAdmin ? (
+          <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
         ) : page === "Inventory" ? (
           <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Sales & POS" ? (
