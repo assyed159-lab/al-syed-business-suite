@@ -480,7 +480,7 @@ export default function App() {
         ) : page === "Suppliers" ? (
           <Suppliers />
         ) : page === "Cash Register" ? (
-          <CashRegister user={user} />
+          <CashRegister user={user} branchId={selectedBranchId} />
         ) : page === "Accounts" && isAdmin ? (
           <Accounts branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Reports" && isAdmin ? (
