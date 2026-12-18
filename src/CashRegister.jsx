@@ -16,11 +16,10 @@ const buttonStyle = {
   background: "#0f172a", color: "#fff", fontWeight: 700, cursor: "pointer"
 };
 
-export default function CashRegister({ user }) {
+export default function CashRegister({ user, branchId = "" }) {
   const isAdmin = user?.role === "admin";
   const [rows, setRows] = useState([]);
   const [branches, setBranches] = useState([]);
-  const [branchId, setBranchId] = useState("");
   const [type, setType] = useState("cash_out");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -52,7 +51,7 @@ export default function CashRegister({ user }) {
       if (!active) return;
       const available = Array.isArray(list) ? list.filter(branch => branch.is_active) : [];
       setBranches(available);
-      setBranchId(current => current || available.find(branch => branch.is_default)?.id || available[0]?.id || "");
+
     }).catch(e => { if (active) setError(e.message || "Branches load nahi ho sakin."); });
     return () => { active = false; };
   }, []);
@@ -108,7 +107,7 @@ export default function CashRegister({ user }) {
       <form onSubmit={submitRequest} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
         <h3 style={{ marginTop: 0 }}>New Cash Request</h3>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
-          <label>Branch<select required value={branchId} onChange={e => setBranchId(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}><option value="">Select branch</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
+          
           <label>Type<select value={type} onChange={e => setType(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}><option value="cash_out">Cash Out</option><option value="cash_in">Cash In</option></select></label>
           <label>Amount (PKR)<input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter amount" /></label>
           <label>Reason<input required value={reason} onChange={e => setReason(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. Shop expense / opening cash" /></label>
