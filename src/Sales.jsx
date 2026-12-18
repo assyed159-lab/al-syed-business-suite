@@ -44,6 +44,7 @@ export default function Sales() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [customerExpanded, setCustomerExpanded] = useState(false);
+  const [productsExpanded, setProductsExpanded] = useState(false);
   const [customers, setCustomers] = useState(() => getData("customers", []));
   const [products, setProducts] = useState(() => getData("products", []));
   const [search, setSearch] = useState("");
@@ -555,6 +556,7 @@ export default function Sales() {
     setCustomerPhone("");
     setSelectedCustomerId("");
     setCustomerExpanded(false);
+    setProductsExpanded(false);
     setItems([]);
     setDiscount(0);
     setReceived(0);
@@ -645,7 +647,8 @@ export default function Sales() {
         }
         .pos-cart-controls button { min-width:34px; min-height:34px; }
 
-        .pos-customer-mobile-toggle {
+        .pos-customer-mobile-toggle,
+        .pos-products-mobile-toggle {
           display:none;
         }
         .pos-customer-desktop-title {
@@ -653,6 +656,9 @@ export default function Sales() {
         }
         .pos-customer-content {
           overflow:visible;
+        }
+        .pos-products-content {
+          display:block;
         }
         .pos-mobile-checkout { display:none; }
 
@@ -706,6 +712,45 @@ export default function Sales() {
             visibility:visible;
             overflow:visible;
             margin-top:15px;
+          }
+
+          /* Mobile-only product browser */
+          .pos-products-mobile-toggle {
+            display:flex;
+            width:100%;
+            align-items:center;
+            justify-content:space-between;
+            gap:10px;
+            padding:12px 13px;
+            margin:0 0 10px;
+            border:1px solid #bfdbfe;
+            border-radius:10px;
+            background:#eff6ff;
+            color:#1e40af;
+            font-size:13px;
+            font-weight:700;
+            cursor:pointer;
+          }
+          .pos-products-mobile-toggle:active {
+            background:#dbeafe;
+          }
+          .pos-products-content {
+            max-height:0;
+            opacity:0;
+            overflow:hidden;
+            visibility:hidden;
+            transition:
+              max-height .4s ease,
+              opacity .25s ease,
+              margin-top .3s ease;
+            margin-top:0;
+          }
+          .pos-products-content.is-open {
+            max-height:5000px;
+            opacity:1;
+            visibility:visible;
+            overflow:visible;
+            margin-top:8px;
           }
 
           .pos-desktop-save { display:none !important; }
@@ -1029,70 +1074,95 @@ export default function Sales() {
               />
             </div>
 
-            {products.length === 0 ? (
-              <p style={{ color: "#64748b" }}>
-                Inventory empty hai. Pehle products add karein.
-              </p>
-            ) : filtered.length === 0 ? (
-              <p style={{ color: "#64748b" }}>No product found.</p>
-            ) : (
-              <div className="pos-products">
-                {filtered.map(product => {
-                  const available =
-                    Number(product.quantity || 0) -
-                    quantityInCart(product.code);
+            <button
+              type="button"
+              className="pos-products-mobile-toggle"
+              aria-expanded={productsExpanded}
+              onClick={() => setProductsExpanded(open => !open)}
+            >
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Package size={17} />
+                {productsExpanded ? "Hide Products" : `Browse Products (${filtered.length})`}
+              </span>
+              <ChevronDown
+                size={19}
+                style={{
+                  flexShrink: 0,
+                  transition: "transform .25s ease",
+                  transform: productsExpanded ? "rotate(180deg)" : "rotate(0deg)"
+                }}
+              />
+            </button>
 
-                  return (
-                    <button
-                      type="button"
-                      key={product.id || product.code}
-                      className="pos-product"
-                      disabled={available <= 0}
-                      onClick={() => addItem(product)}
-                    >
-                      <strong style={{
-                        display: "block",
-                        fontSize: 14,
-                        marginBottom: 7,
-                        overflowWrap: "anywhere"
-                      }}>
-                        {product.name}
-                      </strong>
-                      <span style={{ display: "block", fontSize: 11, color: "#64748b" }}>
-                        Code: {product.code}
-                      </span>
-                      {product.barcode && (
+            <div className={
+              "pos-products-content" +
+              (productsExpanded ? " is-open" : "")
+            }>
+              {products.length === 0 ? (
+                <p style={{ color: "#64748b" }}>
+                  Inventory empty hai. Pehle products add karein.
+                </p>
+              ) : filtered.length === 0 ? (
+                <p style={{ color: "#64748b" }}>No product found.</p>
+              ) : (
+                <div className="pos-products">
+                  {filtered.map(product => {
+                    const available =
+                      Number(product.quantity || 0) -
+                      quantityInCart(product.code);
+
+                    return (
+                      <button
+                        type="button"
+                        key={product.id || product.code}
+                        className="pos-product"
+                        disabled={available <= 0}
+                        onClick={() => addItem(product)}
+                      >
+                        <strong style={{
+                          display: "block",
+                          fontSize: 14,
+                          marginBottom: 7,
+                          overflowWrap: "anywhere"
+                        }}>
+                          {product.name}
+                        </strong>
                         <span style={{ display: "block", fontSize: 11, color: "#64748b" }}>
-                          Barcode: {product.barcode}
+                          Code: {product.code}
                         </span>
-                      )}
-                      {product.sku && (
-                        <span style={{ display: "block", fontSize: 11, color: "#64748b" }}>
-                          SKU: {product.sku}
+                        {product.barcode && (
+                          <span style={{ display: "block", fontSize: 11, color: "#64748b" }}>
+                            Barcode: {product.barcode}
+                          </span>
+                        )}
+                        {product.sku && (
+                          <span style={{ display: "block", fontSize: 11, color: "#64748b" }}>
+                            SKU: {product.sku}
+                          </span>
+                        )}
+                        <strong style={{
+                          display: "block",
+                          marginTop: 9,
+                          color: "#1d4ed8"
+                        }}>
+                          Rs. {money(product.sale)}
+                        </strong>
+                        <span style={{
+                          display: "block",
+                          fontSize: 12,
+                          marginTop: 5,
+                          color: available > 0 ? "#15803d" : "#b91c1c"
+                        }}>
+                          {available > 0
+                            ? `Stock: ${available} · Add to Sale`
+                            : "Out of Stock"}
                         </span>
-                      )}
-                      <strong style={{
-                        display: "block",
-                        marginTop: 9,
-                        color: "#1d4ed8"
-                      }}>
-                        Rs. {money(product.sale)}
-                      </strong>
-                      <span style={{
-                        display: "block",
-                        fontSize: 12,
-                        marginTop: 5,
-                        color: available > 0 ? "#15803d" : "#b91c1c"
-                      }}>
-                        {available > 0
-                          ? `Stock: ${available} · Add to Sale`
-                          : "Out of Stock"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </section>
         </div>
 
