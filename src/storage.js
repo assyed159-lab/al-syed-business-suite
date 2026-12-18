@@ -1,4 +1,3 @@
-
 const PREFIX = "alsyed_suite_";
 
 // These keys must never be deleted by business-data cleanup.
@@ -8,12 +7,34 @@ const PROTECTED_KEYS = new Set([
   "alsyed_suite_supabase_session"
 ]);
 
+const JOURNAL_KEY = PREFIX + "local_recovery_journal";
+const MAX_JOURNAL_ENTRIES = 100;
+
+function recordLocalChange(key, serialized) {
+  try {
+    const existing = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "[]");
+    const journal = Array.isArray(existing) ? existing : [];
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      key,
+      savedAt: new Date().toISOString(),
+      bytes: serialized.length
+    };
+
+    // Keep a bounded audit trail; actual business data remains in its own key.
+    journal.push(entry);
+    localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal.slice(-MAX_JOURNAL_ENTRIES)));
+  } catch (error) {
+    // Journal failure must not undo a successfully saved business record.
+    console.warn("Local recovery journal could not be updated:", error);
+  }
+}
+
 export function saveData(key, data) {
   try {
-    localStorage.setItem(
-      PREFIX + key,
-      JSON.stringify(data)
-    );
+    const serialized = JSON.stringify(data);
+    localStorage.setItem(PREFIX + key, serialized);
+    recordLocalChange(key, serialized);
     return true;
   } catch (error) {
     console.error("Save failed:", error);
@@ -28,6 +49,16 @@ export function getData(key, fallback = []) {
   } catch (error) {
     console.error("Read failed:", error);
     return fallback;
+  }
+}
+
+export function getLocalRecoveryJournal() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(JOURNAL_KEY) || "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch (error) {
+    console.warn("Recovery journal read failed:", error);
+    return [];
   }
 }
 
