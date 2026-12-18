@@ -3,17 +3,15 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ShoppingCart, Plus, Minus, Trash2, Receipt, Search,
   RefreshCw, UserRound, Camera, CameraOff, ScanBarcode,
-  X, Package, CreditCard, Wallet, CheckCircle2, QrCode
+  Package, CreditCard, CheckCircle2, QrCode
 } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
 import { getData, saveData } from "./storage.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
-
-const money = value =>
-  Number(value || 0).toLocaleString("en-PK", {
-    maximumFractionDigits: 2
-  });
+const money = value => Number(value || 0).toLocaleString("en-PK", {
+  maximumFractionDigits: 2
+});
 
 const inputStyle = {
   width: "100%",
@@ -45,38 +43,33 @@ export default function Sales() {
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
-
-  const [customers, setCustomers] = useState(() =>
-    getData("customers", [])
-  );
-
-  const [products, setProducts] = useState(() =>
-    getData("products", [])
-  );
-
+  const [customers, setCustomers] = useState(() => getData("customers", []));
+  const [products, setProducts] = useState(() => getData("products", []));
   const [search, setSearch] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [discount, setDiscount] = useState(0);
   const [received, setReceived] = useState(0);
   const [items, setItems] = useState([]);
-  const [scanInput, setScanInput] = useState("");
-
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [cameraMessage, setCameraMessage] = useState("");
   const [cameraLoading, setCameraLoading] = useState(false);
+  const [cameraMessage, setCameraMessage] = useState("");
   const [scanMessage, setScanMessage] = useState("");
 
   const scannerRef = useRef(null);
-  const scannerElementId = "alsyed-pos-camera-reader";
   const scannerInputRef = useRef(null);
   const scanLockRef = useRef(false);
+  const scannerElementId = "alsyed-pos-camera-reader";
+  const searchTimerRef = useRef(null);
+  const lastScanRef = useRef({ value: "", time: 0 });
 
   useEffect(() => {
     return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+
       const scanner = scannerRef.current;
       if (scanner) {
         scanner.stop().catch(() => {}).finally(() => {
-          scanner.clear().catch(() => {});
+          try { scanner.clear(); } catch (error) {}
         });
       }
     };
@@ -89,8 +82,7 @@ export default function Sales() {
   );
 
   function refreshProducts() {
-    const latest = getData("products", []);
-    setProducts(latest);
+    setProducts(getData("products", []));
     setScanMessage("Inventory stock refreshed.");
   }
 
@@ -110,7 +102,6 @@ export default function Sales() {
     }
 
     const found = customers.find(c => getCustomerId(c) === value);
-
     if (found) {
       setCustomer(found.name || "");
       setCustomerPhone(found.phone || "");
@@ -125,7 +116,7 @@ export default function Sales() {
 
     return latest.find(p =>
       [p.code, p.barcode, p.sku].some(
-        item => normalize(item) === value
+        field => normalize(field) === value
       )
     ) || latest.find(p => normalize(p.name) === value);
   }
@@ -145,7 +136,7 @@ export default function Sales() {
     );
 
     if (!currentProduct) {
-      alert("Product Inventory mein nahi mila.");
+      setScanMessage("Product Inventory mein nahi mila.");
       return false;
     }
 
@@ -195,38 +186,135 @@ export default function Sales() {
     });
 
     setQuantity(1);
-    setScanMessage(currentProduct.name + " added to cart.");
+    setSearch("");
+    setScanMessage(currentProduct.name + " cart mein add ho gaya.");
     return true;
   }
 
-  function scanAndAdd(value) {
-    const product = findProduct(value);
+  function handleSearchChange(value) {
+    setSearch(value);
 
-    if (!product) {
-      setSearch(value);
-      setScanMessage("Product not found: " + value);
-      return false;
-    }
-
-    const success = addItem(product, 1);
-
-    if (success) {
-      setSearch("");
-      setScanMessage(product.name + " successfully added.");
-    }
-
-    return success;
+    // Barcode scanners commonly type the code and send Enter.
+    // This timer only handles typing; Enter handles scanner submission.
   }
 
-  function handleScannerSubmit(event) {
+  function handleSearchSubmit(event) {
     event.preventDefault();
 
-    const value = scanInput.trim();
+    const value = search.trim();
     if (!value) return;
 
-    scanAndAdd(value);
-    setScanInput("");
-    scannerInputRef.current?.focus();
+    const exactMatches = products.filter(p =>
+      [
+        p.code,
+        p.barcode,
+        p.sku,
+        p.name
+      ].some(field => normalize(field) === normalize(value))
+    );
+
+    if (exactMatches.length === 1) {
+      const success = addItem(exactMatches[0], 1);
+      if (success) scannerInputRef.current?.focus();
+      return;
+    }
+
+    if (exactMatches.length > 1) {
+      setScanMessage("Multiple matching products hain. Neeche list se select karein.");
+      return;
+    }
+
+    const exactProduct = findProduct(value);
+
+    if (exactProduct) {
+      addItem(exactProduct, 1);
+      return;
+    }
+
+    setScanMessage("Product nahi mila. Search results mein product select karein.");
+  }
+
+  function handleCameraResult(decodedText) {
+    if (scanLockRef.current) return;
+
+    const now = Date.now();
+    const previous = lastScanRef.current;
+
+    if (
+      previous.value === decodedText &&
+      now - previous.time < 1800
+    ) return;
+
+    lastScanRef.current = { value: decodedText, time: now };
+    scanLockRef.current = true;
+
+    const product = findProduct(decodedText);
+
+    if (product) {
+      addItem(product, 1);
+      setCameraMessage("Scanned: " + product.name);
+    } else {
+      setSearch(decodedText);
+      setCameraMessage("Code mila, product Inventory mein nahi mila: " + decodedText);
+    }
+
+    setTimeout(() => {
+      scanLockRef.current = false;
+    }, 1400);
+  }
+
+  async function startCamera() {
+    if (!window.isSecureContext) {
+      setCameraMessage("Camera ke liye HTTPS website zaroori hai.");
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraMessage("Is browser mein camera access available nahi.");
+      return;
+    }
+
+    setCameraLoading(true);
+    setCameraMessage("Camera start ho raha hai...");
+
+    try {
+      if (scannerRef.current) await stopCamera();
+
+      const scanner = new Html5Qrcode(scannerElementId);
+      scannerRef.current = scanner;
+
+      await scanner.start(
+        { facingMode: "environment" },
+        {
+          fps: 10,
+          qrbox: (width, height) => {
+            const side = Math.floor(Math.min(width, height) * 0.7);
+            return { width: side, height: side };
+          },
+          aspectRatio: 1
+        },
+        handleCameraResult,
+        () => {}
+      );
+
+      setCameraOpen(true);
+      setCameraMessage("Camera ready. Barcode ya QR code scan karein.");
+    } catch (error) {
+      try {
+        if (scannerRef.current) {
+          await scannerRef.current.stop();
+          scannerRef.current.clear();
+        }
+      } catch (cleanupError) {}
+
+      scannerRef.current = null;
+      setCameraOpen(false);
+      setCameraMessage(
+        "Camera start nahi hua. Permission allow karein aur dobara try karein."
+      );
+    } finally {
+      setCameraLoading(false);
+    }
   }
 
   async function stopCamera() {
@@ -241,15 +329,11 @@ export default function Sales() {
 
     try {
       await scanner.stop();
-    } catch (error) {
-      // Scanner may already be stopped.
-    }
+    } catch (error) {}
 
     try {
       scanner.clear();
-    } catch (error) {
-      // Reader may already be cleared.
-    }
+    } catch (error) {}
 
     scannerRef.current = null;
     setCameraOpen(false);
@@ -257,85 +341,10 @@ export default function Sales() {
     setCameraMessage("Camera scanner stopped.");
   }
 
-  async function startCamera() {
-    if (!window.isSecureContext) {
-      setCameraMessage("Camera ke liye HTTPS website zaroori hai.");
-      return;
-    }
-
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraMessage("Is browser mein camera access available nahi.");
-      return;
-    }
-
-    if (scannerRef.current) {
-      await stopCamera();
-    }
-
-    setCameraLoading(true);
-    setCameraMessage("Camera start ho raha hai...");
-
-    try {
-      const scanner = new Html5Qrcode(scannerElementId);
-      scannerRef.current = scanner;
-
-      const config = {
-        fps: 10,
-        qrbox: (width, height) => {
-          const side = Math.floor(Math.min(width, height) * 0.7);
-          return { width: side, height: side };
-        },
-        aspectRatio: 1
-      };
-
-      await scanner.start(
-        { facingMode: "environment" },
-        config,
-        decodedText => {
-          if (scanLockRef.current) return;
-
-          scanLockRef.current = true;
-          const success = scanAndAdd(decodedText);
-
-          setCameraMessage(
-            success
-              ? "Scanned successfully: " + decodedText
-              : "Code mila, lekin product nahi mila: " + decodedText
-          );
-
-          setTimeout(() => {
-            scanLockRef.current = false;
-          }, 1600);
-        },
-        () => {}
-      );
-
-      setCameraOpen(true);
-      setCameraMessage("Camera ready. Barcode ya QR code scan karein.");
-    } catch (error) {
-      const scannerToClear = scannerRef.current;
-
-      try {
-        if (scannerToClear) {
-          await scannerToClear.stop();
-          scannerToClear.clear();
-        }
-      } catch (cleanupError) {
-        // Camera cleanup attempted.
-      }
-
-      scannerRef.current = null;
-      setCameraOpen(false);
-      setCameraMessage(
-        "Camera start nahi hua. Permission allow karein aur dobara try karein."
-      );
-    } finally {
-      setCameraLoading(false);
-    }
-  }
-
   const filtered = useMemo(() => {
     const term = normalize(search);
+
+    if (!term) return products;
 
     return products.filter(p =>
       `${p.name || ""} ${p.code || ""} ${p.barcode || ""} ${p.sku || ""} ${p.category || ""}`
@@ -354,6 +363,7 @@ export default function Sales() {
   const total = Math.max(0, subtotal - discountAmount);
   const remaining = Math.max(0, total - receivedAmount);
   const change = Math.max(0, receivedAmount - total);
+  const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
 
   function changeCartQuantity(id, amount) {
     const item = items.find(i => i.id === id);
@@ -526,7 +536,7 @@ export default function Sales() {
     const salesSaved = saveData("sales", [...oldSales, sale]);
 
     if (!productsSaved || !salesSaved) {
-      alert("Sale save karne mein storage error aaya. Dobara check karein.");
+      alert("Sale save karne mein storage error aaya. Data verify karein.");
       return;
     }
 
@@ -550,7 +560,6 @@ export default function Sales() {
     setReceived(0);
     setSearch("");
     setQuantity(1);
-    setScanInput("");
     setScanMessage("Sale saved successfully.");
   }
 
@@ -575,22 +584,122 @@ export default function Sales() {
   return (
     <div className="panel" style={{ maxWidth: 1500, margin: "0 auto" }}>
       <style>{`
-        .pos-layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr); gap:18px; align-items:start; }
-        .pos-products { display:grid; grid-template-columns:repeat(auto-fill,minmax(165px,1fr)); gap:11px; }
-        .pos-product { text-align:left; padding:13px; border:1px solid #dbe3ef; border-radius:11px; background:#fff; color:#172554; cursor:pointer; min-width:0; }
+        .pos-layout {
+          display:grid;
+          grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr);
+          gap:18px;
+          align-items:start;
+        }
+        .pos-products {
+          display:grid;
+          grid-template-columns:repeat(auto-fill,minmax(165px,1fr));
+          gap:11px;
+        }
+        .pos-product {
+          text-align:left;
+          padding:13px;
+          border:1px solid #dbe3ef;
+          border-radius:11px;
+          background:#fff;
+          color:#172554;
+          cursor:pointer;
+          min-width:0;
+        }
         .pos-product:disabled { opacity:.5; cursor:not-allowed; }
-        .pos-cart-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:13px 0; border-bottom:1px solid #e8edf4; }
-        .pos-stat-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
-        .pos-stat { padding:12px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; min-width:0; }
-        .pos-stat strong { display:block; font-size:16px; overflow-wrap:anywhere; }
-        .pos-cart-controls { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+        .pos-cart-row {
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          gap:12px;
+          padding:13px 0;
+          border-bottom:1px solid #e8edf4;
+        }
+        .pos-stat-grid {
+          display:grid;
+          grid-template-columns:repeat(3,minmax(0,1fr));
+          gap:9px;
+        }
+        .pos-stat {
+          padding:12px;
+          border:1px solid #e2e8f0;
+          border-radius:10px;
+          background:#f8fafc;
+          min-width:0;
+        }
+        .pos-stat strong {
+          display:block;
+          font-size:16px;
+          overflow-wrap:anywhere;
+        }
+        .pos-cart-controls {
+          display:flex;
+          align-items:center;
+          gap:7px;
+          flex-wrap:wrap;
+        }
         .pos-cart-controls button { min-width:34px; min-height:34px; }
-        @media(max-width:900px) { .pos-layout { grid-template-columns:1fr; } }
-        @media(max-width:520px) {
+        .pos-mobile-checkout { display:none; }
+
+        @media(max-width:900px) {
+          .pos-layout { grid-template-columns:1fr; }
+        }
+
+        @media(max-width:650px) {
           .pos-products { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
           .pos-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
           .pos-cart-row { align-items:flex-start; flex-direction:column; }
           .pos-cart-controls { width:100%; justify-content:space-between; }
+          .pos-desktop-save { display:none !important; }
+          .pos-mobile-checkout {
+            display:block;
+            position:fixed;
+            left:0;
+            right:0;
+            bottom:0;
+            z-index:1000;
+            padding:10px 13px calc(10px + env(safe-area-inset-bottom));
+            background:#fff;
+            border-top:1px solid #dbe3ef;
+            box-shadow:0 -5px 20px rgba(15,23,42,.12);
+          }
+          .pos-mobile-checkout-inner {
+            max-width:760px;
+            margin:auto;
+            display:flex;
+            align-items:center;
+            gap:12px;
+          }
+          .pos-mobile-total { flex:1; min-width:0; }
+          .pos-mobile-total small {
+            display:block;
+            color:#64748b;
+            font-size:11px;
+          }
+          .pos-mobile-total strong {
+            display:block;
+            color:#172554;
+            font-size:19px;
+            overflow-wrap:anywhere;
+          }
+          .pos-mobile-save {
+            border:0;
+            border-radius:10px;
+            background:#15803d;
+            color:white;
+            padding:13px 17px;
+            min-height:46px;
+            font-weight:750;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            gap:7px;
+            white-space:nowrap;
+          }
+          .pos-mobile-save:disabled {
+            background:#94a3b8;
+          }
+          .pos-layout { padding-bottom:10px; }
+          .panel { padding-bottom:95px !important; }
         }
       `}</style>
 
@@ -613,7 +722,7 @@ export default function Sales() {
             <ShoppingCart size={23} /> Professional POS
           </h2>
           <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>
-            Sales billing, inventory scanning and payment management
+            Smart billing, product scanning and payment management
           </p>
         </div>
         <button type="button" style={buttonStyle} onClick={refreshProducts}>
@@ -652,7 +761,7 @@ export default function Sales() {
               {customers.map(c => (
                 <option key={getCustomerId(c)} value={getCustomerId(c)}>
                   {c.name || "Unnamed Customer"}
-                  {c.phone ? ` - ${c.phone}` : " - No phone"}
+                  {c.phone ? ` - ${c.phone}` : ""}
                 </option>
               ))}
             </select>
@@ -707,40 +816,34 @@ export default function Sales() {
             borderColor: "#dbeafe"
           }}>
             <h3 style={sectionTitle}>
-              <ScanBarcode size={19} /> Barcode & QR Scanner
+              <ScanBarcode size={19} /> Universal Product Search
             </h3>
 
-            <p style={{ fontSize: 13, color: "#64748b", marginTop: -7 }}>
-              Camera, USB ya Bluetooth scanner se barcode, QR code, SKU ya item code scan karein.
-            </p>
-
-            <form
-              onSubmit={handleScannerSubmit}
-              style={{
-                display: "flex",
-                gap: 8,
-                flexWrap: "wrap"
-              }}
-            >
-              <input
-                ref={scannerInputRef}
-                value={scanInput}
-                onChange={e => setScanInput(e.target.value)}
-                placeholder="Scan code here and press Enter"
-                autoComplete="off"
-                style={{ ...inputStyle, flex: "1 1 220px" }}
-              />
-              <button type="submit" style={{
-                ...buttonStyle,
-                background: "#1d4ed8",
-                color: "#fff",
-                borderColor: "#1d4ed8"
-              }}>
-                <Plus size={16} /> Scan & Add
-              </button>
+            <form onSubmit={handleSearchSubmit}>
+              <div style={{ position: "relative" }}>
+                <Search size={18} style={{
+                  position: "absolute",
+                  left: 12,
+                  top: 13,
+                  color: "#64748b"
+                }} />
+                <input
+                  ref={scannerInputRef}
+                  value={search}
+                  onChange={e => handleSearchChange(e.target.value)}
+                  placeholder="Product name, item code, barcode or SKU..."
+                  autoComplete="off"
+                  style={{ ...inputStyle, paddingLeft: 40 }}
+                />
+              </div>
             </form>
 
-            <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+            <div style={{
+              display: "flex",
+              gap: 8,
+              marginTop: 11,
+              flexWrap: "wrap"
+            }}>
               {!cameraOpen ? (
                 <button
                   type="button"
@@ -754,7 +857,7 @@ export default function Sales() {
                   }}
                 >
                   <Camera size={16} />
-                  {cameraLoading ? "Starting..." : "Start Camera"}
+                  {cameraLoading ? "Starting..." : "Open Camera"}
                 </button>
               ) : (
                 <button
@@ -771,11 +874,8 @@ export default function Sales() {
                   <CameraOff size={16} /> Stop Camera
                 </button>
               )}
-              <span style={{
-                ...buttonStyle,
-                cursor: "default",
-                color: "#475569"
-              }}>
+
+              <span style={{ ...buttonStyle, cursor: "default" }}>
                 <QrCode size={15} /> Barcode + QR
               </span>
             </div>
@@ -799,28 +899,24 @@ export default function Sales() {
             )}
 
             <p style={{ fontSize: 12, color: "#64748b", marginBottom: 0 }}>
-              USB/Bluetooth scanner input field mein code type karke Enter press kar sakta hai.
+              Manual search mein product select karein. USB/Bluetooth scanner code type karke Enter bhejega.
             </p>
           </section>
 
           <section style={cardStyle}>
-            <h3 style={sectionTitle}>
-              <Package size={19} /> Inventory Products
-            </h3>
-
-            <div style={{ position: "relative", marginBottom: 12 }}>
-              <Search size={17} style={{
-                position: "absolute",
-                left: 12,
-                top: 13,
-                color: "#64748b"
-              }} />
-              <input
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search name, code, barcode, SKU or category..."
-                style={{ ...inputStyle, paddingLeft: 38 }}
-              />
+            <div style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
+              flexWrap: "wrap"
+            }}>
+              <h3 style={sectionTitle}>
+                <Package size={19} /> Inventory Products
+              </h3>
+              <button type="button" style={buttonStyle} onClick={refreshProducts}>
+                <RefreshCw size={14} /> Refresh Stock
+              </button>
             </div>
 
             <div style={{ maxWidth: 180, marginBottom: 13 }}>
@@ -914,7 +1010,7 @@ export default function Sales() {
               flexWrap: "wrap"
             }}>
               <h3 style={sectionTitle}>
-                <ShoppingCart size={19} /> Sale Cart ({items.length})
+                <ShoppingCart size={19} /> Sale Cart ({totalQuantity})
               </h3>
               {items.length > 0 && (
                 <button
@@ -952,7 +1048,11 @@ export default function Sales() {
                     <div style={{ fontSize: 12, marginTop: 4 }}>
                       Rs. {money(item.price)} each
                     </div>
-                    <strong style={{ display: "block", marginTop: 5, color: "#1d4ed8" }}>
+                    <strong style={{
+                      display: "block",
+                      marginTop: 5,
+                      color: "#1d4ed8"
+                    }}>
                       Rs. {money(item.price * item.quantity)}
                     </strong>
                   </div>
@@ -1004,7 +1104,7 @@ export default function Sales() {
               </div>
               <div className="pos-stat">
                 <span style={{ fontSize: 11, color: "#64748b" }}>Items</span>
-                <strong>{items.reduce((sum, item) => sum + item.quantity, 0)}</strong>
+                <strong>{totalQuantity}</strong>
               </div>
               <div className="pos-stat">
                 <span style={{ fontSize: 11, color: "#64748b" }}>Discount</span>
@@ -1012,7 +1112,12 @@ export default function Sales() {
               </div>
             </div>
 
-            <label style={{ display: "block", marginTop: 15, fontSize: 13, fontWeight: 650 }}>
+            <label style={{
+              display: "block",
+              marginTop: 15,
+              fontSize: 13,
+              fontWeight: 650
+            }}>
               Discount (Rs.)
             </label>
             <input
@@ -1071,6 +1176,7 @@ export default function Sales() {
 
             <button
               type="button"
+              className="pos-desktop-save"
               onClick={saveSale}
               disabled={!items.length}
               style={{
@@ -1116,6 +1222,28 @@ export default function Sales() {
               <span>{scanMessage}</span>
             </div>
           )}
+        </div>
+      </div>
+
+      <div className="pos-mobile-checkout">
+        <div className="pos-mobile-checkout-inner">
+          <div className="pos-mobile-total">
+            <small>Total · {totalQuantity} items</small>
+            <strong>Rs. {money(total)}</strong>
+            <small>
+              {remaining > 0
+                ? "Due: Rs. " + money(remaining)
+                : "Change: Rs. " + money(change)}
+            </small>
+          </div>
+          <button
+            type="button"
+            className="pos-mobile-save"
+            onClick={saveSale}
+            disabled={!items.length}
+          >
+            <Receipt size={18} /> Save Sale
+          </button>
         </div>
       </div>
     </div>
