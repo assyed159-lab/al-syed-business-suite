@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   createBusinessBranch,
   getBusinessBranches,
-  setBusinessBranchActive
+  setBusinessBranchActive,
+  updateBusinessBranch
 } from "./supabase.js";
 
 const field = {
@@ -18,6 +19,7 @@ export default function BranchManagement() {
   const [branches, setBranches] = useState([]);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
+  const [editingId, setEditingId] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,6 +53,26 @@ export default function BranchManagement() {
     } finally { setBusy(false); }
   }
 
+  async function saveBranchEdit(event) {
+    event.preventDefault();
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await updateBusinessBranch(editingId, { name, code });
+      setEditingId(""); setName(""); setCode("");
+      setMessage("Branch details update ho gayi hain.");
+      await load();
+    } catch (e) {
+      setError(e.message || "Branch details update nahi huin.");
+    } finally { setBusy(false); }
+  }
+
+  function startBranchEdit(branch) {
+    setEditingId(branch.id);
+    setName(branch.name || "");
+    setCode(branch.code || "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   async function toggleBranch(branch) {
     setBusy(true); setError(""); setMessage("");
     try {
@@ -71,13 +93,13 @@ export default function BranchManagement() {
 
       {(error || message) && <div role="status" style={{ padding: 12, borderRadius: 9, marginBottom: 16, background: error ? "#fef2f2" : "#ecfdf5", color: error ? "#b91c1c" : "#047857" }}>{error || message}</div>}
 
-      <form onSubmit={addBranch} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
-        <h3 style={{ marginTop: 0 }}>Add New Branch</h3>
+      <form onSubmit={editingId ? saveBranchEdit : addBranch} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
+        <h3 style={{ marginTop: 0 }}>{editingId ? "Edit Branch" : "Add New Branch"}</h3>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12 }}>
           <label>Branch Name<input required maxLength={80} value={name} onChange={e => setName(e.target.value)} style={{ ...field, display: "block", marginTop: 6 }} placeholder="e.g. Sahiwal Branch" /></label>
           <label>Branch Code (optional)<input maxLength={20} value={code} onChange={e => setCode(e.target.value.toUpperCase())} style={{ ...field, display: "block", marginTop: 6 }} placeholder="e.g. SWL-01" /></label>
         </div>
-        <button disabled={busy} style={{ ...button, marginTop: 14, opacity: busy ? .55 : 1 }}>{busy ? "Please wait..." : "Add Branch"}</button>
+        <button disabled={busy} style={{ ...button, marginTop: 14, opacity: busy ? .55 : 1 }}>{busy ? "Please wait..." : editingId ? "Save Changes" : "Add Branch"}</button>\n        {editingId && <button type="button" disabled={busy} onClick={() => { setEditingId(""); setName(""); setCode(""); }} style={{ ...button, marginLeft: 8, background: "#64748b" }}>Cancel</button>}
       </form>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
@@ -94,14 +116,14 @@ export default function BranchManagement() {
                 <p style={{ margin: "5px 0", color: "#64748b" }}>{branch.code || "No branch code"} · {branch.is_default ? "Default branch" : "Additional branch"}</p>
                 <small style={{ color: branch.is_active ? "#047857" : "#b91c1c" }}>{branch.is_active ? "Active" : "Inactive"}</small>
               </div>
-              <button type="button" disabled={busy || branch.is_default} onClick={() => toggleBranch(branch)} style={{ ...button, background: branch.is_active ? "#b91c1c" : "#047857", opacity: busy || branch.is_default ? .5 : 1 }}>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>\n              {!branch.is_default && <button type="button" disabled={busy} onClick={() => startBranchEdit(branch)} style={{ ...button, background: "#475569" }}>Edit</button>}\n              <button type="button" disabled={busy || branch.is_default} onClick={() => toggleBranch(branch)} style={{ ...button, background: branch.is_active ? "#b91c1c" : "#047857", opacity: busy || branch.is_default ? .5 : 1 }}>
                 {branch.is_active ? "Deactivate" : "Activate"}
               </button>
             </article>
           ))}
         </div>
       )}
-      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Branch master management is enabled. Branch-wise POS, stock filtering, transfers and staff access restrictions are separate rollout steps and are not active yet.</p>
+      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Branch names and codes can be edited. Branch-wise POS, stock filtering, transfers and staff access restrictions are still separate rollout steps.</p>
     </div>
   );
 }
