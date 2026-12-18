@@ -394,20 +394,20 @@ function getCurrentSession() {
   }
 }
 
-export async function getCashRegisterTransactions() {
+export async function getCashRegisterTransactions(branchId = "") {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id) {
     throw new Error("Login session ya business access nahi mila.");
   }
 
   return request(
-    `/rest/v1/cash_register_transactions?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&order=created_at.desc&limit=500`,
+    `/rest/v1/cash_register_transactions?select=*&business_id=eq.${encodeURIComponent(session.business_id)}${branchId ? `&branch_id=eq.${encodeURIComponent(branchId)}` : ""}&order=created_at.desc&limit=500`,
     {},
     session.access_token
   );
 }
 
-export async function createCashRegisterRequest({ transactionType, amount, reason, notes }) {
+export async function createCashRegisterRequest({ transactionType, amount, reason, notes, branchId }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !session?.user?.id) {
     throw new Error("Login session ya business access nahi mila.");
