@@ -476,15 +476,15 @@ export default function App() {
         ) : page === "Invoices" ? (
           <Invoices />
         ) : page === "Customers" ? (
-          <Customers />
+          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Suppliers" ? (
           <Suppliers />
         ) : page === "Cash Register" ? (
           <CashRegister user={user} />
         ) : page === "Accounts" && isAdmin ? (
-          <Accounts />
+          <Accounts branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Reports" && isAdmin ? (
-          <Reports />
+          <Reports branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Backup & Restore" && isAdmin ? (
           <Backup user={user} />
         ) : page === "User Management" && isAdmin ? (
