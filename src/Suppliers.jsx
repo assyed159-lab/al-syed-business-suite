@@ -1,6 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
-import { getData, saveData } from "./storage.js";
+import { getBranchData, saveBranchData } from "./storage.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -11,10 +11,18 @@ const supplierKey = (name, phone) =>
 
 const emptyForm = { name: "", phone: "", company: "", address: "", notes: "" };
 
-export default function Suppliers() {
-  const [suppliers, setSuppliers] = useState(() => getData("suppliers", []));
-  const [purchases] = useState(() => getData("purchases", []));
-  const [payments] = useState(() => getData("supplier_payments", []));
+export default function Suppliers({ branchId = "", branchIsDefault = false }) {
+  const [suppliers, setSuppliers] = useState(() => getBranchData("suppliers", branchId, [], branchIsDefault));
+  const [purchases] = useState(() => getBranchData("purchases", branchId, [], branchIsDefault));
+  const [payments] = useState(() => getBranchData("supplier_payments", branchId, [], branchIsDefault));
+
+  useEffect(() => {
+    setSuppliers(getBranchData("suppliers", branchId, [], branchIsDefault));
+    setPurchases(getBranchData("purchases", branchId, [], branchIsDefault));
+    setPayments(getBranchData("supplier_payments", branchId, [], branchIsDefault));
+    setEditingId(null);
+    setForm(emptyForm);
+  }, [branchId, branchIsDefault]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
@@ -41,7 +49,7 @@ export default function Suppliers() {
     });
     if (missing.length) {
       const updated = [...missing, ...suppliers];
-      saveData("suppliers", updated);
+      saveBranchData("suppliers", branchId, updated);
       setSuppliers(updated);
     }
   }, []);
@@ -110,7 +118,7 @@ export default function Suppliers() {
     const updated = editingId
       ? suppliers.map(s => s.id === editingId ? record : s)
       : [record, ...suppliers];
-    saveData("suppliers", updated);
+    saveBranchData("suppliers", branchId, updated);
     setSuppliers(updated);
     resetForm();
     alert(editingId ? "Supplier updated successfully." : "Supplier added successfully.");
@@ -129,7 +137,7 @@ export default function Suppliers() {
   const deleteSupplier = supplier => {
     if (!window.confirm(`Remove ${supplier.name} from the supplier register? Existing purchase and payment history will be kept.`)) return;
     const updated = suppliers.filter(s => s.id !== supplier.id);
-    saveData("suppliers", updated);
+    saveBranchData("suppliers", branchId, updated);
     setSuppliers(updated);
     if (editingId === supplier.id) resetForm();
   };
