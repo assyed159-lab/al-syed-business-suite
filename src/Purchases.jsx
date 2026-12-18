@@ -1,6 +1,6 @@
 
-import React, { useMemo, useState } from "react";
-import { getData, saveData } from "./storage.js";
+import React, { useEffect, useMemo, useState } from "react";
+import { getBranchData, saveBranchData } from "./storage.js";
 
 const supplierKey = (name, phone) =>
   `${String(name || "").trim().toLowerCase()}|${String(phone || "").replace(/\D/g, "")}`;
@@ -11,12 +11,22 @@ const money = value =>
 const getProductPrice = product =>
   product?.purchase ?? product?.purchasePrice ?? product?.purchase_price ?? "";
 
-export default function Purchases() {
-  const [products, setProducts] = useState(() => getData("products", []));
-  const [purchases, setPurchases] = useState(() => getData("purchases", []));
-  const [payments, setPayments] = useState(() => getData("supplier_payments", []));
-  const [suppliers, setSuppliers] = useState(() => getData("suppliers", []));
+export default function Purchases({ branchId = "", branchIsDefault = false }) {
+  const [products, setProducts] = useState(() => getBranchData("products", branchId, [], branchIsDefault));
+  const [purchases, setPurchases] = useState(() => getBranchData("purchases", branchId, [], branchIsDefault));
+  const [payments, setPayments] = useState(() => getBranchData("supplier_payments", branchId, [], branchIsDefault));
+  const [suppliers, setSuppliers] = useState(() => getBranchData("suppliers", branchId, [], branchIsDefault));
   const [selectedPurchaseSupplier, setSelectedPurchaseSupplier] = useState("");
+
+  useEffect(() => {
+    setProducts(getBranchData("products", branchId, [], branchIsDefault));
+    setPurchases(getBranchData("purchases", branchId, [], branchIsDefault));
+    setPayments(getBranchData("supplier_payments", branchId, [], branchIsDefault));
+    setSuppliers(getBranchData("suppliers", branchId, [], branchIsDefault));
+    setCart([]);
+    setSelectedPurchaseSupplier("");
+    setPaymentSupplier("");
+  }, [branchId, branchIsDefault]);
 
   const [supplier, setSupplier] = useState("");
   const [phone, setPhone] = useState("");
@@ -233,12 +243,12 @@ export default function Purchases() {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       }, ...suppliers];
-      saveData("suppliers", updatedSuppliers);
+      saveBranchData("suppliers", branchId, updatedSuppliers);
       setSuppliers(updatedSuppliers);
     }
 
-    saveData("products", updatedProducts);
-    saveData("purchases", updatedPurchases);
+    saveBranchData("products", branchId, updatedProducts);
+    saveBranchData("purchases", branchId, updatedPurchases);
     setProducts(updatedProducts);
     setPurchases(updatedPurchases);
     window.dispatchEvent(new Event("purchaseUpdated"));
@@ -277,7 +287,7 @@ export default function Purchases() {
     };
 
     const updated = [payment, ...payments];
-    saveData("supplier_payments", updated);
+    saveBranchData("supplier_payments", branchId, updated);
     setPayments(updated);
     alert("Supplier payment recorded successfully!");
     setPaymentAmount("");
