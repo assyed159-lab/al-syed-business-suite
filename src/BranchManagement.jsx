@@ -116,9 +116,12 @@ export default function BranchManagement() {
                 <p style={{ margin: "5px 0", color: "#64748b" }}>{branch.code || "No branch code"} · {branch.is_default ? "Default branch" : "Additional branch"}</p>
                 <small style={{ color: branch.is_active ? "#047857" : "#b91c1c" }}>{branch.is_active ? "Active" : "Inactive"}</small>
               </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>\n              {!branch.is_default && <button type="button" disabled={busy} onClick={() => startBranchEdit(branch)} style={{ ...button, background: "#475569" }}>Edit</button>}\n              <button type="button" disabled={busy || branch.is_default} onClick={() => toggleBranch(branch)} style={{ ...button, background: branch.is_active ? "#b91c1c" : "#047857", opacity: busy || branch.is_default ? .5 : 1 }}>
-                {branch.is_active ? "Deactivate" : "Activate"}
-              </button>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {!branch.is_default && <button type="button" disabled={busy} onClick={() => startBranchEdit(branch)} style={{ ...button, background: "#475569" }}>Edit</button>}
+                <button type="button" disabled={busy || branch.is_default} onClick={() => toggleBranch(branch)} style={{ ...button, background: branch.is_active ? "#b91c1c" : "#047857", opacity: busy || branch.is_default ? .5 : 1 }}>
+                  {branch.is_active ? "Deactivate" : "Activate"}
+                </button>
+              </div>
             </article>
           ))}
         </div>
