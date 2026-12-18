@@ -343,7 +343,15 @@ export default function Purchases() {
       <div className="purchase-card">
         <h3 className="purchase-section-title"><span>01</span> Supplier Details</h3>
         <div className="purchase-grid">
-          <Field label="Supplier Name" value={supplier} onChange={setSupplier} placeholder="Enter supplier name" />
+          <div className="purchase-field">
+            <label>Select Registered Supplier</label>
+            <select value={selectedPurchaseSupplier} onChange={e => choosePurchaseSupplier(e.target.value)}>
+              <option value="">Choose a supplier</option>
+              {suppliers.map(s => <option key={s.id} value={String(s.id)}>{s.name}{s.phone ? ` — ${s.phone}` : ""}</option>)}
+              <option value="__new__">+ Add a new supplier</option>
+            </select>
+          </div>
+          <Field label="Supplier Name" value={supplier} onChange={v => { setSupplier(v); setSelectedPurchaseSupplier(""); }} placeholder="Enter supplier name" />
           <Field label="Supplier Phone" value={phone} onChange={setPhone} placeholder="Enter phone number" />
           <Field label="Supplier Address" value={address} onChange={setAddress} placeholder="Enter supplier address" />
           <Field label="Supplier Invoice Number" value={invoiceNo} onChange={setInvoiceNo} placeholder="Enter invoice number" />
