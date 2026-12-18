@@ -466,7 +466,7 @@ export default function App() {
         {page === "Branches" && isAdmin ? (
           <BranchManagement />
         ) : page === "Inventory" ? (
-          <Inventory branchId={selectedBranchId} />
+          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Sales & POS" ? (
           <Sales branchId={selectedBranchId} />
         ) : page === "Expenses" ? (
