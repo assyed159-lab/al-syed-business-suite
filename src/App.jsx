@@ -16,6 +16,7 @@ import Purchases from "./Purchases.jsx";
 import Customers from "./Customers.jsx";
 import Suppliers from "./Suppliers.jsx";
 import Accounts from "./Accounts.jsx";
+import CashRegister from "./CashRegister.jsx";
 import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
@@ -33,6 +34,7 @@ const menu = [
   [Truck, "Suppliers"],
   [FileText, "Invoices"],
   [Wallet, "Accounts"],
+  [Wallet, "Cash Register"],
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
   [Users, "User Management"],
@@ -433,6 +435,8 @@ export default function App() {
           <Customers />
         ) : page === "Suppliers" ? (
           <Suppliers />
+        ) : page === "Cash Register" ? (
+          <CashRegister user={user} />
         ) : page === "Accounts" && isAdmin ? (
           <Accounts />
         ) : page === "Reports" && isAdmin ? (
