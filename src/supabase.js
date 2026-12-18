@@ -428,6 +428,7 @@ export async function createCashRegisterRequest({ transactionType, amount, reaso
       headers: { Prefer: "return=representation" },
       body: JSON.stringify({
         business_id: session.business_id,
+        branch_id: branchId || null,
         transaction_type: transactionType,
         amount: value,
         reason: String(reason).trim(),
