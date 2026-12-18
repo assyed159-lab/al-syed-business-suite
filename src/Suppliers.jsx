@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { getData, saveData } from "./storage.js";
 
 const money = value =>
@@ -18,6 +18,33 @@ export default function Suppliers() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
+
+  // Convert suppliers already present in old purchase history into editable
+  // register profiles while preserving all purchase/payment records.
+  useEffect(() => {
+    const known = new Set(suppliers.map(x => supplierKey(x.name, x.phone)));
+    const missing = [];
+    purchases.forEach(p => {
+      const key = supplierKey(p.supplier, p.phone);
+      if (!p.supplier || known.has(key)) return;
+      known.add(key);
+      missing.push({
+        id: Date.now() + missing.length,
+        name: String(p.supplier).trim(),
+        phone: String(p.phone || "").trim(),
+        company: "",
+        address: String(p.address || "").trim(),
+        notes: "Imported from existing purchase history.",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+    });
+    if (missing.length) {
+      const updated = [...missing, ...suppliers];
+      saveData("suppliers", updated);
+      setSuppliers(updated);
+    }
+  }, []);
 
   const summaries = useMemo(() => {
     const map = new Map();
