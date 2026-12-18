@@ -21,8 +21,6 @@ export default function CashRegister({ user }) {
   const [rows, setRows] = useState([]);
   const [branches, setBranches] = useState([]);
   const [branchId, setBranchId] = useState("");
-  const [branches, setBranches] = useState([]);
-  const [branchId, setBranchId] = useState("");
   const [type, setType] = useState("cash_out");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
