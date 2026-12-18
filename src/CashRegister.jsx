@@ -17,7 +17,7 @@ const buttonStyle = {
 
 export default function CashRegister({ user }) {
   const isAdmin = user?.role === "admin";
-  const [rows, setRows] = useState([]);
+  const [rows, setRows] = useState([]);\n  const [branches, setBranches] = useState([]);\n  const [branchId, setBranchId] = useState("");
   const [type, setType] = useState("cash_out");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -32,7 +32,7 @@ export default function CashRegister({ user }) {
     setLoading(true);
     setError("");
     try {
-      const result = await getCashRegisterTransactions();
+      const result = await getCashRegisterTransactions(branchId);
       setRows(Array.isArray(result) ? result : []);
     } catch (e) {
       setError(e.message || "Cash register data load nahi ho saka.");
@@ -56,7 +56,7 @@ export default function CashRegister({ user }) {
     event.preventDefault();
     setBusy(true); setError(""); setMessage("");
     try {
-      await createCashRegisterRequest({ transactionType: type, amount, reason, notes });
+      await createCashRegisterRequest({ transactionType: type, amount, reason, notes, branchId });
       setAmount(""); setReason(""); setNotes("");
       setMessage("Cash request Pending mein save ho gayi.");
       await load();
@@ -99,7 +99,7 @@ export default function CashRegister({ user }) {
           <label>Reason<input required value={reason} onChange={e => setReason(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. Shop expense / opening cash" /></label>
           <label>Notes (optional)<input value={notes} onChange={e => setNotes(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Additional details" /></label>
         </div>
-        <button disabled={busy || user?.offline} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline ? .55 : 1 }}>{busy ? "Please wait..." : "Submit Request"}</button>
+        <button disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Submit Request"}</button>
         {user?.offline && <p style={{ color: "#b45309", marginBottom: 0 }}>Offline mode mein cash request submit nahi ho sakti. Internet reconnect karein.</p>}
       </form>
 
@@ -113,7 +113,7 @@ export default function CashRegister({ user }) {
           {rows.map(row => (
             <article key={row.id} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <div><strong>{row.transaction_type === "cash_in" ? "Cash In" : "Cash Out"} · {money(row.amount)}</strong><p style={{ margin: "5px 0", color: "#475569" }}>{row.reason}</p>{row.notes && <p style={{ margin: "4px 0", color: "#64748b" }}>{row.notes}</p>}<small style={{ color: "#64748b" }}>{new Date(row.created_at).toLocaleString("en-PK")}</small></div>
+                <div><strong>{row.transaction_type === "cash_in" ? "Cash In" : "Cash Out"} · {money(row.amount)} · {branches.find(branch => branch.id === row.branch_id)?.name || "Branch"}</strong><p style={{ margin: "5px 0", color: "#475569" }}>{row.reason}</p>{row.notes && <p style={{ margin: "4px 0", color: "#64748b" }}>{row.notes}</p>}<small style={{ color: "#64748b" }}>{new Date(row.created_at).toLocaleString("en-PK")}</small></div>
                 <strong style={{ color: row.status === "approved" ? "#047857" : row.status === "rejected" ? "#b91c1c" : "#b45309", textTransform: "capitalize" }}>{row.status}</strong>
               </div>
               {row.review_note && <p style={{ marginBottom: 0, color: "#64748b" }}>Admin note: {row.review_note}</p>}
