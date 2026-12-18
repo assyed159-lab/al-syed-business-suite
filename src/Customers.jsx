@@ -1,6 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
-import { getData, saveData } from "./storage";
+import { getBranchData, saveBranchData } from "./storage.js";
 
 const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
 const CUSTOMER_KEY = "customers";
@@ -44,9 +44,9 @@ function money(value) {
   return "Rs. " + Number(value || 0).toLocaleString("en-PK");
 }
 
-export default function Customers() {
-  const [customers, setCustomers] = useState(() => getData(CUSTOMER_KEY, []));
-  const [sales] = useState(() => getData(SALES_KEY, []));
+export default function Customers({ branchId = "", branchIsDefault = false }) {
+  const [customers, setCustomers] = useState(() => getBranchData(CUSTOMER_KEY, branchId, [], branchIsDefault));
+  const [sales] = useState(() => getBranchData(SALES_KEY, branchId, [], branchIsDefault));
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
@@ -55,8 +55,15 @@ export default function Customers() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    saveData(CUSTOMER_KEY, customers);
-  }, [customers]);
+    setCustomers(getBranchData(CUSTOMER_KEY, branchId, [], branchIsDefault));
+    setSelectedCustomer(null);
+    setEditingId(null);
+    setForm(emptyForm);
+  }, [branchId, branchIsDefault]);
+
+  useEffect(() => {
+    saveBranchData(CUSTOMER_KEY, branchId, customers);
+  }, [customers, branchId]);
 
   const updateField = (field, value) => {
     setForm((old) => ({ ...old, [field]: value }));
