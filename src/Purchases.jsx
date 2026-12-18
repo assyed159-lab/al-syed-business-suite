@@ -15,6 +15,8 @@ export default function Purchases() {
   const [products, setProducts] = useState(() => getData("products", []));
   const [purchases, setPurchases] = useState(() => getData("purchases", []));
   const [payments, setPayments] = useState(() => getData("supplier_payments", []));
+  const [suppliers, setSuppliers] = useState(() => getData("suppliers", []));
+  const [selectedPurchaseSupplier, setSelectedPurchaseSupplier] = useState("");
 
   const [supplier, setSupplier] = useState("");
   const [phone, setPhone] = useState("");
@@ -32,6 +34,22 @@ export default function Purchases() {
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentNote, setPaymentNote] = useState("");
+
+  const registeredSupplier = suppliers.find(s => String(s.id) === selectedPurchaseSupplier);
+
+  const choosePurchaseSupplier = value => {
+    setSelectedPurchaseSupplier(value);
+    const match = suppliers.find(s => String(s.id) === value);
+    if (match) {
+      setSupplier(match.name || "");
+      setPhone(match.phone || "");
+      setAddress(match.address || "");
+    } else if (value === "__new__") {
+      setSupplier("");
+      setPhone("");
+      setAddress("");
+    }
+  };
 
   const selectedProductData = products.find(
     p => String(p.id ?? p.code ?? p.name) === selectedProduct
@@ -198,6 +216,27 @@ export default function Purchases() {
 
     const updatedPurchases = [purchase, ...purchases];
 
+    // Every supplier entered on a purchase is also registered, so it can be
+    // edited and managed from Supplier Management without losing history.
+    const matchingSupplier = suppliers.find(s =>
+      supplierKey(s.name, s.phone) === supplierKey(purchase.supplier, purchase.phone)
+    );
+    let updatedSuppliers = suppliers;
+    if (!matchingSupplier) {
+      updatedSuppliers = [{
+        id: Date.now() + 1,
+        name: purchase.supplier,
+        phone: purchase.phone.trim(),
+        company: "",
+        address: purchase.address.trim(),
+        notes: "Auto-registered from purchase entry.",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      }, ...suppliers];
+      saveData("suppliers", updatedSuppliers);
+      setSuppliers(updatedSuppliers);
+    }
+
     saveData("products", updatedProducts);
     saveData("purchases", updatedPurchases);
     setProducts(updatedProducts);
@@ -206,6 +245,7 @@ export default function Purchases() {
 
     alert("Purchase saved and stock updated successfully!");
 
+    setSelectedPurchaseSupplier("");
     setSupplier("");
     setPhone("");
     setAddress("");
