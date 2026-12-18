@@ -22,7 +22,8 @@ const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const PROTECTED_KEYS = new Set([
   "alsyed_suite_users",
   "alsyed_suite_session",
-  "alsyed_suite_supabase_session"
+  "alsyed_suite_supabase_session",
+  "alsyed_suite_local_recovery_journal"
 ]);
 
 function isBackupKey(key) {
