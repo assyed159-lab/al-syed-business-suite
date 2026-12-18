@@ -470,9 +470,9 @@ export default function App() {
         ) : page === "Sales & POS" ? (
           <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Expenses" ? (
-          <Expenses />
+          <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Purchases" ? (
-          <Purchases />
+          <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Invoices" ? (
           <Invoices />
         ) : page === "Customers" ? (
