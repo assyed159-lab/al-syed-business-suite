@@ -126,7 +126,7 @@ export default function BranchManagement() {
           ))}
         </div>
       )}
-      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Branch names and codes can be edited. Branch-wise POS, stock filtering, transfers and staff access restrictions are still separate rollout steps.</p>
+      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Branch-wise POS, inventory, purchases, sales, expenses, reports and local stock transfers are separated in this browser. Cloud synchronization, database-enforced branch isolation, cross-device transfers and branch-specific staff permissions are not enabled yet. Apply the Supabase branch migration only as part of the coordinated cloud rollout.</p>
     </div>
   );
 }
