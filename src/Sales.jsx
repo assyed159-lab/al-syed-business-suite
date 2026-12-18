@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ShoppingCart, Plus, Minus, Trash2, Receipt, Search,
   RefreshCw, UserRound, Camera, CameraOff, ScanBarcode,
-  Package, CreditCard, CheckCircle2, QrCode
+  Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
 import { getData, saveData } from "./storage.js";
@@ -43,6 +43,7 @@ export default function Sales() {
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [customerExpanded, setCustomerExpanded] = useState(false);
   const [customers, setCustomers] = useState(() => getData("customers", []));
   const [products, setProducts] = useState(() => getData("products", []));
   const [search, setSearch] = useState("");
@@ -105,6 +106,7 @@ export default function Sales() {
     if (found) {
       setCustomer(found.name || "");
       setCustomerPhone(found.phone || "");
+      setCustomerExpanded(false);
     }
   }
 
@@ -193,9 +195,6 @@ export default function Sales() {
 
   function handleSearchChange(value) {
     setSearch(value);
-
-    // Barcode scanners commonly type the code and send Enter.
-    // This timer only handles typing; Enter handles scanner submission.
   }
 
   function handleSearchSubmit(event) {
@@ -555,6 +554,7 @@ export default function Sales() {
     setCustomer("");
     setCustomerPhone("");
     setSelectedCustomerId("");
+    setCustomerExpanded(false);
     setItems([]);
     setDiscount(0);
     setReceived(0);
@@ -580,6 +580,12 @@ export default function Sales() {
     margin: "0 0 15px",
     color: "#172554"
   };
+
+  const customerSummary = selectedCustomer
+    ? `${selectedCustomer.name || "Customer"}${selectedCustomer.phone ? " · " + selectedCustomer.phone : ""}`
+    : customer || customerPhone
+      ? `${customer || "Customer"}${customerPhone ? " · " + customerPhone : ""}`
+      : "Walk-in / Add customer (optional)";
 
   return (
     <div className="panel" style={{ maxWidth: 1500, margin: "0 auto" }}>
@@ -638,6 +644,16 @@ export default function Sales() {
           flex-wrap:wrap;
         }
         .pos-cart-controls button { min-width:34px; min-height:34px; }
+
+        .pos-customer-mobile-toggle {
+          display:none;
+        }
+        .pos-customer-desktop-title {
+          display:flex;
+        }
+        .pos-customer-content {
+          overflow:visible;
+        }
         .pos-mobile-checkout { display:none; }
 
         @media(max-width:900px) {
@@ -649,6 +665,49 @@ export default function Sales() {
           .pos-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
           .pos-cart-row { align-items:flex-start; flex-direction:column; }
           .pos-cart-controls { width:100%; justify-content:space-between; }
+
+          .pos-customer-mobile-toggle {
+            display:flex;
+            width:100%;
+            align-items:center;
+            justify-content:space-between;
+            gap:10px;
+            padding:0;
+            border:0;
+            background:transparent;
+            color:#172554;
+            text-align:left;
+            cursor:pointer;
+          }
+          .pos-customer-desktop-title {
+            display:none !important;
+          }
+          .pos-customer-summary {
+            display:block;
+            color:#64748b;
+            font-size:12px;
+            margin-top:4px;
+            overflow-wrap:anywhere;
+          }
+          .pos-customer-content {
+            max-height:0;
+            opacity:0;
+            overflow:hidden;
+            visibility:hidden;
+            transition:
+              max-height .32s ease,
+              opacity .22s ease,
+              margin-top .32s ease;
+            margin-top:0;
+          }
+          .pos-customer-content.is-open {
+            max-height:650px;
+            opacity:1;
+            visibility:visible;
+            overflow:visible;
+            margin-top:15px;
+          }
+
           .pos-desktop-save { display:none !important; }
           .pos-mobile-checkout {
             display:block;
@@ -733,81 +792,118 @@ export default function Sales() {
       <div className="pos-layout">
         <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
           <section style={cardStyle}>
-            <h3 style={sectionTitle}>
+            <h3 style={sectionTitle} className="pos-customer-desktop-title">
               <UserRound size={19} /> Customer Details
             </h3>
 
-            <div style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 10,
-              flexWrap: "wrap"
-            }}>
-              <label style={{ fontSize: 13, fontWeight: 650 }}>
-                Registered Customer
-              </label>
-              <button type="button" style={buttonStyle} onClick={refreshCustomers}>
-                <RefreshCw size={14} /> Refresh Customers
-              </button>
-            </div>
-
-            <select
-              value={selectedCustomerId}
-              onChange={e => handleCustomerChange(e.target.value)}
-              style={{ ...inputStyle, marginTop: 8, marginBottom: 12 }}
+            <button
+              type="button"
+              className="pos-customer-mobile-toggle"
+              aria-expanded={customerExpanded}
+              onClick={() => setCustomerExpanded(open => !open)}
             >
-              <option value="">Walk-in / New Customer</option>
-              {customers.map(c => (
-                <option key={getCustomerId(c)} value={getCustomerId(c)}>
-                  {c.name || "Unnamed Customer"}
-                  {c.phone ? ` - ${c.phone}` : ""}
-                </option>
-              ))}
-            </select>
-
-            {!selectedCustomer && (
-              <div style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
-                gap: 10
+              <span style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                minWidth: 0
               }}>
-                <div>
-                  <label style={{ fontSize: 13, fontWeight: 600 }}>Customer Name</label>
-                  <input
-                    style={{ ...inputStyle, marginTop: 6 }}
-                    value={customer}
-                    onChange={e => setCustomer(e.target.value)}
-                    placeholder="Optional customer name"
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: 13, fontWeight: 600 }}>Phone Number</label>
-                  <input
-                    type="tel"
-                    style={{ ...inputStyle, marginTop: 6 }}
-                    value={customerPhone}
-                    onChange={e => setCustomerPhone(e.target.value)}
-                    placeholder="Optional phone number"
-                  />
-                </div>
-              </div>
-            )}
+                <UserRound size={20} />
+                <span style={{ minWidth: 0 }}>
+                  <strong style={{ display: "block", fontSize: 15 }}>
+                    Customer Details
+                  </strong>
+                  <span className="pos-customer-summary">
+                    {customerSummary}
+                  </span>
+                </span>
+              </span>
+              <ChevronDown
+                size={20}
+                style={{
+                  flexShrink: 0,
+                  transition: "transform .25s ease",
+                  transform: customerExpanded ? "rotate(180deg)" : "rotate(0deg)"
+                }}
+              />
+            </button>
 
-            {selectedCustomer && (
+            <div className={
+              "pos-customer-content" +
+              (customerExpanded ? " is-open" : "")
+            }>
               <div style={{
-                padding: 12,
-                borderRadius: 10,
-                background: "#f0fdf4",
-                border: "1px solid #bbf7d0",
-                fontSize: 13
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 10,
+                flexWrap: "wrap"
               }}>
-                <strong>{selectedCustomer.name}</strong>
-                <p>Phone: {selectedCustomer.phone || "Not provided"}</p>
-                <p>Membership: {selectedCustomer.membership || "Basic"}</p>
-                <p>Address: {selectedCustomer.address || "Not provided"}</p>
+                <label style={{ fontSize: 13, fontWeight: 650 }}>
+                  Registered Customer
+                </label>
+                <button type="button" style={buttonStyle} onClick={refreshCustomers}>
+                  <RefreshCw size={14} /> Refresh Customers
+                </button>
               </div>
-            )}
+
+              <select
+                value={selectedCustomerId}
+                onChange={e => handleCustomerChange(e.target.value)}
+                style={{ ...inputStyle, marginTop: 8, marginBottom: 12 }}
+              >
+                <option value="">Walk-in / New Customer</option>
+                {customers.map(c => (
+                  <option key={getCustomerId(c)} value={getCustomerId(c)}>
+                    {c.name || "Unnamed Customer"}
+                    {c.phone ? ` - ${c.phone}` : ""}
+                  </option>
+                ))}
+              </select>
+
+              {!selectedCustomer && (
+                <div style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
+                  gap: 10
+                }}>
+                  <div>
+                    <label style={{ fontSize: 13, fontWeight: 600 }}>Customer Name</label>
+                    <input
+                      style={{ ...inputStyle, marginTop: 6 }}
+                      value={customer}
+                      onChange={e => setCustomer(e.target.value)}
+                      placeholder="Optional customer name"
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 13, fontWeight: 600 }}>Phone Number</label>
+                    <input
+                      type="tel"
+                      style={{ ...inputStyle, marginTop: 6 }}
+                      value={customerPhone}
+                      onChange={e => setCustomerPhone(e.target.value)}
+                      placeholder="Optional phone number"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {selectedCustomer && (
+                <div style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  background: "#f0fdf4",
+                  border: "1px solid #bbf7d0",
+                  fontSize: 13
+                }}>
+                  <strong>{selectedCustomer.name}</strong>
+                  <p>Phone: {selectedCustomer.phone || "Not provided"}</p>
+                  <p>Membership: {selectedCustomer.membership || "Basic"}</p>
+                  <p>Address: {selectedCustomer.address || "Not provided"}</p>
+                </div>
+              )}
+            </div>
           </section>
 
           <section style={{
