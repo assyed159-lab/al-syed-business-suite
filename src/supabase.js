@@ -385,3 +385,87 @@ export async function signOut() {
     }
   }
 }
+
+function getCurrentSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+export async function getCashRegisterTransactions() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id) {
+    throw new Error("Login session ya business access nahi mila.");
+  }
+
+  return request(
+    `/rest/v1/cash_register_transactions?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&order=created_at.desc&limit=500`,
+    {},
+    session.access_token
+  );
+}
+
+export async function createCashRegisterRequest({ transactionType, amount, reason, notes }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !session?.user?.id) {
+    throw new Error("Login session ya business access nahi mila.");
+  }
+
+  const value = Number(amount);
+  if (!["cash_in", "cash_out"].includes(transactionType) || !Number.isFinite(value) || value <= 0) {
+    throw new Error("Cash type aur valid amount enter karein.");
+  }
+  if (!String(reason || "").trim()) {
+    throw new Error("Cash movement ki wajah zaroor likhein.");
+  }
+
+  const rows = await request(
+    "/rest/v1/cash_register_transactions",
+    {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        business_id: session.business_id,
+        transaction_type: transactionType,
+        amount: value,
+        reason: String(reason).trim(),
+        notes: String(notes || "").trim() || null,
+        created_by: session.user.id,
+        status: "pending"
+      })
+    },
+    session.access_token
+  );
+  return rows?.[0] || null;
+}
+
+export async function reviewCashRegisterRequest(id, status, reviewNote = "") {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !session?.user?.id) {
+    throw new Error("Login session ya business access nahi mila.");
+  }
+  if (!["approved", "rejected"].includes(status)) {
+    throw new Error("Review status durust nahi.");
+  }
+
+  const rows = await request(
+    `/rest/v1/cash_register_transactions?id=eq.${encodeURIComponent(id)}&business_id=eq.${encodeURIComponent(session.business_id)}&status=eq.pending`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        status,
+        reviewed_by: session.user.id,
+        reviewed_at: new Date().toISOString(),
+        review_note: String(reviewNote || "").trim() || null
+      })
+    },
+    session.access_token
+  );
+  if (!Array.isArray(rows) || rows.length !== 1) {
+    throw new Error("Request update nahi hui. Ho sakta hai pehle review ho chuki ho.");
+  }
+  return rows[0];
+}
