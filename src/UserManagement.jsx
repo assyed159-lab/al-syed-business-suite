@@ -523,10 +523,7 @@ export default function UserManagement({ user }) {
         fontSize: 13,
         lineHeight: 1.6
       }}>
-        <strong>Security Note:</strong> Ye filhaal browser ke localStorage mein
-        accounts save karta hai. PINs server par protected nahi hain aur
-        multiple devices par automatically sync nahi honge. Production use
-        se pehle secure cloud authentication zaroori hai.
+        <strong>Security Warning — Not Production-Secure:</strong> Ye screen abhi staff accounts aur PINs ko isi browser ke localStorage mein rakhti hai. PINs server-side verify nahi hote, staff accounts devices ke darmiyan sync nahi hote, aur yahan set ki gayi permissions real server-side access control nahi hain. Is module ko abhi real staff security ya sensitive business data ke access control ke liye use na karein. Secure staff invitations, Supabase Auth identities, branch assignments aur database-enforced permissions cloud rollout ka required hissa hain.
       </div>
     </div>
   );
