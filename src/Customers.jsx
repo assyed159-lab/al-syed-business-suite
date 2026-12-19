@@ -212,6 +212,30 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   const totalDue = (customer) =>
     customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
 
+  const collectCustomerPayment = (sale) => {
+    const outstanding = Math.max(0, Number(sale.remaining || 0));
+    if (!sale.id || outstanding <= 0) { setMessage("Is invoice par koi outstanding balance nahi hai."); return; }
+    const entered = window.prompt("Invoice " + sale.id + " ka payment enter karein. Outstanding: " + money(outstanding));
+    if (entered === null) return;
+    const amount = Number(entered);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > outstanding) { window.alert("Payment amount outstanding se zyada ya zero nahi ho sakta."); return; }
+    const method = window.prompt("Payment method (Cash / JazzCash / Easypaisa / Bank):", "Cash");
+    if (method === null) return;
+    const now = new Date();
+    const paymentEntry = { id: "PAY-" + now.getTime(), amount: Number(amount.toFixed(2)), method: method.trim() || "Cash", date: now.toISOString() };
+    const latestSales = getBranchData(SALES_KEY, branchId, [], branchIsDefault);
+    const target = latestSales.find(item => String(item.id) === String(sale.id));
+    if (!target) { window.alert("Invoice latest sales record mein nahi mili. Payment save nahi hui."); return; }
+    const currentDue = Math.max(0, Number(target.remaining || 0));
+    if (amount > currentDue) { window.alert("Invoice balance change ho gaya hai. Latest outstanding: " + money(currentDue)); setSales(latestSales); return; }
+    const nextReceived = Number((Number(target.received ?? target.payment ?? 0) + amount).toFixed(2));
+    const updatedSales = latestSales.map(item => String(item.id) === String(sale.id) ? { ...item, received: nextReceived, remaining: Number(Math.max(0, Number(item.total || 0) - nextReceived).toFixed(2)), paymentHistory: [...(Array.isArray(item.paymentHistory) ? item.paymentHistory : []), paymentEntry], lastPaymentAt: now.toISOString() } : item);
+    if (!saveBranchData(SALES_KEY, branchId, updatedSales)) { window.alert("Payment save nahi hui. Invoice balance unchanged rakha gaya hai."); return; }
+    setSales(updatedSales);
+    window.dispatchEvent(new Event("salesUpdated"));
+    setMessage("Customer payment successfully recorded for " + sale.id + ".");
+  };
+
   // Starter loyalty rule: 1 point for every Rs. 100 of completed customer sales.
   // Points are calculated from saved invoices, so old sales are included automatically.
   const loyaltyPoints = (customer) => customerSales(customer).reduce((sum, sale) => sum + Number(sale.loyaltyPointsEarned ?? Math.floor(Number(sale.total || 0) / 100)), 0);
@@ -397,7 +421,14 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                     <td style={styles.td}>{sale.id || "Sale"}</td>
                     <td style={styles.td}>{sale.date || sale.createdAt || "—"}</td>
                     <td style={styles.td}>{(sale.items || []).map((item) => item.name || item.productName || "Item").join(", ") || "—"}</td>
-                    <td style={styles.td}>{money(sale.total)}</td>
+                    <td style={styles.td}>
+                      <div>{money(sale.total)}</div>
+                      <div style={{ fontSize: 11, color: Number(sale.remaining || 0) > 0 ? "#b91c1c" : "#15803d" }}>
+                        Received {money(sale.received ?? sale.payment ?? 0)} · Due {money(sale.remaining || 0)}
+                      </div>
+                      {Number(sale.remaining || 0) > 0 && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Payment</button>}
+                      {(sale.paymentHistory || []).map(payment => <div key={payment.id} style={{ fontSize: 11, color: "#64748b" }}>{money(payment.amount)} · {payment.method || "Payment"} · {payment.date ? new Date(payment.date).toLocaleString() : ""}</div>)}
+                    </td>
                   </tr>
                 ))}
                 {customerSales(selectedCustomer).length === 0 && (
