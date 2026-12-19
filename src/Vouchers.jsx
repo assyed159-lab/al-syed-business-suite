@@ -46,17 +46,25 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
       setMessage("Voucher code 3–24 characters ka ho; letters, numbers, - aur _ use karein.");
       return;
     }
-    if (!Number.isFinite(value) || value <= 0 || (form.type === "percent" && value > 100)) {
-      setMessage(form.type === "percent" ? "Percentage 1 se 100 ke darmiyan honi chahiye." : "Fixed discount valid amount enter karein.");
+    if (!["percent", "fixed"].includes(form.type) || !Number.isFinite(value) || value <= 0 || (form.type === "percent" && value > 100)) {
+      setMessage(form.type === "percent" ? "Percentage 1 se 100 ke darmiyan honi chahiye." : "Discount type/value valid enter karein.");
       return;
     }
     if (!Number.isFinite(minPurchase) || minPurchase < 0 || (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1))) {
       setMessage("Minimum purchase ya maximum uses ki value check karein.");
       return;
     }
-    if (form.expiresOn && Number.isNaN(new Date(form.expiresOn + "T23:59:59").getTime())) {
+    if (form.expiresOn && !/^\\d{4}-\\d{2}-\\d{2}$/.test(form.expiresOn)) {
       setMessage("Expiry date valid nahi hai.");
       return;
+    }
+    if (form.expiresOn) {
+      const [year, month, day] = form.expiresOn.split("-").map(Number);
+      const expiry = new Date(Date.UTC(year, month - 1, day));
+      if (expiry.getUTCFullYear() !== year || expiry.getUTCMonth() !== month - 1 || expiry.getUTCDate() !== day) {
+        setMessage("Expiry date valid nahi hai.");
+        return;
+      }
     }
     const duplicate = vouchers.find(item => item.code === code && item.id !== editingId);
     if (duplicate) { setMessage("Yeh voucher code pehle se maujood hai."); return; }
