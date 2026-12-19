@@ -1,6 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
-import { getBranchData, saveBranchData } from "./storage.js";
+import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
 import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries } from "./stockMovementUtils.js";
 
 const supplierKey = (name, phone) =>
@@ -230,41 +230,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
 
     const updatedPurchases = [purchase, ...purchases];
 
-    // Save the stock and purchase record as a guarded local operation.
-    // If the purchase record cannot be written, restore the original stock.
-    if (!saveBranchData("products", branchId, updatedProducts)) {
-      alert("Purchase save nahi hui: stock update save nahi ho saka.");
-      return;
-    }
-
-    const oldMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
-    const purchaseMovements = buildStockMovementEntries(products, updatedProducts, {
-      movementType: "purchase",
-      referenceId: purchase.id,
-      referenceLabel: purchase.invoiceNo || purchase.id,
-      createdAt: purchase.createdAt
-    });
-    const updatedMovements = appendStockMovements(oldMovements, purchaseMovements);
-    if (!saveBranchData(STOCK_MOVEMENTS_KEY, branchId, updatedMovements)) {
-      const stockRolledBack = saveBranchData("products", branchId, products);
-      alert(stockRolledBack
-        ? "Stock history save nahi hui; purchase cancel karke purana stock restore kar diya."
-        : "Critical storage error: purchase stock history save nahi hui aur rollback confirm nahi ho saka. Inventory verify karein.");
-      return;
-    }
-
-    if (!saveBranchData("purchases", branchId, updatedPurchases)) {
-      const stockRolledBack = saveBranchData("products", branchId, products);
-      const movementsRolledBack = saveBranchData(STOCK_MOVEMENTS_KEY, branchId, oldMovements);
-      alert(
-        stockRolledBack && movementsRolledBack
-          ? "Purchase save nahi hui. Purana stock aur stock history restore kar diye gaye."
-          : "Critical storage error: purchase save nahi hui aur rollback confirm nahi ho saka. Inventory verify karein."
-      );
-      return;
-    }
-
-    // Register the supplier only after the purchase and stock are saved.
+    // Prepare supplier registration before committing the purchase records.
     const matchingSupplier = suppliers.find(s =>
       supplierKey(s.name, s.phone) === supplierKey(purchase.supplier, purchase.phone)
     );
@@ -280,13 +246,35 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       }, ...suppliers];
-      if (!saveBranchData("suppliers", branchId, updatedSuppliers)) {
-        // Supplier registration is secondary; retain the valid purchase and stock.
-        alert("Purchase save ho gayi, lekin supplier register update nahi ho saka. Supplier ko baad mein add karein.");
-      } else {
-        setSuppliers(updatedSuppliers);
-      }
     }
+
+    const oldMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
+    const purchaseMovements = buildStockMovementEntries(products, updatedProducts, {
+      movementType: "purchase",
+      referenceId: purchase.id,
+      referenceLabel: purchase.invoiceNo || purchase.id,
+      createdAt: purchase.createdAt
+    });
+    const updatedMovements = appendStockMovements(oldMovements, purchaseMovements);
+    const purchaseWrites = [
+      { key: "products", data: updatedProducts },
+      { key: STOCK_MOVEMENTS_KEY, data: updatedMovements },
+      { key: "purchases", data: updatedPurchases }
+    ];
+    if (!matchingSupplier) {
+      purchaseWrites.push({ key: "suppliers", data: updatedSuppliers });
+    }
+
+    const transactionSave = saveBranchDataBatch(purchaseWrites, branchId);
+    if (!transactionSave.success) {
+      alert(
+        transactionSave.rollbackSucceeded
+          ? "Purchase save nahi hui. Stock, purchase history aur supplier record ki purani entries restore kar di gayi hain."
+          : "Critical storage error: rollback confirm nahi ho saka. Dobara purchase enter na karein; inventory aur purchase history verify karein."
+      );
+      return;
+    }
+    if (!matchingSupplier) setSuppliers(updatedSuppliers);
 
     setProducts(updatedProducts);
     setPurchases(updatedPurchases);
