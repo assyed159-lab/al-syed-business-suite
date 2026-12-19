@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getBranchData } from "./storage.js";
+import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
 import {
   Search, Printer, Eye, MessageCircle, Settings,
   RefreshCw, X, FileText, Receipt
@@ -376,8 +377,19 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   };
 
   const shareWhatsApp = sale => {
-    const currency = business.currency || "PKR";
+    const enteredPhone = window.prompt(
+      "Customer WhatsApp number (include country code if outside Pakistan):",
+      sale.customerPhone || ""
+    );
+    if (enteredPhone === null) return;
 
+    const recipient = normalizeWhatsAppNumber(enteredPhone);
+    if (!recipient) {
+      alert("Valid WhatsApp number enter karein. Pakistan number 03XXXXXXXXX ya 923XXXXXXXXX format mein ho sakta hai.");
+      return;
+    }
+
+    const currency = business.currency || "PKR";
     const text = [
       "AL SYED BUSINESS SUITE",
       business.businessName || "",
@@ -396,7 +408,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     ].filter(Boolean).join("\n");
 
     window.open(
-      `https://wa.me/?text=${encodeURIComponent(text)}`,
+      `https://wa.me/${recipient}?text=${encodeURIComponent(text)}`,
       "_blank",
       "noopener,noreferrer"
     );
