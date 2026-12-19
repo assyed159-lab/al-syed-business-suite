@@ -1,6 +1,6 @@
 # Unified Cash Ledger: Cloud Transaction Design
 
-Status: design only. No live Supabase schema has been changed by this document.
+Status: schema migration committed to GitHub; not applied to live Supabase. Atomic posting RPCs and application integration remain pending.
 
 ## Current verified state
 
@@ -25,7 +25,7 @@ Create an append-only `public.cash_ledger_entries` table with at least:
 - `occurred_at`, `created_at`, `created_by`.
 - Optional `reference`, `party_label`, and non-sensitive metadata JSON.
 
-Never update or delete a posted ledger entry through the normal application. Corrections use a compensating reversal entry that references the original entry and records an audit reason.
+Never update or delete a posted ledger entry through the normal application. The migration revokes direct INSERT/UPDATE/DELETE from anon and authenticated roles; only future vetted server-side RPCs should post entries. Corrections use a compensating reversal entry that references the original entry and records an audit reason. The migration currently provides read access subject to branch view permission.
 
 ## Atomic operations required
 
@@ -58,7 +58,7 @@ Never update or delete a posted ledger entry through the normal application. Cor
 - Add audit metadata for approvals, reversals and adjustments.
 - Keep service-role credentials server-side only.
 
-## Preconditions before writing a production migration
+## Remaining preconditions before live application and RPC rollout
 
 1. Inspect the live Supabase schema, current constraints, RLS policies, grants, and deployed migration history. Repository SQL files alone do not prove the live database matches them.
 2. Confirm the actual sales/sale_items, purchases/purchase_items, supplier_payments and customer payment-history schema.
