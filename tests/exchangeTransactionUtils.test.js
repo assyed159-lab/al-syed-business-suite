@@ -76,3 +76,40 @@ test("old invoice due is settled first and only remaining replacement difference
   assert.equal(result.newDue, 1000);
   assert.equal(result.updatedSale.paymentHistory.at(-1).method, "JazzCash");
 });
+
+
+test("exchange rejects a return quantity beyond the original invoice balance", () => {
+  const result = prepareExchange({
+    sale, products,
+    returnedItems: [{ lineIndex: 0, productId: "p1", code: "R", quantity: 3, amount: 2250, cost: 1350, profit: 900, restock: true }],
+    replacementItems: [{ productId: "p2", code: "C", quantity: 1, total: 600, cost: 350, profit: 250 }]
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "return_quantity_exceeded");
+});
+
+test("exchange rejects a return value that does not match the original invoice line", () => {
+  const result = prepareExchange({
+    sale, products,
+    returnedItems: [{ lineIndex: 0, productId: "p1", code: "R", quantity: 1, amount: 9999, cost: 450, profit: 9549, restock: true }],
+    replacementItems: [{ productId: "p2", code: "C", quantity: 1, total: 600, cost: 350, profit: 250 }]
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "invalid_return_amount");
+});
+
+test("exchange rejects invalid invoice line references and product mismatches", () => {
+  const replacementItems = [{ productId: "p2", code: "C", quantity: 1, total: 600, cost: 350, profit: 250 }];
+  const invalidLine = prepareExchange({
+    sale, products,
+    returnedItems: [{ lineIndex: 9, quantity: 1, amount: 750, cost: 450, profit: 300 }],
+    replacementItems
+  });
+  assert.equal(invalidLine.error, "invalid_return_line");
+  const mismatch = prepareExchange({
+    sale, products,
+    returnedItems: [{ lineIndex: 0, productId: "wrong-product", quantity: 1, amount: 750, cost: 450, profit: 300 }],
+    replacementItems
+  });
+  assert.equal(mismatch.error, "return_product_mismatch");
+});
