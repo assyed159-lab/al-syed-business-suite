@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 
 const store = new Map();
 let failWrites = false;
+let failReads = false;
 let writeCount = 0;
 let failOnWriteNumber = 0;
 
 const storageMock = {
   getItem(key) {
+    if (failReads) throw new Error("Simulated storage read error");
     return store.has(key) ? store.get(key) : null;
   },
   setItem(key, value) {
@@ -51,6 +53,7 @@ const {
 test.beforeEach(() => {
   store.clear();
   failWrites = false;
+  failReads = false;
   writeCount = 0;
   failOnWriteNumber = 0;
 });
@@ -138,6 +141,30 @@ test("batch save restores earlier records when a later write fails", () => {
   assert.equal(result.rollbackSucceeded, true);
   assert.deepEqual(getBranchData("products", "branch-a"), [{ id: "p1", quantity: 9 }]);
   assert.deepEqual(getBranchData("sales", "branch-a"), [{ id: "old-sale" }]);
+});
+
+
+test("batch save refuses branch-scoped writes to protected account keys", () => {
+  const result = saveBranchDataBatch([
+    { key: "users", data: [{ id: "not-allowed" }] }
+  ], "branch-a");
+
+  assert.equal(result.success, false);
+  assert.match(result.error, /Protected account data/);
+  assert.equal(store.has("alsyed_suite_branch_branch-a_users"), false);
+});
+
+test("batch save stops safely when existing record snapshots cannot be read", () => {
+  failReads = true;
+  const result = saveBranchDataBatch([
+    { key: "products", data: [{ id: "p1" }] },
+    { key: "sales", data: [{ id: "s1" }] }
+  ], "branch-a");
+
+  assert.equal(result.success, false);
+  assert.equal(result.rollbackSucceeded, true);
+  assert.match(result.error, /Simulated storage read error/);
+  assert.equal(store.size, 0);
 });
 
 test("batch save rejects duplicate keys before changing any record", () => {
