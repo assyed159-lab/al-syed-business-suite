@@ -5,6 +5,7 @@ import { getReturnableQuantity, getReturnLineAmounts, calculateReturnSettlement 
 import { calculateExchangeStock } from "./exchangeUtils.js";
 import { buildReplacementLine, prepareExchange } from "./exchangeTransactionUtils.js";
 import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries, buildDamagedReturnEntries } from "./stockMovementUtils.js";
+import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const round = value => Number(Number(value || 0).toFixed(2));
@@ -324,6 +325,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
         return returned ? { ...line, returnedQuantity: Number(line.returnedQuantity || 0) + returned.quantity } : line;
       }),
       total: liveSettlement.invoiceTotalAfterReturn,
+      loyaltyPointsEarned: calculateLoyaltyPoints(liveSettlement.invoiceTotalAfterReturn, liveSale.customerId),
       cost: round(Math.max(0, Number(liveSale.cost || 0) - chosen.reduce((sum, item) => sum + item.cost, 0))),
       profit: round(Number(liveSale.profit || 0) - chosen.reduce((sum, item) => sum + item.profit, 0)),
       received: round(paidAfterChange),
