@@ -84,3 +84,54 @@ test("backup validator enforces size limits", () => {
     data: { alsyed_suite_large: JSON.stringify(huge) }
   }));
 });
+
+
+test("restore replaces business data while preserving protected account keys", async () => {
+  const { restoreBusinessData } = await import("../src/backupUtils.js");
+  const storage = createStorage({
+    alsyed_suite_products: JSON.stringify([{ id: "old" }]),
+    alsyed_suite_old_module: JSON.stringify({ old: true }),
+    alsyed_suite_users: JSON.stringify([{ username: "owner" }]),
+    alsyed_suite_session: "owner-session"
+  });
+  const backup = makeBackup({
+    alsyed_suite_products: JSON.stringify([{ id: "new" }])
+  });
+  const result = restoreBusinessData(backup, storage);
+  assert.equal(result.success, true);
+  assert.deepEqual(JSON.parse(storage.getItem("alsyed_suite_products")), [{ id: "new" }]);
+  assert.equal(storage.getItem("alsyed_suite_old_module"), null);
+  assert.equal(storage.getItem("alsyed_suite_users"), JSON.stringify([{ username: "owner" }]));
+  assert.equal(storage.getItem("alsyed_suite_session"), "owner-session");
+});
+
+test("restore rolls back previous business data if a write fails", async () => {
+  const { restoreBusinessData } = await import("../src/backupUtils.js");
+  const values = new Map([
+    ["alsyed_suite_products", JSON.stringify([{ id: "old" }])],
+    ["alsyed_suite_customers", JSON.stringify([{ id: "customer-old" }])]
+  ]);
+  let fail = true;
+  const storage = {
+    get length() { return values.size; },
+    key(index) { return [...values.keys()][index] ?? null; },
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) {
+      if (fail && key === "alsyed_suite_customers" && value.includes("new-customer")) {
+        fail = false;
+        throw new Error("Simulated write failure");
+      }
+      values.set(String(key), String(value));
+    },
+    removeItem(key) { values.delete(key); }
+  };
+  const backup = makeBackup({
+    alsyed_suite_products: JSON.stringify([{ id: "new" }]),
+    alsyed_suite_customers: JSON.stringify([{ id: "new-customer" }])
+  });
+  const result = restoreBusinessData(backup, storage);
+  assert.equal(result.success, false);
+  assert.equal(result.rollbackSucceeded, true);
+  assert.deepEqual(JSON.parse(storage.getItem("alsyed_suite_products")), [{ id: "old" }]);
+  assert.deepEqual(JSON.parse(storage.getItem("alsyed_suite_customers")), [{ id: "customer-old" }]);
+});
