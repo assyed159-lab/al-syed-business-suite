@@ -116,7 +116,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
       <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16, margin: "18px 0" }}>
         <h3 style={{ marginTop: 0 }}>{editingId ? "Edit Voucher" : "Create New Voucher"}</h3>
         <form onSubmit={save}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
+          <div className="voucher-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
             <label style={{ fontSize: 13, fontWeight: 700 }}>Voucher Code<input required maxLength={24} value={form.code} onChange={e => update("code", e.target.value)} placeholder="e.g. WELCOME10" style={field} /></label>
             <label style={{ fontSize: 13, fontWeight: 700 }}>Discount Type<select value={form.type} onChange={e => update("type", e.target.value)} style={field}><option value="percent">Percentage (%)</option><option value="fixed">Fixed amount (Rs.)</option></select></label>
             <label style={{ fontSize: 13, fontWeight: 700 }}>Discount Value<input required type="number" min="0.01" step="0.01" value={form.value} onChange={e => update("value", e.target.value)} style={field} /></label>
