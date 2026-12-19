@@ -51,6 +51,43 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const selected = sales.find(sale => String(sale.id) === selectedId);
   const selectedReturns = returns.filter(item => String(item.saleId) === selectedId);
 
+  const confirmRefundPaid = returnId => {
+    const latest = getBranchData("sales_returns", branchId, [], branchIsDefault);
+    const target = latest.find(item => String(item.id) === String(returnId));
+    if (!target || target.refundStatus !== "pending_manual_refund") {
+      setMessage("Yeh refund pending nahi hai. Latest record refresh kar liya gaya hai.");
+      load();
+      return;
+    }
+    const amount = Number(target.refundAmount || 0);
+    if (!(amount > 0)) {
+      setMessage("Refund amount valid nahi. Record update nahi kiya gaya.");
+      return;
+    }
+    const confirmed = window.confirm(
+      "Confirm karein ke Rs. " + money(amount) + " " +
+      (target.refundMethod || "selected method") +
+      " ke zariye customer ko waqai pay ho chuke hain? Sirf payment complete hone ke baad Yes karein."
+    );
+    if (!confirmed) return;
+    const now = new Date().toISOString();
+    const updated = latest.map(item => String(item.id) === String(returnId)
+      ? { ...item, refundStatus: "paid", refundedAt: now }
+      : item
+    );
+    if (!saveBranchData("sales_returns", branchId, updated)) {
+      setMessage("Refund status save nahi hua. Payment ledger unchanged hai.");
+      return;
+    }
+    setMessage("Refund ko paid mark kar diya gaya. Yeh manual confirmation hai; payment gateway se verify nahi hua.");
+    load();
+    window.dispatchEvent(new Event("returnsUpdated"));
+  };
+
+  const pendingRefunds = returns.filter(item =>
+    item.refundStatus === "pending_manual_refund" && Number(item.refundAmount || 0) > 0
+  );
+
   const remainingQty = (sale, lineIndex) => getReturnableQuantity(sale.items?.[lineIndex]);
 
   const returnTotal = selected ? (selected.items || []).reduce((sum, item, index) => {
@@ -355,6 +392,27 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
         <h2 style={{ margin: 0 }}>Sales Returns & Exchanges</h2>
         <p style={styles.muted}>Original invoice se item return karein, stock restore karein aur customer balance adjust karein.</p>
       </header>
+
+      <section style={styles.panel}>
+        <h3 style={{ marginTop: 0 }}>Pending Customer Refunds</h3>
+        <p style={styles.muted}>Payment waqai complete hone ke baad hi “Mark as Paid” karein. Is se local refund record update hoga; cash drawer ya bank account automatically update nahi hota.</p>
+        {pendingRefunds.length === 0 ? <p style={styles.muted}>Koi pending refund nahi.</p> : (
+          <div style={{ display: "grid", gap: 10 }}>
+            {pendingRefunds.map(item => (
+              <div key={item.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--border-color, #e5e7eb)", paddingTop: 10 }}>
+                <div>
+                  <strong>{item.id}</strong>
+                  <div style={styles.muted}>Invoice: {item.saleId} · {item.customer || "Customer"} · {item.refundMethod || "Method not set"}</div>
+                  <strong>{money(item.refundAmount)}</strong>
+                </div>
+                <button type="button" onClick={() => confirmRefundPaid(item.id)} style={{ border: 0, borderRadius: 8, padding: "9px 12px", background: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
+                  Mark as Paid
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <div style={{ ...styles.panel, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12 }}>
         <div><div style={styles.muted}>Return Records</div><strong style={{ fontSize: 22 }}>{returns.length}</strong></div>
