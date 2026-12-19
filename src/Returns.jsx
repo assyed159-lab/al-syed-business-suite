@@ -24,9 +24,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
 
   const load = () => {
     setSales(getBranchData("sales", branchId, [], branchIsDefault));
-    setProducts(getBranchData("products", branchId, [], branchIsDefault));
     setReturns(getBranchData("sales_returns", branchId, [], branchIsDefault));
-    setProducts(getBranchData("products", branchId, [], branchIsDefault));
   };
 
   useEffect(() => {
@@ -232,21 +230,20 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       ])
     };
 
-    const keys = ["products", "sales", "sales_returns", "sales_exchanges", "customer_credits", STOCK_MOVEMENTS_KEY];
-    const values = [next.products, next.sales, next.returns, next.exchanges, next.credits, next.movements];
-    const oldValues = [previous.products, previous.sales, previous.returns, previous.exchanges, previous.credits, previous.movements];
-    for (let index = 0; index < keys.length; index++) {
-      if (!saveBranchData(keys[index], branchId, values[index])) {
-        let rollbackOk = true;
-        for (let restore = index - 1; restore >= 0; restore--) {
-          rollbackOk = saveBranchData(keys[restore], branchId, oldValues[restore]) && rollbackOk;
-        }
-        setMessage(rollbackOk
-          ? "Exchange save nahi hua. Pehle saved records rollback kar diye gaye."
-          : "Critical storage issue: rollback confirm nahi hua. Dobara exchange na karein; records verify karein.");
-        load();
-        return;
-      }
+    const transactionSave = saveBranchDataBatch([
+      { key: "products", data: next.products },
+      { key: "sales", data: next.sales },
+      { key: "sales_returns", data: next.returns },
+      { key: "sales_exchanges", data: next.exchanges },
+      { key: "customer_credits", data: next.credits },
+      { key: STOCK_MOVEMENTS_KEY, data: next.movements }
+    ], branchId);
+    if (!transactionSave.success) {
+      setMessage(transactionSave.rollbackSucceeded
+        ? "Exchange save nahi hua. Invoice, stock aur movement history purani halat mein hain."
+        : "Critical storage issue: rollback confirm nahi hua. Dobara exchange enter na karein; invoice aur stock verify karein.");
+      load();
+      return;
     }
 
     setQuantities({});
