@@ -67,6 +67,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   const [movementTypeFilter, setMovementTypeFilter] = useState("all");
   const [movementFrom, setMovementFrom] = useState("");
   const [movementTo, setMovementTo] = useState("");
+  const [movementSearch, setMovementSearch] = useState("");
 
   const filteredStockMovements = stockMovements.filter(movement => {
     const type = String(movement.movementType || "adjustment");
@@ -74,8 +75,19 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     const date = new Date(movement.createdAt || 0);
     if (movementFrom && (!Number.isFinite(date.getTime()) || date < new Date(movementFrom + "T00:00:00"))) return false;
     if (movementTo && (!Number.isFinite(date.getTime()) || date > new Date(movementTo + "T23:59:59.999"))) return false;
+    const term = movementSearch.trim().toLowerCase();
+    if (term) {
+      const searchable = [
+        movement.productName, movement.productCode, movement.referenceId,
+        movement.referenceLabel, movement.reason, movement.movementType
+      ].join(" ").toLowerCase();
+      if (!searchable.includes(term)) return false;
+    }
     return true;
   });
+
+  const movementNetChange = filteredStockMovements.reduce((sum, item) => sum + Number(item.quantityChange || 0), 0);
+  const damagedReturnQuantity = filteredStockMovements.filter(item => item.movementType === "damaged_return").reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
   function exportStockMovements() {
     const columns = ["Date & Time", "Product", "Product Code", "Movement Type", "Previous Stock", "Quantity Change", "New Stock", "Damaged Quantity", "Reference", "Reason"];
@@ -943,6 +955,9 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           Is branch ki manual adjustments, POS sales, purchases, returns aur exchanges ki latest stock activity. Damaged/unsellable returns alag record hoti hain aur available stock mein add nahi hotin. History browser-local hai aur maximum 1,000 latest entries rakhti hai.
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "end", marginBottom: 14 }}>
+          <label style={{ minWidth: 220, flex: 2 }}>Search product, code, reference or reason
+            <input type="search" value={movementSearch} onChange={event => setMovementSearch(event.target.value)} placeholder="Search stock history..." style={inputStyle} />
+          </label>
           <label style={{ minWidth: 160, flex: 1 }}>Movement Type
             <select value={movementTypeFilter} onChange={event => setMovementTypeFilter(event.target.value)} style={inputStyle}>
               <option value="all">All movements</option><option value="addition">Manual addition</option><option value="adjustment">Manual adjustment</option>
@@ -956,8 +971,13 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           <label style={{ minWidth: 145, flex: 1 }}>To
             <input type="date" value={movementTo} onChange={event => setMovementTo(event.target.value)} style={inputStyle} />
           </label>
-          <button type="button" onClick={() => { setMovementTypeFilter("all"); setMovementFrom(""); setMovementTo(""); }} style={buttonStyle("#64748b")}>Clear Filters</button>
+          <button type="button" onClick={() => { setMovementTypeFilter("all"); setMovementFrom(""); setMovementTo(""); setMovementSearch(""); }} style={buttonStyle("#64748b")}>Clear Filters</button>
           <button type="button" onClick={exportStockMovements} disabled={filteredStockMovements.length === 0} style={buttonStyle("#15803d")}>Export CSV ({filteredStockMovements.length})</button>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginBottom: 14 }}>
+          <div style={{ background: colors.light, padding: 12, borderRadius: 8 }}><span style={{ color: "#64748b", fontSize: 12 }}>Filtered Movements</span><h3 style={{ margin: "5px 0 0" }}>{filteredStockMovements.length}</h3></div>
+          <div style={{ background: "#ecfdf5", padding: 12, borderRadius: 8 }}><span style={{ color: "#64748b", fontSize: 12 }}>Net Stock Change</span><h3 style={{ margin: "5px 0 0", color: movementNetChange >= 0 ? colors.green : colors.red }}>{movementNetChange > 0 ? "+" : ""}{movementNetChange}</h3></div>
+          <div style={{ background: "#fff7ed", padding: 12, borderRadius: 8 }}><span style={{ color: "#64748b", fontSize: 12 }}>Damaged / Unsellable Qty</span><h3 style={{ margin: "5px 0 0" }}>{damagedReturnQuantity}</h3></div>
         </div>
         {filteredStockMovements.length === 0 ? (
           <p style={{ color: "#64748b" }}>Selected filters ke mutabiq koi stock movement nahi mili.</p>
