@@ -51,6 +51,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const [quantity, setQuantity] = useState(1);
   const [discount, setDiscount] = useState(0);
   const [received, setReceived] = useState(0);
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [items, setItems] = useState([]);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
@@ -520,6 +521,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       ),
       profit: totalProfit,
       received: receivedAmount,
+      paymentMethod,
       remaining,
       change,
       date: now.toLocaleString(),
@@ -583,6 +585,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     setItems([]);
     setDiscount(0);
     setReceived(0);
+    setPaymentMethod("Cash");
     setSearch("");
     setQuantity(1);
     setScanMessage("Sale saved successfully.");
@@ -1342,6 +1345,16 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
               onChange={e => setReceived(e.target.value)}
               style={{ ...inputStyle, marginTop: 6 }}
             />
+
+            <label style={{ display: "block", fontSize: 13, fontWeight: 650, marginTop: 14 }}>
+              Payment Method
+              <select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)} style={{ ...inputStyle, marginTop: 6 }}>
+                <option value="Cash">Cash</option>
+                <option value="JazzCash">JazzCash</option>
+                <option value="Easypaisa">Easypaisa</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+              </select>
+            </label>
 
             <div style={{
               display: "grid",
