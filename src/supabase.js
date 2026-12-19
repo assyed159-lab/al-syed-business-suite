@@ -663,16 +663,16 @@ export async function removeBranchMembership(branchId, userId) {
  * The database, not this browser client, must calculate totals and authorize
  * every product, customer, supplier, voucher, and stock change.
  */
-async function callCloudTransactionRpc(functionName, { branchId, idempotencyKey, payload }) {
+async function callCloudTransactionRpc(functionName, { businessId, idempotencyKey, payload }) {
   const session = getCurrentSession();
-  validateCloudTransactionInput({ branchId, idempotencyKey, payload, session });
+  validateCloudTransactionInput({ businessId, idempotencyKey, payload, session });
 
   const result = await request(
     `/rest/v1/rpc/${functionName}`,
     {
       method: "POST",
       body: JSON.stringify({
-        p_branch_id: branchId,
+        p_business_id: businessId,
         p_idempotency_key: idempotencyKey,
         p_payload: payload
       })
@@ -690,9 +690,9 @@ async function callCloudTransactionRpc(functionName, { branchId, idempotencyKey,
  * Requires public.commit_pos_sale(uuid, uuid, jsonb) to be deployed.
  * Keep the same idempotencyKey when retrying the same intended checkout.
  */
-export async function commitPosSale({ branchId, idempotencyKey, payload }) {
+export async function commitPosSale({ businessId, idempotencyKey, payload }) {
   return callCloudTransactionRpc("commit_pos_sale", {
-    branchId, idempotencyKey, payload
+    businessId, idempotencyKey, payload
   });
 }
 
@@ -700,8 +700,8 @@ export async function commitPosSale({ branchId, idempotencyKey, payload }) {
  * Requires public.commit_purchase(uuid, uuid, jsonb) to be deployed.
  * Keep the same idempotencyKey when retrying the same intended purchase.
  */
-export async function commitPurchase({ branchId, idempotencyKey, payload }) {
+export async function commitPurchase({ businessId, idempotencyKey, payload }) {
   return callCloudTransactionRpc("commit_purchase", {
-    branchId, idempotencyKey, payload
+    businessId, idempotencyKey, payload
   });
 }
