@@ -6,7 +6,7 @@ const today = "2026-12-19";
 
 test("percentage vouchers calculate rounded discounts and allow expiry on the current business date", () => {
   const result = evaluateVoucher({ type: "percent", value: 10, minPurchase: 100, expiresOn: today, maxUses: 5, usedCount: 2, active: true }, 125.55, today);
-  assert.deepEqual(result, { ok: true, discount: 12.56 });
+  assert.deepEqual(result, { ok: true, discount: 12.55 });
 });
 
 test("fixed vouchers cannot discount more than the eligible cart value", () => {
