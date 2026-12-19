@@ -1,0 +1,108 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const json = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json(405, { error: "Method not allowed." });
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    return json(500, { error: "Staff invitation service is not configured." });
+  }
+
+  const authorization = req.headers.get("Authorization") || "";
+  if (!authorization.startsWith("Bearer ")) return json(401, { error: "Sign in required." });
+  const token = authorization.slice(7);
+
+  let input: {
+    email?: string;
+    businessId?: string;
+    branchId?: string;
+    role?: string;
+    permissions?: Record<string, unknown>;
+  };
+  try {
+    input = await req.json();
+  } catch {
+    return json(400, { error: "Invalid JSON request." });
+  }
+
+  const email = String(input.email || "").trim().toLowerCase();
+  const businessId = String(input.businessId || "").trim();
+  const branchId = String(input.branchId || "").trim();
+  const role = String(input.role || "staff");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(400, { error: "Enter a valid staff email." });
+  if (!businessId || !branchId) return json(400, { error: "Business and branch are required." });
+  if (!["staff", "manager", "admin"].includes(role)) return json(400, { error: "Invalid staff role." });
+
+  const allowed = ["view", "create", "edit", "delete"];
+  const permissions: Record<string, boolean> = {};
+  for (const key of allowed) permissions[key] = input.permissions?.[key] === true;
+
+  const callerClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: callerData, error: callerError } = await callerClient.auth.getUser(token);
+  if (callerError || !callerData.user) return json(401, { error: "Session is invalid or expired." });
+
+  const { data: isAdmin, error: adminError } = await callerClient.rpc("is_business_admin", {
+    p_business_id: businessId,
+  });
+  if (adminError || isAdmin !== true) return json(403, { error: "Only a business admin can invite branch staff." });
+
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: branch, error: branchError } = await adminClient
+    .from("branches")
+    .select("id,business_id")
+    .eq("id", branchId)
+    .eq("business_id", businessId)
+    .maybeSingle();
+  if (branchError || !branch) return json(404, { error: "Branch not found in this business." });
+
+  const redirectTo = Deno.env.get("STAFF_INVITE_REDIRECT_URL");
+  const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
+    email,
+    redirectTo ? { redirectTo } : undefined,
+  );
+  if (inviteError || !invited.user) {
+    return json(400, { error: inviteError?.message || "Staff invitation could not be sent." });
+  }
+
+  const { error: assignmentError } = await adminClient
+    .from("branch_memberships")
+    .upsert({
+      business_id: businessId,
+      branch_id: branchId,
+      user_id: invited.user.id,
+      role,
+      permissions,
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "branch_id,user_id" });
+
+  if (assignmentError) {
+    return json(500, {
+      error: "Invitation was created, but branch assignment failed. Ask an administrator to reconcile the pending invitation.",
+      invitedUserId: invited.user.id,
+    });
+  }
+
+  return json(200, { invited: true, userId: invited.user.id, email });
+});
