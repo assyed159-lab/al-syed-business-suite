@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState } from "react";
 import { getBranchData, saveBranchData } from "./storage.js";
+import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
 
 const defaultCategories = [
   "Cosmetics", "Jewelry", "Skincare", "Makeup",
@@ -356,6 +357,17 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       return;
     }
 
+    const enteredPhone = window.prompt(
+      "Admin WhatsApp number (Pakistan: 03XXXXXXXXX):"
+    );
+    if (enteredPhone === null) return;
+
+    const recipient = normalizeWhatsAppNumber(enteredPhone);
+    if (!recipient) {
+      alert("Valid admin WhatsApp number enter karein.");
+      return;
+    }
+
     const lines = [
       "AL SYED BUSINESS SUITE",
       "REORDER STOCK LIST",
@@ -381,7 +393,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     ];
 
     const message = lines.join("\n");
-    const url = "https://wa.me/?text=" + encodeURIComponent(message);
+    const url = "https://wa.me/" + recipient + "?text=" + encodeURIComponent(message);
 
     window.open(url, "_blank", "noopener,noreferrer");
   }
