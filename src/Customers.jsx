@@ -70,6 +70,20 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   }, [branchId, branchIsDefault]);
 
   useEffect(() => {
+    const refreshFinancials = () => {
+      setSales(getBranchData(SALES_KEY, branchId, [], branchIsDefault));
+      setCustomerCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
+      setExchanges(getBranchData("sales_exchanges", branchId, [], branchIsDefault));
+    };
+    window.addEventListener("salesUpdated", refreshFinancials);
+    window.addEventListener("returnsUpdated", refreshFinancials);
+    return () => {
+      window.removeEventListener("salesUpdated", refreshFinancials);
+      window.removeEventListener("returnsUpdated", refreshFinancials);
+    };
+  }, [branchId, branchIsDefault]);
+
+  useEffect(() => {
     // Do not persist the previous branch state during the render in which
     // branchId changes; the branch-loading effect above must run first.
     if (lastLoadedScope.current !== storageScope) {
