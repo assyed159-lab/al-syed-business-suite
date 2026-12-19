@@ -49,3 +49,30 @@ export function calculateReturnSettlement(sale, amount) {
     invoiceTotalAfterReturn: Number((invoiceTotal - returnAmount).toFixed(2))
   };
 }
+
+
+export function calculateExchangeSettlement(returnValue, replacementValue) {
+  const returned = Number(Number(returnValue || 0).toFixed(2));
+  const replacement = Number(Number(replacementValue || 0).toFixed(2));
+  if (
+    !Number.isFinite(returned) ||
+    !Number.isFinite(replacement) ||
+    returned <= 0 ||
+    replacement <= 0
+  ) {
+    return {
+      ok: false,
+      error: "Exchange return aur replacement dono ki value zero se zyada honi chahiye."
+    };
+  }
+
+  const difference = Number((replacement - returned).toFixed(2));
+  return {
+    ok: true,
+    returnValue: returned,
+    replacementValue: replacement,
+    difference,
+    customerPays: Math.max(0, difference),
+    customerCredit: Math.max(0, -difference)
+  };
+}
