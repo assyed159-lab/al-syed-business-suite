@@ -1,7 +1,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getBranchData, saveBranchData } from "./storage.js";
-import { getCustomerCreditBalance, summarizeCustomerCredits } from "./customerCreditUtils.js";
+import { getCustomerCreditBalance, summarizeCustomerCredits, applyStoreCreditToInvoice } from "./customerCreditUtils.js";
 
 const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
 const CUSTOMER_KEY = "customers";
@@ -255,6 +255,52 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     setMessage("Customer payment successfully recorded for " + sale.id + ".");
   };
 
+  const applyCreditToInvoice = (sale, credit) => {
+    const maxApply = Math.min(
+      getCustomerCreditBalance([credit], selectedCustomer?.id),
+      Math.max(0, Number(sale.remaining || 0))
+    );
+    if (!selectedCustomer || !sale.id || maxApply <= 0) return;
+    const entered = window.prompt("Invoice " + sale.id + " par kitna store credit apply karna hai? Maximum: " + money(maxApply), String(maxApply));
+    if (entered === null) return;
+    const amount = Number(entered);
+    const latestCredits = getBranchData("customer_credits", branchId, [], branchIsDefault);
+    const latestSales = getBranchData(SALES_KEY, branchId, [], branchIsDefault);
+    const result = applyStoreCreditToInvoice({
+      credits: latestCredits,
+      sales: latestSales,
+      creditId: credit.id,
+      saleId: sale.id,
+      customerId: selectedCustomer.id,
+      amount
+    });
+    if (!result.ok) {
+      window.alert(result.error === "customer_mismatch"
+        ? "Customer match nahi hua. Credit apply nahi kiya gaya."
+        : "Credit amount ya invoice balance change ho gaya hai. Latest records refresh karein.");
+      setCustomerCredits(latestCredits);
+      setSales(latestSales);
+      return;
+    }
+    const oldCredits = latestCredits;
+    const oldSales = latestSales;
+    if (!saveBranchData("customer_credits", branchId, result.credits)) {
+      window.alert("Store credit update save nahi hui. Invoice unchanged hai.");
+      return;
+    }
+    if (!saveBranchData(SALES_KEY, branchId, result.sales)) {
+      const rolledBack = saveBranchData("customer_credits", branchId, oldCredits);
+      window.alert(rolledBack
+        ? "Invoice update fail hui; credit balance rollback kar diya."
+        : "Critical storage issue: credit rollback confirm nahi hua. Records verify karein aur dobara apply na karein.");
+      return;
+    }
+    setCustomerCredits(result.credits);
+    setSales(result.sales);
+    window.dispatchEvent(new Event("salesUpdated"));
+    setMessage(money(result.applied) + " store credit invoice " + sale.id + " par apply ho gaya.");
+  };
+
   // Starter loyalty rule: 1 point for every Rs. 100 of completed customer sales.
   // Points are calculated from saved invoices, so old sales are included automatically.
   const loyaltyPoints = (customer) => customerSales(customer).reduce((sum, sale) => sum + Number(sale.loyaltyPointsEarned ?? Math.floor(Number(sale.total || 0) / 100)), 0);
@@ -474,6 +520,9 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                         Received {money(sale.received ?? sale.payment ?? 0)} · Due {money(sale.remaining || 0)}
                       </div>
                       {Number(sale.remaining || 0) > 0 && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Payment</button>}
+                      {Number(sale.remaining || 0) > 0 && selectedCreditBalance > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
+                        <button key={credit.id} style={{ ...styles.button, marginTop: 6, marginLeft: 6, padding: "6px 9px", background: "#0f766e" }} onClick={() => applyCreditToInvoice(sale, credit)}>Apply Credit ({money(Math.min(Number(credit.remaining ?? credit.amount), Number(sale.remaining || 0)))})</button>
+                      ))}
                       {(sale.paymentHistory || []).map(payment => <div key={payment.id} style={{ fontSize: 11, color: "#64748b" }}>{money(payment.amount)} · {payment.method || "Payment"} · {payment.date ? new Date(payment.date).toLocaleString() : ""}</div>)}
                     </td>
                   </tr>
