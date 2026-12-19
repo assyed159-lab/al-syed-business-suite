@@ -201,6 +201,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   const cashMovements = buildCashMovementLedger({
     sales,
     purchases,
+    expenses,
     supplierPayments,
     returns: salesReturns,
     manualTransactions,
@@ -624,7 +625,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       <section className="panel">
         <h3 style={{ marginTop: 0 }}>Cash Movement Ledger (Reconstructed)</h3>
         <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 13 }}>
-          Historical cash movements reconstructed from saved invoices, collections, purchase payments, supplier payments, completed refunds and approved cash requests. Pending manual refunds and unapproved cash requests are excluded. This is not yet a live or cloud-atomic cash drawer ledger; payment methods not saved on older records show as Unspecified.
+          Historical cash movements reconstructed from saved invoices, collections, operating expenses, purchase payments, supplier payments, completed refunds and approved cash requests. Pending manual refunds and unapproved cash requests are excluded. This is not yet a live or cloud-atomic cash drawer ledger; payment methods not saved on older records show as Unspecified.
         </p>
         {manualLedgerError && <p role="status" style={{ color: "#b45309", fontSize: 13 }}>Approved cash requests load nahi ho sakin: {manualLedgerError}. Baqi local records report mein shamil hain.</p>}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>
