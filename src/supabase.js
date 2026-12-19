@@ -1,3 +1,4 @@
+import { validateCloudTransactionInput } from "./cloudTransactionUtils.js";
 import { resolveAuthorizedMembership } from "./membershipUtils.js";
 
 
@@ -662,26 +663,9 @@ export async function removeBranchMembership(branchId, userId) {
  * The database, not this browser client, must calculate totals and authorize
  * every product, customer, supplier, voucher, and stock change.
  */
-function validateCloudTransactionInput({ branchId, idempotencyKey, payload }) {
-  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  if (!uuidPattern.test(String(branchId || ""))) {
-    throw new Error("Cloud transaction ke liye valid branch select karein.");
-  }
-  if (!uuidPattern.test(String(idempotencyKey || ""))) {
-    throw new Error("Transaction retry key valid UUID honi chahiye.");
-  }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    throw new Error("Cloud transaction payload durust nahi.");
-  }
-}
-
 async function callCloudTransactionRpc(functionName, { branchId, idempotencyKey, payload }) {
-  validateCloudTransactionInput({ branchId, idempotencyKey, payload });
-
   const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id || !session?.user?.id) {
-    throw new Error("Cloud transaction ke liye online Supabase login zaroori hai.");
-  }
+  validateCloudTransactionInput({ branchId, idempotencyKey, payload, session });
 
   const result = await request(
     `/rest/v1/rpc/${functionName}`,
