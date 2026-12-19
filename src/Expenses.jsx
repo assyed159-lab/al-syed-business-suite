@@ -10,7 +10,12 @@ export default function Expenses({ branchId = "", branchIsDefault = false }) {
 
   useEffect(() => {
     setExpenses(getBranchData("expenses", branchId, [], branchIsDefault));
+    // Never carry an unfinished expense draft into another branch.
     setEditingId(null);
+    setCategory("Shop Rent");
+    setDescription("");
+    setAmount("");
+    setDate(new Date().toISOString().slice(0, 10));
   }, [branchId, branchIsDefault]);
 
   const [category, setCategory] = useState("Shop Rent");
