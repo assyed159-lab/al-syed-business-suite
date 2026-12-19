@@ -60,3 +60,16 @@ test("completed refunds remain outgoing movements and do not rewrite original sa
   assert.equal(rows.find(row => row.type === "Customer refund").amount, 300);
   assert.equal(summarizeCashMovementLedger(rows).net, 700);
 });
+
+
+test("pending refund restores the original invoice receipt but is not an outgoing movement", () => {
+  const rows = buildCashMovementLedger({
+    sales: [{ id: "I4", customer: "Sara", received: 700, paymentMethod: "Cash", createdAt: "2026-12-10" }],
+    returns: [{ id: "R4", saleId: "I4", refundAmount: 300, refundMethod: "Cash", refundStatus: "pending_manual_refund", date: "2026-12-18" }],
+    isInRange: () => true
+  });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].type, "Sale receipt");
+  assert.equal(rows[0].amount, 1000);
+  assert.equal(summarizeCashMovementLedger(rows).net, 1000);
+});
