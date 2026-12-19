@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { getBranchData } from "./storage.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
+import { calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -204,6 +205,12 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     isInRange: record => isInRange(record, start, end)
   });
 
+  const receiptBreakdown = calculateReceiptBreakdown({
+    sales,
+    returns: salesReturns,
+    isInRange: record => isInRange(record, start, end)
+  });
+
   const customerDue = filteredSales.reduce(
     (sum, item) => sum + Number(item.remaining || 0), 0
   );
@@ -329,6 +336,10 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       ["Total Sales", totalSales],
       ["Sales Received", received],
       ["Customer Outstanding", customerDue],
+      [],
+      ["RECEIPTS BY PAYMENT METHOD"],
+      ["Method", "Received (PKR)", "Refunded (PKR)", "Net (PKR)"],
+      ...receiptBreakdown.map(item => [item.method, item.received, item.refunded, item.net]),
       ["Sales Returns", returnTotal],
       ["Customer Refunds", refundTotal],
       ["Gross Profit", grossProfit],
@@ -550,6 +561,37 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
         <ReportCard title="Paid on Purchases" value={purchasePaid} icon={Wallet} color="#0d9488" />
         <ReportCard title="Additional Supplier Payments" value={supplierPaymentTotal} icon={Truck} color="#ea580c" />
         <ReportCard title="Total Supplier Cash Paid" value={purchasePaid + supplierPaymentTotal} icon={Wallet} color="#0f766e" />
+      </section>
+
+      <section className="panel">
+        <h3 style={{ marginTop: 0 }}>Receipts by Payment Method</h3>
+        <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 13 }}>
+          Actual recorded collections minus recorded refunds. This is not a live cash-drawer or bank balance.
+        </p>
+        {receiptBreakdown.length === 0 ? (
+          <p>No payment records found for this period.</p>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", minWidth: 520, borderCollapse: "collapse" }}>
+              <thead><tr style={{ textAlign: "left" }}>
+                <th style={{ padding: 10 }}>Method</th>
+                <th style={{ padding: 10, textAlign: "right" }}>Received</th>
+                <th style={{ padding: 10, textAlign: "right" }}>Refunded</th>
+                <th style={{ padding: 10, textAlign: "right" }}>Net</th>
+              </tr></thead>
+              <tbody>
+                {receiptBreakdown.map(item => (
+                  <tr key={item.method} style={{ borderTop: "1px solid var(--border-color, #e5e7eb)" }}>
+                    <td style={{ padding: 10 }}>{item.method}</td>
+                    <td style={{ padding: 10, textAlign: "right" }}>{money(item.received)}</td>
+                    <td style={{ padding: 10, textAlign: "right" }}>{money(item.refunded)}</td>
+                    <td style={{ padding: 10, textAlign: "right", fontWeight: 700 }}>{money(item.net)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section style={{
