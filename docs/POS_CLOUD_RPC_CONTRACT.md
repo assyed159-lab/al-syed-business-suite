@@ -1,6 +1,6 @@
 # POS Cloud RPC Contract (Implementation Specification)
 
-Status: specification only. No RPC, table, RLS policy, or live Supabase data has been changed.
+Status: specification only. No RPC, table, RLS policy, or live Supabase data has been changed. The 2026-12-19 read-only schema inspection found no `branches` table; current transaction RPC client parameters therefore use `p_business_id`, matching the existing sales/purchases `business_id` columns. Branch-level scoping remains a future schema phase.
 
 This contract translates the current browser checkout and purchase forms into trusted database transactions. It must be reconciled with the actual Supabase schema diagnostic output before any SQL implementation.
 
@@ -10,7 +10,7 @@ Both RPCs must be callable only by authenticated users. The actor is always deri
 
 Each request carries:
 - `p_idempotency_key`: client-generated UUID, unique per intended operation and retained unchanged for retries.
-- `p_branch_id`: selected branch UUID.
+- `p_business_id`: selected branch UUID.
 - `p_payload`: JSON object containing transaction details.
 
 The database must persist the idempotency key with a unique constraint scoped to business and operation type. Repeating the same key returns the original committed transaction result; reusing a key with a different normalized payload must fail. A failed transaction must leave no partial transaction or stock movement.
@@ -21,7 +21,7 @@ Authorization must verify active business membership and the branch-specific act
 
 Suggested signature (final types/names depend on inspected schema):
 
-`public.commit_pos_sale(p_branch_id uuid, p_idempotency_key uuid, p_payload jsonb) returns jsonb`
+`public.commit_pos_sale(p_business_id uuid, p_idempotency_key uuid, p_payload jsonb) returns jsonb`
 
 Expected payload fields:
 - `customer_id`: optional UUID; null for walk-in customer.
@@ -33,8 +33,8 @@ Expected payload fields:
 - `client_created_at`: optional diagnostic timestamp only; server timestamp is authoritative.
 
 Within one transaction:
-1. Resolve business from the authorized branch; validate caller's sales-create permission.
-2. Validate customer belongs to the same business/allowed branch, if supplied.
+1. Resolve the business from p_business_id; require it to match the authenticated user's authorized business membership and validate sales-create permission.
+2. Validate customer belongs to the same business, if supplied.
 3. Validate each product belongs to this business and branch and is saleable.
 4. Aggregate duplicate product lines, lock product rows in stable product-ID order, then validate available quantity.
 5. Load authoritative prices/costs and compute subtotal, permitted discounts, voucher discount, total, cost and profit.
@@ -49,7 +49,7 @@ Response should contain only committed identifiers and server-calculated values:
 
 Suggested signature:
 
-`public.commit_purchase(p_branch_id uuid, p_idempotency_key uuid, p_payload jsonb) returns jsonb`
+`public.commit_purchase(p_business_id uuid, p_idempotency_key uuid, p_payload jsonb) returns jsonb`
 
 Expected payload fields:
 - `supplier_id`: existing supplier UUID, or a supplier snapshot if the schema supports safe creation in the same transaction.
@@ -75,7 +75,7 @@ Response includes committed purchase ID, total, paid, remaining, and stock-after
 
 Later customer collections and supplier payments must be append-only payment events, not edits that overwrite original receipts:
 - `record_customer_collection`: lock the invoice, validate branch and collect-payment permission, reject amount above current due, append payment event and update due atomically.
-- `record_supplier_payment`: lock the purchase/supplier balance, validate branch and payment permission, append payment event and update due atomically.
+- `record_supplier_payment`: lock the purchase/supplier balance, validate business membership and payment permission, append payment event and update due atomically.
 
 Returns, exchanges, store-credit redemption, refunds, cash approvals and voucher redemption need their own idempotent RPCs with the same transaction and permission rules. A return must not silently create a paid refund; an actual payout must be separately confirmed and recorded.
 
