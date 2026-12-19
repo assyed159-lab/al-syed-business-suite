@@ -6,7 +6,7 @@ import {
   Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
-import { getBranchData, saveBranchData } from "./storage.js";
+import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
 import { calculateStockDeductions } from "./stockIdentityUtils.js";
 import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries } from "./stockMovementUtils.js";
 
@@ -601,16 +601,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
     const oldSales = getBranchData("sales", branchId, [], branchIsDefault);
 
-    // Save voucher redemption, stock, and invoice with rollback on later failure.
-    if (appliedVoucher && !saveBranchData("vouchers", branchId, updatedVoucherList)) { alert("Voucher redemption save nahi hui. Sale cancel kar di gayi."); return; }
-    const productsSaved = saveBranchData("products", branchId, updatedProducts);
-
-    if (!productsSaved) {
-      if (appliedVoucher) saveBranchData("vouchers", branchId, previousVoucherList);
-      alert("Sale save nahi hui: inventory update save nahi ho saka. Stock unchanged rakhein aur dobara koshish karein.");
-      return;
-    }
-
+    // Persist invoice, stock, movement history and voucher redemption together.
     const oldMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
     const saleMovements = buildStockMovementEntries(latestProducts, updatedProducts, {
       movementType: "sale",
@@ -619,26 +610,21 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       createdAt: sale.createdAt
     });
     const updatedMovements = appendStockMovements(oldMovements, saleMovements);
-    if (!saveBranchData(STOCK_MOVEMENTS_KEY, branchId, updatedMovements)) {
-      const stockRolledBack = saveBranchData("products", branchId, latestProducts);
-      const voucherRolledBack = !appliedVoucher || saveBranchData("vouchers", branchId, previousVoucherList);
-      alert(stockRolledBack && voucherRolledBack
-        ? "Sale history save nahi hui; stock aur voucher restore kar diye gaye."
-        : "Critical storage error: sale movement save nahi hui aur rollback confirm nahi ho saka. Inventory verify karein.");
-      return;
+    const saleWrites = [
+      { key: "products", data: updatedProducts },
+      { key: STOCK_MOVEMENTS_KEY, data: updatedMovements },
+      { key: "sales", data: [...oldSales, sale] }
+    ];
+    if (appliedVoucher) {
+      saleWrites.push({ key: "vouchers", data: updatedVoucherList });
     }
 
-    const salesSaved = saveBranchData("sales", branchId, [...oldSales, sale]);
-
-    if (!salesSaved) {
-      const stockRolledBack = saveBranchData("products", branchId, latestProducts);
-      const movementsRolledBack = saveBranchData(STOCK_MOVEMENTS_KEY, branchId, oldMovements);
-      const voucherRolledBack = !appliedVoucher || saveBranchData("vouchers", branchId, previousVoucherList);
-
+    const transactionSave = saveBranchDataBatch(saleWrites, branchId);
+    if (!transactionSave.success) {
       alert(
-        stockRolledBack && movementsRolledBack && voucherRolledBack
-          ? "Sale save nahi hui. Inventory, stock history aur voucher restore kar diye gaye."
-          : "Critical storage error: sale save nahi hui aur rollback confirm nahi ho saka. Dobara sale enter na karein; inventory aur stock history verify karein."
+        transactionSave.rollbackSucceeded
+          ? "Sale save nahi hui. Stock, invoice aur voucher ki purani entries restore kar di gayi hain. Dobara try karein."
+          : "Critical storage error: rollback confirm nahi ho saka. Dobara sale enter na karein; inventory aur invoice history verify karein."
       );
       return;
     }
