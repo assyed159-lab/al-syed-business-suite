@@ -4,7 +4,7 @@ import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
   Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
-  Menu, X, LogOut, Database, Store
+  Menu, X, LogOut, Database, Store, RotateCcw
 } from "lucide-react";
 
 import Login from "./Login.jsx";
@@ -12,6 +12,7 @@ import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
 import Expenses from "./Expenses.jsx";
 import Invoices from "./Invoices.jsx";
+import Returns from "./Returns.jsx";
 import Purchases from "./Purchases.jsx";
 import Customers from "./Customers.jsx";
 import Vouchers from "./Vouchers.jsx";
@@ -37,6 +38,7 @@ const menu = [
   [FileText, "Vouchers & Coupons"],
   [Truck, "Suppliers"],
   [FileText, "Invoices"],
+  [RotateCcw, "Sales Returns"],
   [Wallet, "Accounts"],
   [Wallet, "Cash Register"],
   [Store, "Branches"],
@@ -55,7 +57,8 @@ const staffPages = [
   "Purchases",
   "Customers",
   "Suppliers",
-  "Invoices"
+  "Invoices",
+  "Sales Returns"
 ];
 
 const money = value =>
@@ -479,6 +482,8 @@ export default function App() {
           <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Invoices" ? (
           <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+        ) : page === "Sales Returns" ? (
+          <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Customers" ? (
           <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Vouchers & Coupons" && isAdmin ? (
