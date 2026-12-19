@@ -68,3 +68,13 @@ export function calculateReceiptBreakdown({ sales = [], returns = [], isInRange 
     net: Number(((collections[method] || 0) - (refunds[method] || 0)).toFixed(2))
   }));
 }
+
+export function summarizeRefundStatusTotals(returns = []) {
+  return (Array.isArray(returns) ? returns : []).reduce((summary, item) => {
+    const value = amount(item?.refundAmount);
+    if (value <= 0) return summary;
+    if (isRefundPaid(item)) summary.paid += value;
+    else if (String(item?.refundStatus || "").toLowerCase() === "pending_manual_refund") summary.pending += value;
+    return summary;
+  }, { paid: 0, pending: 0 });
+}
