@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getBranchData } from "./storage.js";
-import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
+import { normalizeWhatsAppNumber, buildWhatsAppInvoiceMessage } from "./whatsappUtils.js";
 import {
   Search, Printer, Eye, MessageCircle, Settings,
   RefreshCw, X, FileText, Receipt
@@ -389,37 +389,13 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
       return;
     }
 
-    const currency = business.currency || "PKR";
-    const itemLines = Array.isArray(sale.items) && sale.items.length
-      ? sale.items.map(item =>
-          `- ${item.name || "Item"} x ${Number(item.quantity || 0)} = ${money(item.total ?? (Number(item.price || 0) * Number(item.quantity || 0)), currency)}`
-        )
-      : ["No item details recorded"];
-
-    const text = [
-      "AL SYED BUSINESS SUITE",
-      business.businessName || "",
-      business.phone ? `Phone: ${business.phone}` : "",
-      business.address || "",
-      "SALES INVOICE",
-      `Invoice: ${invoiceNumber(sale)}`,
-      `Customer: ${sale.customer || "Walk-in Customer"}`,
-      `Date: ${formatDate(sale.date || sale.createdAt, business.dateFormat)}`,
-      "",
-      "ITEMS",
-      ...itemLines,
-      "",
-      sale.subtotal !== undefined ? `Subtotal: ${money(sale.subtotal, currency)}` : "",
-      Number(sale.discount || 0) > 0 ? `Discount: ${money(sale.discount, currency)}` : "",
-      sale.voucherCode ? `Voucher: ${sale.voucherCode}` : "",
-      `TOTAL: ${money(sale.total, currency)}`,
-      `Payment Method: ${sale.paymentMethod || "Not recorded"}`,
-      `Received: ${money(sale.received, currency)}`,
-      `Remaining: ${money(sale.remaining, currency)}`,
-      Number(sale.change || 0) > 0 ? `Change returned: ${money(sale.change, currency)}` : "",
-      business.invoiceFooter || "Thank you for your business!",
-      business.receiptMessage || ""
-    ].filter(Boolean).join("\n");
+    const text = buildWhatsAppInvoiceMessage({
+      sale,
+      business,
+      invoiceNumber,
+      formatDate,
+      money
+    });
 
     window.open(
       `https://wa.me/${recipient}?text=${encodeURIComponent(text)}`,
