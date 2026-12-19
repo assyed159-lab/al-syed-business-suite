@@ -276,7 +276,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
           </label>
           <p style={styles.muted}>Damaged ya unsellable items ke liye checkbox off karein. Aisi items stock mein add nahi hongi.</p>
           <label style={{ display: "grid", gap: 6, marginTop: 14, maxWidth: 420 }}>Return reason
-            <select style={styles.input} value={reason} onChange={event => setReason(event.target.value)}>
+            <select style={styles.input} value={reason} onChange={event => { const nextReason = event.target.value; setReason(nextReason); if (nextReason === "Damaged item") setRestockReturnedItems(false); }}>
               <option>Customer return</option><option>Damaged item</option><option>Wrong item supplied</option><option>Exchange</option><option>Other</option>
             </select>
           </label>
