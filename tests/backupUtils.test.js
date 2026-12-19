@@ -157,3 +157,11 @@ test("invalid backup is rejected without touching existing business data", async
   assert.equal(storage.getItem("alsyed_suite_products"), before.products);
   assert.equal(storage.getItem("alsyed_suite_customers"), before.customers);
 });
+
+
+test("backup export refuses data that exceeds the maximum file size", () => {
+  const oversizedValue = JSON.stringify("x".repeat(MAX_FILE_SIZE));
+  assert.throws(() => makeBackup({
+    alsyed_suite_large: oversizedValue
+  }), /20 MB/);
+});
