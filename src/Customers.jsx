@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
 import { getCustomerCreditBalance, summarizeCustomerCredits, applyStoreCreditToInvoice } from "./customerCreditUtils.js";
 import { applyCustomerPaymentToInvoice } from "./customerPaymentUtils.js";
+import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 
 const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
 const CUSTOMER_KEY = "customers";
@@ -305,7 +306,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
 
   // Starter loyalty rule: 1 point for every Rs. 100 of completed customer sales.
   // Points are calculated from saved invoices, so old sales are included automatically.
-  const loyaltyPoints = (customer) => customerSales(customer).reduce((sum, sale) => sum + Number(sale.loyaltyPointsEarned ?? Math.floor(Number(sale.total || 0) / 100)), 0);
+  const loyaltyPoints = (customer) => customerSales(customer).reduce((sum, sale) => sum + Number(sale.loyaltyPointsEarned ?? calculateLoyaltyPoints(sale.total, sale.customerId ?? customer.id)), 0);
 
   const outstandingCustomerDues = customers.reduce((sum, customer) => sum + totalDue(customer), 0);
   const creditSummary = summarizeCustomerCredits(customerCredits);
