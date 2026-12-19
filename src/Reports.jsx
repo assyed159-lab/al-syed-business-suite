@@ -16,7 +16,7 @@ import {
 import { getBranchData } from "./storage.js";
 import { getCashRegisterTransactions } from "./supabase.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
-import { calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
+import { calculatePaidRefundTotal, calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
 import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./storeCreditReportUtils.js";
 import { buildCashMovementLedger, summarizeCashMovementLedger } from "./cashMovementLedgerUtils.js";
 import { getRecordDate, isInRange } from "./reportDateUtils.js";
@@ -172,7 +172,10 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     [salesReturns, period]
   );
   const returnTotal = filteredReturns.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const refundTotal = filteredReturns.reduce((sum, item) => sum + Number(item.refundAmount || 0), 0);
+  const refundTotal = calculatePaidRefundTotal(
+    salesReturns,
+    record => isInRange(record, start, end)
+  );
 
   // Rebuild original invoice gross values, then subtract returns made in this report period.
   // This keeps a return dated today from silently rewriting a previous month's sales.
