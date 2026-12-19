@@ -396,11 +396,19 @@ export async function createCashRegisterRequest({ transactionType, amount, reaso
   }
 
   const value = Number(amount);
-  if (!["cash_in", "cash_out"].includes(transactionType) || !Number.isFinite(value) || value <= 0) {
+  const cleanReason = String(reason || "").trim();
+  const cleanNotes = String(notes || "").trim();
+  if (!["cash_in", "cash_out"].includes(transactionType) || !Number.isFinite(value) || value <= 0 || !Number.isFinite(Math.round(value * 100) / 100)) {
     throw new Error("Cash type aur valid amount enter karein.");
   }
-  if (!String(reason || "").trim()) {
+  if (!cleanReason) {
     throw new Error("Cash movement ki wajah zaroor likhein.");
+  }
+  if (value > 999999999999 || cleanReason.length > 200 || cleanNotes.length > 1000) {
+    throw new Error("Amount, reason ya notes allowed limit se zyada hain.");
+  }
+  if (branchId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(branchId))) {
+    throw new Error("Selected branch ID durust nahi.");
   }
 
   const rows = await request(
@@ -413,8 +421,8 @@ export async function createCashRegisterRequest({ transactionType, amount, reaso
         branch_id: branchId || null,
         transaction_type: transactionType,
         amount: value,
-        reason: String(reason).trim(),
-        notes: String(notes || "").trim() || null,
+        reason: cleanReason,
+        notes: cleanNotes || null,
         created_by: session.user.id,
         status: "pending"
       })
@@ -429,8 +437,12 @@ export async function reviewCashRegisterRequest(id, status, reviewNote = "") {
   if (!session?.access_token || !session?.business_id || !session?.user?.id) {
     throw new Error("Login session ya business access nahi mila.");
   }
+  const cleanReviewNote = String(reviewNote || "").trim();
   if (!["approved", "rejected"].includes(status)) {
     throw new Error("Review status durust nahi.");
+  }
+  if (cleanReviewNote.length > 1000) {
+    throw new Error("Admin review note 1000 characters se zyada nahi ho sakta.");
   }
 
   const rows = await request(
@@ -442,7 +454,7 @@ export async function reviewCashRegisterRequest(id, status, reviewNote = "") {
         status,
         reviewed_by: session.user.id,
         reviewed_at: new Date().toISOString(),
-        review_note: String(reviewNote || "").trim() || null
+        review_note: cleanReviewNote || null
       })
     },
     session.access_token
