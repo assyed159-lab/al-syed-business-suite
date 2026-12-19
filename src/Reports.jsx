@@ -21,6 +21,7 @@ import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./
 import { buildCashMovementLedger, summarizeCashMovementLedger } from "./cashMovementLedgerUtils.js";
 import { getRecordDate, isInRange } from "./reportDateUtils.js";
 import { calculateCurrentCustomerOutstanding } from "./customerOutstandingReportUtils.js";
+import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -178,12 +179,13 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     record => isInRange(record, start, end)
   );
 
-  // Rebuild original invoice gross values, then subtract returns made in this report period.
-  // This keeps a return dated today from silently rewriting a previous month's sales.
-  const originalSalesTotal = filteredSales.reduce(
-    (sum, item) => sum + Number(item.total || 0) + Number(item.returnedTotal || 0), 0
-  );
-  const totalSales = originalSalesTotal - returnTotal;
+  const salesPeriodTotals = calculatePeriodSalesAndProfit({
+    sales,
+    returns: salesReturns,
+    exchanges: getBranchData("sales_exchanges", branchId, [], branchIsDefault),
+    isInRange: record => isInRange(record, start, end)
+  });
+  const totalSales = salesPeriodTotals.revenue;
 
   const received = calculateReceivedForPeriod({
     sales,
@@ -218,17 +220,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   // Current outstanding includes unpaid invoices from every reporting period.
   const customerDue = calculateCurrentCustomerOutstanding(sales);
 
-  const originalGrossProfit = filteredSales.reduce(
-    (sum, item) => sum + Number(item.profit ?? (
-      Number(item.total || 0) - Number(item.cost || 0)
-    )) + Number(item.returnedProfit || 0), 0
-  );
-  const returnedProfit = filteredReturns.reduce(
-    (sum, item) => sum + (item.items || []).reduce(
-      (itemSum, returnedItem) => itemSum + Number(returnedItem.profit || 0), 0
-    ), 0
-  );
-  const grossProfit = originalGrossProfit - returnedProfit;
+  const grossProfit = salesPeriodTotals.profit;
 
   const expenseTotal = filteredExpenses.reduce(
     (sum, item) => sum + Number(item.amount || 0), 0
