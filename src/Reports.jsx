@@ -19,49 +19,12 @@ import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 import { calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
 import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./storeCreditReportUtils.js";
 import { buildCashMovementLedger, summarizeCashMovementLedger } from "./cashMovementLedgerUtils.js";
+import { getRecordDate, isInRange } from "./reportDateUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
     maximumFractionDigits: 2
   });
-
-function getRecordDate(record) {
-  if (record?.createdAt || record?.created_at) {
-    const date = new Date(record.createdAt || record.created_at);
-    if (!Number.isNaN(date.getTime())) return date;
-  }
-
-  if (record?.date) {
-    const value = String(record.date);
-    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-
-    if (match) {
-      return new Date(
-        Number(match[1]),
-        Number(match[2]) - 1,
-        Number(match[3])
-      );
-    }
-
-    const date = new Date(value);
-    if (!Number.isNaN(date.getTime())) return date;
-  }
-
-  return null;
-}
-
-function isInRange(record, start, end) {
-  const date = getRecordDate(record);
-  if (!date) return false;
-
-  const day = new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate()
-  );
-
-  return day >= start && day <= end;
-}
 
 function csvCell(value) {
   const text = String(value ?? "");
