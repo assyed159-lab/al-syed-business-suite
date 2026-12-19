@@ -140,13 +140,23 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
 
     const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
     for (const item of chosen) {
-      if (!item.code || !latestProducts.some(product => String(product.code) === String(item.code))) {
-        setMessage("Returned product inventory mein nahi mili. Stock ko safely restore nahi kar sakte; return cancel kar diya.");
+      const normalizedCode = String(item.code || "").trim().toLowerCase();
+      const matches = normalizedCode
+        ? latestProducts.filter(product => String(product.code || "").trim().toLowerCase() === normalizedCode)
+        : [];
+      // Sales lines currently store SKU/code text, not a stable product ID.
+      // Never guess which stock row to restore when the code is missing or duplicated.
+      if (matches.length !== 1) {
+        setMessage(matches.length > 1
+          ? "Is product code ki inventory mein duplicate entries hain. Pehle duplicate codes resolve karein; return cancel kar diya."
+          : "Returned product inventory mein uniquely match nahi hui. Stock ko safely restore nahi kar sakte; return cancel kar diya.");
         return;
       }
     }
     const updatedProducts = latestProducts.map(product => {
-      const returnedQty = chosen.filter(item => item.code && item.code === product.code)
+      const normalizedProductCode = String(product.code || "").trim().toLowerCase();
+      const returnedQty = chosen
+        .filter(item => String(item.code || "").trim().toLowerCase() === normalizedProductCode)
         .reduce((sum, item) => sum + item.quantity, 0);
       return returnedQty ? { ...product, quantity: Number(product.quantity || 0) + returnedQty } : product;
     });
