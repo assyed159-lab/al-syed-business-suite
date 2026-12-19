@@ -33,7 +33,7 @@ export function calculateReturnSettlement(sale, amount) {
   const refundAmount = Number(Math.max(0, returnAmount - appliedToDue).toFixed(2));
   const receivedAfterChange = Math.max(
     0,
-    Number(sale?.received ?? sale?.payment ?? 0) - Number(sale?.change || 0)
+    Number(sale?.received ?? sale?.payment ?? 0) - Number(sale?.changeGiven ?? sale?.change ?? 0)
   );
 
   if (refundAmount > receivedAfterChange) {
