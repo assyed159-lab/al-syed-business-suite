@@ -106,10 +106,19 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       setMessage(liveSettlement.error);
       return;
     }
-    const now = new Date();
     const dueAdjusted = liveSettlement.appliedToDue;
     const refund = liveSettlement.refundAmount;
     const paidAfterChange = liveSettlement.receivedAfterRefund;
+    let refundMethod = "";
+    if (refund > 0) {
+      const selectedMethod = window.prompt(
+        "Refund amount " + money(refund) + " hai. Refund method (Cash / JazzCash / Easypaisa / Bank):",
+        "Cash"
+      );
+      if (selectedMethod === null) return;
+      refundMethod = selectedMethod.trim() || "Cash";
+    }
+    const now = new Date();
 
     const updatedSale = {
       ...liveSale,
@@ -150,6 +159,8 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       amount,
       appliedToDue: round(dueAdjusted),
       refundAmount: refund,
+      refundMethod,
+      refundStatus: refund > 0 ? "pending_manual_refund" : "not_required",
       reason: reason.trim() || "Customer return",
       date: now.toISOString(),
       createdAt: now.toISOString()
@@ -175,7 +186,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
 
     setQuantities({});
     setMessage("Return " + returnRecord.id + " save ho gaya. " +
-      (refund > 0 ? "Customer refund: " + money(refund) : "Amount customer outstanding se adjust hua.") +
+      (refund > 0 ? "Refund " + money(refund) + " (" + refundMethod + ") record hua; cash register se abhi post nahi hua." : "Amount customer outstanding se adjust hua.") +
       " Stock update ho gaya.");
     load();
     window.dispatchEvent(new Event("salesUpdated"));
@@ -249,7 +260,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
           </div>
           {selectedReturns.length > 0 && <div style={{ marginTop: 18 }}>
             <h4>Previous returns for this invoice</h4>
-            {selectedReturns.map(item => <div key={item.id} style={{ padding: 9, borderTop: "1px solid #e2e8f0" }}><strong>{item.id}</strong> · {money(item.amount)} · {new Date(item.date).toLocaleString()}<div style={styles.muted}>{item.reason} · Refund {money(item.refundAmount)} · Due adjustment {money(item.appliedToDue)}</div></div>)}
+            {selectedReturns.map(item => <div key={item.id} style={{ padding: 9, borderTop: "1px solid #e2e8f0" }}><strong>{item.id}</strong> · {money(item.amount)} · {new Date(item.date).toLocaleString()}<div style={styles.muted}>{item.reason} · Refund {money(item.refundAmount)} · {item.refundMethod || "—"} · {item.refundStatus === "pending_manual_refund" ? "Pending manual payout" : "No refund"} · Due adjustment {money(item.appliedToDue)}</div></div>)}
           </div>}
         </section>
       )}
