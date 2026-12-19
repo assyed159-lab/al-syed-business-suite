@@ -34,6 +34,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   const [invoiceNo, setInvoiceNo] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
   const [paid, setPaid] = useState("");
+  const [purchasePaymentMethod, setPurchasePaymentMethod] = useState("Cash");
 
   const [selectedProduct, setSelectedProduct] = useState("");
   const [qty, setQty] = useState("1");
@@ -44,6 +45,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentNote, setPaymentNote] = useState("");
+  const [supplierPaymentMethod, setSupplierPaymentMethod] = useState("Cash");
 
   const registeredSupplier = suppliers.find(s => String(s.id) === selectedPurchaseSupplier);
 
@@ -220,6 +222,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       items: finalCart,
       total: finalTotal,
       paid: paidAmount,
+      paymentMethod: purchasePaymentMethod,
       remaining: Math.max(0, finalTotal - paidAmount),
       createdAt: new Date().toISOString()
     };
@@ -299,6 +302,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       supplier: selectedSupplier.name,
       phone: selectedSupplier.phone,
       amount,
+      method: supplierPaymentMethod,
       date: paymentDate,
       note: paymentNote.trim(),
       createdAt: new Date().toISOString()
@@ -313,6 +317,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
     alert("Supplier payment recorded successfully!");
     setPaymentAmount("");
     setPaymentNote("");
+    setSupplierPaymentMethod("Cash");
   };
 
   return (
@@ -448,6 +453,12 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
           <div className="purchase-summary-total"><span>Purchase Total</span><span>{money(total)}</span></div>
           <div className="purchase-summary-row"><span>Products in Cart</span><strong>{cart.length + (draftValid ? 1 : 0)}</strong></div>
           <Field label="Amount Paid" type="number" min="0" value={paid} onChange={setPaid} placeholder="Enter paid amount" />
+          <div className="purchase-field">
+            <label>Payment Method</label>
+            <select value={purchasePaymentMethod} onChange={e => setPurchasePaymentMethod(e.target.value)}>
+              <option>Cash</option><option>JazzCash</option><option>Easypaisa</option><option>Bank</option>
+            </select>
+          </div>
           <div className="purchase-balance"><span>Remaining Balance</span><span>{money(balance)}</span></div>
           <button className="purchase-btn purchase-btn-gold" type="button" onClick={savePurchase}>✓ Save Purchase & Update Stock</button>
         </div>
@@ -495,6 +506,12 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
           </div>
           <Field label="Payment Amount" type="number" min="0" value={paymentAmount} onChange={setPaymentAmount} placeholder="Enter amount" />
           <Field label="Payment Date" type="date" value={paymentDate} onChange={setPaymentDate} />
+          <div className="purchase-field">
+            <label>Payment Method</label>
+            <select value={supplierPaymentMethod} onChange={e => setSupplierPaymentMethod(e.target.value)}>
+              <option>Cash</option><option>JazzCash</option><option>Easypaisa</option><option>Bank</option>
+            </select>
+          </div>
           <div className="purchase-note"><Field label="Payment Note (Optional)" value={paymentNote} onChange={setPaymentNote} placeholder="Cash, bank transfer or payment details" /></div>
         </div>
         {selectedSupplier && <div className="purchase-balance"><span>Supplier Outstanding</span><span>{money(selectedSupplier.outstanding)}</span></div>}
