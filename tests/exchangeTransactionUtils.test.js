@@ -60,3 +60,17 @@ test("exchange rejects missing replacement, invalid payment, and insufficient re
   assert.equal(prepareExchange({ sale, products, returnedItems, replacementItems: [{ productId: "p2", total: 900, cost: 350, quantity: 1 }], paymentReceived: 200 }).error, "invalid_payment");
   assert.equal(prepareExchange({ sale, products: [{ ...products[0] }, { ...products[1], quantity: 0 }], returnedItems, replacementItems: [{ productId: "p2", total: 900, cost: 350, quantity: 1 }] }).error, "insufficient_stock");
 });
+
+test("old invoice due is settled first and only remaining replacement difference is collected", () => {
+  const result = prepareExchange({
+    sale, products,
+    returnedItems: [{ lineIndex: 0, productId: "p1", code: "R", quantity: 2, amount: 1500, cost: 900, profit: 600, restock: true }],
+    replacementItems: [{ productId: "p2", code: "C", quantity: 1, total: 1500, cost: 350, profit: 1150 }],
+    paymentReceived: 1000,
+    paymentMethod: "JazzCash"
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.customerPays, 1000);
+  assert.equal(result.newDue, 500);
+  assert.equal(result.updatedSale.paymentHistory.at(-1).method, "JazzCash");
+});
