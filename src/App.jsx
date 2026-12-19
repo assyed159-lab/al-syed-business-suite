@@ -27,7 +27,6 @@ import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
 import { restoreSession, signOut, getBusinessBranches } from "./supabase.js";
-import { getRecordDate } from "./reportDateUtils.js";
 import { isInRange } from "./reportDateUtils.js";
 import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 
@@ -69,10 +68,6 @@ const money = value =>
     maximumFractionDigits: 2
   });
 
-function getSaleDate(sale) {
-  return getRecordDate(sale);
-}
-
 function getExpenseDate(expense) {
   if (!expense.date) return null;
 
@@ -83,22 +78,6 @@ function getExpenseDate(expense) {
   }
 
   return new Date(parts[0], parts[1] - 1, parts[2]);
-}
-
-function getSaleProfit(sale) {
-  return Number(sale.profit || 0);
-}
-
-function sumSales(list) {
-  return list.reduce(
-    (sum, sale) => sum + Number(sale.total || 0), 0
-  );
-}
-
-function sumProfit(list) {
-  return list.reduce(
-    (sum, sale) => sum + getSaleProfit(sale), 0
-  );
 }
 
 function sumExpenses(list) {
