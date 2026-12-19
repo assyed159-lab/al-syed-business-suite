@@ -194,9 +194,23 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
     if (paidAmount > finalTotal)
       return alert("Paid amount cannot be greater than total.");
 
-    const updatedProducts = products.map(product => {
+    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
+    const latestPurchases = getBranchData("purchases", branchId, [], branchIsDefault);
+    const latestSuppliers = getBranchData("suppliers", branchId, [], branchIsDefault);
+    const missingProducts = finalCart.filter(item => !latestProducts.some(product =>
+      (item.productId != null && String(product.id) === String(item.productId)) ||
+      (item.productId == null &&
+        String(product.id ?? product.code ?? product.name) === item.productKey)
+    ));
+    if (missingProducts.length) {
+      alert("Inventory mein yeh product ab available nahi: " + missingProducts.map(item => item.productName).join(", ") + ". Purchase save nahi hui.");
+      setProducts(latestProducts);
+      return;
+    }
+
+    const updatedProducts = latestProducts.map(product => {
       const item = finalCart.find(cartItem =>
-        (cartItem.productId != null && product.id === cartItem.productId) ||
+        (cartItem.productId != null && String(product.id) === String(cartItem.productId)) ||
         (cartItem.productId == null &&
           String(product.id ?? product.code ?? product.name) === cartItem.productKey)
       );
@@ -228,13 +242,13 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       createdAt: new Date().toISOString()
     };
 
-    const updatedPurchases = [purchase, ...purchases];
+    const updatedPurchases = [purchase, ...latestPurchases];
 
     // Prepare supplier registration before committing the purchase records.
-    const matchingSupplier = suppliers.find(s =>
+    const matchingSupplier = latestSuppliers.find(s =>
       supplierKey(s.name, s.phone) === supplierKey(purchase.supplier, purchase.phone)
     );
-    let updatedSuppliers = suppliers;
+    let updatedSuppliers = latestSuppliers;
     if (!matchingSupplier) {
       updatedSuppliers = [{
         id: Date.now() + 1,
@@ -245,7 +259,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         notes: "Auto-registered from purchase entry.",
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
-      }, ...suppliers];
+      }, ...latestSuppliers];
     }
 
     const oldMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
@@ -274,7 +288,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       );
       return;
     }
-    if (!matchingSupplier) setSuppliers(updatedSuppliers);
+    setSuppliers(updatedSuppliers);
 
     setProducts(updatedProducts);
     setPurchases(updatedPurchases);
