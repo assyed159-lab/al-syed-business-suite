@@ -33,7 +33,8 @@ test("exchange with replacement more expensive records payment and adjusts due",
     sale: { ...sale, remaining: 0, received: 1500 },
     products,
     returnedItems: [{ lineIndex: 0, productId: "p1", code: "R", quantity: 1, amount: 750, cost: 450, profit: 300, restock: true }],
-    replacementItems: [{ productId: "p2", code: "C", quantity: 1, total: 900, cost: 350, profit: 550 }]
+    replacementItems: [{ productId: "p2", code: "C", quantity: 1, total: 900, cost: 350, profit: 550 }],
+    paymentReceived: 150
   });
   assert.equal(result.ok, true);
   assert.equal(result.customerPays, 150);
