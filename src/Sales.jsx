@@ -383,6 +383,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const remaining = Math.max(0, total - receivedAmount);
   const change = Math.max(0, receivedAmount - total);
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
+  const loyaltyPointsEarned = selectedCustomer && total > 0 ? Math.floor(total / 100) : 0;
 
   function changeCartQuantity(id, amount) {
     const item = items.find(i => i.id === id);
@@ -553,6 +554,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       customerMembership: selectedCustomer
         ? selectedCustomer.membership || "Basic"
         : "",
+      loyaltyPointsEarned,
       items: saleItems,
       subtotal,
       discount: discountAmount,
@@ -1390,6 +1392,8 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
               <strong style={{ fontSize: 15 }}>Grand Total</strong>
               <strong style={{ fontSize: 22 }}>Rs. {money(total)}</strong>
             </div>
+
+            {selectedCustomer && <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 9, background: "#ecfeff", color: "#155e75", fontSize: 13 }}><strong>Estimated loyalty points:</strong> {loyaltyPointsEarned} pts <span style={{ color: "#64748b" }}>(1 point per Rs. 100 sale total)</span></div>}
 
             <label style={{ display: "block", fontSize: 13, fontWeight: 650 }}>
               Payment Received (Rs.)
