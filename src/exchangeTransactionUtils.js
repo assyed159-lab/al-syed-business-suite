@@ -1,5 +1,6 @@
 import { calculateExchangeStock, getReplacementLine } from "./exchangeUtils.js";
 import { getReturnLineAmounts, getReturnableQuantity } from "./returnUtils.js";
+import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 
 const round = value => Number(Number(value || 0).toFixed(2));
 
@@ -85,6 +86,7 @@ export function prepareExchange({ sale, products, returnedItems, replacementItem
   const now = new Date().toISOString();
   const updatedSale = {
     ...sale, items: updatedItems, total: newTotal,
+    loyaltyPointsEarned: calculateLoyaltyPoints(newTotal, sale.customerId),
     cost: round(Math.max(0, Number(sale.cost || 0) - returnCost + replacementCost)),
     profit: round(Number(sale.profit || 0) - returnProfit + replacementProfit),
     received: round(Math.max(0, Number(sale.received ?? sale.payment ?? 0) + paidNow)),
