@@ -187,7 +187,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   );
 
   const received = filteredSales.reduce(
-    (sum, item) => sum + Number(item.received || 0), 0
+    (sum, item) => sum + Number(item.received ?? item.payment ?? 0), 0
   );
 
   const customerDue = filteredSales.reduce(
@@ -309,7 +309,8 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       ["Net Profit", netProfit],
       ["Supplier Purchases", purchaseTotal],
       ["Paid on Purchases", purchasePaid],
-      ["Supplier Payments", supplierPaymentTotal],
+      ["Supplier Payments (additional)", supplierPaymentTotal],
+      ["Total Supplier Cash Paid", purchasePaid + supplierPaymentTotal],
       [],
       ["BUSINESS COUNTS"],
       ["Total Orders", filteredSales.length],
@@ -336,7 +337,8 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       [],
       ["REPORT NOTES"],
       ["Net profit is gross profit minus operating expenses."],
-      ["Supplier purchases and supplier payments are shown separately."],
+      ["Paid on purchases is the initial purchase payment; supplier payments are later additional payments."],
+      ["Total supplier cash paid adds both amounts without treating purchase value as cash paid."],
       ["Cash and bank balances are not calculated because transactions do not identify payment method."]
     ];
 
@@ -514,7 +516,8 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
         <ReportCard title="Net Profit" value={netProfit} icon={TrendingUp} color="#16a34a" />
         <ReportCard title="Supplier Purchases" value={purchaseTotal} icon={ShoppingBag} color="#7c3aed" />
         <ReportCard title="Paid on Purchases" value={purchasePaid} icon={Wallet} color="#0d9488" />
-        <ReportCard title="Supplier Payments" value={supplierPaymentTotal} icon={Truck} color="#ea580c" />
+        <ReportCard title="Additional Supplier Payments" value={supplierPaymentTotal} icon={Truck} color="#ea580c" />
+        <ReportCard title="Total Supplier Cash Paid" value={purchasePaid + supplierPaymentTotal} icon={Wallet} color="#0f766e" />
       </section>
 
       <section style={{
