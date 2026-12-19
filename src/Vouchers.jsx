@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getBranchData, saveBranchData } from "./storage.js";
+import { getLocalDateKey } from "./voucherValidationUtils.js";
 
 const KEY = "vouchers";
 const blank = { code: "", type: "percent", value: "", minPurchase: "0", maxUses: "", expiresOn: "", active: true };
@@ -54,7 +55,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
       setMessage("Minimum purchase ya maximum uses ki value check karein.");
       return;
     }
-    if (form.expiresOn && !/^\\d{4}-\\d{2}-\\d{2}$/.test(form.expiresOn)) {
+    if (form.expiresOn && !/^\d{4}-\d{2}-\d{2}$/.test(form.expiresOn)) {
       setMessage("Expiry date valid nahi hai.");
       return;
     }
@@ -103,7 +104,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
 
   const status = item => {
     if (!item.active) return "Inactive";
-    if (item.expiresOn && item.expiresOn < new Date().toISOString().slice(0, 10)) return "Expired";
+    if (item.expiresOn && item.expiresOn < getLocalDateKey()) return "Expired";
     if (item.maxUses != null && Number(item.usedCount || 0) >= Number(item.maxUses)) return "Limit reached";
     return "Active";
   };
