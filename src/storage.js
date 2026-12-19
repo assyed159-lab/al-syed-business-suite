@@ -152,11 +152,12 @@ export function saveBranchDataBatch(entries, branchId = "") {
         throw new Error("Business record key is invalid.");
       }
 
+      const recordKey = entry.key.trim();
       const storageKey = branchId
-        ? branchStorageKey(entry.key, branchId)
-        : PREFIX + entry.key;
+        ? branchStorageKey(recordKey, branchId)
+        : PREFIX + recordKey;
 
-      if (PROTECTED_KEYS.has(storageKey) || PROTECTED_KEYS.has(PREFIX + entry.key)) {
+      if (PROTECTED_KEYS.has(storageKey) || PROTECTED_KEYS.has(PREFIX + recordKey)) {
         throw new Error("Protected account data cannot be changed by a business transaction.");
       }
       if (seen.has(storageKey)) {
@@ -164,10 +165,15 @@ export function saveBranchDataBatch(entries, branchId = "") {
       }
       seen.add(storageKey);
 
+      const serialized = JSON.stringify(entry.data);
+      if (typeof serialized !== "string") {
+        throw new Error("Business record data must be valid JSON.");
+      }
+
       prepared.push({
         key: storageKey,
-        journalKey: branchId ? `branch:${branchId}:${entry.key}` : entry.key,
-        serialized: JSON.stringify(entry.data)
+        journalKey: branchId ? `branch:${branchId}:${recordKey}` : recordKey,
+        serialized
       });
     }
   } catch (error) {
