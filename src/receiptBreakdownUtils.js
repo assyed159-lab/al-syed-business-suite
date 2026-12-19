@@ -13,6 +13,14 @@ function isRefundPaid(item) {
   );
 }
 
+export function calculatePaidRefundTotal(returns = [], isInRange) {
+  return Number(returns.reduce((sum, item) => {
+    if (!isRefundPaid(item) || amount(item.refundAmount) <= 0) return sum;
+    const refundDate = item.refundedAt || item.date || item.createdAt;
+    return isInRange({ ...item, date: refundDate }) ? sum + amount(item.refundAmount) : sum;
+  }, 0).toFixed(2));
+}
+
 export function calculateReceiptBreakdown({ sales = [], returns = [], isInRange }) {
   const refundBySale = new Map();
   for (const item of returns) {
