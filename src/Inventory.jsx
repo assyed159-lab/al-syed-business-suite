@@ -396,6 +396,12 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       alert("Please select a category!");
       return;
     }
+    const latestCategories = getBranchData("categories", branchId, [], branchIsDefault);
+    if (!latestCategories.includes(form.category)) {
+      setCategories(latestCategories);
+      alert("Selected category ab available nahi. Latest category list se dobara select karein.");
+      return;
+    }
 
     const name = form.name.trim();
     const code = form.code.trim();
