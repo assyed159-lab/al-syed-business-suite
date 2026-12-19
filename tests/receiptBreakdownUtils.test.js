@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateReceiptBreakdown } from "../src/receiptBreakdownUtils.js";
+import { calculateReceiptBreakdown, summarizeRefundStatusTotals } from "../src/receiptBreakdownUtils.js";
 
 const all = () => true;
 
@@ -74,4 +74,15 @@ test("paid refund total excludes pending refunds and uses payout date", async ()
   const onPayoutDate = record => record.date === "2026-12-18";
   assert.equal(calculatePaidRefundTotal(returns, onReturnDate), 0);
   assert.equal(calculatePaidRefundTotal(returns, onPayoutDate), 200);
+});
+
+test("refund status summary separates paid payouts from pending manual refunds", () => {
+  const summary = summarizeRefundStatusTotals([
+    { refundAmount: 300, refundStatus: "pending_manual_refund" },
+    { refundAmount: 150, refundStatus: "paid" },
+    { refundAmount: 75, refundStatus: "completed" },
+    { refundAmount: 90, refundStatus: "not_required" },
+    { refundAmount: -20, refundStatus: "paid" }
+  ]);
+  assert.deepEqual(summary, { paid: 225, pending: 300 });
 });
