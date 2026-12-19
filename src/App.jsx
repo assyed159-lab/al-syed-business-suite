@@ -28,6 +28,8 @@ import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
 import { restoreSession, signOut, getBusinessBranches } from "./supabase.js";
 import { getRecordDate } from "./reportDateUtils.js";
+import { isInRange } from "./reportDateUtils.js";
+import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
@@ -256,35 +258,21 @@ export default function App() {
   const sales = getBranchData("sales", selectedBranchId, [], branchIsDefault);
   const expenses = getBranchData("expenses", selectedBranchId, [], branchIsDefault);
   const products = getBranchData("products", selectedBranchId, [], branchIsDefault);
+  const salesReturns = getBranchData("sales_returns", selectedBranchId, [], branchIsDefault);
+  const salesExchanges = getBranchData("sales_exchanges", selectedBranchId, [], branchIsDefault);
 
   const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayEnd = todayStart;
+  const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
 
-  const todaySales = sales.filter(sale => {
-    const date = getSaleDate(sale);
-    return date && date.toDateString() === now.toDateString();
-  });
-
-  const currentMonthSales = sales.filter(sale => {
-    const date = getSaleDate(sale);
-
-    return date &&
-      date.getFullYear() === now.getFullYear() &&
-      date.getMonth() === now.getMonth();
-  });
-
-  const lastMonthDate = new Date(
-    now.getFullYear(),
-    now.getMonth() - 1,
-    1
-  );
-
-  const lastMonthSales = sales.filter(sale => {
-    const date = getSaleDate(sale);
-
-    return date &&
-      date.getFullYear() === lastMonthDate.getFullYear() &&
-      date.getMonth() === lastMonthDate.getMonth();
-  });
+  const todayMetrics = calculatePeriodSalesAndProfit({ sales, returns: salesReturns, exchanges: salesExchanges, isInRange: record => isInRange(record, todayStart, todayEnd) });
+  const currentMonthMetrics = calculatePeriodSalesAndProfit({ sales, returns: salesReturns, exchanges: salesExchanges, isInRange: record => isInRange(record, currentMonthStart, currentMonthEnd) });
+  const lastMonthMetrics = calculatePeriodSalesAndProfit({ sales, returns: salesReturns, exchanges: salesExchanges, isInRange: record => isInRange(record, lastMonthDate, lastMonthEnd) });
+  const allTimeMetrics = calculatePeriodSalesAndProfit({ sales, returns: salesReturns, exchanges: salesExchanges });
 
   const todayExpenses = expenses.filter(expense => {
     const date = getExpenseDate(expense);
@@ -307,14 +295,14 @@ export default function App() {
       date.getMonth() === lastMonthDate.getMonth();
   });
 
-  const totalRevenue = sumSales(sales);
-  const todayRevenue = sumSales(todaySales);
-  const currentRevenue = sumSales(currentMonthSales);
-  const lastRevenue = sumSales(lastMonthSales);
+  const totalRevenue = allTimeMetrics.revenue;
+  const todayRevenue = todayMetrics.revenue;
+  const currentRevenue = currentMonthMetrics.revenue;
+  const lastRevenue = lastMonthMetrics.revenue;
 
-  const todayProfit = sumProfit(todaySales);
-  const currentProfit = sumProfit(currentMonthSales);
-  const lastProfit = sumProfit(lastMonthSales);
+  const todayProfit = todayMetrics.profit;
+  const currentProfit = currentMonthMetrics.profit;
+  const lastProfit = lastMonthMetrics.profit;
 
   const todayExpenseTotal = sumExpenses(todayExpenses);
   const totalExpenseTotal = sumExpenses(expenses);
