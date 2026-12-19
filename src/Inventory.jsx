@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { getBranchData, saveBranchData } from "./storage.js";
+import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
 import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
 
 const defaultCategories = [
@@ -160,8 +160,12 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   }
 
   function saveProductChanges(updated) {
+    if (!saveBranchData("products", branchId, updated)) {
+      alert("Product/inventory save nahi ho saka. Purana record unchanged rakha gaya hai.");
+      return false;
+    }
     setProducts(updated);
-    saveBranchData("products", branchId, updated);
+    return true;
   }
 
   function recordManualStockChange(product, newQuantity, reason, movementType) {
@@ -183,13 +187,14 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     };
     const updatedMovements = [movement, ...(Array.isArray(stockMovements) ? stockMovements : [])].slice(0, 1000);
 
-    if (!saveBranchData("products", branchId, updatedProducts)) {
-      alert("Stock save nahi ho saka. Koi change apply nahi hua.");
-      return false;
-    }
-    if (!saveBranchData(STOCK_MOVEMENTS_KEY, branchId, updatedMovements)) {
-      saveBranchData("products", branchId, products);
-      alert("Stock history save nahi hui; purana stock restore kar diya gaya.");
+    const transactionSave = saveBranchDataBatch([
+      { key: "products", data: updatedProducts },
+      { key: STOCK_MOVEMENTS_KEY, data: updatedMovements }
+    ], branchId);
+    if (!transactionSave.success) {
+      alert(transactionSave.rollbackSucceeded
+        ? "Stock update save nahi hui. Stock aur movement history purani halat mein hain."
+        : "Critical storage issue: stock rollback confirm nahi hua. Dobara adjustment na karein; inventory verify karein.");
       return false;
     }
 
@@ -311,8 +316,11 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     }
 
     const updated = [...categories, name];
+    if (!saveBranchData("categories", branchId, updated)) {
+      alert("Category save nahi hui. Purani category list unchanged hai.");
+      return;
+    }
     setCategories(updated);
-    saveBranchData("categories", branchId, updated);
     setNewCategory("");
     alert("Category added successfully!");
   }
@@ -338,9 +346,18 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       p.category === oldName ? { ...p, category: cleanName } : p
     );
 
+    const categorySave = saveBranchDataBatch([
+      { key: "products", data: updatedProducts },
+      { key: "categories", data: updatedCategories }
+    ], branchId);
+    if (!categorySave.success) {
+      alert(categorySave.rollbackSucceeded
+        ? "Category rename save nahi hui. Category aur products purani halat mein hain."
+        : "Critical storage issue: category update rollback confirm nahi hua. Records verify karein.");
+      return;
+    }
     setCategories(updatedCategories);
-    saveProductChanges(updatedProducts);
-    saveBranchData("categories", branchId, updatedCategories);
+    setProducts(updatedProducts);
   }
 
   function deleteCategory(name) {
@@ -352,8 +369,11 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     if (!window.confirm(`Delete ${name}?`)) return;
 
     const updated = categories.filter(c => c !== name);
+    if (!saveBranchData("categories", branchId, updated)) {
+      alert("Category delete nahi hui. Purani category list unchanged hai.");
+      return;
+    }
     setCategories(updated);
-    saveBranchData("categories", branchId, updated);
   }
 
   function addProduct(e) {
@@ -429,7 +449,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       minimumStock
     };
 
-    saveProductChanges([...products, newProduct]);
+    if (!saveProductChanges([...products, newProduct])) return;
 
     setForm({
       name: "",
