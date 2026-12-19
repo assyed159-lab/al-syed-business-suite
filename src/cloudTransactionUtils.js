@@ -4,7 +4,10 @@ export function validateCloudTransactionInput({ businessId, idempotencyKey, payl
   if (!UUID_PATTERN.test(String(businessId || ""))) {
     throw new Error("Cloud transaction ke liye valid business select karein.");
   }
-  if (businessId !== session?.business_id) {
+  if (!session?.access_token || !session?.business_id || !session?.user?.id || session.offline === true) {
+    throw new Error("Cloud transaction ke liye online Supabase login zaroori hai.");
+  }
+  if (businessId !== session.business_id) {
     throw new Error("Cloud transaction selected business current login se match nahi karta.");
   }
   if (!UUID_PATTERN.test(String(idempotencyKey || ""))) {
@@ -12,9 +15,6 @@ export function validateCloudTransactionInput({ businessId, idempotencyKey, payl
   }
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new Error("Cloud transaction payload durust nahi.");
-  }
-  if (!session?.access_token || !session?.business_id || !session?.user?.id || session.offline === true) {
-    throw new Error("Cloud transaction ke liye online Supabase login zaroori hai.");
   }
   return true;
 }
