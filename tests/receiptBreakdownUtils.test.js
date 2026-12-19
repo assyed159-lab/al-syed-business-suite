@@ -6,7 +6,7 @@ const all = () => true;
 
 test("groups initial and later receipts by payment method", () => {
   const sales = [{
-    id: "INV-1", received: 700, change: 100, paymentMethod: "Cash",
+    id: "INV-1", received: 900, change: 100, paymentMethod: "Cash",
     paymentHistory: [{ amount: 200, method: "JazzCash", date: "2026-12-18" }]
   }];
   assert.deepEqual(calculateReceiptBreakdown({ sales, returns: [], isInRange: all }), [
@@ -16,7 +16,7 @@ test("groups initial and later receipts by payment method", () => {
 });
 
 test("shows refunds against their selected payment method", () => {
-  const sales = [{ id: "INV-2", received: 1000, paymentMethod: "Cash" }];
+  const sales = [{ id: "INV-2", received: 750, paymentMethod: "Cash" }];
   const returns = [{ saleId: "INV-2", refundAmount: 250, refundMethod: "Easypaisa", date: "2026-12-18" }];
   assert.deepEqual(calculateReceiptBreakdown({ sales, returns, isInRange: all }), [
     { method: "Cash", received: 1000, refunded: 0, net: 1000 },
