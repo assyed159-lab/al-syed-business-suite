@@ -1,6 +1,6 @@
 # Supabase Edge Function: invite-branch-staff
 
-This function is source code only until it is deployed to the correct Supabase project and configured with secrets. GitHub Pages deployment does not deploy Edge Functions.
+This function is source code only until deployed to the correct Supabase project and configured with secrets. GitHub Pages deployment does not deploy Edge Functions.
 
 ## Required project configuration
 
@@ -8,8 +8,11 @@ Set these function secrets in the target Supabase project:
 
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` — keep this only in Supabase server-side secrets. Never put it in Vite, GitHub Pages, browser code, or a public repository.
-- `STAFF_INVITE_REDIRECT_URL` — optional; set to the approved app URL used for the invitation callback.
+- `SUPABASE_SERVICE_ROLE_KEY` — server-side only; never put it in Vite, GitHub Pages, browser code, or a public repository.
+- `APP_ALLOWED_ORIGINS` — comma-separated exact browser origins, for example `https://assyed159-lab.github.io`. Do not include URL paths or a trailing slash.
+- `STAFF_INVITE_REDIRECT_URL` — optional approved app URL used for the invitation callback.
+
+The function fails closed if `APP_ALLOWED_ORIGINS` is missing or the request Origin is not an exact match. Add every legitimate production/staging origin explicitly.
 
 Deploy from a trusted development environment with the Supabase CLI after linking the intended project:
 
@@ -49,6 +52,11 @@ The function validates the caller using Supabase Auth, checks `is_business_admin
 - Configure the Auth allowed redirect URL and email provider before inviting staff.
 - If Auth invitation succeeds but assignment upsert fails, the function returns the invited user ID so an admin can reconcile the pending invitation.
 - The service-role key is never sent to the browser.
-- Before production use, review CORS origins and replace the wildcard with the exact app origin, then run invitation, expired-token, non-admin, invalid-branch, duplicate-invite, and RLS tests.
+- CORS now uses an exact `APP_ALLOWED_ORIGINS` allowlist and denies requests if it is unset or does not match. This is browser-origin protection, not a replacement for authentication, authorization, or RLS.
+- Before production use, run invitation, expired-token, non-admin, invalid-branch, duplicate-invite, origin-denial, and RLS tests.
 
-**Status:** source committed; not deployed or verified against the live Supabase project. Do not use as an active invitation service until the prerequisites above are completed.
+## Known blocker
+
+The current application login requires both `business_members` and `business_group_members` rows, while this function currently creates only a Supabase Auth user and `branch_memberships` assignment. Do not deploy or use this invitation flow for real staff until the live table schema, triggers, and identity contract have been inspected and reconciled. Use `supabase/diagnostics/inspect_staff_membership_contract.sql` as a read-only inspection aid.
+
+**Status:** source hardened in GitHub; not deployed or verified against the live Supabase project.
