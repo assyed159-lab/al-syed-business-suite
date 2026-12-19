@@ -156,7 +156,7 @@ export function saveBranchDataBatch(entries, branchId = "") {
         ? branchStorageKey(entry.key, branchId)
         : PREFIX + entry.key;
 
-      if (PROTECTED_KEYS.has(storageKey)) {
+      if (PROTECTED_KEYS.has(storageKey) || PROTECTED_KEYS.has(PREFIX + entry.key)) {
         throw new Error("Protected account data cannot be changed by a business transaction.");
       }
       if (seen.has(storageKey)) {
@@ -178,10 +178,19 @@ export function saveBranchDataBatch(entries, branchId = "") {
     };
   }
 
-  const snapshots = prepared.map(item => ({
-    key: item.key,
-    previous: localStorage.getItem(item.key)
-  }));
+  let snapshots;
+  try {
+    snapshots = prepared.map(item => ({
+      key: item.key,
+      previous: localStorage.getItem(item.key)
+    }));
+  } catch (error) {
+    return {
+      success: false,
+      rollbackSucceeded: true,
+      error: error.message || "Existing business records could not be checked safely."
+    };
+  }
   let written = 0;
 
   try {
