@@ -1,6 +1,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { getBranchData, saveBranchData } from "./storage.js";
+import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -134,7 +134,33 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
     const updated = editingId
       ? latestSuppliers.map(s => String(s.id) === String(editingId) ? record : s)
       : [record, ...latestSuppliers];
-    if (!saveBranchData("suppliers", branchId, updated)) {
+    if (editingId && existing) {
+      // Keep the supplier's account history linked when their name or phone changes.
+      const latestPurchases = getBranchData("purchases", branchId, [], branchIsDefault);
+      const latestPayments = getBranchData("supplier_payments", branchId, [], branchIsDefault);
+      const oldKey = supplierKey(existing.name, existing.phone);
+      const updatedPurchases = latestPurchases.map(item =>
+        supplierKey(item.supplier, item.phone) === oldKey
+          ? { ...item, supplier: record.name, phone: record.phone }
+          : item
+      );
+      const updatedPayments = latestPayments.map(item =>
+        supplierKey(item.supplier, item.phone) === oldKey
+          ? { ...item, supplier: record.name, phone: record.phone }
+          : item
+      );
+      const result = saveBranchDataBatch([
+        { key: "suppliers", data: updated },
+        { key: "purchases", data: updatedPurchases },
+        { key: "supplier_payments", data: updatedPayments }
+      ], branchId);
+      if (!result.success) {
+        alert("Supplier update nahi ho saka. Supplier aur account history ki purani entries preserve rakhi gayi hain.");
+        return;
+      }
+      setPurchases(updatedPurchases);
+      setPayments(updatedPayments);
+    } else if (!saveBranchData("suppliers", branchId, updated)) {
       alert("Supplier save nahi ho saka. Purana supplier record unchanged rakha gaya hai.");
       return;
     }
