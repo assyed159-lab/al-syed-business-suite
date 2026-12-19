@@ -448,7 +448,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   }
 
   function applyVoucher() {
-    const code = voucherCode.trim().toUpperCase().replace(/\\s+/g, "");
+    const code = voucherCode.trim().toUpperCase().replace(/\s+/g, "");
     if (!code) { setVoucherMessage("Voucher code enter karein."); return; }
     const list = getBranchData("vouchers", branchId, [], branchIsDefault);
     const voucher = list.find(item => String(item.code || "").toUpperCase() === code);
