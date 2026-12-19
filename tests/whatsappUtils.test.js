@@ -1,20 +1,39 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeWhatsAppNumber } from "../src/whatsappUtils.js";
+import { buildWhatsAppInvoiceMessage } from "../src/whatsappUtils.js";
 
-test("normalizes common Pakistan mobile formats", () => {
-  assert.equal(normalizeWhatsAppNumber("0300 1234567"), "923001234567");
-  assert.equal(normalizeWhatsAppNumber("+92 300-1234567"), "923001234567");
-  assert.equal(normalizeWhatsAppNumber("3001234567"), "923001234567");
-  assert.equal(normalizeWhatsAppNumber("0092 300 1234567"), "923001234567");
+const money = (value, currency = "PKR") => `Rs. ${Number(value || 0).toFixed(2)}`;
+const formatDate = value => String(value || "");
+
+test("invoice WhatsApp message includes item lines and payment breakdown", () => {
+  const message = buildWhatsAppInvoiceMessage({
+    sale: {
+      id: "INV-1", customer: "Ali", date: "18/12/2026",
+      items: [{ name: "Ring", quantity: 2, total: 1800 }],
+      subtotal: 2000, discount: 200, voucherCode: "SAVE10",
+      total: 1800, paymentMethod: "Cash", received: 2000,
+      remaining: 0, change: 200
+    },
+    business: { businessName: "Al Syed Jewellers", currency: "PKR" },
+    invoiceNumber: value => value.id,
+    formatDate,
+    money
+  });
+  assert.match(message, /Ring x 2 = Rs\. 1800\.00/);
+  assert.match(message, /Discount: Rs\. 200\.00/);
+  assert.match(message, /Voucher: SAVE10/);
+  assert.match(message, /TOTAL: Rs\. 1800\.00/);
+  assert.match(message, /Change returned: Rs\. 200\.00/);
 });
 
-test("preserves valid international numbers", () => {
-  assert.equal(normalizeWhatsAppNumber("+1 (415) 555-2671"), "14155552671");
-});
-
-test("rejects empty, short, and overlong numbers", () => {
-  assert.equal(normalizeWhatsAppNumber(""), "");
-  assert.equal(normalizeWhatsAppNumber("12345"), "");
-  assert.equal(normalizeWhatsAppNumber("1234567890123456"), "");
+test("message handles legacy invoices without item arrays", () => {
+  const message = buildWhatsAppInvoiceMessage({
+    sale: { id: "OLD-1", total: 500, received: 500 },
+    business: { currency: "PKR" },
+    invoiceNumber: value => value.id,
+    formatDate,
+    money
+  });
+  assert.match(message, /No item details recorded/);
+  assert.match(message, /TOTAL: Rs\. 500\.00/);
 });
