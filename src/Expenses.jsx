@@ -60,7 +60,10 @@ export default function Expenses({ branchId = "", branchIsDefault = false }) {
       ? expenses.map(item => item.id === editingId ? expense : item)
       : [expense, ...expenses];
 
-    saveBranchData("expenses", branchId, updated);
+    if (!saveBranchData("expenses", branchId, updated)) {
+      alert("Expense save nahi ho saka. Storage space ya browser permissions check karein; record unchanged rakha gaya hai.");
+      return;
+    }
     setExpenses(updated);
 
     setDescription("");
@@ -93,7 +96,10 @@ export default function Expenses({ branchId = "", branchIsDefault = false }) {
 
     const updated = expenses.filter(item => item.id !== id);
 
-    saveBranchData("expenses", branchId, updated);
+    if (!saveBranchData("expenses", branchId, updated)) {
+      alert("Expense delete nahi ho saka. Record unchanged rakha gaya hai.");
+      return;
+    }
     setExpenses(updated);
   }
 
