@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { getBranchData, saveBranchData, getData, saveData } from "./storage.js";
+import { getBranchData, saveBranchData } from "./storage.js";
 
 const transfersKey = "stock_transfers";
 
@@ -13,7 +13,7 @@ export default function StockTransfers({ branches = [], selectedBranchId = "" })
   const [productId, setProductId] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [note, setNote] = useState("");
-  const [transfers, setTransfers] = useState(() => getData(transfersKey, []));
+  const [transfers, setTransfers] = useState(() => getBranchData(transfersKey, selectedBranchId, [], activeBranches.find(branch => branch.id === selectedBranchId)?.is_default === true));
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -30,6 +30,7 @@ export default function StockTransfers({ branches = [], selectedBranchId = "" })
     const isDefault = sourceBranch?.is_default === true;
     const items = getBranchData("products", sourceId, [], isDefault);
     setSourceProducts(Array.isArray(items) ? items : []);
+    setTransfers(getBranchData(transfersKey, sourceId, [], isDefault));
     setProductId("");
   }, [sourceId, sourceBranch?.is_default]);
 
@@ -113,15 +114,21 @@ export default function StockTransfers({ branches = [], selectedBranchId = "" })
       return;
     }
 
-    const nextTransfers = [record, ...transfers].slice(0, 500);
-    const ledgerSaved = saveData(transfersKey, nextTransfers);
-    if (!ledgerSaved) {
+    const sourceLedgerBefore = getBranchData(transfersKey, sourceId, [], sourceIsDefault);
+    const destinationLedgerBefore = getBranchData(transfersKey, destinationId, [], destinationIsDefault);
+    const sourceLedgerAfter = [ { ...record, ledgerBranchId: sourceId, ledgerSide: "out" }, ...(Array.isArray(sourceLedgerBefore) ? sourceLedgerBefore : []) ].slice(0, 500);
+    const destinationLedgerAfter = [ { ...record, ledgerBranchId: destinationId, ledgerSide: "in" }, ...(Array.isArray(destinationLedgerBefore) ? destinationLedgerBefore : []) ].slice(0, 500);
+    const sourceLedgerSaved = saveBranchData(transfersKey, sourceId, sourceLedgerAfter);
+    const destinationLedgerSaved = sourceLedgerSaved && saveBranchData(transfersKey, destinationId, destinationLedgerAfter);
+    if (!sourceLedgerSaved || !destinationLedgerSaved) {
       saveBranchData("products", sourceId, sourceBefore);
       saveBranchData("products", destinationId, destinationBefore);
-      setError("Transfer history save nahi hui; dono branches ka stock pehli state mein restore kar diya gaya.");
+      saveBranchData(transfersKey, sourceId, sourceLedgerBefore);
+      saveBranchData(transfersKey, destinationId, destinationLedgerBefore);
+      setError("Transfer history save nahi hui; stock aur dono branch ledgers restore karne ki koshish ki gayi.");
       return;
     }
-    setTransfers(nextTransfers);
+    setTransfers(sourceLedgerAfter);
     setSourceProducts(sourceUpdated);
     setQuantity("1");
     setNote("");
@@ -187,7 +194,7 @@ export default function StockTransfers({ branches = [], selectedBranchId = "" })
           </div>
         )}
       </section>
-      <p style={{ color: "#92400e", fontSize: 12 }}>Important: Ye abhi isi browser ki local branch inventory mein transfer karta hai. Cloud database transaction, cross-device sync aur transfer approval workflow abhi implement nahi hua.</p>
+      <p style={{ color: "#92400e", fontSize: 12 }}>Important: Transfer history ab har branch ke local record mein alag save hoti hai. Stock aur ledger writes abhi browser-local hain; cloud database transaction, cross-device sync aur transfer approval workflow abhi implement nahi hua.</p>
     </div>
   );
 }
