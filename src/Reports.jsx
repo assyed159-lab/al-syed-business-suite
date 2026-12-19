@@ -531,6 +531,8 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
         <ReportCard title="Total Sales" value={totalSales} icon={TrendingUp} color="#2563eb" />
         <ReportCard title="Sales Received" value={received} icon={Wallet} color="#16a34a" />
         <ReportCard title="Customer Outstanding" value={customerDue} icon={Receipt} color="#d97706" />
+        <ReportCard title="Sales Returns" value={returnTotal} icon={Receipt} color="#dc2626" />
+        <ReportCard title="Customer Refunds" value={refundTotal} icon={Wallet} color="#b91c1c" />
         <ReportCard title="Gross Profit" value={grossProfit} icon={BarChart3} color="#0891b2" />
         <ReportCard title="Operating Expenses" value={expenseTotal} icon={Receipt} color="#dc2626" />
         <ReportCard title="Net Profit" value={netProfit} icon={TrendingUp} color="#16a34a" />
@@ -558,6 +560,11 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
         <div className="panel">
           <h3 style={{ marginTop: 0 }}>Expense Entries</h3>
           <h2>{filteredExpenses.length}</h2>
+        </div>
+
+        <div className="panel">
+          <h3 style={{ marginTop: 0 }}>Return Entries</h3>
+          <h2>{filteredReturns.length}</h2>
         </div>
 
         <div className="panel">
