@@ -490,7 +490,7 @@ export default function App() {
         ) : page === "Backup & Restore" && isAdmin ? (
           <Backup user={user} />
         ) : page === "User Management" && isAdmin ? (
-          <UserManagement user={user} />
+          <UserManagement user={user} branches={branches} />
         ) : page === "Settings" && isAdmin ? (
           <SettingsPage />
         ) : page === "Dashboard" ? (
