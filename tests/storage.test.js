@@ -167,6 +167,28 @@ test("batch save stops safely when existing record snapshots cannot be read", ()
   assert.equal(store.size, 0);
 });
 
+
+test("batch save rejects values that cannot be serialized as JSON", () => {
+  const result = saveBranchDataBatch([
+    { key: "products", data: undefined }
+  ], "branch-a");
+
+  assert.equal(result.success, false);
+  assert.match(result.error, /valid JSON/);
+  assert.equal(store.size, 0);
+});
+
+test("batch save normalizes record keys before duplicate checks", () => {
+  const result = saveBranchDataBatch([
+    { key: "products", data: [{ id: "p1" }] },
+    { key: " products ", data: [{ id: "p2" }] }
+  ], "branch-a");
+
+  assert.equal(result.success, false);
+  assert.match(result.error, /same record twice/);
+  assert.equal(store.size, 0);
+});
+
 test("batch save rejects duplicate keys before changing any record", () => {
   saveBranchData("products", "branch-a", [{ id: "p1" }]);
   const result = saveBranchDataBatch([
