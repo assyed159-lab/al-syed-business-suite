@@ -14,6 +14,7 @@ import {
   Printer
 } from "lucide-react";
 import { getBranchData } from "./storage.js";
+import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -197,9 +198,11 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   );
   const totalSales = originalSalesTotal - returnTotal;
 
-  const received = filteredSales.reduce(
-    (sum, item) => sum + Number(item.received ?? item.payment ?? 0), 0
-  );
+  const received = calculateReceivedForPeriod({
+    sales,
+    returns: salesReturns,
+    isInRange: record => isInRange(record, start, end)
+  });
 
   const customerDue = filteredSales.reduce(
     (sum, item) => sum + Number(item.remaining || 0), 0
