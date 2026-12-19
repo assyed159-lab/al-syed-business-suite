@@ -52,6 +52,9 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const [discount, setDiscount] = useState(0);
   const [received, setReceived] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [voucherCode, setVoucherCode] = useState("");
+  const [appliedVoucher, setAppliedVoucher] = useState(null);
+  const [voucherMessage, setVoucherMessage] = useState("");
   const [items, setItems] = useState([]);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
@@ -72,6 +75,9 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     setCustomer("");
     setCustomerPhone("");
     setSelectedCustomerId("");
+    setVoucherCode("");
+    setAppliedVoucher(null);
+    setVoucherMessage("");
   }, [branchId, branchIsDefault]);
 
   useEffect(() => {
@@ -368,7 +374,10 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     0
   );
 
-  const discountAmount = Number(discount || 0);
+  const manualDiscountAmount = Number(discount || 0);
+  const voucherBase = Math.max(0, subtotal - manualDiscountAmount);
+  const voucherDiscount = appliedVoucher ? Math.min(voucherBase, appliedVoucher.type === "percent" ? voucherBase * Number(appliedVoucher.value || 0) / 100 : Number(appliedVoucher.value || 0)) : 0;
+  const discountAmount = manualDiscountAmount + voucherDiscount;
   const receivedAmount = Number(received || 0);
   const total = Math.max(0, subtotal - discountAmount);
   const remaining = Math.max(0, total - receivedAmount);
@@ -427,6 +436,24 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     setScanMessage("Cart cleared.");
   }
 
+  function applyVoucher() {
+    const code = voucherCode.trim().toUpperCase().replace(/\\s+/g, "");
+    if (!code) { setVoucherMessage("Voucher code enter karein."); return; }
+    const list = getBranchData("vouchers", branchId, [], branchIsDefault);
+    const voucher = list.find(item => String(item.code || "").toUpperCase() === code);
+    if (!voucher) { setAppliedVoucher(null); setVoucherMessage("Voucher code nahi mila."); return; }
+    const today = new Date().toISOString().slice(0, 10);
+    if (voucher.active === false || (voucher.expiresOn && voucher.expiresOn < today) || (voucher.maxUses != null && Number(voucher.usedCount || 0) >= Number(voucher.maxUses))) { setAppliedVoucher(null); setVoucherMessage("Voucher inactive, expired, ya redemption limit complete hai."); return; }
+    if (voucherBase < Number(voucher.minPurchase || 0)) { setAppliedVoucher(null); setVoucherMessage("Minimum purchase " + money(voucher.minPurchase) + " honi chahiye."); return; }
+    const amount = voucher.type === "percent" ? voucherBase * Number(voucher.value || 0) / 100 : Number(voucher.value || 0);
+    const finalDiscount = Math.min(voucherBase, amount);
+    if (!(finalDiscount > 0)) { setAppliedVoucher(null); setVoucherMessage("Voucher discount calculate nahi ho saka."); return; }
+    setAppliedVoucher({ id: voucher.id, code: voucher.code, type: voucher.type, value: Number(voucher.value), discount: Number(finalDiscount.toFixed(2)) });
+    setVoucherMessage("Voucher applied: Rs. " + money(finalDiscount) + " discount.");
+  }
+
+  function removeVoucher() { setAppliedVoucher(null); setVoucherMessage("Voucher remove kar diya gaya."); }
+
   function saveSale() {
     if (!items.length) {
       alert("Pehle Inventory se product select karein.");
@@ -445,6 +472,20 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     if (!Number.isFinite(receivedAmount) || receivedAmount < 0) {
       alert("Payment amount valid enter karein.");
       return;
+    }
+
+    const latestVoucherList = getBranchData("vouchers", branchId, [], branchIsDefault);
+    const previousVoucherList = latestVoucherList;
+    let updatedVoucherList = latestVoucherList;
+    if (appliedVoucher) {
+      const liveVoucher = latestVoucherList.find(item => item.id === appliedVoucher.id && String(item.code || "").toUpperCase() === appliedVoucher.code);
+      const today = new Date().toISOString().slice(0, 10);
+      if (!liveVoucher || liveVoucher.active === false || (liveVoucher.expiresOn && liveVoucher.expiresOn < today) || (liveVoucher.maxUses != null && Number(liveVoucher.usedCount || 0) >= Number(liveVoucher.maxUses)) || voucherBase < Number(liveVoucher.minPurchase || 0)) {
+        alert("Voucher ab valid nahi raha. Voucher dobara apply karein."); setAppliedVoucher(null); return;
+      }
+      const liveDiscount = liveVoucher.type === "percent" ? voucherBase * Number(liveVoucher.value || 0) / 100 : Number(liveVoucher.value || 0);
+      if (Number(Math.min(voucherBase, liveDiscount).toFixed(2)) !== Number(appliedVoucher.discount.toFixed(2))) { alert("Voucher discount change ho gaya hai. Dobara apply karein."); setAppliedVoucher(null); return; }
+      updatedVoucherList = latestVoucherList.map(item => item.id === liveVoucher.id ? { ...item, usedCount: Number(item.usedCount || 0) + 1, lastRedeemedAt: new Date().toISOString() } : item);
     }
 
     const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
@@ -515,6 +556,9 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       items: saleItems,
       subtotal,
       discount: discountAmount,
+      manualDiscount: manualDiscountAmount,
+      voucherDiscount: Number(voucherDiscount.toFixed(2)),
+      voucherCode: appliedVoucher?.code || "",
       total,
       cost: Number(
         saleItems.reduce((sum, item) => sum + item.cost, 0).toFixed(2)
@@ -543,11 +587,12 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
     const oldSales = getBranchData("sales", branchId, [], branchIsDefault);
 
-    // Save stock and invoice as one guarded local operation. If the invoice
-    // write fails after stock was saved, restore the previous stock snapshot.
+    // Save voucher redemption, stock, and invoice with rollback on later failure.
+    if (appliedVoucher && !saveBranchData("vouchers", branchId, updatedVoucherList)) { alert("Voucher redemption save nahi hui. Sale cancel kar di gayi."); return; }
     const productsSaved = saveBranchData("products", branchId, updatedProducts);
 
     if (!productsSaved) {
+      if (appliedVoucher) saveBranchData("vouchers", branchId, previousVoucherList);
       alert("Sale save nahi hui: inventory update save nahi ho saka. Stock unchanged rakhein aur dobara koshish karein.");
       return;
     }
@@ -556,11 +601,12 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
     if (!salesSaved) {
       const stockRolledBack = saveBranchData("products", branchId, latestProducts);
+      const voucherRolledBack = !appliedVoucher || saveBranchData("vouchers", branchId, previousVoucherList);
 
       alert(
-        stockRolledBack
-          ? "Sale save nahi hui. Inventory ka purana stock restore kar diya gaya hai."
-          : "Critical storage error: invoice save nahi hui aur stock rollback confirm nahi ho saka. Dobara sale enter na karein; pehle inventory verify karein."
+        stockRolledBack && voucherRolledBack
+          ? "Sale save nahi hui. Inventory aur voucher ka purana record restore kar diya gaya hai."
+          : "Critical storage error: invoice save nahi hui aur rollback confirm nahi ho saka. Dobara sale enter na karein; pehle inventory aur voucher records verify karein."
       );
       return;
     }
@@ -586,6 +632,9 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     setDiscount(0);
     setReceived(0);
     setPaymentMethod("Cash");
+    setVoucherCode("");
+    setAppliedVoucher(null);
+    setVoucherMessage("");
     setSearch("");
     setQuantity(1);
     setScanMessage("Sale saved successfully.");
@@ -1319,6 +1368,13 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
               onChange={e => setDiscount(e.target.value)}
               style={{ ...inputStyle, marginTop: 6 }}
             />
+
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
+              <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
+              <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
+            </div>
+            {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
+            {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
 
             <div style={{
               display: "flex",
