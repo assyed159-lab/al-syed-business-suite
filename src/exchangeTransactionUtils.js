@@ -54,7 +54,7 @@ export function prepareExchange({ sale, products, returnedItems, replacementItem
     total: newTotal,
     cost: round(Math.max(0, Number(sale.cost || 0) - returnCost + replacementCost)),
     profit: round(Number(sale.profit || 0) - returnProfit + replacementProfit),
-    received: round(Math.max(0, newTotal - newDue)),
+    received: round(Math.max(0, Number(sale.received ?? sale.payment ?? 0) + paidNow)),
     remaining: newDue,
     returnedTotal: round(Number(sale.returnedTotal || 0) + returnValue),
     returnedProfit: round(Number(sale.returnedProfit || 0) + returnProfit),
