@@ -14,6 +14,7 @@ import Expenses from "./Expenses.jsx";
 import Invoices from "./Invoices.jsx";
 import Purchases from "./Purchases.jsx";
 import Customers from "./Customers.jsx";
+import Vouchers from "./Vouchers.jsx";
 import Suppliers from "./Suppliers.jsx";
 import Accounts from "./Accounts.jsx";
 import CashRegister from "./CashRegister.jsx";
@@ -33,6 +34,7 @@ const menu = [
   [Wallet, "Expenses"],
   [ShoppingBag, "Purchases"],
   [Users, "Customers"],
+  [FileText, "Vouchers & Coupons"],
   [Truck, "Suppliers"],
   [FileText, "Invoices"],
   [Wallet, "Accounts"],
@@ -479,6 +481,8 @@ export default function App() {
           <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Customers" ? (
           <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+        ) : page === "Vouchers & Coupons" && isAdmin ? (
+          <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Suppliers" ? (
           <Suppliers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Cash Register" ? (
