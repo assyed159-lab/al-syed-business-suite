@@ -37,7 +37,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
 
   const save = event => {
     event.preventDefault();
-    const code = form.code.trim().toUpperCase().replace(/\\s+/g, "");
+    const code = form.code.trim().toUpperCase().replace(/\s+/g, "");
     const value = Number(form.value);
     const minPurchase = Number(form.minPurchase || 0);
     const maxUses = form.maxUses === "" ? null : Number(form.maxUses);
