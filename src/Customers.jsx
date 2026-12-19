@@ -157,19 +157,31 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   };
 
   const customerSales = (customer) => {
+    const customerId = String(customer.id ?? customer._id ?? "");
+    const customerPhone = normalizePhone(customer.phone);
+
     return sales.filter((sale) => {
-      if (sale.customerId && sale.customerId === customer.id) return true;
+      // A saved customer ID is authoritative. Never attach that invoice to
+      // another customer merely because their name or phone happens to match.
+      if (sale.customerId != null && String(sale.customerId) !== "") {
+        return customerId !== "" && String(sale.customerId) === customerId;
+      }
 
-      const samePhone =
-        customer.phone &&
-        sale.customerPhone &&
-        normalizePhone(customer.phone) === normalizePhone(sale.customerPhone);
+      // Legacy invoices without an ID can be matched safely by phone.
+      const salePhone = normalizePhone(sale.customerPhone);
+      if (customerPhone && salePhone) return customerPhone === salePhone;
 
-      const sameName =
-        sale.customer &&
-        String(sale.customer).trim().toLowerCase() === customer.name.trim().toLowerCase();
-
-      return Boolean(samePhone || sameName);
+      // Name-only legacy matching is safe only when the name is unique in
+      // this branch's customer directory.
+      if (customerPhone || salePhone) return false;
+      const sameName = String(sale.customer || "").trim().toLowerCase() ===
+        String(customer.name || "").trim().toLowerCase();
+      if (!sameName) return false;
+      const sameNameCustomers = customers.filter(item =>
+        String(item.name || "").trim().toLowerCase() ===
+        String(customer.name || "").trim().toLowerCase()
+      );
+      return sameNameCustomers.length === 1;
     });
   };
 
