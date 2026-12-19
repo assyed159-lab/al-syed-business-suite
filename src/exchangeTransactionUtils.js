@@ -8,7 +8,7 @@ const round = value => Number(Number(value || 0).toFixed(2));
  * offsets the replacement. Only the positive replacement-vs-return difference
  * can be collected at the counter. Excess value becomes customer credit.
  */
-export function prepareExchange({ sale, products, returnedItems, replacementItems, paymentReceived = 0 }) {
+export function prepareExchange({ sale, products, returnedItems, replacementItems, paymentReceived = 0, paymentMethod = "Cash" }) {
   if (!sale || !Array.isArray(sale.items) || !Array.isArray(returnedItems) || !returnedItems.length) {
     return { ok: false, error: "invalid_exchange" };
   }
@@ -62,7 +62,7 @@ export function prepareExchange({ sale, products, returnedItems, replacementItem
     exchangePaymentReceived: round(Number(sale.exchangePaymentReceived || 0) + paidNow),
     paymentHistory: paidNow > 0
       ? [...(Array.isArray(sale.paymentHistory) ? sale.paymentHistory : []), {
-          id: "EXCPAY-" + Date.now(), amount: paidNow, method: "Exchange difference", date: now, source: "exchange"
+          id: "EXCPAY-" + Date.now(), amount: paidNow, method: paymentMethod, date: now, source: "exchange"
         }]
       : sale.paymentHistory || [],
     lastExchangeAt: now
@@ -81,7 +81,7 @@ export function prepareExchange({ sale, products, returnedItems, replacementItem
     customerCredit,
     oldDue,
     newDue,
-    paymentMethod: paidNow > 0 ? "Recorded at counter" : "",
+    paymentMethod: paidNow > 0 ? paymentMethod : "",
     date: now,
     createdAt: now
   };
