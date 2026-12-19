@@ -133,4 +133,4 @@ Customer collections and supplier payments must be append-only events, not edits
 
 ## Current application behavior
 
-The current Sales and Purchases forms write several browser-local records separately and use best-effort rollback. The cloud RPC client helpers and secure idempotency-key generator already exist in `src/supabase.js` and `src/cloudTransactionUtils.js`, but the forms remain local-first and must not call these RPCs until the matching SQL functions are deployed and tested.
+The current POS sales, purchases, returns, exchanges, customer store-credit applications, and manual inventory stock adjustments use guarded multi-record browser-storage batches where related records must change together. These are still best-effort localStorage operations with rollback; they are not server-side atomic transactions, do not synchronize across devices, and are not a substitute for a cloud database commit. The cloud RPC client helpers and secure idempotency-key generator already exist in `src/supabase.js` and `src/cloudTransactionUtils.js`, but the forms remain local-first and must not call these RPCs until the matching SQL functions are deployed and tested.
