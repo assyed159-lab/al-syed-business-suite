@@ -9,6 +9,7 @@ import { Html5Qrcode } from "html5-qrcode";
 import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
 import { calculateStockDeductions } from "./stockIdentityUtils.js";
 import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries } from "./stockMovementUtils.js";
+import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -392,7 +393,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const remaining = Math.max(0, total - receivedAmount);
   const change = Math.max(0, receivedAmount - total);
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
-  const loyaltyPointsEarned = selectedCustomer && total > 0 ? Math.floor(total / 100) : 0;
+  const loyaltyPointsEarned = calculateLoyaltyPoints(total, selectedCustomer?.id ?? selectedCustomer?._id);
 
   function changeCartQuantity(id, amount) {
     const item = items.find(i => i.id === id);
