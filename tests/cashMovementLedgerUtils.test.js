@@ -89,3 +89,17 @@ test("ledger includes operating expenses as outgoing movements", () => {
   ]);
   assert.deepEqual(summarizeCashMovementLedger(rows), { cashIn: 0, cashOut: 14500, net: -14500 });
 });
+
+
+test("ledger displays business dates instead of later record creation timestamps", () => {
+  const rows = buildCashMovementLedger({
+    sales: [{ id: "I5", received: 100, paymentMethod: "Cash", date: "2026-12-01", createdAt: "2026-12-19T12:00:00Z" }],
+    purchases: [{ id: "P5", paid: 50, date: "2026-12-02", createdAt: "2026-12-19T12:00:00Z" }],
+    expenses: [{ id: "E5", amount: 20, date: "2026-12-03", createdAt: "2026-12-19T12:00:00Z" }],
+    supplierPayments: [{ id: "SP5", amount: 10, date: "2026-12-04", createdAt: "2026-12-19T12:00:00Z" }],
+    isInRange: () => true
+  });
+  assert.deepEqual(rows.map(row => row.date), [
+    "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"
+  ]);
+});
