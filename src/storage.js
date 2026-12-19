@@ -34,6 +34,9 @@ function recordLocalChange(key, serialized) {
 export function saveData(key, data) {
   try {
     const serialized = JSON.stringify(data);
+    if (typeof serialized !== "string") {
+      throw new Error("Business record data must be valid JSON.");
+    }
     localStorage.setItem(PREFIX + key, serialized);
     recordLocalChange(key, serialized);
     return true;
@@ -122,6 +125,9 @@ export function saveBranchData(key, branchId, data) {
   if (!branchId) return saveData(key, data);
   try {
     const serialized = JSON.stringify(data);
+    if (typeof serialized !== "string") {
+      throw new Error("Business record data must be valid JSON.");
+    }
     localStorage.setItem(branchStorageKey(key, branchId), serialized);
     recordLocalChange(`branch:${branchId}:${key}`, serialized);
     return true;
