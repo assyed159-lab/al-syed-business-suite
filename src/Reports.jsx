@@ -17,6 +17,7 @@ import { getBranchData } from "./storage.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 import { calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
 import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./storeCreditReportUtils.js";
+import { buildCashMovementLedger, summarizeCashMovementLedger } from "./cashMovementLedgerUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -216,6 +217,15 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     record => isInRange(record, start, end)
   );
   const storeCreditAppliedTotal = summarizeStoreCreditApplications(storeCreditApplications);
+  const cashMovements = buildCashMovementLedger({
+    sales,
+    purchases,
+    supplierPayments,
+    returns: salesReturns,
+    isInRange: record => isInRange(record, start, end)
+  });
+  const cashMovementSummary = summarizeCashMovementLedger(cashMovements);
+
 
 
   const customerDue = filteredSales.reduce(
@@ -351,6 +361,16 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       ["Sales Received", received],
       ["Customer Outstanding", customerDue],
       ["Store Credit Applied (Non-cash)", storeCreditAppliedTotal],
+      ["Recorded Cash In (reconstructed)", cashMovementSummary.cashIn],
+      ["Recorded Cash Out (reconstructed)", cashMovementSummary.cashOut],
+      ["Net Recorded Cash Movement (reconstructed)", cashMovementSummary.net],
+      [],
+      ["CASH MOVEMENT LEDGER (RECONSTRUCTED FROM LOCAL RECORDS)"],
+      ["Date", "Type", "Direction", "Reference", "Party", "Method", "Amount (PKR)", "Source"],
+      ...cashMovements.map(item => [
+        item.date ? new Date(item.date).toLocaleString() : "",
+        item.type, item.direction, item.reference, item.party, item.paymentMethod, item.amount, item.source
+      ]),
       [],
       ["STORE CREDIT APPLICATIONS (NON-CASH)"],
       ["Date", "Invoice", "Customer", "Amount (PKR)"],
@@ -617,6 +637,35 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
             </table>
           </div>
         )}
+      </section>
+
+      <section className="panel">
+        <h3 style={{ marginTop: 0 }}>Cash Movement Ledger (Reconstructed)</h3>
+        <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 13 }}>
+          Historical cash movements reconstructed from saved invoices, collections, purchase payments, supplier payments and completed refunds. Pending manual refunds are excluded. This is not yet a live or cloud-atomic cash drawer ledger; payment methods not saved on older records show as Unspecified.
+        </p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>
+          <div><small>Recorded In</small><h3>{money(cashMovementSummary.cashIn)}</h3></div>
+          <div><small>Recorded Out</small><h3>{money(cashMovementSummary.cashOut)}</h3></div>
+          <div><small>Net Movement</small><h3>{money(cashMovementSummary.net)}</h3></div>
+        </div>
+        {cashMovements.length > 0 && <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", minWidth: 760, borderCollapse: "collapse" }}>
+            <thead><tr style={{ textAlign: "left" }}>
+              <th style={{ padding: 9 }}>Date</th><th style={{ padding: 9 }}>Type</th>
+              <th style={{ padding: 9 }}>Reference / Party</th><th style={{ padding: 9 }}>Method</th>
+              <th style={{ padding: 9 }}>Direction</th><th style={{ padding: 9, textAlign: "right" }}>Amount</th>
+            </tr></thead>
+            <tbody>{cashMovements.slice().reverse().slice(0, 100).map(item => <tr key={item.id} style={{ borderTop: "1px solid var(--border-color, #e5e7eb)" }}>
+              <td style={{ padding: 9 }}>{item.date ? new Date(item.date).toLocaleString() : "—"}</td>
+              <td style={{ padding: 9 }}>{item.type}</td>
+              <td style={{ padding: 9 }}>{item.reference} {item.party ? "· " + item.party : ""}</td>
+              <td style={{ padding: 9 }}>{item.paymentMethod}</td>
+              <td style={{ padding: 9, color: item.direction === "in" ? "#047857" : "#b91c1c" }}>{item.direction === "in" ? "Cash In" : "Cash Out"}</td>
+              <td style={{ padding: 9, textAlign: "right" }}>{money(item.amount)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
       </section>
 
       <section className="panel">
