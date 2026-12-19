@@ -190,9 +190,12 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   const returnTotal = filteredReturns.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const refundTotal = filteredReturns.reduce((sum, item) => sum + Number(item.refundAmount || 0), 0);
 
-  const totalSales = filteredSales.reduce(
-    (sum, item) => sum + Number(item.total || 0), 0
+  // Rebuild original invoice gross values, then subtract returns made in this report period.
+  // This keeps a return dated today from silently rewriting a previous month's sales.
+  const originalSalesTotal = filteredSales.reduce(
+    (sum, item) => sum + Number(item.total || 0) + Number(item.returnedTotal || 0), 0
   );
+  const totalSales = originalSalesTotal - returnTotal;
 
   const received = filteredSales.reduce(
     (sum, item) => sum + Number(item.received ?? item.payment ?? 0), 0
@@ -202,13 +205,17 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     (sum, item) => sum + Number(item.remaining || 0), 0
   );
 
-  const grossProfit = filteredSales.reduce(
-    (sum, item) => sum + Number(
-      item.profit ?? (
-        Number(item.total || 0) - Number(item.cost || 0)
-      )
+  const originalGrossProfit = filteredSales.reduce(
+    (sum, item) => sum + Number(item.profit ?? (
+      Number(item.total || 0) - Number(item.cost || 0)
+    )) + Number(item.returnedProfit || 0), 0
+  );
+  const returnedProfit = filteredReturns.reduce(
+    (sum, item) => sum + (item.items || []).reduce(
+      (itemSum, returnedItem) => itemSum + Number(returnedItem.profit || 0), 0
     ), 0
   );
+  const grossProfit = originalGrossProfit - returnedProfit;
 
   const expenseTotal = filteredExpenses.reduce(
     (sum, item) => sum + Number(item.amount || 0), 0
@@ -266,7 +273,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       id: item.id,
       type: "Sale",
       detail: item.customer || "Customer",
-      amount: Number(item.total || 0),
+      amount: Number(item.total || 0) + Number(item.returnedTotal || 0),
       date: getRecordDate(item)
     })),
     ...filteredExpenses.map(item => ({
