@@ -314,8 +314,31 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
     const amount = Number(paymentAmount);
     if (!Number.isFinite(amount) || amount <= 0)
       return alert("Enter a valid payment amount.");
-    if (amount > selectedSupplier.outstanding)
-      return alert("Payment cannot be greater than outstanding balance.");
+
+    const latestPurchases = getBranchData("purchases", branchId, [], branchIsDefault);
+    const latestPayments = getBranchData("supplier_payments", branchId, [], branchIsDefault);
+    const sameSupplier = record =>
+      supplierKey(record.supplier, record.phone) === selectedSupplier.key;
+    const purchasedDue = latestPurchases
+      .filter(sameSupplier)
+      .reduce((sum, record) => sum + Math.max(0, Number(record.remaining || 0)), 0);
+    const alreadyPaid = latestPayments
+      .filter(sameSupplier)
+      .reduce((sum, record) => sum + Math.max(0, Number(record.amount || 0)), 0);
+    const currentOutstanding = Math.max(0, Number((purchasedDue - alreadyPaid).toFixed(2)));
+
+    if (currentOutstanding <= 0) {
+      alert("Is supplier ka outstanding balance ab zero hai. Latest records refresh kar diye gaye hain.");
+      setPurchases(latestPurchases);
+      setPayments(latestPayments);
+      return;
+    }
+    if (amount > currentOutstanding) {
+      alert("Payment latest outstanding se zyada nahi ho sakti. Current due: " + money(currentOutstanding));
+      setPurchases(latestPurchases);
+      setPayments(latestPayments);
+      return;
+    }
 
     const payment = {
       id: Date.now(),
@@ -328,11 +351,12 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       createdAt: new Date().toISOString()
     };
 
-    const updated = [payment, ...payments];
+    const updated = [payment, ...latestPayments];
     if (!saveBranchData("supplier_payments", branchId, updated)) {
       alert("Supplier payment save nahi hui. Payment history unchanged rakhi gayi hai.");
       return;
     }
+    setPurchases(latestPurchases);
     setPayments(updated);
     alert("Supplier payment recorded successfully!");
     setPaymentAmount("");
