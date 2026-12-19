@@ -193,7 +193,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
 
   // Starter loyalty rule: 1 point for every Rs. 100 of completed customer sales.
   // Points are calculated from saved invoices, so old sales are included automatically.
-  const loyaltyPoints = (customer) => Math.floor(totalSales(customer) / 100);
+  const loyaltyPoints = (customer) => customerSales(customer).reduce((sum, sale) => sum + Number(sale.loyaltyPointsEarned ?? Math.floor(Number(sale.total || 0) / 100)), 0);
 
   const outstandingCustomerDues = customers.reduce((sum, customer) => sum + totalDue(customer), 0);
 
