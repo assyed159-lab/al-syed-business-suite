@@ -140,9 +140,13 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     ) || latest.find(p => normalize(p.name) === value);
   }
 
-  function quantityInCart(code) {
+  function quantityInCart(product) {
+    const productId = typeof product === "object" ? product?.id : null;
+    const code = typeof product === "object" ? product?.code : product;
     return items
-      .filter(item => item.code === code)
+      .filter(item => productId
+        ? String(item.productId || "") === String(productId) || (!item.productId && item.code === code)
+        : item.code === code)
       .reduce((sum, item) => sum + item.quantity, 0);
   }
 
@@ -150,14 +154,16 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     const qty = Number(requestedQuantity);
     const latestProducts = getBranchData("products", branchId, products, branchIsDefault);
 
-    const currentProduct = latestProducts.find(
-      p => p.code === product.code
-    );
-
-    if (!currentProduct) {
-      setScanMessage("Product Inventory mein nahi mila.");
+    const productMatches = product.id
+      ? latestProducts.filter(p => String(p.id || "") === String(product.id))
+      : latestProducts.filter(p => p.code === product.code);
+    if (productMatches.length !== 1) {
+      setScanMessage(productMatches.length > 1
+        ? "Product code duplicate hai. Inventory mein unique product select/resolve karein."
+        : "Product Inventory mein nahi mila.");
       return false;
     }
+    const currentProduct = productMatches[0];
 
     if (!Number.isInteger(qty) || qty < 1) {
       alert("Valid quantity enter karein.");
@@ -165,7 +171,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     }
 
     const available = Number(currentProduct.quantity || 0);
-    const alreadyAdded = quantityInCart(currentProduct.code);
+    const alreadyAdded = quantityInCart(currentProduct);
 
     if (qty + alreadyAdded > available) {
       alert(
@@ -178,7 +184,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
     setItems(old => {
       const existing = old.find(
-        item => item.code === currentProduct.code
+        item => String(item.productId || "") === String(currentProduct.id || "")
       );
 
       if (existing) {
@@ -1188,7 +1194,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
                   {filtered.map(product => {
                     const available =
                       Number(product.quantity || 0) -
-                      quantityInCart(product.code);
+                      quantityInCart(product);
 
                     return (
                       <button
