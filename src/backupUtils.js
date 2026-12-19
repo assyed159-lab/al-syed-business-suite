@@ -106,3 +106,60 @@ export function downloadJSON(data, filename) {
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+
+
+/**
+ * Restore a validated backup with a best-effort rollback snapshot.
+ * localStorage has no multi-key transaction API, so writes are staged first,
+ * stale keys are removed only after all incoming values have been written,
+ * and the prior business data is restored if any operation fails.
+ */
+export function restoreBusinessData(backup, storage = globalThis.localStorage) {
+  let previousData = {};
+  try {
+    const incomingEntries = validateBackup(backup);
+    previousData = collectBusinessData(storage);
+
+    // Write incoming values first; do not remove existing records yet.
+    for (const [key, value] of incomingEntries) {
+      storage.setItem(key, value);
+    }
+
+    const incomingKeys = new Set(incomingEntries.map(([key]) => key));
+    for (const key of Object.keys(previousData)) {
+      if (!incomingKeys.has(key)) storage.removeItem(key);
+    }
+
+    return {
+      success: true,
+      restoredSections: incomingEntries.length,
+      rollbackSucceeded: null
+    };
+  } catch (error) {
+    try {
+      const currentKeys = [];
+      for (let index = 0; index < storage.length; index += 1) {
+        const key = storage.key(index);
+        if (isBackupKey(key)) currentKeys.push(key);
+      }
+      for (const key of currentKeys) storage.removeItem(key);
+      for (const [key, value] of Object.entries(previousData)) {
+        storage.setItem(key, value);
+      }
+      return {
+        success: false,
+        restoredSections: 0,
+        rollbackSucceeded: true,
+        error: error?.message || "Restore failed."
+      };
+    } catch (rollbackError) {
+      return {
+        success: false,
+        restoredSections: 0,
+        rollbackSucceeded: false,
+        error: error?.message || "Restore failed.",
+        rollbackError: rollbackError?.message || "Recovery failed."
+      };
+    }
+  }
+}
