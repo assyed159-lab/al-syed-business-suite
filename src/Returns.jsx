@@ -381,7 +381,11 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
 
       {selected && (
         <section style={styles.panel}>
-          <h3 style={{ marginTop: 0 }}>2. Select Return Items — {selected.id}</h3>
+          <h3 style={{ marginTop: 0 }}>2. Select Items — {selected.id}</h3>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "10px 0 16px" }}>
+            <button type="button" style={{ ...styles.button, background: operation === "return" ? "#172554" : "#64748b" }} onClick={() => { setOperation("return"); setReplacementQuantities({}); setMessage(""); }}>Return only</button>
+            <button type="button" style={{ ...styles.button, background: operation === "exchange" ? "#0f766e" : "#64748b" }} onClick={() => { setOperation("exchange"); setReason("Exchange"); setMessage(""); }}>Exchange item</button>
+          </div>
           <p style={styles.muted}>Returned quantity pehle deduct hoti hai. Sirf remaining sold quantity return ho sakti hai.</p>
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
@@ -417,7 +421,30 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
           <div style={{ marginTop: 16, padding: 14, borderRadius: 9, background: "var(--surface-secondary, #f8fafc)" }}>
             <div style={styles.muted}>Return value</div><strong style={{ fontSize: 24 }}>{money(returnTotal)}</strong>
             <p style={styles.muted}>Return value pehle invoice outstanding se adjust hoga. Agar return value due se zyada ho, baqi paid amount customer ko refund record hoga.</p>
-            <button style={styles.button} onClick={processReturn} disabled={returnTotal <= 0}><RotateCcw size={16} style={{ verticalAlign: "middle", marginRight: 6 }}/>Confirm Return</button>
+            {operation === "exchange" && (
+              <div style={{ marginTop: 16, display: "grid", gap: 10 }}>
+                <h4 style={{ margin: 0 }}>Replacement products</h4>
+                <p style={styles.muted}>Available inventory se replacement item aur quantity select karein. Current sale price use hogi.</p>
+                {products.filter(product => Number(product.quantity || 0) > 0).map(product => (
+                  <div key={product.id || product.code} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 100px", gap: 10, alignItems: "center", borderTop: "1px solid #e2e8f0", paddingTop: 9 }}>
+                    <div><strong>{product.name}</strong><div style={styles.muted}>{product.code || "No code"} · {money(product.sale ?? product.salePrice ?? product.price)} each · Stock {product.quantity}</div></div>
+                    <input aria-label={"Replacement quantity " + product.name} type="number" min="0" max={product.quantity} step="1" value={replacementQuantities[product.id] || ""} onChange={event => setReplacementQuantities(old => ({ ...old, [product.id]: event.target.value }))} style={{ ...styles.input, padding: 8 }} />
+                  </div>
+                ))}
+                <div style={{ padding: 10, borderRadius: 8, background: "var(--surface-secondary, #f8fafc)" }}>
+                  <strong>Replacement total: {money(products.reduce((sum, product) => {
+                    const qty = Math.max(0, Math.floor(Number(replacementQuantities[product.id] || 0)));
+                    return sum + qty * Number(product.sale ?? product.salePrice ?? product.price ?? 0);
+                  }, 0))}</strong>
+                  <p style={styles.muted}>Returned value pehle purane invoice ke due ko adjust karegi. Baqi replacement difference receive hoga; extra value customer credit banegi.</p>
+                </div>
+              </div>
+            )}
+            {operation === "return" ? (
+              <button style={styles.button} onClick={processReturn} disabled={returnTotal <= 0}><RotateCcw size={16} style={{ verticalAlign: "middle", marginRight: 6 }}/>Confirm Return</button>
+            ) : (
+              <button style={{ ...styles.button, background: "#0f766e" }} onClick={processExchange} disabled={returnTotal <= 0}><RefreshCw size={16} style={{ verticalAlign: "middle", marginRight: 6 }}/>Confirm Exchange</button>
+            )}
           </div>
           {selectedReturns.length > 0 && <div style={{ marginTop: 18 }}>
             <h4>Previous returns for this invoice</h4>
@@ -427,7 +454,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       )}
 
       {message && <div role="status" style={{ ...styles.panel, color: message.includes("save nahi") || message.includes("fail") || message.includes("valid nahi") ? "#b91c1c" : "#166534" }}>{message}</div>}
-      <div style={{ ...styles.panel, display: "flex", alignItems: "center", gap: 10 }}><AlertTriangle size={19} color="#b45309"/><span style={styles.muted}>Local browser storage workflow. Cloud transaction, cross-device sync, cash drawer refund posting aur formal exchange pricing abhi implement nahi hain.</span><button style={{ ...styles.button, marginLeft: "auto" }} onClick={load}><RefreshCw size={15}/> Refresh</button></div>
+      <div style={{ ...styles.panel, display: "flex", alignItems: "center", gap: 10 }}><AlertTriangle size={19} color="#b45309"/><span style={styles.muted}>Returns aur exchanges ab browser-local storage mein save hote hain. Cloud atomic transaction, cross-device sync aur cash drawer ledger posting abhi pending hain.</span><button style={{ ...styles.button, marginLeft: "auto" }} onClick={load}><RefreshCw size={15}/> Refresh</button></div>
     </div>
   );
 }
