@@ -48,13 +48,17 @@ export function makeBackup(data, now = new Date()) {
       throw new Error("Backup ke andar data corrupt hai.");
     }
   }
-  return {
+  const backup = {
     app: "Al Syed Business Suite",
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exportedAt: now.toISOString(),
     data
   };
+  if (new TextEncoder().encode(JSON.stringify(backup)).length > MAX_FILE_SIZE) {
+    throw new Error("Backup file 20 MB se bari hai.");
+  }
+  return backup;
 }
 
 export function validateBackup(parsed) {
@@ -108,12 +112,6 @@ export function downloadJSON(data, filename) {
 }
 
 
-/**
- * Restore a validated backup with a best-effort rollback snapshot.
- * localStorage has no multi-key transaction API, so writes are staged first,
- * stale keys are removed only after all incoming values have been written,
- * and the prior business data is restored if any operation fails.
- */
 /**
  * Restore a validated backup with a best-effort rollback snapshot.
  * Invalid input is rejected before touching the user's existing data.
