@@ -66,11 +66,11 @@ test("old invoice due is settled first and only remaining replacement difference
     sale, products,
     returnedItems: [{ lineIndex: 0, productId: "p1", code: "R", quantity: 2, amount: 1500, cost: 900, profit: 600, restock: true }],
     replacementItems: [{ productId: "p2", code: "C", quantity: 1, total: 2000, cost: 350, profit: 1650 }],
-    paymentReceived: 1000,
+    paymentReceived: 500,
     paymentMethod: "JazzCash"
   });
   assert.equal(result.ok, true);
-  assert.equal(result.customerPays, 1500);
-  assert.equal(result.newDue, 500);
+  assert.equal(result.customerPays, 500);
+  assert.equal(result.newDue, 1000);
   assert.equal(result.updatedSale.paymentHistory.at(-1).method, "JazzCash");
 });
