@@ -203,6 +203,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     purchases,
     supplierPayments,
     returns: salesReturns,
+    manualTransactions,
     isInRange: record => isInRange(record, start, end)
   });
   const cashMovementSummary = summarizeCashMovementLedger(cashMovements);
