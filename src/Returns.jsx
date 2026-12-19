@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Search, RotateCcw, RefreshCw, AlertTriangle } from "lucide-react";
 import { getBranchData, saveBranchData } from "./storage.js";
 import { getReturnableQuantity, getReturnLineAmounts, calculateReturnSettlement } from "./returnUtils.js";
+import { calculateExchangeStock } from "./exchangeUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const round = value => Number(Number(value || 0).toFixed(2));
@@ -142,34 +143,23 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     };
 
     const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
-    const stockIncrements = new Map();
-    for (const item of chosen.filter(entry => entry.restock)) {
-      let matches = [];
-      if (item.productId) {
-        matches = latestProducts
-          .map((product, index) => ({ product, index }))
-          .filter(entry => String(entry.product.id || "") === String(item.productId));
-      } else {
-        // Backward compatibility for invoices created before product IDs were saved.
-        const normalizedCode = String(item.code || "").trim().toLowerCase();
-        matches = normalizedCode
-          ? latestProducts.map((product, index) => ({ product, index }))
-              .filter(entry => String(entry.product.code || "").trim().toLowerCase() === normalizedCode)
-          : [];
-      }
-      if (matches.length !== 1) {
-        setMessage(matches.length > 1
-          ? "Is product ki inventory mein duplicate matches hain. Stock safely restore nahi ho sakta; return cancel kar diya."
-          : "Returned product inventory mein nahi mili. Stock safely restore nahi ho sakta; return cancel kar diya.");
-        return;
-      }
-      const index = matches[0].index;
-      stockIncrements.set(index, (stockIncrements.get(index) || 0) + item.quantity);
+    const stockResult = calculateExchangeStock(
+      latestProducts,
+      chosen.map(item => ({ ...item, restock: item.restock })),
+      []
+    );
+    if (!stockResult.ok) {
+      const explanation = stockResult.error === "duplicate"
+        ? "Is product ka code inventory mein duplicate hai. Stock safely restore nahi ho sakta; return cancel kar diya."
+        : stockResult.error === "not_found"
+          ? "Returned product inventory mein nahi mili. Stock safely restore nahi ho sakta; return cancel kar diya."
+          : stockResult.error === "insufficient_stock"
+            ? "Inventory stock validation fail hui. Return cancel kar diya."
+            : "Returned item ki stock identity ya quantity valid nahi. Return cancel kar diya.";
+      setMessage(explanation);
+      return;
     }
-    const updatedProducts = latestProducts.map((product, index) => {
-      const returnedQty = stockIncrements.get(index) || 0;
-      return returnedQty ? { ...product, quantity: Number(product.quantity || 0) + returnedQty } : product;
-    });
+    const updatedProducts = stockResult.products;
 
     const returnRecord = {
       id: "RET-" + now.getTime(),
