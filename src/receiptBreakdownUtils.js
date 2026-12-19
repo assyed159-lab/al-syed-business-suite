@@ -7,6 +7,12 @@ function methodKey(value) {
   return String(value || "Unspecified").trim() || "Unspecified";
 }
 
+function isRefundPaid(item) {
+  return ["paid", "refunded", "completed", "posted"].includes(
+    String(item?.refundStatus || "").toLowerCase()
+  );
+}
+
 export function calculateReceiptBreakdown({ sales = [], returns = [], isInRange }) {
   const refundBySale = new Map();
   for (const item of returns) {
@@ -39,7 +45,9 @@ export function calculateReceiptBreakdown({ sales = [], returns = [], isInRange 
   }
 
   for (const item of returns) {
-    if (isInRange(item) && amount(item.refundAmount) > 0) {
+    if (!isRefundPaid(item) || amount(item.refundAmount) <= 0) continue;
+    const refundDate = item.refundedAt || item.date || item.createdAt;
+    if (isInRange({ ...item, date: refundDate })) {
       add(refunds, item.refundMethod, item.refundAmount);
     }
   }
