@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
 import { getBranchData, saveBranchData } from "./storage.js";
+import { calculateStockDeductions } from "./stockIdentityUtils.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -582,35 +583,19 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       createdAt: now.toISOString()
     };
 
-    const stockDeductions = new Map();
-    for (const item of items) {
-      let matches = [];
-      if (item.productId) {
-        matches = latestProducts
-          .map((product, index) => ({ product, index }))
-          .filter(entry => String(entry.product.id || "") === String(item.productId));
-      } else {
-        const code = String(item.code || "").trim().toLowerCase();
-        matches = code
-          ? latestProducts.map((product, index) => ({ product, index }))
-              .filter(entry => String(entry.product.code || "").trim().toLowerCase() === code)
-          : [];
-      }
-      if (matches.length !== 1) {
-        if (appliedVoucher) saveBranchData("vouchers", branchId, previousVoucherList);
-        alert(matches.length > 1
-          ? "Product code duplicate hai. Sale cancel kar di gayi; pehle inventory codes resolve karein."
+    const stockResult = calculateStockDeductions(latestProducts, items);
+    if (!stockResult.ok) {
+      if (appliedVoucher) saveBranchData("vouchers", branchId, previousVoucherList);
+      alert(stockResult.error === "duplicate"
+        ? "Product code duplicate hai. Sale cancel kar di gayi; pehle inventory codes resolve karein."
+        : stockResult.error === "invalid_quantity"
+          ? "Product quantity invalid hai. Sale cancel kar di gayi."
           : "Sale ka product inventory mein uniquely match nahi hua. Sale cancel kar di gayi.");
-        return;
-      }
-      const index = matches[0].index;
-      stockDeductions.set(index, (stockDeductions.get(index) || 0) + Number(item.quantity || 0));
+      return;
     }
-
     const updatedProducts = latestProducts.map((product, index) => {
-      const sold = stockDeductions.get(index) || 0;
-      if (!sold) return product;
-      return { ...product, quantity: Number(product.quantity || 0) - sold };
+      const sold = stockResult.deductions.get(index) || 0;
+      return sold ? { ...product, quantity: Number(product.quantity || 0) - sold } : product;
     });
 
     const oldSales = getBranchData("sales", branchId, [], branchIsDefault);
