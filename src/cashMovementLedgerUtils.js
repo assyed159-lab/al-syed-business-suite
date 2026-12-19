@@ -38,6 +38,12 @@ export function buildCashMovementLedger({
   isInRange = () => true
 } = {}) {
   const rows = [];
+  const completedRefundsBySale = new Map();
+  for (const item of Array.isArray(returns) ? returns : []) {
+    if (!["paid", "refunded", "completed", "posted"].includes(String(item.refundStatus || "").toLowerCase())) continue;
+    const key = String(item.saleId || "");
+    completedRefundsBySale.set(key, (completedRefundsBySale.get(key) || 0) + positive(item.refundAmount));
+  }
 
   for (const sale of Array.isArray(sales) ? sales : []) {
     const history = Array.isArray(sale.paymentHistory) ? sale.paymentHistory : [];
@@ -46,8 +52,9 @@ export function buildCashMovementLedger({
       const initial = Math.max(0,
         positive(sale.received ?? sale.payment) -
         laterTotal -
-        positive(sale.changeGiven ?? sale.change)
-      );
+        positive(sale.changeGiven ?? sale.change) +
+        0
+      ) + (completedRefundsBySale.get(String(sale.id || "")) || 0);
       const row = movement({
         id: sale.id + "-initial-receipt", type: "Sale receipt", direction: "in",
         amount: initial, paymentMethod: sale.paymentMethod, date: sale.createdAt || sale.date,
