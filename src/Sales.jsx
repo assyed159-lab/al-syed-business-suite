@@ -194,6 +194,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
         {
           id: Date.now() + Math.random(),
           name: currentProduct.name,
+          productId: currentProduct.id || null,
           code: currentProduct.code,
           barcode: currentProduct.barcode || "",
           sku: currentProduct.sku || "",
@@ -518,6 +519,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
       return {
         name: item.name,
+        productId: item.productId || null,
         code: item.code,
         barcode: item.barcode || "",
         sku: item.sku || "",
