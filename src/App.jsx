@@ -27,6 +27,7 @@ import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
 import { restoreSession, signOut, getBusinessBranches } from "./supabase.js";
+import { getRecordDate } from "./reportDateUtils.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
@@ -67,11 +68,7 @@ const money = value =>
   });
 
 function getSaleDate(sale) {
-  const value = sale.createdAt || sale.date;
-  if (!value) return null;
-
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return getRecordDate(sale);
 }
 
 function getExpenseDate(expense) {
