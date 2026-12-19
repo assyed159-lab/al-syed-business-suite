@@ -130,3 +130,89 @@ export function saveBranchData(key, branchId, data) {
     return false;
   }
 }
+
+
+/**
+ * Save related business records as one guarded local operation.
+ * If any write fails, previously written keys are restored to their snapshots.
+ * This is a best-effort browser-storage transaction, not a replacement for a
+ * server-side database transaction.
+ */
+export function saveBranchDataBatch(entries, branchId = "") {
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return { success: false, rollbackSucceeded: true, error: "No business records supplied." };
+  }
+
+  const prepared = [];
+  const seen = new Set();
+
+  try {
+    for (const entry of entries) {
+      if (!entry || typeof entry.key !== "string" || !entry.key.trim()) {
+        throw new Error("Business record key is invalid.");
+      }
+
+      const storageKey = branchId
+        ? branchStorageKey(entry.key, branchId)
+        : PREFIX + entry.key;
+
+      if (PROTECTED_KEYS.has(storageKey)) {
+        throw new Error("Protected account data cannot be changed by a business transaction.");
+      }
+      if (seen.has(storageKey)) {
+        throw new Error("A business transaction cannot write the same record twice.");
+      }
+      seen.add(storageKey);
+
+      prepared.push({
+        key: storageKey,
+        journalKey: branchId ? `branch:${branchId}:${entry.key}` : entry.key,
+        serialized: JSON.stringify(entry.data)
+      });
+    }
+  } catch (error) {
+    return {
+      success: false,
+      rollbackSucceeded: true,
+      error: error.message || "Business records could not be prepared."
+    };
+  }
+
+  const snapshots = prepared.map(item => ({
+    key: item.key,
+    previous: localStorage.getItem(item.key)
+  }));
+  let written = 0;
+
+  try {
+    for (const item of prepared) {
+      localStorage.setItem(item.key, item.serialized);
+      written += 1;
+    }
+  } catch (error) {
+    let rollbackSucceeded = true;
+
+    for (let index = written - 1; index >= 0; index -= 1) {
+      const snapshot = snapshots[index];
+      try {
+        if (snapshot.previous === null) {
+          localStorage.removeItem(snapshot.key);
+        } else {
+          localStorage.setItem(snapshot.key, snapshot.previous);
+        }
+      } catch (rollbackError) {
+        rollbackSucceeded = false;
+        console.error("Business transaction rollback failed:", rollbackError);
+      }
+    }
+
+    return {
+      success: false,
+      rollbackSucceeded,
+      error: error.message || "Business transaction could not be saved."
+    };
+  }
+
+  prepared.forEach(item => recordLocalChange(item.journalKey, item.serialized));
+  return { success: true, rollbackSucceeded: true, error: "" };
+}
