@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getBranchData, saveBranchData } from "./storage.js";
 
 const KEY = "vouchers";
@@ -12,6 +12,8 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
   const [form, setForm] = useState(blank);
   const [editingId, setEditingId] = useState("");
   const [message, setMessage] = useState("");
+  const storageScope = `${branchId || "__unassigned__"}:${branchIsDefault ? "default" : "branch"}`;
+  const lastLoadedScope = useRef(storageScope);
 
   useEffect(() => {
     setVouchers(getBranchData(KEY, branchId, [], branchIsDefault));
@@ -20,8 +22,15 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
   }, [branchId, branchIsDefault]);
 
   useEffect(() => {
+    // A branch switch first loads that branch. Skip the effect from the render
+    // that still contains the previous branch state, or it can overwrite the
+    // newly selected branch with the old branch vouchers.
+    if (lastLoadedScope.current !== storageScope) {
+      lastLoadedScope.current = storageScope;
+      return;
+    }
     saveBranchData(KEY, branchId, vouchers);
-  }, [vouchers, branchId]);
+  }, [vouchers, branchId, branchIsDefault, storageScope]);
 
   const update = (key, value) => setForm(old => ({ ...old, [key]: value }));
   const reset = () => { setForm(blank); setEditingId(""); };
@@ -94,7 +103,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
   return (
     <div style={{ padding: 20, color: "#1e293b", fontFamily: "Arial,sans-serif" }}>
       <h1 style={{ margin: "0 0 6px", fontSize: 25 }}>Vouchers & Coupons</h1>
-      <p style={{ color: "#64748b", marginTop: 0, fontSize: 13 }}>Branch-wise voucher codes create aur manage karein. POS redemption aglay integration step mein connect hoga.</p>
+      <p style={{ color: "#64748b", marginTop: 0, fontSize: 13 }}>Branch-wise voucher codes create aur manage karein. POS par eligible voucher checkout ke waqt redeem ho sakta hai.</p>
       <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16, margin: "18px 0" }}>
         <h3 style={{ marginTop: 0 }}>{editingId ? "Edit Voucher" : "Create New Voucher"}</h3>
         <form onSubmit={save}>
