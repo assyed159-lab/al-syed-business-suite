@@ -1,8 +1,11 @@
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export function validateCloudTransactionInput({ branchId, idempotencyKey, payload, session }) {
-  if (!UUID_PATTERN.test(String(branchId || ""))) {
-    throw new Error("Cloud transaction ke liye valid branch select karein.");
+export function validateCloudTransactionInput({ businessId, idempotencyKey, payload, session }) {
+  if (!UUID_PATTERN.test(String(businessId || ""))) {
+    throw new Error("Cloud transaction ke liye valid business select karein.");
+  }
+  if (businessId !== session?.business_id) {
+    throw new Error("Cloud transaction selected business current login se match nahi karta.");
   }
   if (!UUID_PATTERN.test(String(idempotencyKey || ""))) {
     throw new Error("Transaction retry key valid UUID honi chahiye.");
