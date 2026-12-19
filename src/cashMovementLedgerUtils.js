@@ -116,11 +116,12 @@ export function buildCashMovementLedger({
 
   for (const item of Array.isArray(returns) ? returns : []) {
     const paid = ["paid", "refunded", "completed", "posted"].includes(String(item.refundStatus || "").toLowerCase());
-    if (!paid || !isInRange(item)) continue;
+    const payoutDate = item.refundedAt || item.date || item.createdAt;
+    if (!paid || !isInRange({ ...item, date: payoutDate })) continue;
     const row = movement({
       id: item.id, type: "Customer refund", direction: "out",
       amount: item.refundAmount, paymentMethod: item.refundMethod,
-      date: item.refundedAt || item.date || item.createdAt,
+      date: payoutDate,
       reference: item.saleId, party: item.customer, source: "customer_refund"
     });
     if (row) rows.push(row);
