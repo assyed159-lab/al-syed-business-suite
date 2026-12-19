@@ -38,6 +38,8 @@ create table if not exists public.cash_ledger_entries (
     foreign key (branch_id, business_id)
     references public.branches(id, business_id)
     on delete restrict,
+  constraint cash_ledger_business_id_id_unique
+    unique (business_id, id),
   constraint cash_ledger_business_idempotency_unique
     unique (business_id, idempotency_key),
   constraint cash_ledger_reversal_fk
