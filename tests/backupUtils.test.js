@@ -135,3 +135,25 @@ test("restore rolls back previous business data if a write fails", async () => {
   assert.deepEqual(JSON.parse(storage.getItem("alsyed_suite_products")), [{ id: "old" }]);
   assert.deepEqual(JSON.parse(storage.getItem("alsyed_suite_customers")), [{ id: "customer-old" }]);
 });
+
+
+test("invalid backup is rejected without touching existing business data", async () => {
+  const { restoreBusinessData } = await import("../src/backupUtils.js");
+  const storage = createStorage({
+    alsyed_suite_products: JSON.stringify([{ id: "keep-me" }]),
+    alsyed_suite_customers: JSON.stringify([{ id: "also-keep" }])
+  });
+  const before = {
+    products: storage.getItem("alsyed_suite_products"),
+    customers: storage.getItem("alsyed_suite_customers")
+  };
+  assert.throws(() => restoreBusinessData({
+    app: "Al Syed Business Suite",
+    format: "alsyed-business-backup",
+    version: 99,
+    exportedAt: new Date().toISOString(),
+    data: {}
+  }, storage));
+  assert.equal(storage.getItem("alsyed_suite_products"), before.products);
+  assert.equal(storage.getItem("alsyed_suite_customers"), before.customers);
+});
