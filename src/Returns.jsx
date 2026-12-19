@@ -139,6 +139,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       remaining: round(Math.max(0, oldRemaining - dueAdjusted)),
       change: 0,
       returnedTotal: round(Number(liveSale.returnedTotal || 0) + amount),
+      returnedProfit: round(Number(liveSale.returnedProfit || 0) + chosen.reduce((sum, item) => sum + item.profit, 0)),
       lastReturnAt: now.toISOString()
     };
 
