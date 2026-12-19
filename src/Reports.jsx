@@ -133,6 +133,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   const expenses = getBranchData("expenses", branchId, [], branchIsDefault);
   const purchases = getBranchData("purchases", branchId, [], branchIsDefault);
   const supplierPayments = getBranchData("supplier_payments", branchId, [], branchIsDefault);
+  const salesReturns = getBranchData("sales_returns", branchId, [], branchIsDefault);
 
   const today = new Date();
 
@@ -182,6 +183,13 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     [supplierPayments, period]
   );
 
+  const filteredReturns = useMemo(
+    () => salesReturns.filter(item => isInRange(item, start, end)),
+    [salesReturns, period]
+  );
+  const returnTotal = filteredReturns.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const refundTotal = filteredReturns.reduce((sum, item) => sum + Number(item.refundAmount || 0), 0);
+
   const totalSales = filteredSales.reduce(
     (sum, item) => sum + Number(item.total || 0), 0
   );
@@ -222,7 +230,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
 
   const totalItemsSold = filteredSales.reduce(
     (sum, sale) => sum + (sale.items || []).reduce(
-      (itemSum, item) => itemSum + Number(item.quantity || 0), 0
+      (itemSum, item) => itemSum + Math.max(0, Number(item.quantity || 0) - Number(item.returnedQuantity || 0)), 0
     ), 0
   );
 
@@ -240,12 +248,12 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
         };
       }
 
-      productSummary[name].quantity += Number(item.quantity || 0);
-      productSummary[name].revenue += Number(
-        item.total ?? (
-          Number(item.price || 0) * Number(item.quantity || 0)
-        )
-      );
+      const soldQuantity = Math.max(0, Number(item.quantity || 0) - Number(item.returnedQuantity || 0));
+      const originalQuantity = Number(item.quantity || 0);
+      const originalRevenue = Number(item.total ?? (Number(item.price || 0) * originalQuantity));
+      const returnedRevenue = originalQuantity > 0 ? originalRevenue / originalQuantity * Number(item.returnedQuantity || 0) : 0;
+      productSummary[name].quantity += soldQuantity;
+      productSummary[name].revenue += Math.max(0, originalRevenue - returnedRevenue);
     });
   });
 
@@ -281,6 +289,13 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       detail: item.supplier || "Supplier",
       amount: Number(item.amount || 0),
       date: getRecordDate(item)
+    })),
+    ...filteredReturns.map(item => ({
+      id: item.id,
+      type: "Sales Return",
+      detail: (item.saleId || "Invoice") + " - " + (item.customer || "Customer"),
+      amount: -Number(item.amount || 0),
+      date: getRecordDate(item)
     }))
   ]
     .sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0))
@@ -304,6 +319,8 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       ["Total Sales", totalSales],
       ["Sales Received", received],
       ["Customer Outstanding", customerDue],
+      ["Sales Returns", returnTotal],
+      ["Customer Refunds", refundTotal],
       ["Gross Profit", grossProfit],
       ["Operating Expenses", expenseTotal],
       ["Net Profit", netProfit],
@@ -314,7 +331,8 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       [],
       ["BUSINESS COUNTS"],
       ["Total Orders", filteredSales.length],
-      ["Items Sold", totalItemsSold],
+      ["Items Sold (after returns)", totalItemsSold],
+      ["Return Records", filteredReturns.length],
       ["Expense Entries", filteredExpenses.length],
       ["Purchase Entries", filteredPurchases.length],
       [],
@@ -339,6 +357,8 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       ["Net profit is gross profit minus operating expenses."],
       ["Paid on purchases is the initial purchase payment; supplier payments are later additional payments."],
       ["Total supplier cash paid adds both amounts without treating purchase value as cash paid."],
+      ["Sales totals and profit reflect returns saved against the original invoice; return activity is listed on its actual return date."],
+      ["Returns are currently stored in this browser and are not synchronized across devices."],
       ["Cash and bank balances are not calculated because transactions do not identify payment method."]
     ];
 
