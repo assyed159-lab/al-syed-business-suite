@@ -165,3 +165,33 @@ test("backup export refuses data that exceeds the maximum file size", () => {
     alsyed_suite_large: oversizedValue
   }), /20 MB/);
 });
+
+
+test("restore reports when rollback itself cannot complete", async () => {
+  const { restoreBusinessData } = await import("../src/backupUtils.js");
+  const values = new Map([
+    ["alsyed_suite_products", JSON.stringify([{ id: "old" }])]
+  ]);
+  const storage = {
+    get length() { return values.size; },
+    key(index) { return [...values.keys()][index] ?? null; },
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) {
+      if (key === "alsyed_suite_products" && value.includes("new")) {
+        throw new Error("Incoming write failed");
+      }
+      values.set(String(key), String(value));
+    },
+    removeItem() {
+      throw new Error("Rollback cleanup failed");
+    }
+  };
+  const backup = makeBackup({
+    alsyed_suite_products: JSON.stringify([{ id: "new" }])
+  });
+  const result = restoreBusinessData(backup, storage);
+  assert.equal(result.success, false);
+  assert.equal(result.rollbackSucceeded, false);
+  assert.equal(result.error, "Incoming write failed");
+  assert.equal(result.rollbackError, "Rollback cleanup failed");
+});
