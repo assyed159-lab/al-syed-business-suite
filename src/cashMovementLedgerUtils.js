@@ -38,11 +38,14 @@ export function buildCashMovementLedger({
   isInRange = () => true
 } = {}) {
   const rows = [];
-  const completedRefundsBySale = new Map();
+  // Returns reduce the sale's stored received amount immediately, even while
+  // a manual refund is still pending. Restore every recorded refund here so
+  // the original invoice receipt is reconstructed; only paid refunds below
+  // become outgoing cash movements.
+  const refundsBySale = new Map();
   for (const item of Array.isArray(returns) ? returns : []) {
-    if (!["paid", "refunded", "completed", "posted"].includes(String(item.refundStatus || "").toLowerCase())) continue;
     const key = String(item.saleId || "");
-    completedRefundsBySale.set(key, (completedRefundsBySale.get(key) || 0) + positive(item.refundAmount));
+    refundsBySale.set(key, (refundsBySale.get(key) || 0) + positive(item.refundAmount));
   }
 
   for (const sale of Array.isArray(sales) ? sales : []) {
@@ -52,9 +55,9 @@ export function buildCashMovementLedger({
       const initial = Math.max(0,
         positive(sale.received ?? sale.payment) -
         laterTotal -
-        positive(sale.changeGiven ?? sale.change) +
-        0
-      ) + (completedRefundsBySale.get(String(sale.id || "")) || 0);
+        positive(sale.changeGiven ?? sale.change) * -1 +
+        (refundsBySale.get(String(sale.id || "")) || 0)
+      );
       const row = movement({
         id: sale.id + "-initial-receipt", type: "Sale receipt", direction: "in",
         amount: initial, paymentMethod: sale.paymentMethod, date: sale.createdAt || sale.date,
