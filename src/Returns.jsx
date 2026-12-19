@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Search, RotateCcw, RefreshCw, AlertTriangle } from "lucide-react";
 import { getBranchData, saveBranchData } from "./storage.js";
+import { getReturnableQuantity, getReturnLineAmounts, calculateReturnSettlement } from "./returnUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const round = value => Number(Number(value || 0).toFixed(2));
@@ -44,13 +45,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const selected = sales.find(sale => String(sale.id) === selectedId);
   const selectedReturns = returns.filter(item => String(item.saleId) === selectedId);
 
-  const returnedForLine = (sale, lineIndex) =>
-    Number(sale.items?.[lineIndex]?.returnedQuantity || 0);
-
-  const remainingQty = (sale, lineIndex) => Math.max(
-    0,
-    Number(sale.items?.[lineIndex]?.quantity || 0) - returnedForLine(sale, lineIndex)
-  );
+  const remainingQty = (sale, lineIndex) => getReturnableQuantity(sale.items?.[lineIndex]);
 
   const returnTotal = selected ? (selected.items || []).reduce((sum, item, index) => {
     const qty = Math.max(0, Math.min(remainingQty(selected, index), Number(quantities[index] || 0)));
@@ -70,23 +65,12 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
 
   function processReturn() {
     if (!selected) return;
-    const chosen = (selected.items || []).map((item, index) => {
-      const quantity = Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0))));
-      const originalQty = Number(item.quantity || 0);
-      const unitNet = originalQty > 0 ? Number(item.total ?? Number(item.price || 0) * originalQty) / originalQty : 0;
-      const unitCost = originalQty > 0
-        ? Number(item.cost ?? Number(item.purchasePrice || 0) * originalQty) / originalQty
-        : 0;
-      return {
-        lineIndex: index,
-        name: item.name || "Product",
-        code: item.code || "",
-        quantity,
-        amount: round(unitNet * quantity),
-        cost: round(unitCost * quantity),
-        profit: round((unitNet - unitCost) * quantity)
-      };
-    }).filter(item => item.quantity > 0);
+    const chosen = (selected.items || []).map((item, index) => ({
+      lineIndex: index,
+      name: item.name || "Product",
+      code: item.code || "",
+      ...getReturnLineAmounts(item, quantities[index])
+    })).filter(item => item.quantity > 0);
 
     if (!chosen.length) {
       setMessage("Return ke liye kam az kam aik valid item quantity select karein.");
@@ -94,8 +78,9 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     }
 
     const amount = round(chosen.reduce((sum, item) => sum + item.amount, 0));
-    if (amount <= 0 || amount > Number(selected.total || 0)) {
-      setMessage("Return amount valid nahi. Invoice balance verify karein.");
+    const settlement = calculateReturnSettlement(selected, amount);
+    if (!settlement.ok) {
+      setMessage(settlement.error);
       return;
     }
 
@@ -116,15 +101,15 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       }
     }
 
-    const now = new Date();
-    const oldRemaining = Math.max(0, Number(liveSale.remaining || 0));
-    const dueAdjusted = Math.min(oldRemaining, amount);
-    const refund = round(Math.max(0, amount - dueAdjusted));
-    const paidAfterChange = Math.max(0, Number(liveSale.received ?? liveSale.payment ?? 0) - Number(liveSale.change || 0));
-    if (refund > paidAfterChange) {
-      setMessage("Refund amount original received payment se zyada hai. Invoice payment record verify karein.");
+    const liveSettlement = calculateReturnSettlement(liveSale, amount);
+    if (!liveSettlement.ok) {
+      setMessage(liveSettlement.error);
       return;
     }
+    const now = new Date();
+    const dueAdjusted = liveSettlement.appliedToDue;
+    const refund = liveSettlement.refundAmount;
+    const paidAfterChange = liveSettlement.receivedAfterRefund;
 
     const updatedSale = {
       ...liveSale,
@@ -132,11 +117,11 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
         const returned = chosen.find(item => item.lineIndex === index);
         return returned ? { ...line, returnedQuantity: Number(line.returnedQuantity || 0) + returned.quantity } : line;
       }),
-      total: round(Number(liveSale.total || 0) - amount),
+      total: liveSettlement.invoiceTotalAfterReturn,
       cost: round(Math.max(0, Number(liveSale.cost || 0) - chosen.reduce((sum, item) => sum + item.cost, 0))),
       profit: round(Number(liveSale.profit || 0) - chosen.reduce((sum, item) => sum + item.profit, 0)),
-      received: round(paidAfterChange - refund),
-      remaining: round(Math.max(0, oldRemaining - dueAdjusted)),
+      received: round(paidAfterChange),
+      remaining: liveSettlement.remainingDue,
       change: 0,
       returnedTotal: round(Number(liveSale.returnedTotal || 0) + amount),
       returnedProfit: round(Number(liveSale.returnedProfit || 0) + chosen.reduce((sum, item) => sum + item.profit, 0)),
