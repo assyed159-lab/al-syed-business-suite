@@ -49,3 +49,14 @@ test("summary reports cash in, cash out and net without guessing unspecified met
   ]);
   assert.deepEqual(summary, { cashIn: 100, cashOut: 35, net: 65 });
 });
+
+test("completed refunds remain outgoing movements and do not rewrite original sale receipt", () => {
+  const rows = buildCashMovementLedger({
+    sales: [{ id: "I3", customer: "Noor", received: 700, change: 0, paymentMethod: "Cash", createdAt: "2026-12-10" }],
+    returns: [{ id: "R3", saleId: "I3", refundAmount: 300, refundMethod: "Cash", refundStatus: "paid", refundedAt: "2026-12-18" }],
+    isInRange: () => true
+  });
+  assert.equal(rows.find(row => row.type === "Sale receipt").amount, 1000);
+  assert.equal(rows.find(row => row.type === "Customer refund").amount, 300);
+  assert.equal(summarizeCashMovementLedger(rows).net, 700);
+});
