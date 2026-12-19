@@ -62,3 +62,63 @@ export function listGrantedPermissions(permissions) {
       .map(([action]) => ({ module, action }))
   );
 }
+
+const ROLE_DEFAULT_GRANTS = Object.freeze({
+  staff: [
+    "dashboard.view",
+    "sales.view",
+    "sales.create",
+    "inventory.view",
+    "customers.view",
+    "invoices.view"
+  ],
+  manager: [
+    "dashboard.view",
+    "sales.view",
+    "sales.create",
+    "sales.collect_payment",
+    "sales.discount",
+    "sales.create_return",
+    "inventory.view",
+    "inventory.create",
+    "inventory.edit",
+    "inventory.adjust_stock",
+    "purchases.view",
+    "purchases.create",
+    "customers.view",
+    "customers.view_financials",
+    "customers.edit",
+    "suppliers.view",
+    "suppliers.create",
+    "suppliers.edit",
+    "expenses.view",
+    "expenses.create",
+    "cash_register.view",
+    "cash_register.request_cash_in",
+    "cash_register.request_cash_out",
+    "invoices.view",
+    "invoices.share",
+    "reports.view",
+    "vouchers.view",
+    "vouchers.redeem",
+    "stock_transfers.view",
+    "stock_transfers.create"
+  ]
+});
+
+// These are optional starting templates for a future permission editor, not
+// grants applied to current accounts. Branch admin intentionally has no
+// implicit all-access preset; sensitive powers must be explicitly reviewed.
+export function createRolePermissionDefaults(role) {
+  const result = createEmptyPermissions();
+  const grants = ROLE_DEFAULT_GRANTS[String(role || "").toLowerCase()] || [];
+
+  for (const grant of grants) {
+    const [module, action] = grant.split(".");
+    if (module && action && result[module] && Object.hasOwn(result[module], action)) {
+      result[module][action] = true;
+    }
+  }
+
+  return result;
+}
