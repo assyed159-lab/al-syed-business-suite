@@ -57,7 +57,7 @@ test("exchange with cheaper replacement preserves excess as customer credit", ()
 test("exchange rejects missing replacement, invalid payment, and insufficient replacement stock", () => {
   const returnedItems = [{ lineIndex: 0, productId: "p1", code: "R", quantity: 1, amount: 750, cost: 450, profit: 300, restock: true }];
   assert.equal(prepareExchange({ sale, products, returnedItems, replacementItems: [] }).error, "replacement_required");
-  assert.equal(prepareExchange({ sale, products, returnedItems, replacementItems: [{ productId: "p2", total: 900, cost: 350, quantity: 1 }], paymentReceived: 200 }).error, "invalid_payment");
+  assert.equal(prepareExchange({ sale: { ...sale, remaining: 0 }, products, returnedItems, replacementItems: [{ productId: "p2", total: 900, cost: 350, quantity: 1 }], paymentReceived: 200 }).error, "invalid_payment");
   assert.equal(prepareExchange({ sale, products: [{ ...products[0] }, { ...products[1], quantity: 0 }], returnedItems, replacementItems: [{ productId: "p2", total: 900, cost: 350, quantity: 1 }] }).error, "insufficient_stock");
 });
 
