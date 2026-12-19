@@ -86,3 +86,26 @@ test("exchange rejects zero or invalid values", () => {
   assert.equal(calculateExchangeSettlement(0, 100).ok, false);
   assert.equal(calculateExchangeSettlement(100, -1).ok, false);
 });
+
+
+test("later return uses original change amount after the first return resets live change", () => {
+  const settlement = calculateReturnSettlement(
+    { total: 800, received: 500, remaining: 300, change: 0, changeGiven: 200 },
+    400
+  );
+  assert.equal(settlement.ok, true);
+  assert.equal(settlement.appliedToDue, 300);
+  assert.equal(settlement.refundAmount, 100);
+  assert.equal(settlement.receivedAfterRefund, 200);
+  assert.equal(settlement.invoiceTotalAfterReturn, 400);
+});
+
+test("legacy invoices still use change when changeGiven is absent", () => {
+  const settlement = calculateReturnSettlement(
+    { total: 800, received: 500, remaining: 300, change: 200 },
+    400
+  );
+  assert.equal(settlement.ok, true);
+  assert.equal(settlement.refundAmount, 100);
+  assert.equal(settlement.receivedAfterRefund, 200);
+});
