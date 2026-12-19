@@ -585,6 +585,9 @@ export default function UserManagement({ user, branches = [] }) {
         <p style={{ color: "#64748b", fontSize: 13, lineHeight: 1.6 }}>
           Sirf pehle se registered Supabase Auth user ko branch access diya ja sakta hai. Ye form naya staff account ya email invitation create nahi karta. Database migrations 002–004 apply hona zaroori hain.
         </p>
+        <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", fontSize: 13, lineHeight: 1.55 }}>
+          <strong>Legacy permission mode:</strong> Is cloud form mein abhi sirf generic view/create/edit/delete flags save hote hain. Ye Sales, Refund, Cash Approval ya Inventory jaise module-wise actions ko alag enforce nahi karta. Naya module permission catalogue abhi rollout nahi hua; sensitive access ke liye is form ko final security control na samjhein.
+        </div>
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
         <select value={cloudBranchId} onChange={event => setCloudBranchId(event.target.value)} style={{ ...inputStyle, marginBottom: 14 }}>
           <option value="">Select branch</option>
