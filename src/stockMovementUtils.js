@@ -7,7 +7,7 @@ export function buildStockMovementEntries(previousProducts, updatedProducts, {
   referenceLabel = "",
   createdAt = new Date().toISOString()
 } = {}) {
-  if (!["sale", "purchase"].includes(movementType)) {
+  if (!["sale", "purchase", "return", "exchange"].includes(movementType)) {
     throw new Error("Unsupported stock movement type.");
   }
   const previous = Array.isArray(previousProducts) ? previousProducts : [];
@@ -30,7 +30,7 @@ export function buildStockMovementEntries(previousProducts, updatedProducts, {
       quantityChange: after - before,
       previousQuantity: before,
       newQuantity: after,
-      reason: movementType === "sale" ? `Sale ${referenceLabel || referenceId}` : `Purchase ${referenceLabel || referenceId}`,
+      reason: `${movementType === "sale" ? "Sale" : movementType === "purchase" ? "Purchase" : movementType === "return" ? "Return" : "Exchange"} ${referenceLabel || referenceId}`,
       referenceId: String(referenceId || ""),
       referenceLabel: String(referenceLabel || ""),
       createdAt
@@ -44,4 +44,29 @@ export function appendStockMovements(existing, additions) {
   const current = Array.isArray(existing) ? existing : [];
   const next = Array.isArray(additions) ? additions : [];
   return [...next, ...current].slice(0, MAX_STOCK_MOVEMENTS);
+}
+
+export function buildDamagedReturnEntries(returnedItems, {
+  referenceId = "",
+  referenceLabel = "",
+  createdAt = new Date().toISOString()
+} = {}) {
+  return (Array.isArray(returnedItems) ? returnedItems : [])
+    .filter(item => item && item.restock === false && Number(item.quantity || 0) > 0)
+    .map((item, index) => ({
+      id: `stock-damaged-return-${referenceId || createdAt}-${index}`,
+      productId: item.productId || "",
+      productName: item.name || "Unnamed product",
+      productCode: item.code || "",
+      movementType: "damaged_return",
+      quantityChange: 0,
+      quantity: Number(item.quantity),
+      previousQuantity: null,
+      newQuantity: null,
+      disposition: "not_restocked",
+      reason: `Damaged/unsellable return ${referenceLabel || referenceId}`,
+      referenceId: String(referenceId || ""),
+      referenceLabel: String(referenceLabel || ""),
+      createdAt
+    }));
 }

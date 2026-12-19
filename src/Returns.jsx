@@ -4,6 +4,7 @@ import { getBranchData, saveBranchData } from "./storage.js";
 import { getReturnableQuantity, getReturnLineAmounts, calculateReturnSettlement } from "./returnUtils.js";
 import { calculateExchangeStock } from "./exchangeUtils.js";
 import { buildReplacementLine, prepareExchange } from "./exchangeTransactionUtils.js";
+import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries, buildDamagedReturnEntries } from "./stockMovementUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const round = value => Number(Number(value || 0).toFixed(2));
@@ -202,7 +203,8 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       sales: latestSales,
       returns: getBranchData("sales_returns", branchId, [], branchIsDefault),
       exchanges: getBranchData("sales_exchanges", branchId, [], branchIsDefault),
-      credits: getBranchData("customer_credits", branchId, [], branchIsDefault)
+      credits: getBranchData("customer_credits", branchId, [], branchIsDefault),
+      movements: getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault)
     };
     const next = {
       products: prepared.products,
@@ -214,12 +216,25 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
         customerId: liveSale.customerId || null, customer: liveSale.customer || "Walk-in Customer",
         amount: prepared.customerCredit, remaining: prepared.customerCredit,
         type: "exchange_credit", date: now, status: "open"
-      }] : previous.credits
+      }] : previous.credits,
+      movements: appendStockMovements(previous.movements, [
+        ...buildStockMovementEntries(latestProducts, prepared.products, {
+          movementType: "exchange",
+          referenceId: prepared.exchange.id,
+          referenceLabel: prepared.exchange.id,
+          createdAt: now
+        }),
+        ...buildDamagedReturnEntries(returnedItems, {
+          referenceId: prepared.exchange.id,
+          referenceLabel: prepared.exchange.id,
+          createdAt: now
+        })
+      ])
     };
 
-    const keys = ["products", "sales", "sales_returns", "sales_exchanges", "customer_credits"];
-    const values = [next.products, next.sales, next.returns, next.exchanges, next.credits];
-    const oldValues = [previous.products, previous.sales, previous.returns, previous.exchanges, previous.credits];
+    const keys = ["products", "sales", "sales_returns", "sales_exchanges", "customer_credits", STOCK_MOVEMENTS_KEY];
+    const values = [next.products, next.sales, next.returns, next.exchanges, next.credits, next.movements];
+    const oldValues = [previous.products, previous.sales, previous.returns, previous.exchanges, previous.credits, previous.movements];
     for (let index = 0; index < keys.length; index++) {
       if (!saveBranchData(keys[index], branchId, values[index])) {
         let rollbackOk = true;
@@ -360,20 +375,41 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     };
 
     const previousReturns = getBranchData("sales_returns", branchId, [], branchIsDefault);
+    const previousMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
+    const returnMovements = appendStockMovements(previousMovements, [
+      ...buildStockMovementEntries(latestProducts, updatedProducts, {
+        movementType: "return",
+        referenceId: returnRecord.id,
+        referenceLabel: returnRecord.id,
+        createdAt: now.toISOString()
+      }),
+      ...buildDamagedReturnEntries(chosen, {
+        referenceId: returnRecord.id,
+        referenceLabel: returnRecord.id,
+        createdAt: now.toISOString()
+      })
+    ]);
     if (!saveBranchData("products", branchId, updatedProducts)) {
       setMessage("Stock update save nahi hua. Return cancel kar diya.");
       return;
     }
+    if (!saveBranchData(STOCK_MOVEMENTS_KEY, branchId, returnMovements)) {
+      saveBranchData("products", branchId, latestProducts);
+      setMessage("Stock movement history save nahi hui. Return cancel karke purana stock restore karne ki koshish ki gayi.");
+      return;
+    }
     const updatedSales = latestSales.map(item => String(item.id) === selectedId ? updatedSale : item);
     if (!saveBranchData("sales", branchId, updatedSales)) {
+      saveBranchData(STOCK_MOVEMENTS_KEY, branchId, previousMovements);
       saveBranchData("products", branchId, latestProducts);
-      setMessage("Invoice update fail hui. Stock rollback ki koshish ki gayi; return record nahi bana.");
+      setMessage("Invoice update fail hui. Stock aur movement history rollback ki koshish ki gayi; return record nahi bana.");
       return;
     }
     if (!saveBranchData("sales_returns", branchId, [...previousReturns, returnRecord])) {
       saveBranchData("sales", branchId, latestSales);
+      saveBranchData(STOCK_MOVEMENTS_KEY, branchId, previousMovements);
       saveBranchData("products", branchId, latestProducts);
-      setMessage("Return ledger save nahi hua. Invoice aur stock rollback ki koshish ki gayi.");
+      setMessage("Return ledger save nahi hua. Invoice, stock aur movement history rollback ki koshish ki gayi.");
       return;
     }
 

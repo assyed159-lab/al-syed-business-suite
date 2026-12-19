@@ -43,3 +43,27 @@ test("movement history is newest-first and bounded", () => {
 test("unsupported movement types are rejected", () => {
   assert.throws(() => buildStockMovementEntries([], [], { movementType: "adjustment" }));
 });
+
+test("return and exchange stock movements support positive and negative changes", () => {
+  for (const movementType of ["return", "exchange"]) {
+    const rows = buildStockMovementEntries(
+      [{ id: "p1", name: "Item", quantity: 2 }],
+      [{ id: "p1", name: "Item", quantity: 5 }],
+      { movementType, referenceId: "REF-1" }
+    );
+    assert.equal(rows[0].quantityChange, 3);
+    assert.equal(rows[0].movementType, movementType);
+  }
+});
+
+test("damaged returned items are logged without increasing available stock", async () => {
+  const { buildDamagedReturnEntries } = await import("../src/stockMovementUtils.js");
+  const rows = buildDamagedReturnEntries([
+    { productId: "p1", name: "Broken item", quantity: 2, restock: false },
+    { productId: "p2", name: "Good item", quantity: 1, restock: true }
+  ], { referenceId: "RET-1" });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].movementType, "damaged_return");
+  assert.equal(rows[0].quantity, 2);
+  assert.equal(rows[0].quantityChange, 0);
+});
