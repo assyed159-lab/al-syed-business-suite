@@ -1,6 +1,6 @@
 # POS Cloud RPC Contract (Implementation Specification)
 
-Status: design specification only. No POS/purchase RPC has been implemented, no migration has been applied to Supabase, and the existing local-first UI remains unchanged.
+Status: implementation preparation. The private idempotency registry migration exists in GitHub but has not been applied to Supabase. No POS/purchase RPC has been implemented, and the existing local-first UI remains unchanged.
 
 ## Verified database boundary
 
@@ -15,6 +15,18 @@ Therefore, in the current schema phase:
 
 Branch migrations and the unified cash ledger migration are present in GitHub but are not proof that those tables exist in the live Supabase project. In particular, `202612190005_unified_cash_ledger.sql` has a foreign key to `public.branches`; it must not be applied before the branch foundation and its dependencies.
 
+## Idempotency registry foundation
+
+Migration `supabase/migrations/202612190006_business_transaction_idempotency.sql` adds `public.business_transaction_requests` with:
+
+- A unique key for each `(business_id, operation, idempotency_key)`.
+- The original JSONB request payload, so a retry can be compared exactly rather than trusting a client-supplied hash.
+- The committed JSONB result and completion timestamp.
+- The authenticated actor and server creation timestamp.
+- RLS enabled and all direct privileges revoked from `PUBLIC`, `anon`, and `authenticated`.
+
+This migration is infrastructure only. It does not create a sale or purchase, and it must not be treated as enabling cloud checkout. The future RPC must claim the registry row, perform all operational writes, and save the result in the same database transaction. A failed transaction must roll back the claim and every operational write together. A repeated key with the same payload returns the saved result; a repeated key with a different payload fails.
+
 ## Common rules
 
 Both RPCs must be callable only by authenticated users. The actor is always derived from `auth.uid()`; never accept a user ID, role, permission result, product price, stock quantity, total, profit, or voucher-use count as authoritative client input.
@@ -25,13 +37,11 @@ Each request carries:
 - `p_idempotency_key`: client-generated UUID, created once per intended operation and retained unchanged for retries.
 - `p_payload`: JSON object containing transaction details.
 
-The database must persist the idempotency key with a unique constraint scoped to business and operation type. Repeating the same key with the same normalized payload returns the original committed result. Reusing a key with a different payload must fail. A failed transaction must leave no partial sale/purchase, payment, stock movement, balance update, or voucher redemption.
-
 Authorization must verify `auth.uid()`, active membership in `p_business_id`, and the server-side permission for the requested action. Business membership alone must not grant owner-only actions such as unrestricted discounts, refunds, staff management, or financial reporting.
 
 ## Checkout RPC
 
-Suggested signature (final names/types must be reconciled with the schema diagnostic):
+Suggested signature (final names/types must be reconciled with the complete live schema):
 
 `public.commit_pos_sale(p_business_id uuid, p_idempotency_key uuid, p_payload jsonb) returns jsonb`
 
@@ -113,9 +123,9 @@ Customer collections and supplier payments must be append-only events, not edits
 
 ## Preconditions before SQL implementation
 
-1. Run `supabase/diagnostics/inspect_cloud_transaction_schema.sql` against the actual project and save the complete output.
-2. Confirm exact column types, constraints, foreign keys, triggers, RLS policies, grants, function definitions and indexes.
-3. Resolve schema gaps for idempotency keys and inventory movement history.
+1. Confirm the exact live column types, nullability, defaults and constraints for the operational tables. The constraints/indexes/policies/triggers/function inspections are now reviewed, but the complete operational column output is still required before writing table-specific RPC SQL.
+2. Confirm the exact existing permission helper and its execute grants; the observed `link_business_to_group` function also calls `public.is_group_owner(uuid)`, which must be reviewed.
+3. Design and add inventory movement history with a verified schema and idempotency rules.
 4. Decide and verify the branch rollout order. Do not apply branch-dependent migrations or the unified cash ledger before their prerequisites exist in staging.
 5. Build and test migrations/RPCs in staging with a recoverable backup.
 6. Reconcile existing browser-local data and obtain owner approval before changing the source of truth.
@@ -123,4 +133,4 @@ Customer collections and supplier payments must be append-only events, not edits
 
 ## Current application behavior
 
-The current Sales and Purchases forms write several browser-local records separately and use best-effort rollback. This contract is the target design, not implemented cloud behavior.
+The current Sales and Purchases forms write several browser-local records separately and use best-effort rollback. The cloud RPC client helpers and secure idempotency-key generator already exist in `src/supabase.js` and `src/cloudTransactionUtils.js`, but the forms remain local-first and must not call these RPCs until the matching SQL functions are deployed and tested.
