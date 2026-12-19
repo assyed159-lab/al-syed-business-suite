@@ -61,7 +61,7 @@ export function buildCashMovementLedger({
       );
       const row = movement({
         id: sale.id + "-initial-receipt", type: "Sale receipt", direction: "in",
-        amount: initial, paymentMethod: sale.paymentMethod, date: sale.createdAt || sale.date,
+        amount: initial, paymentMethod: sale.paymentMethod, date: sale.date || sale.createdAt,
         reference: sale.id, party: sale.customer, source: "sale"
       });
       if (row) rows.push(row);
@@ -81,7 +81,7 @@ export function buildCashMovementLedger({
     if (!isInRange(purchase)) continue;
     const row = movement({
       id: purchase.id + "-initial-payment", type: "Purchase payment", direction: "out",
-      amount: purchase.paid, paymentMethod: purchase.paymentMethod, date: purchase.createdAt || purchase.date,
+      amount: purchase.paid, paymentMethod: purchase.paymentMethod, date: purchase.date || purchase.createdAt,
       reference: purchase.invoiceNo || purchase.id, party: purchase.supplier, source: "purchase"
     });
     if (row) rows.push(row);
@@ -95,7 +95,7 @@ export function buildCashMovementLedger({
       direction: "out",
       amount: expense.amount,
       paymentMethod: expense.paymentMethod || expense.method,
-      date: expense.createdAt || expense.date,
+      date: expense.date || expense.createdAt,
       reference: expense.description || expense.category || expense.id,
       party: expense.category || "",
       source: "expense"
@@ -108,7 +108,7 @@ export function buildCashMovementLedger({
     const row = movement({
       id: payment.id, type: "Supplier payment", direction: "out",
       amount: payment.amount, paymentMethod: payment.method || payment.paymentMethod,
-      date: payment.createdAt || payment.date, reference: payment.id,
+      date: payment.date || payment.createdAt, reference: payment.id,
       party: payment.supplier, source: "supplier_payment"
     });
     if (row) rows.push(row);
@@ -120,7 +120,7 @@ export function buildCashMovementLedger({
     const row = movement({
       id: item.id, type: "Customer refund", direction: "out",
       amount: item.refundAmount, paymentMethod: item.refundMethod,
-      date: item.refundedAt || item.createdAt || item.date,
+      date: item.refundedAt || item.date || item.createdAt,
       reference: item.saleId, party: item.customer, source: "customer_refund"
     });
     if (row) rows.push(row);
