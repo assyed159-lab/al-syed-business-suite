@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  getReturnableQuantity,
+  getReturnLineAmounts,
+  calculateReturnSettlement
+} from "../src/returnUtils.js";
+
+test("returnable quantity never goes below zero", () => {
+  assert.equal(getReturnableQuantity({ quantity: 5, returnedQuantity: 2 }), 3);
+  assert.equal(getReturnableQuantity({ quantity: 2, returnedQuantity: 4 }), 0);
+});
+
+test("return line value uses the original discounted line total and cost", () => {
+  const line = { quantity: 3, total: 270, cost: 150, returnedQuantity: 1 };
+  assert.deepEqual(getReturnLineAmounts(line, 2), {
+    quantity: 2,
+    amount: 180,
+    cost: 100,
+    profit: 80
+  });
+});
+
+test("return quantity is capped to the remaining sold quantity", () => {
+  assert.equal(getReturnLineAmounts({ quantity: 2, total: 200 }, 99).quantity, 2);
+  assert.equal(getReturnLineAmounts({ quantity: 2, returnedQuantity: 2, total: 200 }, 1).quantity, 0);
+});
+
+test("return first adjusts outstanding and refunds only the excess", () => {
+  const settlement = calculateReturnSettlement(
+    { total: 1500, received: 500, remaining: 1000, change: 0 },
+    1200
+  );
+  assert.deepEqual(settlement, {
+    ok: true,
+    appliedToDue: 1000,
+    refundAmount: 200,
+    receivedAfterRefund: 300,
+    remainingDue: 0,
+    invoiceTotalAfterReturn: 300
+  });
+});
+
+test("return against an unpaid invoice reduces due without issuing a refund", () => {
+  const settlement = calculateReturnSettlement(
+    { total: 1500, received: 0, remaining: 1500 },
+    400
+  );
+  assert.equal(settlement.ok, true);
+  assert.equal(settlement.appliedToDue, 400);
+  assert.equal(settlement.refundAmount, 0);
+  assert.equal(settlement.remainingDue, 1100);
+});
+
+test("rejects zero, excessive, and unsupported refunds", () => {
+  assert.equal(calculateReturnSettlement({ total: 100 }, 0).ok, false);
+  assert.equal(calculateReturnSettlement({ total: 100 }, 101).ok, false);
+  assert.equal(calculateReturnSettlement({ total: 100, received: 20, remaining: 0 }, 50).ok, false);
+});
