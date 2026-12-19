@@ -1,6 +1,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { getBranchData, saveBranchData } from "./storage.js";
+import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
 import { getCustomerCreditBalance, summarizeCustomerCredits, applyStoreCreditToInvoice } from "./customerCreditUtils.js";
 
 const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
@@ -282,17 +282,14 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
       setSales(latestSales);
       return;
     }
-    const oldCredits = latestCredits;
-    const oldSales = latestSales;
-    if (!saveBranchData("customer_credits", branchId, result.credits)) {
-      window.alert("Store credit update save nahi hui. Invoice unchanged hai.");
-      return;
-    }
-    if (!saveBranchData(SALES_KEY, branchId, result.sales)) {
-      const rolledBack = saveBranchData("customer_credits", branchId, oldCredits);
-      window.alert(rolledBack
-        ? "Invoice update fail hui; credit balance rollback kar diya."
-        : "Critical storage issue: credit rollback confirm nahi hua. Records verify karein aur dobara apply na karein.");
+    const transactionSave = saveBranchDataBatch([
+      { key: "customer_credits", data: result.credits },
+      { key: SALES_KEY, data: result.sales }
+    ], branchId);
+    if (!transactionSave.success) {
+      window.alert(transactionSave.rollbackSucceeded
+        ? "Store credit apply nahi hua. Credit balance aur invoice purani halat mein hain."
+        : "Critical storage issue: rollback confirm nahi hua. Records verify karein aur dobara credit apply na karein.");
       return;
     }
     setCustomerCredits(result.credits);
