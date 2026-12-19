@@ -42,3 +42,34 @@ test("later payment for an older invoice appears in current period", () => {
   const result = calculateReceivedForPeriod({ sales, returns: [], isInRange: inRange(Date.parse("2026-12-18"), Date.parse("2026-12-19")) });
   assert.equal(result, 250);
 });
+
+test("cash change is excluded from actual received collections", () => {
+  const sales = [{
+    id: "INV-4",
+    date: "2026-12-01T10:00:00.000Z",
+    received: 1200,
+    change: 200
+  }];
+  const result = calculateReceivedForPeriod({
+    sales,
+    returns: [],
+    isInRange: inRange(Date.parse("2026-12-01"), Date.parse("2026-12-02"))
+  });
+  assert.equal(result, 1000);
+});
+
+test("original change remains excluded after a return resets the live change field", () => {
+  const sales = [{
+    id: "INV-5",
+    date: "2026-12-01T10:00:00.000Z",
+    received: 700,
+    change: 0,
+    changeGiven: 200
+  }];
+  const result = calculateReceivedForPeriod({
+    sales,
+    returns: [],
+    isInRange: inRange(Date.parse("2026-12-01"), Date.parse("2026-12-02"))
+  });
+  assert.equal(result, 500);
+});
