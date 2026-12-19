@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildCashMovementLedger, summarizeCashMovementLedger } from "../src/cashMovementLedgerUtils.js";
+
+test("ledger records actual initial and later customer receipts excluding change", () => {
+  const rows = buildCashMovementLedger({
+    sales: [{ id: "I1", customer: "Ali", received: 900, change: 100, paymentMethod: "Cash", createdAt: "2026-12-18", paymentHistory: [{ id: "p1", amount: 200, method: "JazzCash", date: "2026-12-19" }] }],
+    isInRange: () => true
+  });
+  assert.deepEqual(rows.map(row => [row.type, row.amount, row.paymentMethod]), [
+    ["Sale receipt", 700, "Cash"], ["Customer collection", 200, "JazzCash"]
+  ]);
+});
+
+test("ledger includes purchase and supplier payments as outgoing movements", () => {
+  const rows = buildCashMovementLedger({
+    purchases: [{ id: "P1", supplier: "Vendor", total: 1000, paid: 400, date: "2026-12-18" }],
+    supplierPayments: [{ id: "SP1", supplier: "Vendor", amount: 100, date: "2026-12-19", method: "Bank" }],
+    isInRange: () => true
+  });
+  assert.deepEqual(rows.map(row => [row.type, row.direction, row.amount]), [
+    ["Purchase payment", "out", 400], ["Supplier payment", "out", 100]
+  ]);
+});
+
+test("pending manual refunds are excluded; completed payouts are included", () => {
+  const rows = buildCashMovementLedger({ returns: [
+    { id: "R1", saleId: "I1", refundAmount: 300, refundMethod: "Cash", refundStatus: "pending_manual_refund" },
+    { id: "R2", saleId: "I2", refundAmount: 150, refundMethod: "JazzCash", refundStatus: "paid", refundedAt: "2026-12-19" }
+  ], isInRange: () => true });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].amount, 150);
+  assert.equal(rows[0].direction, "out");
+});
+
+test("approved manual cash requests are included; pending/rejected are excluded", () => {
+  const rows = buildCashMovementLedger({ manualTransactions: [
+    { id: "C1", transaction_type: "cash_in", amount: 500, status: "approved", created_at: "2026-12-18" },
+    { id: "C2", transaction_type: "cash_out", amount: 200, status: "pending", created_at: "2026-12-18" },
+    { id: "C3", transaction_type: "cash_out", amount: 100, status: "rejected", created_at: "2026-12-18" }
+  ], isInRange: () => true });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].direction, "in");
+});
+
+test("summary reports cash in, cash out and net without guessing unspecified methods", () => {
+  const summary = summarizeCashMovementLedger([
+    { direction: "in", amount: 100 }, { direction: "out", amount: 35 }
+  ]);
+  assert.deepEqual(summary, { cashIn: 100, cashOut: 35, net: 65 });
+});
