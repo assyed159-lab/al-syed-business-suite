@@ -143,6 +143,12 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     };
 
     const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
+    for (const item of chosen) {
+      if (!item.code || !latestProducts.some(product => String(product.code) === String(item.code))) {
+        setMessage("Returned product inventory mein nahi mili. Stock ko safely restore nahi kar sakte; return cancel kar diya.");
+        return;
+      }
+    }
     const updatedProducts = latestProducts.map(product => {
       const returnedQty = chosen.filter(item => item.code && item.code === product.code)
         .reduce((sum, item) => sum + item.quantity, 0);
