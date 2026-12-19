@@ -104,7 +104,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     const returnValue = round(returnedItems.reduce((sum, item) => sum + item.amount, 0));
     const replacementValue = round(replacementItems.reduce((sum, item) => sum + item.total, 0));
     const oldDue = Math.max(0, Number(liveSale.remaining || 0));
-    const customerPays = round(Math.max(0, replacementValue - Math.max(0, returnValue - oldDue)));
+    const customerPays = round(Math.max(0, replacementValue - returnValue));
     let paymentReceived = 0;
     let paymentMethod = "Cash";
     if (customerPays > 0) {
