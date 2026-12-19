@@ -1,6 +1,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getBranchData, saveBranchData } from "./storage.js";
+import { getCustomerCreditBalance, summarizeCustomerCredits } from "./customerCreditUtils.js";
 
 const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
 const CUSTOMER_KEY = "customers";
@@ -47,6 +48,8 @@ function money(value) {
 export default function Customers({ branchId = "", branchIsDefault = false }) {
   const [customers, setCustomers] = useState(() => getBranchData(CUSTOMER_KEY, branchId, [], branchIsDefault));
   const [sales, setSales] = useState(() => getBranchData(SALES_KEY, branchId, [], branchIsDefault));
+  const [customerCredits, setCustomerCredits] = useState(() => getBranchData("customer_credits", branchId, [], branchIsDefault));
+  const [exchanges, setExchanges] = useState(() => getBranchData("sales_exchanges", branchId, [], branchIsDefault));
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
@@ -59,6 +62,8 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   useEffect(() => {
     setCustomers(getBranchData(CUSTOMER_KEY, branchId, [], branchIsDefault));
     setSales(getBranchData(SALES_KEY, branchId, [], branchIsDefault));
+    setCustomerCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
+    setExchanges(getBranchData("sales_exchanges", branchId, [], branchIsDefault));
     setSelectedCustomer(null);
     setEditingId(null);
     setForm(emptyForm);
@@ -241,6 +246,10 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   const loyaltyPoints = (customer) => customerSales(customer).reduce((sum, sale) => sum + Number(sale.loyaltyPointsEarned ?? Math.floor(Number(sale.total || 0) / 100)), 0);
 
   const outstandingCustomerDues = customers.reduce((sum, customer) => sum + totalDue(customer), 0);
+  const creditSummary = summarizeCustomerCredits(customerCredits);
+  const totalCustomerCredits = [...creditSummary.values()].reduce((sum, value) => sum + value, 0);
+  const selectedCreditBalance = selectedCustomer ? getCustomerCreditBalance(customerCredits, selectedCustomer.id) : 0;
+  const selectedExchanges = selectedCustomer ? exchanges.filter(exchange => selectedCustomer.id != null && String(exchange.customerId ?? "") === String(selectedCustomer.id)) : [];
 
   const totalCustomers = customers.length;
   const platinumCustomers = customers.filter((c) => c.membership === "Platinum").length;
@@ -281,6 +290,10 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
         <div style={styles.stat}>
           <div style={styles.statLabel}>Outstanding Customer Dues</div>
           <div style={{ ...styles.statValue, color: outstandingCustomerDues > 0 ? "#b91c1c" : "#15803d" }}>{money(outstandingCustomerDues)}</div>
+        </div>
+        <div style={styles.stat}>
+          <div style={styles.statLabel}>Customer Store Credit</div>
+          <div style={{ ...styles.statValue, color: totalCustomerCredits > 0 ? "#0f766e" : "#64748b" }}>{money(totalCustomerCredits)}</div>
         </div>
       </div>
 
@@ -403,7 +416,27 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
           <p><strong>Loyalty Points:</strong> <span style={{ color: "#0f766e", fontWeight: 800 }}>{loyaltyPoints(selectedCustomer).toLocaleString("en-PK")} pts</span> <span style={{ color: "#64748b", fontSize: 12 }}>(1 point per Rs. 100 in matched sales)</span></p>
           <p><strong>Total Received:</strong> {money(totalReceived(selectedCustomer))}</p>
           <p><strong>Outstanding Due:</strong> <span style={{ color: totalDue(selectedCustomer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 800 }}>{money(totalDue(selectedCustomer))}</span></p>
-
+          <p><strong>Available Store Credit:</strong> <span style={{ color: selectedCreditBalance > 0 ? "#0f766e" : "#64748b", fontWeight: 800 }}>{money(selectedCreditBalance)}</span></p>
+          {selectedCreditBalance > 0 && <p style={{ color: "#64748b", fontSize: 12 }}>Exchange credit balance is shown here. POS redemption and cash refund are not enabled yet.</p>}
+          {selectedExchanges.length > 0 && <>
+            <h4>Exchange & Store Credit History</h4>
+            <div style={styles.tableWrap}>
+              <table style={styles.table}>
+                <thead><tr><th style={styles.th}>Date</th><th style={styles.th}>Exchange</th><th style={styles.th}>Returned</th><th style={styles.th}>Replacement</th><th style={styles.th}>Paid</th><th style={styles.th}>Credit</th></tr></thead>
+                <tbody>{selectedExchanges.map(exchange => {
+                  const credit = customerCredits.find(item => String(item.exchangeId || "") === String(exchange.id));
+                  return <tr key={exchange.id}>
+                    <td style={styles.td}>{exchange.date ? new Date(exchange.date).toLocaleString() : "—"}</td>
+                    <td style={styles.td}>{exchange.id}</td>
+                    <td style={styles.td}>{money(exchange.returnValue)}</td>
+                    <td style={styles.td}>{money(exchange.replacementValue)}</td>
+                    <td style={styles.td}>{money(exchange.paymentReceived)} <span style={{ color: "#64748b" }}>{exchange.paymentMethod || ""}</span></td>
+                    <td style={styles.td}>{money(credit?.remaining ?? credit?.amount ?? exchange.customerCredit)}</td>
+                  </tr>;
+                })}</tbody>
+              </table>
+            </div>
+          </>}
           <h4>Purchase History</h4>
           <div style={styles.tableWrap}>
             <table style={styles.table}>
