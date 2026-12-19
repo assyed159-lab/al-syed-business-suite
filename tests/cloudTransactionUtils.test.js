@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateCloudTransactionInput } from "../src/cloudTransactionUtils.js";
+import { validateCloudTransactionInput, createCloudIdempotencyKey } from "../src/cloudTransactionUtils.js";
 
 const valid = {
   branchId: "123e4567-e89b-42d3-a456-426614174000",
@@ -40,4 +40,25 @@ test("rejects cached offline sessions even when a token is present", () => {
     ...valid,
     session: { ...valid.session, offline: true }
   }), /online Supabase login/);
+});
+
+test("creates a UUID idempotency key using the secure browser API", () => {
+  const key = createCloudIdempotencyKey({
+    randomUUID: () => "123e4567-e89b-42d3-a456-426614174099"
+  });
+  assert.equal(key, "123e4567-e89b-42d3-a456-426614174099");
+});
+
+test("creates a valid v4 UUID when only getRandomValues is available", () => {
+  const key = createCloudIdempotencyKey({
+    getRandomValues(bytes) {
+      bytes.fill(7);
+      return bytes;
+    }
+  });
+  assert.match(key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+});
+
+test("does not fall back to insecure random values", () => {
+  assert.throws(() => createCloudIdempotencyKey({}), /Secure transaction key/);
 });
