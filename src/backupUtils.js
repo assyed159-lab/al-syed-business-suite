@@ -114,12 +114,20 @@ export function downloadJSON(data, filename) {
  * stale keys are removed only after all incoming values have been written,
  * and the prior business data is restored if any operation fails.
  */
+/**
+ * Restore a validated backup with a best-effort rollback snapshot.
+ * Invalid input is rejected before touching the user's existing data.
+ * localStorage has no multi-key transaction API, so writes are staged first,
+ * stale keys are removed only after all incoming values have been written,
+ * and the prior business data is restored if any operation fails.
+ */
 export function restoreBusinessData(backup, storage = globalThis.localStorage) {
-  let previousData = {};
-  try {
-    const incomingEntries = validateBackup(backup);
-    previousData = collectBusinessData(storage);
+  // Validate before entering the rollback path. Otherwise a malformed backup
+  // could be mistaken for a failed partial write with an empty snapshot.
+  const incomingEntries = validateBackup(backup);
+  const previousData = collectBusinessData(storage);
 
+  try {
     // Write incoming values first; do not remove existing records yet.
     for (const [key, value] of incomingEntries) {
       storage.setItem(key, value);
