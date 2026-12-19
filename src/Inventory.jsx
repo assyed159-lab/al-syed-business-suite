@@ -310,12 +310,14 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     const name = newCategory.trim();
     if (!name) return;
 
-    if (categories.some(c => c.toLowerCase() === name.toLowerCase())) {
+    const latestCategories = getBranchData("categories", branchId, [], branchIsDefault);
+    if (latestCategories.some(c => c.toLowerCase() === name.toLowerCase())) {
       alert("Category already exists!");
+      setCategories(latestCategories);
       return;
     }
 
-    const updated = [...categories, name];
+    const updated = [...latestCategories, name];
     if (!saveBranchData("categories", branchId, updated)) {
       alert("Category save nahi hui. Purani category list unchanged hai.");
       return;
@@ -330,19 +332,27 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     if (!name || !name.trim()) return;
 
     const cleanName = name.trim();
+    const latestCategories = getBranchData("categories", branchId, [], branchIsDefault);
+    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
 
-    if (categories.some(c =>
+    if (!latestCategories.includes(oldName)) {
+      setCategories(latestCategories);
+      setProducts(latestProducts);
+      alert("Category ab available nahi. Latest inventory refresh kar di gayi hai.");
+      return;
+    }
+    if (latestCategories.some(c =>
       c !== oldName && c.toLowerCase() === cleanName.toLowerCase()
     )) {
       alert("Category already exists!");
       return;
     }
 
-    const updatedCategories = categories.map(c =>
+    const updatedCategories = latestCategories.map(c =>
       c === oldName ? cleanName : c
     );
 
-    const updatedProducts = products.map(p =>
+    const updatedProducts = latestProducts.map(p =>
       p.category === oldName ? { ...p, category: cleanName } : p
     );
 
@@ -361,14 +371,17 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   }
 
   function deleteCategory(name) {
-    if (products.some(p => p.category === name)) {
+    const latestCategories = getBranchData("categories", branchId, [], branchIsDefault);
+    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
+    if (latestProducts.some(p => p.category === name)) {
+      setProducts(latestProducts);
       alert("Move products to another category before deleting this category.");
       return;
     }
 
     if (!window.confirm(`Delete ${name}?`)) return;
 
-    const updated = categories.filter(c => c !== name);
+    const updated = latestCategories.filter(c => c !== name);
     if (!saveBranchData("categories", branchId, updated)) {
       alert("Category delete nahi hui. Purani category list unchanged hai.");
       return;
@@ -394,15 +407,16 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       return;
     }
 
-    const duplicateCode = products.some(p =>
+    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
+    const duplicateCode = latestProducts.some(p =>
       cleanIdentifier(p.code) === cleanIdentifier(code)
     );
 
-    const duplicateBarcode = barcode && products.some(p =>
+    const duplicateBarcode = barcode && latestProducts.some(p =>
       cleanIdentifier(p.barcode) === cleanIdentifier(barcode)
     );
 
-    const duplicateSku = sku && products.some(p =>
+    const duplicateSku = sku && latestProducts.some(p =>
       cleanIdentifier(p.sku) === cleanIdentifier(sku)
     );
 
@@ -449,7 +463,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       minimumStock
     };
 
-    if (!saveProductChanges([...products, newProduct])) return;
+    if (!saveProductChanges([...latestProducts, newProduct])) return;
 
     setForm({
       name: "",
@@ -469,7 +483,13 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   function deleteProduct(id) {
     if (!window.confirm("Delete this product?")) return;
 
-    const updated = products.filter(p => p.id !== id);
+    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
+    const updated = latestProducts.filter(p => String(p.id) !== String(id));
+    if (updated.length === latestProducts.length) {
+      setProducts(latestProducts);
+      alert("Product record pehle hi remove ho chuka hai.");
+      return;
+    }
     saveProductChanges(updated);
   }
 
