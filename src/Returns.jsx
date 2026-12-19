@@ -6,6 +6,7 @@ import { calculateExchangeStock } from "./exchangeUtils.js";
 import { buildReplacementLine, prepareExchange } from "./exchangeTransactionUtils.js";
 import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries, buildDamagedReturnEntries } from "./stockMovementUtils.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
+import { summarizeRefundStatusTotals } from "./receiptBreakdownUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const round = value => Number(Number(value || 0).toFixed(2));
@@ -87,6 +88,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const pendingRefunds = returns.filter(item =>
     item.refundStatus === "pending_manual_refund" && Number(item.refundAmount || 0) > 0
   );
+  const refundTotals = summarizeRefundStatusTotals(returns);
 
   const remainingQty = (sale, lineIndex) => getReturnableQuantity(sale.items?.[lineIndex]);
 
@@ -442,7 +444,8 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       <div style={{ ...styles.panel, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12 }}>
         <div><div style={styles.muted}>Return Records</div><strong style={{ fontSize: 22 }}>{returns.length}</strong></div>
         <div><div style={styles.muted}>Total Returned Value</div><strong style={{ fontSize: 22 }}>{money(returns.reduce((sum, item) => sum + Number(item.amount || 0), 0))}</strong></div>
-        <div><div style={styles.muted}>Customer Refunds</div><strong style={{ fontSize: 22 }}>{money(returns.reduce((sum, item) => sum + Number(item.refundAmount || 0), 0))}</strong></div>
+        <div><div style={styles.muted}>Paid Customer Refunds</div><strong style={{ fontSize: 22 }}>{money(refundTotals.paid)}</strong></div>
+        <div><div style={styles.muted}>Pending Customer Refunds</div><strong style={{ fontSize: 22 }}>{money(refundTotals.pending)}</strong></div>
       </div>
 
       <section style={styles.panel}>
