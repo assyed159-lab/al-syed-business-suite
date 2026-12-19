@@ -16,13 +16,13 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
   const [purchases, setPurchases] = useState(() => getBranchData("purchases", branchId, [], branchIsDefault));
   const [payments, setPayments] = useState(() => getBranchData("supplier_payments", branchId, [], branchIsDefault));
   const storageScope = `${branchId || "__unassigned__"}:${branchIsDefault ? "default" : "branch"}`;
-  const lastLoadedScope = useRef(storageScope);
+  const [loadedScope, setLoadedScope] = useState(storageScope);
 
   useEffect(() => {
     setSuppliers(getBranchData("suppliers", branchId, [], branchIsDefault));
     setPurchases(getBranchData("purchases", branchId, [], branchIsDefault));
     setPayments(getBranchData("supplier_payments", branchId, [], branchIsDefault));
-    lastLoadedScope.current = storageScope;
+    setLoadedScope(storageScope);
     setEditingId(null);
     setForm(emptyForm);
   }, [branchId, branchIsDefault, storageScope]);
@@ -30,9 +30,11 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
 
-  // Convert suppliers already present in old purchase history into editable
-  // register profiles while preserving all purchase/payment records.
+  // Import suppliers found in historical purchases for every active branch.
+  // The scope guard prevents old-branch state from being written into a new branch
+  // during the render before its records finish loading.
   useEffect(() => {
+    if (loadedScope !== storageScope) return;
     const known = new Set(suppliers.map(x => supplierKey(x.name, x.phone)));
     const missing = [];
     purchases.forEach(p => {
@@ -40,7 +42,7 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
       if (!p.supplier || known.has(key)) return;
       known.add(key);
       missing.push({
-        id: Date.now() + missing.length,
+        id: "SUP-LEGACY-" + String(p.id ?? Date.now()) + "-" + missing.length,
         name: String(p.supplier).trim(),
         phone: String(p.phone || "").trim(),
         company: "",
@@ -58,7 +60,7 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
         console.warn("Legacy supplier profiles could not be saved; existing supplier state was preserved.");
       }
     }
-  }, []);
+  }, [purchases, suppliers, branchId, branchIsDefault, loadedScope, storageScope]);
 
   const summaries = useMemo(() => {
     const map = new Map();
