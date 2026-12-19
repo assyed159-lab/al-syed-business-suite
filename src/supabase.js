@@ -654,3 +654,70 @@ export async function removeBranchMembership(branchId, userId) {
   return true;
 }
 
+/**
+ * Cloud transaction RPC client.
+ *
+ * These calls are intentionally separate from the current local POS/Purchase
+ * screens until the matching SQL RPC migrations are verified and deployed.
+ * The database, not this browser client, must calculate totals and authorize
+ * every product, customer, supplier, voucher, and stock change.
+ */
+function validateCloudTransactionInput({ branchId, idempotencyKey, payload }) {
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(String(branchId || ""))) {
+    throw new Error("Cloud transaction ke liye valid branch select karein.");
+  }
+  if (!uuidPattern.test(String(idempotencyKey || ""))) {
+    throw new Error("Transaction retry key valid UUID honi chahiye.");
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error("Cloud transaction payload durust nahi.");
+  }
+}
+
+async function callCloudTransactionRpc(functionName, { branchId, idempotencyKey, payload }) {
+  validateCloudTransactionInput({ branchId, idempotencyKey, payload });
+
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !session?.user?.id) {
+    throw new Error("Cloud transaction ke liye online Supabase login zaroori hai.");
+  }
+
+  const result = await request(
+    `/rest/v1/rpc/${functionName}`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        p_branch_id: branchId,
+        p_idempotency_key: idempotencyKey,
+        p_payload: payload
+      })
+    },
+    session.access_token
+  );
+
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    throw new Error("Database ne valid transaction confirmation return nahi ki.");
+  }
+  return result;
+}
+
+/**
+ * Requires public.commit_pos_sale(uuid, uuid, jsonb) to be deployed.
+ * Keep the same idempotencyKey when retrying the same intended checkout.
+ */
+export async function commitPosSale({ branchId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_pos_sale", {
+    branchId, idempotencyKey, payload
+  });
+}
+
+/**
+ * Requires public.commit_purchase(uuid, uuid, jsonb) to be deployed.
+ * Keep the same idempotencyKey when retrying the same intended purchase.
+ */
+export async function commitPurchase({ branchId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_purchase", {
+    branchId, idempotencyKey, payload
+  });
+}
