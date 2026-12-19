@@ -78,9 +78,11 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     };
     window.addEventListener("salesUpdated", refreshStockRecords);
     window.addEventListener("purchaseUpdated", refreshStockRecords);
+    window.addEventListener("returnsUpdated", refreshStockRecords);
     return () => {
       window.removeEventListener("salesUpdated", refreshStockRecords);
       window.removeEventListener("purchaseUpdated", refreshStockRecords);
+      window.removeEventListener("returnsUpdated", refreshStockRecords);
     };
   }, [branchId, branchIsDefault]);
 
