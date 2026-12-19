@@ -4,7 +4,8 @@ import {
   collectBusinessData,
   makeBackup,
   validateBackup,
-  downloadJSON
+  downloadJSON,
+  MAX_FILE_SIZE
 } from "./backupUtils.js";
 import {
   Database,
