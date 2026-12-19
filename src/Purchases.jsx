@@ -305,7 +305,10 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
     };
 
     const updated = [payment, ...payments];
-    saveBranchData("supplier_payments", branchId, updated);
+    if (!saveBranchData("supplier_payments", branchId, updated)) {
+      alert("Supplier payment save nahi hui. Payment history unchanged rakhi gayi hai.");
+      return;
+    }
     setPayments(updated);
     alert("Supplier payment recorded successfully!");
     setPaymentAmount("");
