@@ -3,6 +3,7 @@ import { Search, RotateCcw, RefreshCw, AlertTriangle } from "lucide-react";
 import { getBranchData, saveBranchData } from "./storage.js";
 import { getReturnableQuantity, getReturnLineAmounts, calculateReturnSettlement } from "./returnUtils.js";
 import { calculateExchangeStock } from "./exchangeUtils.js";
+import { buildReplacementLine, prepareExchange } from "./exchangeTransactionUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const round = value => Number(Number(value || 0).toFixed(2));
@@ -17,11 +18,14 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const [reason, setReason] = useState("Customer return");
   const [restockReturnedItems, setRestockReturnedItems] = useState(true);
   const [message, setMessage] = useState("");
+  const [operation, setOperation] = useState("return");
+  const [replacementQuantities, setReplacementQuantities] = useState({});
 
   const load = () => {
     setSales(getBranchData("sales", branchId, [], branchIsDefault));
     setProducts(getBranchData("products", branchId, [], branchIsDefault));
     setReturns(getBranchData("sales_returns", branchId, [], branchIsDefault));
+    setProducts(getBranchData("products", branchId, [], branchIsDefault));
   };
 
   useEffect(() => {
@@ -64,6 +68,146 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     button: { padding: "10px 14px", border: 0, borderRadius: 8, background: "#172554", color: "#fff", fontWeight: 700, cursor: "pointer" },
     muted: { color: "var(--text-secondary, #64748b)", fontSize: 13 }
   };
+
+  function processExchange() {
+    if (!selected) return;
+    const returnedItems = (selected.items || []).map((line, index) => ({
+      lineIndex: index,
+      name: line.name || "Product",
+      productId: line.productId || null,
+      code: line.code || "",
+      restock: restockReturnedItems,
+      ...getReturnLineAmounts(line, quantities[index])
+    })).filter(item => item.quantity > 0);
+
+    const replacementItems = products
+      .filter(product => Number(replacementQuantities[product.id] || 0) > 0)
+      .map(product => buildReplacementLine(product, Number(replacementQuantities[product.id])))
+      .map(result => result.ok ? result.item : null);
+
+    if (!returnedItems.length) { setMessage("Exchange ke liye returned item ki quantity select karein."); return; }
+    if (!replacementItems.length || replacementItems.some(item => !item)) { setMessage("Replacement product aur valid quantity select karein."); return; }
+
+    const latestSales = getBranchData("sales", branchId, [], branchIsDefault);
+    const liveSale = latestSales.find(item => String(item.id) === selectedId);
+    if (!liveSale) { setMessage("Original invoice nahi mili. Exchange save nahi hua."); return; }
+    for (const item of returnedItems) {
+      const line = liveSale.items?.[item.lineIndex];
+      const available = Number(line?.quantity || 0) - Number(line?.returnedQuantity || 0);
+      if (!line || item.quantity > available) {
+        setMessage("Returned quantity invoice ki available quantity se zyada hai. Refresh karein.");
+        load();
+        return;
+      }
+    }
+
+    const returnValue = round(returnedItems.reduce((sum, item) => sum + item.amount, 0));
+    const replacementValue = round(replacementItems.reduce((sum, item) => sum + item.total, 0));
+    const oldDue = Math.max(0, Number(liveSale.remaining || 0));
+    const customerPays = round(Math.max(0, replacementValue - Math.max(0, returnValue - oldDue)));
+    let paymentReceived = 0;
+    let paymentMethod = "Cash";
+    if (customerPays > 0) {
+      const answer = window.prompt("Customer se kitni payment receive hui? Maximum " + money(customerPays), String(customerPays));
+      if (answer === null) return;
+      paymentReceived = Number(answer);
+      if (!Number.isFinite(paymentReceived) || paymentReceived < 0 || paymentReceived > customerPays) {
+        setMessage("Received amount valid nahi. Exchange save nahi hua.");
+        return;
+      }
+      if (paymentReceived > 0) {
+        const method = window.prompt("Payment method: Cash / JazzCash / Easypaisa / Bank", "Cash");
+        if (method === null) return;
+        paymentMethod = method.trim() || "Cash";
+      }
+    }
+
+    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
+    const prepared = prepareExchange({
+      sale: liveSale,
+      products: latestProducts,
+      returnedItems,
+      replacementItems,
+      paymentReceived,
+      paymentMethod
+    });
+    if (!prepared.ok) {
+      const messages = {
+        insufficient_stock: "Replacement product ka stock available nahi.",
+        duplicate: "Kisi product ka code duplicate hai; exchange safely process nahi ho sakta.",
+        missing: "Product inventory mein nahi mili; exchange cancel kar diya.",
+        invalid_quantity: "Product quantity invalid hai."
+      };
+      setMessage(messages[prepared.error] || "Exchange validation fail hui: " + prepared.error);
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const exchangeReturn = {
+      id: "RET-" + Date.now(),
+      saleId: selectedId,
+      customer: liveSale.customer || "Walk-in Customer",
+      customerId: liveSale.customerId || null,
+      items: returnedItems,
+      restocked: restockReturnedItems,
+      amount: returnValue,
+      appliedToDue: round(Math.min(oldDue, returnValue)),
+      refundAmount: 0,
+      refundMethod: "",
+      refundStatus: "not_required",
+      reason: "Exchange",
+      date: now,
+      createdAt: now,
+      exchangeId: prepared.exchange.id
+    };
+    const previous = {
+      products: latestProducts,
+      sales: latestSales,
+      returns: getBranchData("sales_returns", branchId, [], branchIsDefault),
+      exchanges: getBranchData("sales_exchanges", branchId, [], branchIsDefault),
+      credits: getBranchData("customer_credits", branchId, [], branchIsDefault)
+    };
+    const next = {
+      products: prepared.products,
+      sales: latestSales.map(item => String(item.id) === selectedId ? prepared.updatedSale : item),
+      returns: [...previous.returns, exchangeReturn],
+      exchanges: [...previous.exchanges, prepared.exchange],
+      credits: prepared.customerCredit > 0 ? [...previous.credits, {
+        id: "CR-" + Date.now(), saleId: selectedId, exchangeId: prepared.exchange.id,
+        customerId: liveSale.customerId || null, customer: liveSale.customer || "Walk-in Customer",
+        amount: prepared.customerCredit, remaining: prepared.customerCredit,
+        type: "exchange_credit", date: now, status: "open"
+      }] : previous.credits
+    };
+
+    const keys = ["products", "sales", "sales_returns", "sales_exchanges", "customer_credits"];
+    const values = [next.products, next.sales, next.returns, next.exchanges, next.credits];
+    const oldValues = [previous.products, previous.sales, previous.returns, previous.exchanges, previous.credits];
+    for (let index = 0; index < keys.length; index++) {
+      if (!saveBranchData(keys[index], branchId, values[index])) {
+        let rollbackOk = true;
+        for (let restore = index - 1; restore >= 0; restore--) {
+          rollbackOk = saveBranchData(keys[restore], branchId, oldValues[restore]) && rollbackOk;
+        }
+        setMessage(rollbackOk
+          ? "Exchange save nahi hua. Pehle saved records rollback kar diye gaye."
+          : "Critical storage issue: rollback confirm nahi hua. Dobara exchange na karein; records verify karein.");
+        load();
+        return;
+      }
+    }
+
+    setQuantities({});
+    setReplacementQuantities({});
+    setMessage("Exchange " + prepared.exchange.id + " save ho gaya. " +
+      (paymentReceived > 0 ? money(paymentReceived) + " " + paymentMethod + " receive record hua. " : "") +
+      (prepared.customerCredit > 0 ? "Customer credit " + money(prepared.customerCredit) + " create hua. " : "") +
+      "Stock aur invoice update ho gaye. Yeh browser-local record hai.");
+    setOperation("return");
+    load();
+    window.dispatchEvent(new Event("salesUpdated"));
+    window.dispatchEvent(new Event("returnsUpdated"));
+  }
 
   function processReturn() {
     if (!selected) return;
