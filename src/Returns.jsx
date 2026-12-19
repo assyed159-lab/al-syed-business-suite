@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Search, RotateCcw, RefreshCw, AlertTriangle } from "lucide-react";
-import { getBranchData, saveBranchData } from "./storage.js";
+import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
 import { getReturnableQuantity, getReturnLineAmounts, calculateReturnSettlement } from "./returnUtils.js";
 import { calculateExchangeStock } from "./exchangeUtils.js";
 import { buildReplacementLine, prepareExchange } from "./exchangeTransactionUtils.js";
@@ -389,27 +389,17 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
         createdAt: now.toISOString()
       })
     ]);
-    if (!saveBranchData("products", branchId, updatedProducts)) {
-      setMessage("Stock update save nahi hua. Return cancel kar diya.");
-      return;
-    }
-    if (!saveBranchData(STOCK_MOVEMENTS_KEY, branchId, returnMovements)) {
-      saveBranchData("products", branchId, latestProducts);
-      setMessage("Stock movement history save nahi hui. Return cancel karke purana stock restore karne ki koshish ki gayi.");
-      return;
-    }
     const updatedSales = latestSales.map(item => String(item.id) === selectedId ? updatedSale : item);
-    if (!saveBranchData("sales", branchId, updatedSales)) {
-      saveBranchData(STOCK_MOVEMENTS_KEY, branchId, previousMovements);
-      saveBranchData("products", branchId, latestProducts);
-      setMessage("Invoice update fail hui. Stock aur movement history rollback ki koshish ki gayi; return record nahi bana.");
-      return;
-    }
-    if (!saveBranchData("sales_returns", branchId, [...previousReturns, returnRecord])) {
-      saveBranchData("sales", branchId, latestSales);
-      saveBranchData(STOCK_MOVEMENTS_KEY, branchId, previousMovements);
-      saveBranchData("products", branchId, latestProducts);
-      setMessage("Return ledger save nahi hua. Invoice, stock aur movement history rollback ki koshish ki gayi.");
+    const transactionSave = saveBranchDataBatch([
+      { key: "products", data: updatedProducts },
+      { key: STOCK_MOVEMENTS_KEY, data: returnMovements },
+      { key: "sales", data: updatedSales },
+      { key: "sales_returns", data: [...previousReturns, returnRecord] }
+    ], branchId);
+    if (!transactionSave.success) {
+      setMessage(transactionSave.rollbackSucceeded
+        ? "Return save nahi hua. Invoice, stock aur movement history purani halat mein hain."
+        : "Critical storage issue: rollback confirm nahi hua. Dobara return enter na karein; invoice aur stock verify karein.");
       return;
     }
 
