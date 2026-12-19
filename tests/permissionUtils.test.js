@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  PERMISSION_CATALOG,
+  createEmptyPermissions,
+  normalizeModulePermissions,
+  hasModulePermission,
+  listGrantedPermissions
+} from "../src/permissionUtils.js";
+
+test("empty permission document denies every known action", () => {
+  const permissions = createEmptyPermissions();
+  for (const [module, actions] of Object.entries(PERMISSION_CATALOG)) {
+    for (const action of actions) assert.equal(hasModulePermission(permissions, module, action), false);
+  }
+});
+
+test("only literal true grants a known module action", () => {
+  const permissions = normalizeModulePermissions({
+    sales: { view: true, create: "true", collect_payment: 1, discount: false },
+    inventory: { adjust_stock: true },
+    unknown_module: { root: true }
+  });
+  assert.equal(hasModulePermission(permissions, "sales", "view"), true);
+  assert.equal(hasModulePermission(permissions, "sales", "create"), false);
+  assert.equal(hasModulePermission(permissions, "sales", "collect_payment"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), true);
+  assert.equal(hasModulePermission(permissions, "unknown_module", "root"), false);
+});
+
+test("legacy generic permissions are never promoted into sensitive module grants", () => {
+  const permissions = normalizeModulePermissions({ view: true, create: true, edit: true, delete: true });
+  assert.equal(hasModulePermission(permissions, "sales", "view"), false);
+  assert.equal(hasModulePermission(permissions, "sales", "create"), false);
+  assert.equal(hasModulePermission(permissions, "sales", "confirm_refund_payout"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), false);
+});
+
+test("malformed documents fail closed", () => {
+  assert.deepEqual(listGrantedPermissions(null), []);
+  assert.deepEqual(listGrantedPermissions([]), []);
+  assert.deepEqual(listGrantedPermissions("invalid"), []);
+  assert.deepEqual(listGrantedPermissions({ sales: null }), []);
+});
+
+test("unknown actions and missing actions are denied", () => {
+  assert.equal(hasModulePermission({ sales: { view: true } }, "sales", "refund_everything"), false);
+  assert.equal(hasModulePermission({ sales: { view: true } }, "sales", "create"), false);
+});
+
+test("granted permission listing is stable and contains only explicit grants", () => {
+  const grants = listGrantedPermissions({
+    sales: { view: true, collect_payment: true, discount: false },
+    reports: { view: true, export: "true" }
+  });
+  assert.deepEqual(grants, [
+    { module: "sales", action: "view" },
+    { module: "sales", action: "collect_payment" },
+    { module: "reports", action: "view" }
+  ]);
+});
