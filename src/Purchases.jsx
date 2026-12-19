@@ -27,6 +27,21 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
     setCart([]);
     setSelectedPurchaseSupplier("");
     setPaymentSupplier("");
+    // Clear all unfinished purchase/payment inputs on branch change.
+    setSupplier("");
+    setPhone("");
+    setAddress("");
+    setInvoiceNo("");
+    setPurchaseDate(new Date().toISOString().slice(0, 10));
+    setPaid("");
+    setPurchasePaymentMethod("Cash");
+    setSelectedProduct("");
+    setQty("1");
+    setPrice("");
+    setPaymentAmount("");
+    setPaymentDate(new Date().toISOString().slice(0, 10));
+    setPaymentNote("");
+    setSupplierPaymentMethod("Cash");
   }, [branchId, branchIsDefault]);
 
   const [supplier, setSupplier] = useState("");
