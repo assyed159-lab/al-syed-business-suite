@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createCashRegisterRequest,
   getCashRegisterTransactions,
@@ -29,17 +29,22 @@ export default function CashRegister({ user, branchId = "" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadSequence.current;
     setLoading(true);
     setError("");
     try {
       const result = await getCashRegisterTransactions(branchId);
+      if (requestId !== loadSequence.current) return;
       setRows(Array.isArray(result) ? result : []);
     } catch (e) {
-      setError(e.message || "Cash register data load nahi ho saka.");
+      if (requestId === loadSequence.current) {
+        setError(e.message || "Cash register data load nahi ho saka.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === loadSequence.current) setLoading(false);
     }
   }, [branchId]);
 
@@ -127,7 +132,7 @@ export default function CashRegister({ user, branchId = "" }) {
           {rows.map(row => (
             <article key={row.id} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <div><strong>{row.transaction_type === "cash_in" ? "Cash In" : "Cash Out"} · {money(row.amount)} · {branches.find(branch => branch.id === row.branch_id)?.name || "Branch"} · {branches.find(branch => branch.id === row.branch_id)?.name || "Branch"}</strong><p style={{ margin: "5px 0", color: "#475569" }}>{row.reason}</p>{row.notes && <p style={{ margin: "4px 0", color: "#64748b" }}>{row.notes}</p>}<small style={{ color: "#64748b" }}>{new Date(row.created_at).toLocaleString("en-PK")}</small></div>
+                <div><strong>{row.transaction_type === "cash_in" ? "Cash In" : "Cash Out"} · {money(row.amount)} · {branches.find(branch => branch.id === row.branch_id)?.name || "Branch"}</strong><p style={{ margin: "5px 0", color: "#475569" }}>{row.reason}</p>{row.notes && <p style={{ margin: "4px 0", color: "#64748b" }}>{row.notes}</p>}<small style={{ color: "#64748b" }}>{new Date(row.created_at).toLocaleString("en-PK")}</small></div>
                 <strong style={{ color: row.status === "approved" ? "#047857" : row.status === "rejected" ? "#b91c1c" : "#b45309", textTransform: "capitalize" }}>{row.status}</strong>
               </div>
               {row.review_note && <p style={{ marginBottom: 0, color: "#64748b" }}>Admin note: {row.review_note}</p>}
