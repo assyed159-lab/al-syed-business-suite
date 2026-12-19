@@ -73,3 +73,19 @@ test("pending refund restores the original invoice receipt but is not an outgoin
   assert.equal(rows[0].amount, 1000);
   assert.equal(summarizeCashMovementLedger(rows).net, 1000);
 });
+
+
+test("ledger includes operating expenses as outgoing movements", () => {
+  const rows = buildCashMovementLedger({
+    expenses: [
+      { id: "E1", category: "Rent", description: "Shop rent", amount: 12000, date: "2026-12-18", paymentMethod: "Cash" },
+      { id: "E2", category: "Internet", amount: 2500, date: "2026-12-18" }
+    ],
+    isInRange: () => true
+  });
+  assert.deepEqual(rows.map(row => [row.type, row.direction, row.amount, row.paymentMethod]), [
+    ["Operating expense", "out", 12000, "Cash"],
+    ["Operating expense", "out", 2500, "Unspecified"]
+  ]);
+  assert.deepEqual(summarizeCashMovementLedger(rows), { cashIn: 0, cashOut: 14500, net: -14500 });
+});
