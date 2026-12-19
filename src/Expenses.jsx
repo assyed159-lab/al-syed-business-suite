@@ -44,21 +44,31 @@ export default function Expenses({ branchId = "", branchIsDefault = false }) {
       return;
     }
 
+    const latestExpenses = getBranchData("expenses", branchId, [], branchIsDefault);
+    const existing = editingId
+      ? latestExpenses.find(item => String(item.id) === String(editingId))
+      : null;
+    if (editingId && !existing) {
+      alert("Yeh expense record ab available nahi. History refresh karke dobara check karein.");
+      setExpenses(latestExpenses);
+      setEditingId(null);
+      return;
+    }
+
+    const now = new Date().toISOString();
     const expense = {
       id: editingId || "EXP-" + Date.now(),
       category,
       description: description.trim(),
       amount: value,
       date,
-      createdAt: editingId
-        ? (expenses.find(item => item.id === editingId)?.createdAt || new Date().toISOString())
-        : new Date().toISOString(),
-      updatedAt: editingId ? new Date().toISOString() : null
+      createdAt: existing?.createdAt || now,
+      updatedAt: editingId ? now : null
     };
 
     const updated = editingId
-      ? expenses.map(item => item.id === editingId ? expense : item)
-      : [expense, ...expenses];
+      ? latestExpenses.map(item => String(item.id) === String(editingId) ? expense : item)
+      : [expense, ...latestExpenses];
 
     if (!saveBranchData("expenses", branchId, updated)) {
       alert("Expense save nahi ho saka. Storage space ya browser permissions check karein; record unchanged rakha gaya hai.");
@@ -94,8 +104,14 @@ export default function Expenses({ branchId = "", branchIsDefault = false }) {
       return;
     }
 
-    const updated = expenses.filter(item => item.id !== id);
+    const latestExpenses = getBranchData("expenses", branchId, [], branchIsDefault);
+    const updated = latestExpenses.filter(item => String(item.id) !== String(id));
 
+    if (updated.length === latestExpenses.length) {
+      setExpenses(latestExpenses);
+      alert("Expense record pehle hi remove ho chuka hai.");
+      return;
+    }
     if (!saveBranchData("expenses", branchId, updated)) {
       alert("Expense delete nahi ho saka. Record unchanged rakha gaya hai.");
       return;
