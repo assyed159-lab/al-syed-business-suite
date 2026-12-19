@@ -40,6 +40,7 @@ test("exchange with replacement more expensive records payment and adjusts due",
   assert.equal(result.customerPays, 150);
   assert.equal(result.newDue, 0);
   assert.equal(result.updatedSale.total, 1650);
+  assert.equal(result.updatedSale.received, 1650);
 });
 
 test("exchange with cheaper replacement preserves excess as customer credit", () => {
@@ -52,6 +53,7 @@ test("exchange with cheaper replacement preserves excess as customer credit", ()
   assert.equal(result.ok, true);
   assert.equal(result.customerCredit, 900);
   assert.equal(result.updatedSale.total, 600);
+  assert.equal(result.updatedSale.received, 1500);
 });
 
 test("exchange rejects missing replacement, invalid payment, and insufficient replacement stock", () => {
