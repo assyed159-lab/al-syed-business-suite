@@ -1,5 +1,5 @@
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getBranchData, saveBranchData } from "./storage.js";
 
 const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
@@ -46,24 +46,33 @@ function money(value) {
 
 export default function Customers({ branchId = "", branchIsDefault = false }) {
   const [customers, setCustomers] = useState(() => getBranchData(CUSTOMER_KEY, branchId, [], branchIsDefault));
-  const [sales] = useState(() => getBranchData(SALES_KEY, branchId, [], branchIsDefault));
+  const [sales, setSales] = useState(() => getBranchData(SALES_KEY, branchId, [], branchIsDefault));
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
   const [membershipFilter, setMembershipFilter] = useState("All");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [message, setMessage] = useState("");
+  const storageScope = `${branchId || "__unassigned__"}:${branchIsDefault ? "default" : "branch"}`;
+  const lastLoadedScope = useRef(storageScope);
 
   useEffect(() => {
     setCustomers(getBranchData(CUSTOMER_KEY, branchId, [], branchIsDefault));
+    setSales(getBranchData(SALES_KEY, branchId, [], branchIsDefault));
     setSelectedCustomer(null);
     setEditingId(null);
     setForm(emptyForm);
   }, [branchId, branchIsDefault]);
 
   useEffect(() => {
+    // Do not persist the previous branch state during the render in which
+    // branchId changes; the branch-loading effect above must run first.
+    if (lastLoadedScope.current !== storageScope) {
+      lastLoadedScope.current = storageScope;
+      return;
+    }
     saveBranchData(CUSTOMER_KEY, branchId, customers);
-  }, [customers, branchId]);
+  }, [customers, branchId, branchIsDefault, storageScope]);
 
   const updateField = (field, value) => {
     setForm((old) => ({ ...old, [field]: value }));
