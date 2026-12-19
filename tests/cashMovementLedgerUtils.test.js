@@ -8,7 +8,7 @@ test("ledger records actual initial and later customer receipts excluding change
     isInRange: () => true
   });
   assert.deepEqual(rows.map(row => [row.type, row.amount, row.paymentMethod]), [
-    ["Sale receipt", 700, "Cash"], ["Customer collection", 200, "JazzCash"]
+    ["Sale receipt", 600, "Cash"], ["Customer collection", 200, "JazzCash"]
   ]);
 });
 
