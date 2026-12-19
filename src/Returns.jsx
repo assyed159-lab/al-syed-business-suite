@@ -14,6 +14,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const [selectedId, setSelectedId] = useState("");
   const [quantities, setQuantities] = useState({});
   const [reason, setReason] = useState("Customer return");
+  const [restockReturnedItems, setRestockReturnedItems] = useState(true);
   const [message, setMessage] = useState("");
 
   const load = () => {
@@ -68,7 +69,9 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     const chosen = (selected.items || []).map((item, index) => ({
       lineIndex: index,
       name: item.name || "Product",
+      productId: item.productId || null,
       code: item.code || "",
+      restock: restockReturnedItems,
       ...getReturnLineAmounts(item, quantities[index])
     })).filter(item => item.quantity > 0);
 
@@ -139,25 +142,32 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     };
 
     const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
-    for (const item of chosen) {
-      const normalizedCode = String(item.code || "").trim().toLowerCase();
-      const matches = normalizedCode
-        ? latestProducts.filter(product => String(product.code || "").trim().toLowerCase() === normalizedCode)
-        : [];
-      // Sales lines currently store SKU/code text, not a stable product ID.
-      // Never guess which stock row to restore when the code is missing or duplicated.
+    const stockIncrements = new Map();
+    for (const item of chosen.filter(entry => entry.restock)) {
+      let matches = [];
+      if (item.productId) {
+        matches = latestProducts
+          .map((product, index) => ({ product, index }))
+          .filter(entry => String(entry.product.id || "") === String(item.productId));
+      } else {
+        // Backward compatibility for invoices created before product IDs were saved.
+        const normalizedCode = String(item.code || "").trim().toLowerCase();
+        matches = normalizedCode
+          ? latestProducts.map((product, index) => ({ product, index }))
+              .filter(entry => String(entry.product.code || "").trim().toLowerCase() === normalizedCode)
+          : [];
+      }
       if (matches.length !== 1) {
         setMessage(matches.length > 1
-          ? "Is product code ki inventory mein duplicate entries hain. Pehle duplicate codes resolve karein; return cancel kar diya."
-          : "Returned product inventory mein uniquely match nahi hui. Stock ko safely restore nahi kar sakte; return cancel kar diya.");
+          ? "Is product ki inventory mein duplicate matches hain. Stock safely restore nahi ho sakta; return cancel kar diya."
+          : "Returned product inventory mein nahi mili. Stock safely restore nahi ho sakta; return cancel kar diya.");
         return;
       }
+      const index = matches[0].index;
+      stockIncrements.set(index, (stockIncrements.get(index) || 0) + item.quantity);
     }
-    const updatedProducts = latestProducts.map(product => {
-      const normalizedProductCode = String(product.code || "").trim().toLowerCase();
-      const returnedQty = chosen
-        .filter(item => String(item.code || "").trim().toLowerCase() === normalizedProductCode)
-        .reduce((sum, item) => sum + item.quantity, 0);
+    const updatedProducts = latestProducts.map((product, index) => {
+      const returnedQty = stockIncrements.get(index) || 0;
       return returnedQty ? { ...product, quantity: Number(product.quantity || 0) + returnedQty } : product;
     });
 
@@ -167,6 +177,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       customer: liveSale.customer || "Walk-in Customer",
       customerId: liveSale.customerId || null,
       items: chosen,
+      restocked: restockReturnedItems,
       amount,
       appliedToDue: round(dueAdjusted),
       refundAmount: refund,
@@ -198,7 +209,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     setQuantities({});
     setMessage("Return " + returnRecord.id + " save ho gaya. " +
       (refund > 0 ? "Refund " + money(refund) + " (" + refundMethod + ") record hua; cash register se abhi post nahi hua." : "Amount customer outstanding se adjust hua.") +
-      " Stock update ho gaya.");
+      " " + (restockReturnedItems ? "Stock update ho gaya." : "Returned items stock mein add nahi ki gayin."));
     load();
     window.dispatchEvent(new Event("salesUpdated"));
     window.dispatchEvent(new Event("returnsUpdated"));
@@ -259,6 +270,11 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
             </table>
           </div>
 
+          <label style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 14, fontWeight: 600 }}>
+            <input type="checkbox" checked={restockReturnedItems} onChange={event => setRestockReturnedItems(event.target.checked)} />
+            Returned items resalable hain — stock mein wapas add karein
+          </label>
+          <p style={styles.muted}>Damaged ya unsellable items ke liye checkbox off karein. Aisi items stock mein add nahi hongi.</p>
           <label style={{ display: "grid", gap: 6, marginTop: 14, maxWidth: 420 }}>Return reason
             <select style={styles.input} value={reason} onChange={event => setReason(event.target.value)}>
               <option>Customer return</option><option>Damaged item</option><option>Wrong item supplied</option><option>Exchange</option><option>Other</option>
