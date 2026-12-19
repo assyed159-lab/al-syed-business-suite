@@ -1,5 +1,5 @@
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getBranchData, saveBranchData } from "./storage.js";
 
 const money = value =>
@@ -13,16 +13,19 @@ const emptyForm = { name: "", phone: "", company: "", address: "", notes: "" };
 
 export default function Suppliers({ branchId = "", branchIsDefault = false }) {
   const [suppliers, setSuppliers] = useState(() => getBranchData("suppliers", branchId, [], branchIsDefault));
-  const [purchases] = useState(() => getBranchData("purchases", branchId, [], branchIsDefault));
-  const [payments] = useState(() => getBranchData("supplier_payments", branchId, [], branchIsDefault));
+  const [purchases, setPurchases] = useState(() => getBranchData("purchases", branchId, [], branchIsDefault));
+  const [payments, setPayments] = useState(() => getBranchData("supplier_payments", branchId, [], branchIsDefault));
+  const storageScope = `${branchId || "__unassigned__"}:${branchIsDefault ? "default" : "branch"}`;
+  const lastLoadedScope = useRef(storageScope);
 
   useEffect(() => {
     setSuppliers(getBranchData("suppliers", branchId, [], branchIsDefault));
     setPurchases(getBranchData("purchases", branchId, [], branchIsDefault));
     setPayments(getBranchData("supplier_payments", branchId, [], branchIsDefault));
+    lastLoadedScope.current = storageScope;
     setEditingId(null);
     setForm(emptyForm);
-  }, [branchId, branchIsDefault]);
+  }, [branchId, branchIsDefault, storageScope]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
@@ -52,7 +55,7 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
       saveBranchData("suppliers", branchId, updated);
       setSuppliers(updated);
     }
-  }, []);
+  }, [storageScope]);
 
   const summaries = useMemo(() => {
     const map = new Map();
