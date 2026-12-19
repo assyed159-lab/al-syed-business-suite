@@ -21,7 +21,7 @@ export function prepareExchange({ sale, products, returnedItems, replacementItem
   if (returnValue <= 0 || replacementValue <= 0) return { ok: false, error: "invalid_value" };
 
   const oldDue = Math.max(0, Number(sale.remaining || 0));
-  const customerPays = round(Math.max(0, replacementValue - Math.max(0, returnValue - oldDue)));
+  const customerPays = round(Math.max(0, replacementValue - returnValue));
   const paidNow = Number(paymentReceived);
   if (!Number.isFinite(paidNow) || paidNow < 0 || paidNow > customerPays) {
     return { ok: false, error: "invalid_payment" };
