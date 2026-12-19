@@ -16,7 +16,7 @@ export function calculateReceivedForPeriod({ sales = [], returns = [], isInRange
       .reduce((total, payment) => total + amount(payment.amount), 0);
     const originalReceipt = Math.max(
       0,
-      amount(sale.received ?? sale.payment) - laterPayments + (refundsBySale.get(String(sale.id || "")) || 0)
+      amount(sale.received ?? sale.payment) - laterPayments - amount(sale.changeGiven ?? sale.change) + (refundsBySale.get(String(sale.id || "")) || 0)
     );
     return sum + originalReceipt;
   }, 0);
