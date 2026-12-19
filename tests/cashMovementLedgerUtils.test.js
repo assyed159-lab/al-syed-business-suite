@@ -103,3 +103,18 @@ test("ledger displays business dates instead of later record creation timestamps
     "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"
   ]);
 });
+
+
+test("cash ledger filters paid refunds by payout date, not original return date", () => {
+  const returns = [{
+    id: "R6", saleId: "I6", refundAmount: 225, refundMethod: "Bank",
+    refundStatus: "paid", date: "2026-12-10", refundedAt: "2026-12-18"
+  }];
+  const onReturnDate = record => String(record.date || "").startsWith("2026-12-10");
+  const onPayoutDate = record => String(record.date || "").startsWith("2026-12-18");
+  assert.equal(buildCashMovementLedger({ returns, isInRange: onReturnDate }).length, 0);
+  const payoutRows = buildCashMovementLedger({ returns, isInRange: onPayoutDate });
+  assert.equal(payoutRows.length, 1);
+  assert.equal(payoutRows[0].date, "2026-12-18");
+  assert.equal(payoutRows[0].amount, 225);
+});
