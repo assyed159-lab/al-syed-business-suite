@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateCloudTransactionInput, createCloudIdempotencyKey } from "../src/cloudTransactionUtils.js";
 
 const valid = {
-  branchId: "123e4567-e89b-42d3-a456-426614174000",
+  businessId: "123e4567-e89b-42d3-a456-426614174002",
   idempotencyKey: "123e4567-e89b-42d3-a456-426614174001",
   payload: { lines: [{ product_id: "p1", quantity: 1 }] },
   session: {
@@ -18,8 +18,8 @@ test("accepts a valid online cloud transaction request", () => {
   assert.equal(validateCloudTransactionInput(valid), true);
 });
 
-test("rejects malformed branch and idempotency UUIDs", () => {
-  assert.throws(() => validateCloudTransactionInput({ ...valid, branchId: "branch-1" }), /valid branch/);
+test("rejects malformed business and idempotency UUIDs", () => {
+  assert.throws(() => validateCloudTransactionInput({ ...valid, businessId: "business-1" }), /valid business/);
   assert.throws(() => validateCloudTransactionInput({ ...valid, idempotencyKey: "retry-1" }), /retry key/);
 });
 
@@ -27,6 +27,13 @@ test("rejects missing, array, or null payloads", () => {
   for (const payload of [null, [], undefined, "sale"]) {
     assert.throws(() => validateCloudTransactionInput({ ...valid, payload }), /payload/);
   }
+});
+
+test("rejects a business ID that does not match the signed-in business", () => {
+  assert.throws(() => validateCloudTransactionInput({
+    ...valid,
+    businessId: "123e4567-e89b-42d3-a456-426614174099"
+  }), /does not match/);
 });
 
 test("rejects missing authentication or business identity", () => {
