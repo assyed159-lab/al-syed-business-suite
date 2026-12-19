@@ -1,6 +1,12 @@
 
 import React, { useRef, useState } from "react";
 import {
+  collectBusinessData,
+  makeBackup,
+  validateBackup,
+  downloadJSON
+} from "./backupUtils.js";
+import {
   Database,
   Download,
   Upload,
@@ -13,100 +19,6 @@ import {
   HardDrive,
   Clock3
 } from "lucide-react";
-
-const PREFIX = "alsyed_suite_";
-const BACKUP_FORMAT = "alsyed-business-backup";
-const BACKUP_VERSION = 1;
-const MAX_FILE_SIZE = 20 * 1024 * 1024;
-
-const PROTECTED_KEYS = new Set([
-  "alsyed_suite_users",
-  "alsyed_suite_session",
-  "alsyed_suite_supabase_session",
-  "alsyed_suite_local_recovery_journal"
-]);
-
-function isBackupKey(key) {
-  return (
-    typeof key === "string" &&
-    key.startsWith(PREFIX) &&
-    !PROTECTED_KEYS.has(key)
-  );
-}
-
-function collectBusinessData() {
-  const data = {};
-
-  Object.keys(localStorage).forEach(key => {
-    if (isBackupKey(key)) {
-      const value = localStorage.getItem(key);
-
-      if (value !== null) {
-        data[key] = value;
-      }
-    }
-  });
-
-  return data;
-}
-
-function makeBackup(data) {
-  return {
-    app: "Al Syed Business Suite",
-    format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
-    exportedAt: new Date().toISOString(),
-    data
-  };
-}
-
-function downloadJSON(data, filename) {
-  const blob = new Blob(
-    [JSON.stringify(data, null, 2)],
-    { type: "application/json" }
-  );
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = filename;
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
-function validateBackup(parsed) {
-  if (
-    !parsed ||
-    parsed.format !== BACKUP_FORMAT ||
-    parsed.version !== BACKUP_VERSION ||
-    !parsed.data ||
-    typeof parsed.data !== "object" ||
-    Array.isArray(parsed.data)
-  ) {
-    throw new Error("Backup format valid nahi hai.");
-  }
-
-  const entries = Object.entries(parsed.data);
-
-  for (const [key, value] of entries) {
-    if (!isBackupKey(key) || typeof value !== "string") {
-      throw new Error("Backup mein invalid ya protected data mila.");
-    }
-
-    try {
-      JSON.parse(value);
-    } catch {
-      throw new Error("Backup ke andar data corrupt hai.");
-    }
-  }
-
-  return entries;
-}
 
 export default function Backup({ user }) {
   const fileRef = useRef(null);
