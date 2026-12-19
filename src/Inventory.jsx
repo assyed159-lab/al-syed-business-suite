@@ -71,6 +71,19 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     setCategories(getBranchData("categories", branchId, defaultCategories, branchIsDefault) || defaultCategories);
   }, [branchId, branchIsDefault]);
 
+  useEffect(() => {
+    const refreshStockRecords = () => {
+      setProducts(getBranchData("products", branchId, [], branchIsDefault));
+      setStockMovements(getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault));
+    };
+    window.addEventListener("salesUpdated", refreshStockRecords);
+    window.addEventListener("purchaseUpdated", refreshStockRecords);
+    return () => {
+      window.removeEventListener("salesUpdated", refreshStockRecords);
+      window.removeEventListener("purchaseUpdated", refreshStockRecords);
+    };
+  }, [branchId, branchIsDefault]);
+
   const [search, setSearch] = useState("");
   const [newCategory, setNewCategory] = useState("");
   const [activeTab, setActiveTab] = useState("all");
