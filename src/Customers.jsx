@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
 import { getCustomerCreditBalance, summarizeCustomerCredits, applyStoreCreditToInvoice } from "./customerCreditUtils.js";
+import { applyCustomerPaymentToInvoice } from "./customerPaymentUtils.js";
 
 const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
 const CUSTOMER_KEY = "customers";
@@ -226,7 +227,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     customerSales(customer).reduce((sum, sale) => sum + Number(sale.total || 0), 0);
 
   const totalReceived = (customer) =>
-    customerSales(customer).reduce((sum, sale) => sum + Number(sale.received ?? sale.payment ?? 0), 0);
+    customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.received ?? sale.payment ?? 0) - Number(sale.changeGiven ?? sale.change ?? 0)), 0);
 
   const totalDue = (customer) =>
     customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
@@ -241,14 +242,18 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     const method = window.prompt("Payment method (Cash / JazzCash / Easypaisa / Bank):", "Cash");
     if (method === null) return;
     const now = new Date();
-    const paymentEntry = { id: "PAY-" + now.getTime(), amount: Number(amount.toFixed(2)), method: method.trim() || "Cash", date: now.toISOString() };
+    const paymentEntry = { id: "PAY-" + now.getTime(), amount, method: method.trim() || "Cash", date: now.toISOString() };
     const latestSales = getBranchData(SALES_KEY, branchId, [], branchIsDefault);
     const target = latestSales.find(item => String(item.id) === String(sale.id));
     if (!target) { window.alert("Invoice latest sales record mein nahi mili. Payment save nahi hui."); return; }
-    const currentDue = Math.max(0, Number(target.remaining || 0));
-    if (amount > currentDue) { window.alert("Invoice balance change ho gaya hai. Latest outstanding: " + money(currentDue)); setSales(latestSales); return; }
-    const nextReceived = Number((Number(target.received ?? target.payment ?? 0) + amount).toFixed(2));
-    const updatedSales = latestSales.map(item => String(item.id) === String(sale.id) ? { ...item, received: nextReceived, remaining: Number(Math.max(0, Number(item.total || 0) - nextReceived).toFixed(2)), paymentHistory: [...(Array.isArray(item.paymentHistory) ? item.paymentHistory : []), paymentEntry], lastPaymentAt: now.toISOString() } : item);
+    const result = applyCustomerPaymentToInvoice({ sale: target, amount, payment: paymentEntry });
+    if (!result.ok) {
+      const currentDue = Math.max(0, Number(target.remaining || 0));
+      window.alert("Invoice balance change ho gaya hai ya payment amount valid nahi. Latest outstanding: " + money(currentDue));
+      setSales(latestSales);
+      return;
+    }
+    const updatedSales = latestSales.map(item => String(item.id) === String(sale.id) ? result.sale : item);
     if (!saveBranchData(SALES_KEY, branchId, updatedSales)) { window.alert("Payment save nahi hui. Invoice balance unchanged rakha gaya hai."); return; }
     setSales(updatedSales);
     window.dispatchEvent(new Event("salesUpdated"));
