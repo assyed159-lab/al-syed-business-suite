@@ -20,6 +20,7 @@ import { calculatePaidRefundTotal, calculateReceiptBreakdown } from "./receiptBr
 import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./storeCreditReportUtils.js";
 import { buildCashMovementLedger, summarizeCashMovementLedger } from "./cashMovementLedgerUtils.js";
 import { getRecordDate, isInRange } from "./reportDateUtils.js";
+import { calculateCurrentCustomerOutstanding } from "./customerOutstandingReportUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -214,9 +215,8 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
 
 
 
-  const customerDue = filteredSales.reduce(
-    (sum, item) => sum + Number(item.remaining || 0), 0
-  );
+  // Current outstanding includes unpaid invoices from every reporting period.
+  const customerDue = calculateCurrentCustomerOutstanding(sales);
 
   const originalGrossProfit = filteredSales.reduce(
     (sum, item) => sum + Number(item.profit ?? (
