@@ -3,13 +3,18 @@ import assert from "node:assert/strict";
 
 const store = new Map();
 let failWrites = false;
+let writeCount = 0;
+let failOnWriteNumber = 0;
 
 const storageMock = {
   getItem(key) {
     return store.has(key) ? store.get(key) : null;
   },
   setItem(key, value) {
-    if (failWrites) throw new Error("Simulated storage quota error");
+    writeCount += 1;
+    if (failWrites || writeCount === failOnWriteNumber) {
+      throw new Error("Simulated storage quota error");
+    }
     store.set(String(key), String(value));
   },
   removeItem(key) {
@@ -39,12 +44,15 @@ const {
   clearBusinessData,
   getBranchData,
   saveBranchData,
+  saveBranchDataBatch,
   getLocalRecoveryJournal
 } = await import("../src/storage.js");
 
 test.beforeEach(() => {
   store.clear();
   failWrites = false;
+  writeCount = 0;
+  failOnWriteNumber = 0;
 });
 
 test("saveData and getData round-trip business records", () => {
@@ -102,4 +110,43 @@ test("a storage write failure is reported without claiming a save", () => {
   failWrites = true;
   assert.equal(saveData("products", [{ id: "never-saved" }]), false);
   assert.deepEqual(getData("products", []), []);
+});
+
+test("batch save writes related branch records together", () => {
+  const result = saveBranchDataBatch([
+    { key: "products", data: [{ id: "p1", quantity: 4 }] },
+    { key: "sales", data: [{ id: "INV-1" }] }
+  ], "branch-a");
+
+  assert.deepEqual(result, { success: true, rollbackSucceeded: true, error: "" });
+  assert.deepEqual(getBranchData("products", "branch-a"), [{ id: "p1", quantity: 4 }]);
+  assert.deepEqual(getBranchData("sales", "branch-a"), [{ id: "INV-1" }]);
+});
+
+test("batch save restores earlier records when a later write fails", () => {
+  saveBranchData("products", "branch-a", [{ id: "p1", quantity: 9 }]);
+  saveBranchData("sales", "branch-a", [{ id: "old-sale" }]);
+  writeCount = 0;
+  failOnWriteNumber = 2;
+
+  const result = saveBranchDataBatch([
+    { key: "products", data: [{ id: "p1", quantity: 3 }] },
+    { key: "sales", data: [{ id: "new-sale" }] }
+  ], "branch-a");
+
+  assert.equal(result.success, false);
+  assert.equal(result.rollbackSucceeded, true);
+  assert.deepEqual(getBranchData("products", "branch-a"), [{ id: "p1", quantity: 9 }]);
+  assert.deepEqual(getBranchData("sales", "branch-a"), [{ id: "old-sale" }]);
+});
+
+test("batch save rejects duplicate keys before changing any record", () => {
+  saveBranchData("products", "branch-a", [{ id: "p1" }]);
+  const result = saveBranchDataBatch([
+    { key: "products", data: [{ id: "p2" }] },
+    { key: "products", data: [{ id: "p3" }] }
+  ], "branch-a");
+
+  assert.equal(result.success, false);
+  assert.deepEqual(getBranchData("products", "branch-a"), [{ id: "p1" }]);
 });
