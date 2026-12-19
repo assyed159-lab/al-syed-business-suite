@@ -282,6 +282,7 @@ td small { display: block; color: #818a99; margin-top: 3px; }
     <div class="total-row"><span>Subtotal</span><strong>${money(sale.subtotal, currency)}</strong></div>
     <div class="total-row"><span>Discount</span><strong>${money(sale.discount, currency)}</strong></div>
     <div class="total-row grand"><span>Grand Total</span><strong>${money(sale.total, currency)}</strong></div>
+    <div class="total-row"><span>Payment Method</span><strong>${escapeHtml(sale.paymentMethod || "Not recorded")}</strong></div>
     <div class="total-row"><span>Amount Received</span><strong>${money(sale.received, currency)}</strong></div>
     <div class="total-row"><span>Remaining Balance</span><strong>${money(sale.remaining, currency)}</strong></div>
     ${Number(sale.change || 0) > 0 ? `<div class="total-row"><span>Change</span><strong>${money(sale.change, currency)}</strong></div>` : ""}
@@ -387,6 +388,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
       `Customer: ${sale.customer || "Walk-in Customer"}`,
       `Date: ${formatDate(sale.date || sale.createdAt, business.dateFormat)}`,
       `Total: ${money(sale.total, currency)}`,
+      `Payment Method: ${sale.paymentMethod || "Not recorded"}`,
       `Received: ${money(sale.received, currency)}`,
       `Remaining: ${money(sale.remaining, currency)}`,
       business.invoiceFooter || "Thank you for your business!",
@@ -594,6 +596,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
                 <div><span>Subtotal</span><strong>{money(selected.subtotal, business.currency)}</strong></div>
                 <div><span>Discount</span><strong>{money(selected.discount, business.currency)}</strong></div>
                 <div style={ui.grand}><span>Grand Total</span><strong>{money(selected.total, business.currency)}</strong></div>
+                <div><span>Payment Method</span><strong>{selected.paymentMethod || "Not recorded"}</strong></div>
                 <div><span>Amount Received</span><strong>{money(selected.received, business.currency)}</strong></div>
                 <div><span>Remaining Balance</span><strong>{money(selected.remaining, business.currency)}</strong></div>
               </div>
