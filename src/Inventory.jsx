@@ -56,15 +56,18 @@ const cleanIdentifier = value =>
 const getProductCode = product => product.code || "";
 const getBarcode = product => product.barcode || "";
 const getSku = product => product.sku || "";
+const STOCK_MOVEMENTS_KEY = "stock_movements";
 
 export default function Inventory({ branchId = "", branchIsDefault = false }) {
   const [products, setProducts] = useState(() => getBranchData("products", branchId, [], branchIsDefault));
+  const [stockMovements, setStockMovements] = useState(() => getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault));
   const [categories, setCategories] = useState(
     () => getBranchData("categories", branchId, defaultCategories, branchIsDefault) || defaultCategories
   );
 
   useEffect(() => {
     setProducts(getBranchData("products", branchId, [], branchIsDefault));
+    setStockMovements(getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault));
     setCategories(getBranchData("categories", branchId, defaultCategories, branchIsDefault) || defaultCategories);
   }, [branchId, branchIsDefault]);
 
@@ -102,28 +105,68 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     saveBranchData("products", branchId, updated);
   }
 
+  function recordManualStockChange(product, newQuantity, reason, movementType) {
+    const previousQuantity = Number(product.quantity || 0);
+    const updatedProducts = products.map(item =>
+      item.id === product.id ? { ...item, quantity: newQuantity } : item
+    );
+    const movement = {
+      id: `stock-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      productId: product.id || "",
+      productName: product.name || "Unnamed product",
+      productCode: getProductCode(product) || getBarcode(product) || getSku(product),
+      movementType,
+      quantityChange: newQuantity - previousQuantity,
+      previousQuantity,
+      newQuantity,
+      reason,
+      createdAt: new Date().toISOString()
+    };
+    const updatedMovements = [movement, ...(Array.isArray(stockMovements) ? stockMovements : [])].slice(0, 1000);
+
+    if (!saveBranchData("products", branchId, updatedProducts)) {
+      alert("Stock save nahi ho saka. Koi change apply nahi hua.");
+      return false;
+    }
+    if (!saveBranchData(STOCK_MOVEMENTS_KEY, branchId, updatedMovements)) {
+      saveBranchData("products", branchId, products);
+      alert("Stock history save nahi hui; purana stock restore kar diya gaya.");
+      return false;
+    }
+
+    setProducts(updatedProducts);
+    setStockMovements(updatedMovements);
+    return true;
+  }
+
   function updateProductQty(product) {
     const current = Number(product.quantity || 0);
     const answer = window.prompt(
       `Product: ${product.name}\nCurrent Stock: ${current}\n\nEnter new stock quantity:`,
       String(current)
     );
-
     if (answer === null) return;
 
     const quantity = Number(answer.trim());
-
     if (answer.trim() === "" || !Number.isInteger(quantity) || quantity < 0) {
       alert("Please enter a valid whole number (0 or more).");
       return;
     }
+    if (quantity === current) {
+      alert("New stock quantity purani quantity ke barabar hai.");
+      return;
+    }
 
-    const updated = products.map(p =>
-      p.id === product.id ? { ...p, quantity } : p
-    );
+    const reason = window.prompt("Stock adjustment ki wajah likhein (required):");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      alert("Stock adjustment reason zaroor likhein.");
+      return;
+    }
 
-    saveProductChanges(updated);
-    alert(`${product.name} stock updated successfully!`);
+    if (recordManualStockChange(product, quantity, reason.trim(), "adjustment")) {
+      alert(`${product.name} stock updated successfully!`);
+    }
   }
 
   function addStock(product) {
@@ -132,24 +175,24 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       `Product: ${product.name}\nCurrent Stock: ${current}\n\nHow many units are you adding?`,
       "1"
     );
-
     if (answer === null) return;
 
     const amount = Number(answer.trim());
-
     if (answer.trim() === "" || !Number.isInteger(amount) || amount <= 0) {
       alert("Please enter a valid whole number greater than 0.");
       return;
     }
 
-    const updated = products.map(p =>
-      p.id === product.id
-        ? { ...p, quantity: Number(p.quantity || 0) + amount }
-        : p
-    );
+    const reason = window.prompt("Stock add karne ki wajah likhein (required):", "New stock received");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      alert("Stock addition reason zaroor likhein.");
+      return;
+    }
 
-    saveProductChanges(updated);
-    alert(`${amount} units added successfully!`);
+    if (recordManualStockChange(product, current + amount, reason.trim(), "addition")) {
+      alert(`${amount} units added successfully!`);
+    }
   }
 
   const lowStockProducts = products.filter(p => {
@@ -845,6 +888,43 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section style={cardStyle}>
+        <h3>Manual Stock Movement History</h3>
+        <p style={{ color: "#64748b" }}>
+          Manual stock additions and quantity adjustments for this branch. Sales and purchase movements are not included in this local history yet.
+        </p>
+        {stockMovements.length === 0 ? (
+          <p style={{ color: "#64748b" }}>Abhi koi manual stock movement record nahi hua.</p>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ background: colors.light }}>
+                  {["Date & Time", "Product", "Type", "Previous", "Change", "New Stock", "Reason"].map(h => (
+                    <th key={h} style={cellStyle}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {stockMovements.slice(0, 100).map(movement => (
+                  <tr key={movement.id}>
+                    <td style={cellStyle}>{movement.createdAt ? new Date(movement.createdAt).toLocaleString() : "—"}</td>
+                    <td style={cellStyle}>{movement.productName || "—"}</td>
+                    <td style={cellStyle}>{movement.movementType === "addition" ? "Stock Added" : "Adjustment"}</td>
+                    <td style={cellStyle}>{Number(movement.previousQuantity || 0)}</td>
+                    <td style={{ ...cellStyle, color: Number(movement.quantityChange || 0) >= 0 ? colors.green : colors.red }}>
+                      {Number(movement.quantityChange || 0) > 0 ? "+" : ""}{Number(movement.quantityChange || 0)}
+                    </td>
+                    <td style={cellStyle}><strong>{Number(movement.newQuantity || 0)}</strong></td>
+                    <td style={cellStyle}>{movement.reason || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );
