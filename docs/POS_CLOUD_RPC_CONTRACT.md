@@ -1,49 +1,64 @@
 # POS Cloud RPC Contract (Implementation Specification)
 
-Status: specification only. No RPC, table, RLS policy, or live Supabase data has been changed. The 2026-12-19 read-only schema inspection found no `branches` table; current transaction RPC client parameters therefore use `p_business_id`, matching the existing sales/purchases `business_id` columns. Branch-level scoping remains a future schema phase.
+Status: design specification only. No POS/purchase RPC has been implemented, no migration has been applied to Supabase, and the existing local-first UI remains unchanged.
 
-This contract translates the current browser checkout and purchase forms into trusted database transactions. It must be reconciled with the actual Supabase schema diagnostic output before any SQL implementation.
+## Verified database boundary
+
+The read-only Supabase schema inspection on 2026-12-19 found that shops are represented by `public.businesses` and operational records use `business_id`. It did not find a live `public.branches` table.
+
+Therefore, in the current schema phase:
+
+- `p_business_id` means the UUID of the selected `public.businesses` record. It is not a branch UUID.
+- The authenticated user's active business membership must authorize that exact business.
+- The client must not send a `branch_id` to a business-only RPC.
+- Branch-level authorization must not be claimed until the branch foundation and staff-permission migrations have been applied and verified in staging.
+
+Branch migrations and the unified cash ledger migration are present in GitHub but are not proof that those tables exist in the live Supabase project. In particular, `202612190005_unified_cash_ledger.sql` has a foreign key to `public.branches`; it must not be applied before the branch foundation and its dependencies.
 
 ## Common rules
 
-Both RPCs must be callable only by authenticated users. The actor is always derived from `auth.uid()`; never accept a user ID, business ID, role, permission result, product price, stock quantity, total, profit, or voucher-use count as authoritative client input.
+Both RPCs must be callable only by authenticated users. The actor is always derived from `auth.uid()`; never accept a user ID, role, permission result, product price, stock quantity, total, profit, or voucher-use count as authoritative client input.
 
 Each request carries:
-- `p_idempotency_key`: client-generated UUID, unique per intended operation and retained unchanged for retries.
-- `p_business_id`: selected branch UUID.
+
+- `p_business_id`: selected `public.businesses.id`.
+- `p_idempotency_key`: client-generated UUID, created once per intended operation and retained unchanged for retries.
 - `p_payload`: JSON object containing transaction details.
 
-The database must persist the idempotency key with a unique constraint scoped to business and operation type. Repeating the same key returns the original committed transaction result; reusing a key with a different normalized payload must fail. A failed transaction must leave no partial transaction or stock movement.
+The database must persist the idempotency key with a unique constraint scoped to business and operation type. Repeating the same key with the same normalized payload returns the original committed result. Reusing a key with a different payload must fail. A failed transaction must leave no partial sale/purchase, payment, stock movement, balance update, or voucher redemption.
 
-Authorization must verify active business membership and the branch-specific action permission using trusted database functions. A branch ID supplied by the browser is a selector, not proof of access.
+Authorization must verify `auth.uid()`, active membership in `p_business_id`, and the server-side permission for the requested action. Business membership alone must not grant owner-only actions such as unrestricted discounts, refunds, staff management, or financial reporting.
 
 ## Checkout RPC
 
-Suggested signature (final types/names depend on inspected schema):
+Suggested signature (final names/types must be reconciled with the schema diagnostic):
 
 `public.commit_pos_sale(p_business_id uuid, p_idempotency_key uuid, p_payload jsonb) returns jsonb`
 
 Expected payload fields:
+
 - `customer_id`: optional UUID; null for walk-in customer.
-- `customer_snapshot`: optional name/phone/address for receipt display only; never overrides a registered customer record.
+- `customer_snapshot`: optional receipt-only name/phone/address; must not override a registered customer.
 - `lines`: non-empty array of `{product_id, quantity}`. Client price, cost, line total and stock values are ignored.
-- `manual_discount`: requested amount or percentage only if the caller has the separate discount permission.
-- `voucher_code`: optional code; voucher validation and redemption count are database-owned.
-- `payment`: `{method, received_amount}`; method must be in the approved set configured for the business.
-- `client_created_at`: optional diagnostic timestamp only; server timestamp is authoritative.
+- `manual_discount`: requested amount or percentage only when the caller has the specific discount permission.
+- `voucher_code`: optional; validation and redemption count are database-owned.
+- `payment`: `{method, received_amount}`; method must be in the approved set.
+- `client_created_at`: optional diagnostic timestamp only; server time is authoritative.
 
-Within one transaction:
-1. Resolve the business from p_business_id; require it to match the authenticated user's authorized business membership and validate sales-create permission.
-2. Validate customer belongs to the same business, if supplied.
-3. Validate each product belongs to this business and branch and is saleable.
-4. Aggregate duplicate product lines, lock product rows in stable product-ID order, then validate available quantity.
+Within one database transaction:
+
+1. Require the authenticated caller to be an active member of `p_business_id` and validate sales-create permission.
+2. Validate the optional customer belongs to the same business.
+3. Validate every product belongs to the same business and is active/saleable.
+4. Aggregate duplicate product lines, lock product rows in stable product-ID order, then validate available stock.
 5. Load authoritative prices/costs and compute subtotal, permitted discounts, voucher discount, total, cost and profit.
-6. Lock and validate voucher row if supplied; enforce expiry, minimum spend, active state, branch scope and remaining-use limit. Increment usage only within this transaction.
-7. Validate received amount is non-negative; calculate remaining due and change on the server. Change is not revenue or a cash receipt.
-8. Insert sale header and sale item rows; decrement stock; append inventory movement rows; persist payment method and initial receipt metadata.
-9. Store idempotency result and commit.
+6. Lock and validate the voucher; enforce expiry, minimum spend, active state, business scope and remaining-use limit. Increment usage only in this transaction.
+7. Validate received amount; calculate due and change on the server. Change is not revenue or an additional cash receipt.
+8. Insert sale header and sale items; decrement stock; append inventory movements; persist the initial payment.
+9. If the branch foundation and unified cash ledger have been applied and verified in staging, derive the authorized branch on the server and append the matching cash/account ledger entry in this same transaction. Do not invent or trust a client branch ID in the current business-only schema phase.
+10. Store the idempotency result and commit.
 
-Response should contain only committed identifiers and server-calculated values: sale ID/invoice number, subtotal, discounts, total, cost/profit if authorized to view, received, due, change, and stock-after values. The UI must not announce success until this response is returned.
+The response contains only committed identifiers and server-calculated values: sale ID/invoice number, subtotal, discounts, total, received, due, change, and stock-after values. Profit/cost is returned only to callers authorized to view it. The UI must not announce success until this response is returned.
 
 ## Purchase RPC
 
@@ -52,54 +67,59 @@ Suggested signature:
 `public.commit_purchase(p_business_id uuid, p_idempotency_key uuid, p_payload jsonb) returns jsonb`
 
 Expected payload fields:
-- `supplier_id`: existing supplier UUID, or a supplier snapshot if the schema supports safe creation in the same transaction.
-- `supplier_snapshot`: name, phone and address only for an allowed new supplier flow.
+
+- `supplier_id`: existing supplier UUID.
+- `supplier_snapshot`: optional display details only; must not replace a registered supplier identity.
 - `invoice_number`: optional supplier invoice reference.
 - `lines`: non-empty array of `{product_id, quantity, unit_cost}`.
 - `payment`: `{method, paid_amount}`.
 
-Within one transaction:
-1. Validate purchase-create permission and supplier ownership.
-2. Validate each product belongs to the same business and branch.
+Within one database transaction:
+
+1. Validate active business membership and purchase-create permission.
+2. Validate supplier and every product belong to the same business.
 3. Aggregate duplicate product lines and lock product rows in stable ID order.
-4. Validate quantities and costs; compute line totals and purchase total on the server.
+4. Validate quantities/costs and calculate line totals and purchase total on the server.
 5. Validate initial payment is between zero and purchase total.
-6. Insert purchase header and purchase item rows.
-7. Increase stock and append inventory movement rows.
-8. Persist initial supplier payment and remaining supplier balance in the same transaction.
-9. Persist idempotency result and commit.
+6. Insert purchase header and purchase items.
+7. Increase stock and append inventory movements.
+8. Persist initial supplier payment and purchase paid/remaining values atomically.
+9. When the branch foundation and unified ledger are active in staging, derive the branch server-side and post the matching outgoing account entry in the same transaction.
+10. Persist idempotency result and commit.
 
-Response includes committed purchase ID, total, paid, remaining, and stock-after values.
+The response includes committed purchase ID, total, paid, remaining, and stock-after values.
 
-## Separate payment RPCs
+## Separate payment, refund and return RPCs
 
-Later customer collections and supplier payments must be append-only payment events, not edits that overwrite original receipts:
-- `record_customer_collection`: lock the invoice, validate branch and collect-payment permission, reject amount above current due, append payment event and update due atomically.
-- `record_supplier_payment`: lock the purchase/supplier balance, validate business membership and payment permission, append payment event and update due atomically.
+Customer collections and supplier payments must be append-only events, not edits that overwrite original receipts:
 
-Returns, exchanges, store-credit redemption, refunds, cash approvals and voucher redemption need their own idempotent RPCs with the same transaction and permission rules. A return must not silently create a paid refund; an actual payout must be separately confirmed and recorded.
+- `record_customer_collection`: lock the sale, validate business membership and collection permission, reject amounts above current due, append the receipt event, update sale received/remaining, and post the incoming account ledger entry atomically once the ledger migration is available.
+- `record_supplier_payment`: lock the supplier and eligible purchase invoices, validate business membership and payment permission, allocate the full payment to eligible invoices, update paid/remaining values, append the payment event and post the outgoing account ledger entry atomically.
+- Refunds and returns require separate idempotent RPCs. A return must not silently create a cash refund; actual payout requires explicit authorization and a matching outgoing ledger entry in the same transaction.
 
 ## Required tests before UI cutover
 
-- Concurrent last-unit checkout: exactly one succeeds.
-- Same idempotency key retry: exactly one sale/purchase exists and retry returns same result.
+- Concurrent last-unit checkout: exactly one request succeeds.
+- Same idempotency key retry: exactly one sale/purchase exists and retry returns the same result.
 - Same key with altered payload: rejected.
-- Voucher final redemption race: no over-redemption.
-- Staff without discount permission cannot apply a manual discount, even through direct RPC.
-- Staff assigned to another branch cannot submit branch/product/customer/supplier IDs from this branch.
-- Insufficient stock, invalid quantity, invalid payment, inactive product, and DB error leave all tables and stock unchanged.
+- Voucher final-redemption race: no over-redemption.
+- Staff without discount permission cannot apply a manual discount through direct RPC.
+- Cross-business product/customer/supplier IDs are rejected.
+- Insufficient stock, invalid quantity, invalid payment, inactive product and injected DB error leave all tables and stock unchanged.
 - Disconnect after commit and retry returns the committed result.
-- Purchase stock increases, supplier balance and payment event all agree.
-- Owner/admin/manager/staff/unassigned users tested through direct API calls, not only the React interface.
+- Purchase stock, supplier payable, payment event and cash/account entry reconcile.
+- Owner/admin/manager/staff/unassigned users are tested through direct API calls, not only the React UI.
+- Branch isolation tests are added only after branch migrations are applied to a disposable staging database.
 
 ## Preconditions before SQL implementation
 
-1. Run `supabase/diagnostics/inspect_cloud_transaction_schema.sql` against the actual project and save output.
-2. Confirm exact column types, constraints, foreign keys, triggers, existing policies, function definitions and indexes.
+1. Run `supabase/diagnostics/inspect_cloud_transaction_schema.sql` against the actual project and save the complete output.
+2. Confirm exact column types, constraints, foreign keys, triggers, RLS policies, grants, function definitions and indexes.
 3. Resolve schema gaps for idempotency keys and inventory movement history.
-4. Build and test migrations in staging with a recoverable backup.
-5. Reconcile existing browser-local data and obtain owner approval before changing source of truth.
-6. Deploy and test the RPCs before enabling any UI cloud-write path.
+4. Decide and verify the branch rollout order. Do not apply branch-dependent migrations or the unified cash ledger before their prerequisites exist in staging.
+5. Build and test migrations/RPCs in staging with a recoverable backup.
+6. Reconcile existing browser-local data and obtain owner approval before changing the source of truth.
+7. Deploy and test RPCs before enabling any UI cloud-write path.
 
 ## Current application behavior
 
