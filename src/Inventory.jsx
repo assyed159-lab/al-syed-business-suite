@@ -169,9 +169,24 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   }
 
   function recordManualStockChange(product, newQuantity, reason, movementType) {
-    const previousQuantity = Number(product.quantity || 0);
-    const updatedProducts = products.map(item =>
-      item.id === product.id ? { ...item, quantity: newQuantity } : item
+    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
+    const latestMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
+    const liveProduct = latestProducts.find(item => String(item.id) === String(product.id));
+    if (!liveProduct) {
+      alert("Product inventory mein ab available nahi. Refresh karke dobara try karein.");
+      setProducts(latestProducts);
+      setStockMovements(latestMovements);
+      return false;
+    }
+    const previousQuantity = Number(liveProduct.quantity || 0);
+    if (previousQuantity !== Number(product.quantity || 0)) {
+      alert("Is product ka stock kisi doosri activity mein change ho chuka hai. Latest stock refresh kar diya hai; dobara adjustment karein.");
+      setProducts(latestProducts);
+      setStockMovements(latestMovements);
+      return false;
+    }
+    const updatedProducts = latestProducts.map(item =>
+      String(item.id) === String(product.id) ? { ...item, quantity: newQuantity } : item
     );
     const movement = {
       id: `stock-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -185,7 +200,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       reason,
       createdAt: new Date().toISOString()
     };
-    const updatedMovements = [movement, ...(Array.isArray(stockMovements) ? stockMovements : [])].slice(0, 1000);
+    const updatedMovements = [movement, ...(Array.isArray(latestMovements) ? latestMovements : [])].slice(0, 1000);
 
     const transactionSave = saveBranchDataBatch([
       { key: "products", data: updatedProducts },
