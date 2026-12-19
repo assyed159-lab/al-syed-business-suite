@@ -59,3 +59,31 @@ test("granted permission listing is stable and contains only explicit grants", (
     { module: "reports", action: "view" }
   ]);
 });
+
+import { createRolePermissionDefaults } from "../src/permissionUtils.js";
+
+test("staff role template grants only basic operational access", () => {
+  const permissions = createRolePermissionDefaults("staff");
+  assert.equal(hasModulePermission(permissions, "sales", "view"), true);
+  assert.equal(hasModulePermission(permissions, "sales", "create"), true);
+  assert.equal(hasModulePermission(permissions, "inventory", "view"), true);
+  assert.equal(hasModulePermission(permissions, "sales", "discount"), false);
+  assert.equal(hasModulePermission(permissions, "cash_register", "approve"), false);
+  assert.equal(hasModulePermission(permissions, "staff", "invite"), false);
+});
+
+test("manager template allows routine work but denies sensitive approvals", () => {
+  const permissions = createRolePermissionDefaults("manager");
+  assert.equal(hasModulePermission(permissions, "sales", "collect_payment"), true);
+  assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), true);
+  assert.equal(hasModulePermission(permissions, "cash_register", "request_cash_out"), true);
+  assert.equal(hasModulePermission(permissions, "cash_register", "approve"), false);
+  assert.equal(hasModulePermission(permissions, "sales", "confirm_refund_payout"), false);
+  assert.equal(hasModulePermission(permissions, "staff", "edit_permissions"), false);
+  assert.equal(hasModulePermission(permissions, "backup", "restore"), false);
+});
+
+test("unknown and branch admin roles do not receive implicit grants", () => {
+  assert.deepEqual(listGrantedPermissions(createRolePermissionDefaults("admin")), []);
+  assert.deepEqual(listGrantedPermissions(createRolePermissionDefaults("unknown")), []);
+});
