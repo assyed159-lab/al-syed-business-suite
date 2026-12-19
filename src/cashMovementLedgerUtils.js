@@ -32,6 +32,7 @@ function movement({ id, type, direction, amount, paymentMethod, date, reference,
 export function buildCashMovementLedger({
   sales = [],
   purchases = [],
+  expenses = [],
   supplierPayments = [],
   returns = [],
   manualTransactions = [],
@@ -82,6 +83,22 @@ export function buildCashMovementLedger({
       id: purchase.id + "-initial-payment", type: "Purchase payment", direction: "out",
       amount: purchase.paid, paymentMethod: purchase.paymentMethod, date: purchase.createdAt || purchase.date,
       reference: purchase.invoiceNo || purchase.id, party: purchase.supplier, source: "purchase"
+    });
+    if (row) rows.push(row);
+  }
+
+  for (const expense of Array.isArray(expenses) ? expenses : []) {
+    if (!isInRange(expense)) continue;
+    const row = movement({
+      id: expense.id,
+      type: "Operating expense",
+      direction: "out",
+      amount: expense.amount,
+      paymentMethod: expense.paymentMethod || expense.method,
+      date: expense.createdAt || expense.date,
+      reference: expense.description || expense.category || expense.id,
+      party: expense.category || "",
+      source: "expense"
     });
     if (row) rows.push(row);
   }
