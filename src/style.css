@@ -456,6 +456,18 @@ button:disabled {
   color: var(--gold-dark);
 }
 
+/* Voucher form fields keep their controls aligned when labels wrap. */
+.voucher-form-grid > label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.voucher-form-grid > label > input,
+.voucher-form-grid > label > select {
+  margin-top: auto;
+}
+
 /* FORMS AND INPUTS */
 
 label {
