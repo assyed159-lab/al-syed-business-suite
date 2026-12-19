@@ -8,6 +8,7 @@ import {
 import { Html5Qrcode } from "html5-qrcode";
 import { getBranchData, saveBranchData } from "./storage.js";
 import { calculateStockDeductions } from "./stockIdentityUtils.js";
+import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries } from "./stockMovementUtils.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -610,16 +611,34 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       return;
     }
 
+    const oldMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
+    const saleMovements = buildStockMovementEntries(latestProducts, updatedProducts, {
+      movementType: "sale",
+      referenceId: sale.id,
+      referenceLabel: sale.id,
+      createdAt: sale.createdAt
+    });
+    const updatedMovements = appendStockMovements(oldMovements, saleMovements);
+    if (!saveBranchData(STOCK_MOVEMENTS_KEY, branchId, updatedMovements)) {
+      const stockRolledBack = saveBranchData("products", branchId, latestProducts);
+      const voucherRolledBack = !appliedVoucher || saveBranchData("vouchers", branchId, previousVoucherList);
+      alert(stockRolledBack && voucherRolledBack
+        ? "Sale history save nahi hui; stock aur voucher restore kar diye gaye."
+        : "Critical storage error: sale movement save nahi hui aur rollback confirm nahi ho saka. Inventory verify karein.");
+      return;
+    }
+
     const salesSaved = saveBranchData("sales", branchId, [...oldSales, sale]);
 
     if (!salesSaved) {
       const stockRolledBack = saveBranchData("products", branchId, latestProducts);
+      const movementsRolledBack = saveBranchData(STOCK_MOVEMENTS_KEY, branchId, oldMovements);
       const voucherRolledBack = !appliedVoucher || saveBranchData("vouchers", branchId, previousVoucherList);
 
       alert(
-        stockRolledBack && voucherRolledBack
-          ? "Sale save nahi hui. Inventory aur voucher ka purana record restore kar diya gaya hai."
-          : "Critical storage error: invoice save nahi hui aur rollback confirm nahi ho saka. Dobara sale enter na karein; pehle inventory aur voucher records verify karein."
+        stockRolledBack && movementsRolledBack && voucherRolledBack
+          ? "Sale save nahi hui. Inventory, stock history aur voucher restore kar diye gaye."
+          : "Critical storage error: sale save nahi hui aur rollback confirm nahi ho saka. Dobara sale enter na karein; inventory aur stock history verify karein."
       );
       return;
     }

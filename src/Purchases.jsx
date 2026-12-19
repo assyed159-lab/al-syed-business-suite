@@ -1,6 +1,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { getBranchData, saveBranchData } from "./storage.js";
+import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries } from "./stockMovementUtils.js";
 
 const supplierKey = (name, phone) =>
   `${String(name || "").trim().toLowerCase()}|${String(phone || "").replace(/\D/g, "")}`;
@@ -236,12 +237,29 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       return;
     }
 
+    const oldMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
+    const purchaseMovements = buildStockMovementEntries(products, updatedProducts, {
+      movementType: "purchase",
+      referenceId: purchase.id,
+      referenceLabel: purchase.invoiceNo || purchase.id,
+      createdAt: purchase.createdAt
+    });
+    const updatedMovements = appendStockMovements(oldMovements, purchaseMovements);
+    if (!saveBranchData(STOCK_MOVEMENTS_KEY, branchId, updatedMovements)) {
+      const stockRolledBack = saveBranchData("products", branchId, products);
+      alert(stockRolledBack
+        ? "Stock history save nahi hui; purchase cancel karke purana stock restore kar diya."
+        : "Critical storage error: purchase stock history save nahi hui aur rollback confirm nahi ho saka. Inventory verify karein.");
+      return;
+    }
+
     if (!saveBranchData("purchases", branchId, updatedPurchases)) {
       const stockRolledBack = saveBranchData("products", branchId, products);
+      const movementsRolledBack = saveBranchData(STOCK_MOVEMENTS_KEY, branchId, oldMovements);
       alert(
-        stockRolledBack
-          ? "Purchase save nahi hui. Purana stock restore kar diya gaya hai."
-          : "Critical storage error: purchase save nahi hui aur stock rollback confirm nahi ho saka. Inventory verify karein."
+        stockRolledBack && movementsRolledBack
+          ? "Purchase save nahi hui. Purana stock aur stock history restore kar diye gaye."
+          : "Critical storage error: purchase save nahi hui aur rollback confirm nahi ho saka. Inventory verify karein."
       );
       return;
     }
