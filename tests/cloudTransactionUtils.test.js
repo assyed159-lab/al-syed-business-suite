@@ -8,7 +8,7 @@ const valid = {
   payload: { lines: [{ product_id: "p1", quantity: 1 }] },
   session: {
     access_token: "access-token",
-    business_id: "business-1",
+    business_id: "123e4567-e89b-42d3-a456-426614174002",
     user: { id: "user-1" },
     offline: false
   }
