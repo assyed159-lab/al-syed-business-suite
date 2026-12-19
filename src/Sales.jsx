@@ -582,17 +582,35 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       createdAt: now.toISOString()
     };
 
-    const updatedProducts = latestProducts.map(product => {
-      const sold = items
-        .filter(item => item.code === product.code)
-        .reduce((sum, item) => sum + item.quantity, 0);
+    const stockDeductions = new Map();
+    for (const item of items) {
+      let matches = [];
+      if (item.productId) {
+        matches = latestProducts
+          .map((product, index) => ({ product, index }))
+          .filter(entry => String(entry.product.id || "") === String(item.productId));
+      } else {
+        const code = String(item.code || "").trim().toLowerCase();
+        matches = code
+          ? latestProducts.map((product, index) => ({ product, index }))
+              .filter(entry => String(entry.product.code || "").trim().toLowerCase() === code)
+          : [];
+      }
+      if (matches.length !== 1) {
+        if (appliedVoucher) saveBranchData("vouchers", branchId, previousVoucherList);
+        alert(matches.length > 1
+          ? "Product code duplicate hai. Sale cancel kar di gayi; pehle inventory codes resolve karein."
+          : "Sale ka product inventory mein uniquely match nahi hua. Sale cancel kar di gayi.");
+        return;
+      }
+      const index = matches[0].index;
+      stockDeductions.set(index, (stockDeductions.get(index) || 0) + Number(item.quantity || 0));
+    }
 
+    const updatedProducts = latestProducts.map((product, index) => {
+      const sold = stockDeductions.get(index) || 0;
       if (!sold) return product;
-
-      return {
-        ...product,
-        quantity: Number(product.quantity || 0) - sold
-      };
+      return { ...product, quantity: Number(product.quantity || 0) - sold };
     });
 
     const oldSales = getBranchData("sales", branchId, [], branchIsDefault);
