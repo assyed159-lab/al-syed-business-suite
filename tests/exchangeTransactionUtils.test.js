@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { prepareExchange } from "../src/exchangeTransactionUtils.js";
+
+const sale = {
+  id: "INV-1", customer: "Test", total: 1500, cost: 900, profit: 600,
+  received: 500, remaining: 1000,
+  items: [{ productId: "p1", name: "Ring", code: "R", quantity: 2, returnedQuantity: 0, total: 1500, cost: 900, profit: 600 }]
+};
+const products = [
+  { id: "p1", code: "R", quantity: 0 },
+  { id: "p2", code: "C", quantity: 5 }
+];
+
+test("exchange offsets return value against old due before creating a new due", () => {
+  const result = prepareExchange({
+    sale, products,
+    returnedItems: [{ lineIndex: 0, productId: "p1", code: "R", quantity: 1, amount: 750, cost: 450, profit: 300, restock: true }],
+    replacementItems: [{ productId: "p2", code: "C", quantity: 1, total: 600, cost: 350, profit: 250 }]
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.customerPays, 0);
+  assert.equal(result.customerCredit, 0);
+  assert.equal(result.newDue, 850);
+  assert.equal(result.updatedSale.total, 1350);
+  assert.equal(result.updatedSale.received, 500);
+  assert.equal(result.products[0].quantity, 1);
+  assert.equal(result.products[1].quantity, 4);
+});
+
+test("exchange with replacement more expensive records payment and adjusts due", () => {
+  const result = prepareExchange({
+    sale: { ...sale, remaining: 0, received: 1500 },
+    products,
+    returnedItems: [{ lineIndex: 0, productId: "p1", code: "R", quantity: 1, amount: 750, cost: 450, profit: 300, restock: true }],
+    replacementItems: [{ productId: "p2", code: "C", quantity: 1, total: 900, cost: 350, profit: 550 }]
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.customerPays, 150);
+  assert.equal(result.newDue, 0);
+  assert.equal(result.updatedSale.total, 1650);
+});
+
+test("exchange with cheaper replacement preserves excess as customer credit", () => {
+  const result = prepareExchange({
+    sale: { ...sale, remaining: 0, received: 1500 },
+    products,
+    returnedItems: [{ lineIndex: 0, productId: "p1", code: "R", quantity: 2, amount: 1500, cost: 900, profit: 600, restock: true }],
+    replacementItems: [{ productId: "p2", code: "C", quantity: 1, total: 600, cost: 350, profit: 250 }]
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.customerCredit, 900);
+  assert.equal(result.updatedSale.total, 600);
+});
+
+test("exchange rejects missing replacement, invalid payment, and insufficient replacement stock", () => {
+  const returnedItems = [{ lineIndex: 0, productId: "p1", code: "R", quantity: 1, amount: 750, cost: 450, profit: 300, restock: true }];
+  assert.equal(prepareExchange({ sale, products, returnedItems, replacementItems: [] }).error, "replacement_required");
+  assert.equal(prepareExchange({ sale, products, returnedItems, replacementItems: [{ productId: "p2", total: 900, cost: 350, quantity: 1 }], paymentReceived: 200 }).error, "invalid_payment");
+  assert.equal(prepareExchange({ sale, products: [{ ...products[0] }, { ...products[1], quantity: 0 }], returnedItems, replacementItems: [{ productId: "p2", total: 900, cost: 350, quantity: 1 }] }).error, "insufficient_stock");
+});
