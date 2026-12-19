@@ -64,6 +64,38 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   const [categories, setCategories] = useState(
     () => getBranchData("categories", branchId, defaultCategories, branchIsDefault) || defaultCategories
   );
+  const [movementTypeFilter, setMovementTypeFilter] = useState("all");
+  const [movementFrom, setMovementFrom] = useState("");
+  const [movementTo, setMovementTo] = useState("");
+
+  const filteredStockMovements = stockMovements.filter(movement => {
+    const type = String(movement.movementType || "adjustment");
+    if (movementTypeFilter !== "all" && type !== movementTypeFilter) return false;
+    const date = new Date(movement.createdAt || 0);
+    if (movementFrom && (!Number.isFinite(date.getTime()) || date < new Date(movementFrom + "T00:00:00"))) return false;
+    if (movementTo && (!Number.isFinite(date.getTime()) || date > new Date(movementTo + "T23:59:59.999"))) return false;
+    return true;
+  });
+
+  function exportStockMovements() {
+    const columns = ["Date & Time", "Product", "Product Code", "Movement Type", "Previous Stock", "Quantity Change", "New Stock", "Damaged Quantity", "Reference", "Reason"];
+    const rows = filteredStockMovements.map(item => [
+      item.createdAt || "", item.productName || "", item.productCode || "", item.movementType || "",
+      item.previousQuantity ?? "", item.quantityChange ?? "", item.newQuantity ?? "", item.quantity ?? "",
+      item.referenceLabel || item.referenceId || "", item.reason || ""
+    ]);
+    const csvCell = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+    const csv = "\uFEFF" + [columns, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "al-syed-stock-movements-" + (branchId || "branch") + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
 
   useEffect(() => {
     setProducts(getBranchData("products", branchId, [], branchIsDefault));
@@ -906,38 +938,51 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       </section>
 
       <section style={cardStyle}>
-        <h3>Manual Stock Movement History</h3>
+        <h3>Stock Movement History</h3>
         <p style={{ color: "#64748b" }}>
-          Manual stock additions and quantity adjustments for this branch. Sales and purchase movements are not included in this local history yet.
+          Is branch ki manual adjustments, POS sales, purchases, returns aur exchanges ki latest stock activity. Damaged/unsellable returns alag record hoti hain aur available stock mein add nahi hotin. History browser-local hai aur maximum 1,000 latest entries rakhti hai.
         </p>
-        {stockMovements.length === 0 ? (
-          <p style={{ color: "#64748b" }}>Abhi koi manual stock movement record nahi hua.</p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "end", marginBottom: 14 }}>
+          <label style={{ minWidth: 160, flex: 1 }}>Movement Type
+            <select value={movementTypeFilter} onChange={event => setMovementTypeFilter(event.target.value)} style={inputStyle}>
+              <option value="all">All movements</option><option value="addition">Manual addition</option><option value="adjustment">Manual adjustment</option>
+              <option value="sale">POS sale</option><option value="purchase">Purchase</option><option value="return">Customer return</option>
+              <option value="exchange">Exchange</option><option value="damaged_return">Damaged return</option>
+            </select>
+          </label>
+          <label style={{ minWidth: 145, flex: 1 }}>From
+            <input type="date" value={movementFrom} onChange={event => setMovementFrom(event.target.value)} style={inputStyle} />
+          </label>
+          <label style={{ minWidth: 145, flex: 1 }}>To
+            <input type="date" value={movementTo} onChange={event => setMovementTo(event.target.value)} style={inputStyle} />
+          </label>
+          <button type="button" onClick={() => { setMovementTypeFilter("all"); setMovementFrom(""); setMovementTo(""); }} style={buttonStyle("#64748b")}>Clear Filters</button>
+          <button type="button" onClick={exportStockMovements} disabled={filteredStockMovements.length === 0} style={buttonStyle("#15803d")}>Export CSV ({filteredStockMovements.length})</button>
+        </div>
+        {filteredStockMovements.length === 0 ? (
+          <p style={{ color: "#64748b" }}>Selected filters ke mutabiq koi stock movement nahi mili.</p>
         ) : (
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", minWidth: 850, borderCollapse: "collapse" }}>
-              <thead>
-                <tr style={{ background: colors.light }}>
-                  {["Date & Time", "Product", "Type", "Previous", "Change", "New Stock", "Reason"].map(h => (
-                    <th key={h} style={cellStyle}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
+            <table style={{ width: "100%", minWidth: 950, borderCollapse: "collapse" }}>
+              <thead><tr style={{ background: colors.light }}>
+                {["Date & Time", "Product", "Type", "Previous", "Change", "New Stock", "Qty / Reference", "Reason"].map(h => <th key={h} style={cellStyle}>{h}</th>)}
+              </tr></thead>
               <tbody>
-                {stockMovements.slice(0, 100).map(movement => (
+                {filteredStockMovements.slice(0, 200).map(movement => (
                   <tr key={movement.id}>
                     <td style={cellStyle}>{movement.createdAt ? new Date(movement.createdAt).toLocaleString() : "—"}</td>
-                    <td style={cellStyle}>{movement.productName || "—"}</td>
-                    <td style={cellStyle}>{movement.movementType === "addition" ? "Stock Added" : "Adjustment"}</td>
-                    <td style={cellStyle}>{Number(movement.previousQuantity || 0)}</td>
-                    <td style={{ ...cellStyle, color: Number(movement.quantityChange || 0) >= 0 ? colors.green : colors.red }}>
-                      {Number(movement.quantityChange || 0) > 0 ? "+" : ""}{Number(movement.quantityChange || 0)}
-                    </td>
-                    <td style={cellStyle}><strong>{Number(movement.newQuantity || 0)}</strong></td>
+                    <td style={cellStyle}>{movement.productName || "—"}<div style={{ color: "#64748b", fontSize: 12 }}>{movement.productCode || ""}</div></td>
+                    <td style={cellStyle}>{({addition:"Manual addition",adjustment:"Manual adjustment",sale:"POS sale",purchase:"Purchase",return:"Customer return",exchange:"Exchange",damaged_return:"Damaged return"})[movement.movementType] || movement.movementType || "—"}</td>
+                    <td style={cellStyle}>{movement.previousQuantity ?? "—"}</td>
+                    <td style={{ ...cellStyle, color: Number(movement.quantityChange || 0) >= 0 ? colors.green : colors.red }}>{movement.quantityChange == null ? "—" : (Number(movement.quantityChange) > 0 ? "+" : "") + Number(movement.quantityChange)}</td>
+                    <td style={cellStyle}><strong>{movement.newQuantity ?? "—"}</strong></td>
+                    <td style={cellStyle}>{movement.quantity ?? "—"}<div style={{ color: "#64748b", fontSize: 12 }}>{movement.referenceLabel || movement.referenceId || ""}</div></td>
                     <td style={cellStyle}>{movement.reason || "—"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {filteredStockMovements.length > 200 && <p style={{ color: "#64748b" }}>Screen par latest 200 entries dikh rahi hain; CSV mein tamam {filteredStockMovements.length} filtered entries export hoti hain.</p>}
           </div>
         )}
       </section>
