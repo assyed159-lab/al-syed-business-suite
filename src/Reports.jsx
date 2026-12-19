@@ -16,6 +16,7 @@ import {
 import { getBranchData } from "./storage.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 import { calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
+import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./storeCreditReportUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -210,6 +211,12 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     returns: salesReturns,
     isInRange: record => isInRange(record, start, end)
   });
+  const storeCreditApplications = getStoreCreditApplications(
+    sales,
+    record => isInRange(record, start, end)
+  );
+  const storeCreditAppliedTotal = summarizeStoreCreditApplications(storeCreditApplications);
+
 
   const customerDue = filteredSales.reduce(
     (sum, item) => sum + Number(item.remaining || 0), 0
@@ -313,6 +320,13 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       detail: (item.saleId || "Invoice") + " - " + (item.customer || "Customer"),
       amount: -Number(item.amount || 0),
       date: getRecordDate(item)
+    })),
+    ...storeCreditApplications.map(item => ({
+      id: item.id,
+      type: "Store Credit Applied (Non-cash)",
+      detail: (item.saleId || "Invoice") + " - " + item.customer,
+      amount: item.amount,
+      date: getRecordDate(item)
     }))
   ]
     .sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0))
@@ -336,6 +350,16 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       ["Total Sales", totalSales],
       ["Sales Received", received],
       ["Customer Outstanding", customerDue],
+      ["Store Credit Applied (Non-cash)", storeCreditAppliedTotal],
+      [],
+      ["STORE CREDIT APPLICATIONS (NON-CASH)"],
+      ["Date", "Invoice", "Customer", "Amount (PKR)"],
+      ...storeCreditApplications.map(item => [
+        item.date ? new Date(item.date).toLocaleDateString() : "",
+        item.saleId,
+        item.customer,
+        item.amount
+      ]),
       [],
       ["RECEIPTS BY PAYMENT METHOD"],
       ["Method", "Received (PKR)", "Refunded (PKR)", "Net (PKR)"],
@@ -380,7 +404,8 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       ["Total supplier cash paid adds both amounts without treating purchase value as cash paid."],
       ["Sales totals and profit reflect returns saved against the original invoice; return activity is listed on its actual return date."],
       ["Returns are currently stored in this browser and are not synchronized across devices."],
-      ["Cash and bank balances are not calculated because transactions do not identify payment method."]
+      ["Cash and bank balances are not calculated because transactions do not identify payment method."],
+      ["Store credit applications reduce customer dues but are non-cash and are excluded from receipts by payment method."]
     ];
 
     const filename = `Al-Syed-Reports-${period}-${new Date()
