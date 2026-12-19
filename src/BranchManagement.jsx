@@ -99,7 +99,8 @@ export default function BranchManagement() {
           <label>Branch Name<input required maxLength={80} value={name} onChange={e => setName(e.target.value)} style={{ ...field, display: "block", marginTop: 6 }} placeholder="e.g. Sahiwal Branch" /></label>
           <label>Branch Code (optional)<input maxLength={20} value={code} onChange={e => setCode(e.target.value.toUpperCase())} style={{ ...field, display: "block", marginTop: 6 }} placeholder="e.g. SWL-01" /></label>
         </div>
-        <button disabled={busy} style={{ ...button, marginTop: 14, opacity: busy ? .55 : 1 }}>{busy ? "Please wait..." : editingId ? "Save Changes" : "Add Branch"}</button>\n        {editingId && <button type="button" disabled={busy} onClick={() => { setEditingId(""); setName(""); setCode(""); }} style={{ ...button, marginLeft: 8, background: "#64748b" }}>Cancel</button>}
+        <button disabled={busy} style={{ ...button, marginTop: 14, opacity: busy ? .55 : 1 }}>{busy ? "Please wait..." : editingId ? "Save Changes" : "Add Branch"}</button>
+        {editingId && <button type="button" disabled={busy} onClick={() => { setEditingId(""); setName(""); setCode(""); }} style={{ ...button, marginLeft: 8, background: "#64748b" }}>Cancel</button>}
       </form>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
