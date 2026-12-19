@@ -5,6 +5,7 @@ import {
   makeBackup,
   validateBackup,
   downloadJSON,
+  restoreBusinessData,
   MAX_FILE_SIZE
 } from "./backupUtils.js";
 import {
@@ -118,75 +119,44 @@ export default function Backup({ user }) {
     const confirmed = window.confirm(
       "WARNING: Restore current business data replace kar sakta hai. Pehle safety backup download hogi. Kya aap waqai continue karna chahte hain?"
     );
-
     if (!confirmed) return;
 
     setBusy(true);
     showMessage("");
 
-    let oldData = {};
-
     try {
-      oldData = collectBusinessData();
-
-      const safetyBackup = makeBackup(oldData);
-
+      const previousData = collectBusinessData();
+      const safetyBackup = makeBackup(previousData);
       downloadJSON(
         safetyBackup,
         `Al-Syed-Safety-Backup-${Date.now()}.json`
       );
 
-      const incoming = restoreData.backup.data;
-
-      // Remove only application business data.
-      // Login accounts and Supabase sessions are preserved.
-      Object.keys(localStorage).forEach(key => {
-        if (isBackupKey(key)) {
-          localStorage.removeItem(key);
+      const result = restoreBusinessData(restoreData.backup);
+      if (!result.success) {
+        if (result.rollbackSucceeded) {
+          showMessage(
+            "Restore fail hua. Purana business data successfully wapas aa gaya. Safety backup file bhi sambhal kar rakhein. Error: " + result.error,
+            "error"
+          );
+        } else {
+          showMessage(
+            "Restore aur automatic recovery dono fail hue. Safety backup file ko delete na karein. Error: " + result.error,
+            "error"
+          );
         }
-      });
-
-      Object.entries(incoming).forEach(([key, value]) => {
-        localStorage.setItem(key, value);
-      });
-
-      setRestoreData(null);
-
-      if (fileRef.current) {
-        fileRef.current.value = "";
+        return;
       }
 
+      setRestoreData(null);
+      if (fileRef.current) fileRef.current.value = "";
       showMessage(
-        "Restore complete. Login account aur Supabase session preserve rahe. App refresh karein.",
+        `Restore complete: ${result.restoredSections} data sections restore huay. Login account aur Supabase session preserve rahe. App refresh karein.`,
         "success"
       );
     } catch (error) {
       console.error("Restore failed:", error);
-
-      // Attempt to recover the previous business data.
-      try {
-        Object.keys(localStorage).forEach(key => {
-          if (isBackupKey(key)) {
-            localStorage.removeItem(key);
-          }
-        });
-
-        Object.entries(oldData).forEach(([key, value]) => {
-          localStorage.setItem(key, value);
-        });
-
-        showMessage(
-          "Restore fail hua. Purana browser data wapas restore karne ki koshish ki gayi. Safety backup file bhi check karein.",
-          "error"
-        );
-      } catch (rollbackError) {
-        console.error("Recovery failed:", rollbackError);
-
-        showMessage(
-          "Restore aur recovery dono mein error aaya. Safety backup file ko delete na karein.",
-          "error"
-        );
-      }
+      showMessage(error.message || "Restore complete nahi ho saka. Existing data ko change nahi kiya gaya.", "error");
     } finally {
       setBusy(false);
     }
