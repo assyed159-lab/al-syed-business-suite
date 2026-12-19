@@ -151,7 +151,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     if (!stockResult.ok) {
       const explanation = stockResult.error === "duplicate"
         ? "Is product ka code inventory mein duplicate hai. Stock safely restore nahi ho sakta; return cancel kar diya."
-        : stockResult.error === "not_found"
+        : stockResult.error === "missing"
           ? "Returned product inventory mein nahi mili. Stock safely restore nahi ho sakta; return cancel kar diya."
           : stockResult.error === "insufficient_stock"
             ? "Inventory stock validation fail hui. Return cancel kar diya."
