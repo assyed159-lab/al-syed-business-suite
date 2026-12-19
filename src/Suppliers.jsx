@@ -106,8 +106,18 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
 
   const saveSupplier = () => {
     if (!form.name.trim()) return alert("Please enter supplier name.");
-    const duplicate = suppliers.find(s =>
-      supplierKey(s.name, s.phone) === supplierKey(form.name, form.phone) && s.id !== editingId
+    const latestSuppliers = getBranchData("suppliers", branchId, [], branchIsDefault);
+    const existing = editingId
+      ? latestSuppliers.find(s => String(s.id) === String(editingId))
+      : null;
+    if (editingId && !existing) {
+      setSuppliers(latestSuppliers);
+      resetForm();
+      return alert("Supplier record ab available nahi. Latest supplier list refresh kar di gayi hai.");
+    }
+    const duplicate = latestSuppliers.find(s =>
+      supplierKey(s.name, s.phone) === supplierKey(form.name, form.phone) &&
+      String(s.id) !== String(editingId || "")
     );
     if (duplicate) return alert("This supplier is already registered with the same phone number.");
 
@@ -122,8 +132,8 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
       updatedAt: new Date().toISOString()
     };
     const updated = editingId
-      ? suppliers.map(s => s.id === editingId ? record : s)
-      : [record, ...suppliers];
+      ? latestSuppliers.map(s => String(s.id) === String(editingId) ? record : s)
+      : [record, ...latestSuppliers];
     if (!saveBranchData("suppliers", branchId, updated)) {
       alert("Supplier save nahi ho saka. Purana supplier record unchanged rakha gaya hai.");
       return;
@@ -145,13 +155,18 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
 
   const deleteSupplier = supplier => {
     if (!window.confirm(`Remove ${supplier.name} from the supplier register? Existing purchase and payment history will be kept.`)) return;
-    const updated = suppliers.filter(s => s.id !== supplier.id);
+    const latestSuppliers = getBranchData("suppliers", branchId, [], branchIsDefault);
+    const updated = latestSuppliers.filter(s => String(s.id) !== String(supplier.id));
+    if (updated.length === latestSuppliers.length) {
+      setSuppliers(latestSuppliers);
+      return alert("Supplier record pehle hi remove ho chuka hai.");
+    }
     if (!saveBranchData("suppliers", branchId, updated)) {
       alert("Supplier delete nahi ho saka. Existing supplier record unchanged hai.");
       return;
     }
     setSuppliers(updated);
-    if (editingId === supplier.id) resetForm();
+    if (String(editingId) === String(supplier.id)) resetForm();
   };
 
   const visible = summaries.filter(s =>
