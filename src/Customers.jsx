@@ -191,6 +191,10 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   const totalDue = (customer) =>
     customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
 
+  // Starter loyalty rule: 1 point for every Rs. 100 of completed customer sales.
+  // Points are calculated from saved invoices, so old sales are included automatically.
+  const loyaltyPoints = (customer) => Math.floor(totalSales(customer) / 100);
+
   const outstandingCustomerDues = customers.reduce((sum, customer) => sum + totalDue(customer), 0);
 
   const totalCustomers = customers.length;
@@ -297,6 +301,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                 <th style={styles.th}>Membership</th>
                 <th style={styles.th}>Purchases</th>
                 <th style={styles.th}>Sales Total</th>
+                <th style={styles.th}>Points</th>
                 <th style={styles.th}>Outstanding</th>
                 <th style={styles.th}>Actions</th>
               </tr>
@@ -314,6 +319,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                     <td style={styles.td}><span style={styles.badge}>{customer.membership || "Basic"}</span></td>
                     <td style={styles.td}>{history.length}</td>
                     <td style={styles.td}>{money(totalSales(customer))}</td>
+                    <td style={{ ...styles.td, fontWeight: 800, color: "#0f766e" }}>{loyaltyPoints(customer).toLocaleString("en-PK")} pts</td>
                     <td style={{ ...styles.td, color: totalDue(customer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 700 }}>{money(totalDue(customer))}</td>
                     <td style={styles.td}>
                       <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
@@ -327,7 +333,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
               })}
 
               {filteredCustomers.length === 0 && (
-                <tr><td style={styles.td} colSpan="7">No customers found. Register your first customer above.</td></tr>
+                <tr><td style={styles.td} colSpan="8">No customers found. Register your first customer above.</td></tr>
               )}
             </tbody>
           </table>
@@ -349,6 +355,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
           <p><strong>Membership:</strong> {selectedCustomer.membership || "Basic"}</p>
           <p><strong>Notes:</strong> {selectedCustomer.notes || "No notes"}</p>
           <p><strong>Total Matched Sales:</strong> {money(totalSales(selectedCustomer))}</p>
+          <p><strong>Loyalty Points:</strong> <span style={{ color: "#0f766e", fontWeight: 800 }}>{loyaltyPoints(selectedCustomer).toLocaleString("en-PK")} pts</span> <span style={{ color: "#64748b", fontSize: 12 }}>(1 point per Rs. 100 in matched sales)</span></p>
           <p><strong>Total Received:</strong> {money(totalReceived(selectedCustomer))}</p>
           <p><strong>Outstanding Due:</strong> <span style={{ color: totalDue(selectedCustomer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 800 }}>{money(totalDue(selectedCustomer))}</span></p>
 
