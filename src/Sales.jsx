@@ -10,6 +10,7 @@ import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js
 import { calculateStockDeductions } from "./stockIdentityUtils.js";
 import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries } from "./stockMovementUtils.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
+import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -453,13 +454,27 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     const list = getBranchData("vouchers", branchId, [], branchIsDefault);
     const voucher = list.find(item => String(item.code || "").toUpperCase() === code);
     if (!voucher) { setAppliedVoucher(null); setVoucherMessage("Voucher code nahi mila."); return; }
-    const today = new Date().toISOString().slice(0, 10);
-    if (voucher.active === false || (voucher.expiresOn && voucher.expiresOn < today) || (voucher.maxUses != null && Number(voucher.usedCount || 0) >= Number(voucher.maxUses))) { setAppliedVoucher(null); setVoucherMessage("Voucher inactive, expired, ya redemption limit complete hai."); return; }
-    if (voucherBase < Number(voucher.minPurchase || 0)) { setAppliedVoucher(null); setVoucherMessage("Minimum purchase " + money(voucher.minPurchase) + " honi chahiye."); return; }
-    const amount = voucher.type === "percent" ? voucherBase * Number(voucher.value || 0) / 100 : Number(voucher.value || 0);
-    const finalDiscount = Math.min(voucherBase, amount);
-    if (!(finalDiscount > 0)) { setAppliedVoucher(null); setVoucherMessage("Voucher discount calculate nahi ho saka."); return; }
-    setAppliedVoucher({ id: voucher.id, code: voucher.code, type: voucher.type, value: Number(voucher.value), discount: Number(finalDiscount.toFixed(2)) });
+    const result = evaluateVoucher(voucher, voucherBase, getLocalDateKey());
+    if (!result.ok) {
+      setAppliedVoucher(null);
+      const messages = {
+        inactive: "Voucher inactive hai.",
+        expired: "Voucher expire ho chuka hai.",
+        invalid_expiry: "Voucher ki expiry date ghalat hai.",
+        limit_reached: "Voucher redemption limit complete hai.",
+        invalid_limit: "Voucher ki usage limit ghalat hai.",
+        invalid_usage: "Voucher usage record ghalat hai.",
+        invalid_discount: "Voucher discount value/type ghalat hai.",
+        invalid_minimum: "Voucher ki minimum purchase setting ghalat hai.",
+        minimum_not_met: "Minimum purchase " + money(voucher.minPurchase) + " honi chahiye.",
+        invalid_total: "Cart total valid nahi hai.",
+        no_discount: "Voucher discount calculate nahi ho saka."
+      };
+      setVoucherMessage(messages[result.reason] || "Voucher valid nahi hai.");
+      return;
+    }
+    const finalDiscount = result.discount;
+    setAppliedVoucher({ id: voucher.id, code: voucher.code, type: voucher.type, value: Number(voucher.value), discount: finalDiscount });
     setVoucherMessage("Voucher applied: Rs. " + money(finalDiscount) + " discount.");
   }
 
@@ -490,12 +505,11 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     let updatedVoucherList = latestVoucherList;
     if (appliedVoucher) {
       const liveVoucher = latestVoucherList.find(item => item.id === appliedVoucher.id && String(item.code || "").toUpperCase() === appliedVoucher.code);
-      const today = new Date().toISOString().slice(0, 10);
-      if (!liveVoucher || liveVoucher.active === false || (liveVoucher.expiresOn && liveVoucher.expiresOn < today) || (liveVoucher.maxUses != null && Number(liveVoucher.usedCount || 0) >= Number(liveVoucher.maxUses)) || voucherBase < Number(liveVoucher.minPurchase || 0)) {
-        alert("Voucher ab valid nahi raha. Voucher dobara apply karein."); setAppliedVoucher(null); return;
+      const liveResult = liveVoucher ? evaluateVoucher(liveVoucher, voucherBase, getLocalDateKey()) : { ok: false };
+      if (!liveResult.ok) {
+        alert("Voucher ab valid nahi raha ya uski settings ghalat hain. Voucher dobara apply karein."); setAppliedVoucher(null); return;
       }
-      const liveDiscount = liveVoucher.type === "percent" ? voucherBase * Number(liveVoucher.value || 0) / 100 : Number(liveVoucher.value || 0);
-      if (Number(Math.min(voucherBase, liveDiscount).toFixed(2)) !== Number(appliedVoucher.discount.toFixed(2))) { alert("Voucher discount change ho gaya hai. Dobara apply karein."); setAppliedVoucher(null); return; }
+      if (liveResult.discount !== Number(Number(appliedVoucher.discount).toFixed(2))) { alert("Voucher discount change ho gaya hai. Dobara apply karein."); setAppliedVoucher(null); return; }
       updatedVoucherList = latestVoucherList.map(item => item.id === liveVoucher.id ? { ...item, usedCount: Number(item.usedCount || 0) + 1, lastRedeemedAt: new Date().toISOString() } : item);
     }
 
