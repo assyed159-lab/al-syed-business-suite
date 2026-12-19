@@ -452,6 +452,20 @@ export default function App() {
           </div>
         </header>
 
+        <div role="status" style={{
+          margin: "14px 20px 0",
+          padding: "11px 15px",
+          borderRadius: 10,
+          background: "#fffbeb",
+          border: "1px solid #fde68a",
+          color: "#92400e",
+          fontSize: 12,
+          lineHeight: 1.5
+        }}>
+          <strong>Local data mode:</strong>{" "}
+          POS, inventory, purchases, expenses, customers aur supplier records filhal isi browser mein save ho rahe hain. Yeh records abhi doosre mobile/computer ya Supabase ke saath automatically sync nahi hote. Regular Backup banate rahein.
+        </div>
+
         {(!networkOnline || user?.offline) && (
           <div role="status" style={{
             margin: "14px 20px 0",
