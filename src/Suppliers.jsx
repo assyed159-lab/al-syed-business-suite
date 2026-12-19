@@ -52,8 +52,11 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
     });
     if (missing.length) {
       const updated = [...missing, ...suppliers];
-      saveBranchData("suppliers", branchId, updated);
-      setSuppliers(updated);
+      if (saveBranchData("suppliers", branchId, updated)) {
+        setSuppliers(updated);
+      } else {
+        console.warn("Legacy supplier profiles could not be saved; existing supplier state was preserved.");
+      }
     }
   }, []);
 
@@ -121,7 +124,10 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
     const updated = editingId
       ? suppliers.map(s => s.id === editingId ? record : s)
       : [record, ...suppliers];
-    saveBranchData("suppliers", branchId, updated);
+    if (!saveBranchData("suppliers", branchId, updated)) {
+      alert("Supplier save nahi ho saka. Purana supplier record unchanged rakha gaya hai.");
+      return;
+    }
     setSuppliers(updated);
     resetForm();
     alert(editingId ? "Supplier updated successfully." : "Supplier added successfully.");
@@ -140,7 +146,10 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
   const deleteSupplier = supplier => {
     if (!window.confirm(`Remove ${supplier.name} from the supplier register? Existing purchase and payment history will be kept.`)) return;
     const updated = suppliers.filter(s => s.id !== supplier.id);
-    saveBranchData("suppliers", branchId, updated);
+    if (!saveBranchData("suppliers", branchId, updated)) {
+      alert("Supplier delete nahi ho saka. Existing supplier record unchanged hai.");
+      return;
+    }
     setSuppliers(updated);
     if (editingId === supplier.id) resetForm();
   };
