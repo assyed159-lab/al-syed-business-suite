@@ -632,6 +632,32 @@ export async function saveBranchMembership({ branchId, userId, role = "staff", p
   return rows[0];
 }
 
+export async function inviteBranchStaff({ email, branchId, role = "staff", permissions = {} }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id) {
+    throw new Error("Login session ya business access nahi mila.");
+  }
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+    throw new Error("Staff email address durust enter karein.");
+  }
+  if (!branchId) throw new Error("Branch select karein.");
+  if (!["staff", "manager", "admin"].includes(role)) throw new Error("Staff role durust nahi.");
+  const normalizedPermissions = {};
+  for (const key of ["view", "create", "edit", "delete"]) normalizedPermissions[key] = permissions[key] === true;
+
+  return request("/functions/v1/invite-branch-staff", {
+    method: "POST",
+    body: JSON.stringify({
+      email: normalizedEmail,
+      businessId: session.business_id,
+      branchId,
+      role,
+      permissions: normalizedPermissions
+    })
+  }, session.access_token);
+}
+
 export async function removeBranchMembership(branchId, userId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id) {
