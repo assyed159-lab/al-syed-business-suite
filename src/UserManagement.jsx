@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from "react";
+import { getBranchMemberships, saveBranchMembership } from "./supabase.js";
 import {
   Users, UserPlus, ShieldCheck, KeyRound,
   Pencil, Trash2, UserCheck, UserX, Save, X
@@ -49,7 +50,69 @@ const primaryButton = {
   cursor: "pointer"
 };
 
-export default function UserManagement({ user }) {
+export default function UserManagement({ user, branches = [] }) {
+  const [cloudBranchId, setCloudBranchId] = useState(branches.find(branch => branch.is_default)?.id || branches[0]?.id || "");
+  const [cloudUserId, setCloudUserId] = useState("");
+  const [cloudRole, setCloudRole] = useState("staff");
+  const [cloudPermissions, setCloudPermissions] = useState({ view: true, create: false, edit: false, delete: false });
+  const [cloudAssignments, setCloudAssignments] = useState([]);
+  const [cloudLoading, setCloudLoading] = useState(false);
+  const [cloudMessage, setCloudMessage] = useState("");
+  const [cloudError, setCloudError] = useState("");
+
+  async function loadCloudAssignments(branchId = cloudBranchId) {
+    if (!branchId) return;
+    setCloudLoading(true);
+    setCloudError("");
+    try {
+      const rows = await getBranchMemberships(branchId);
+      setCloudAssignments(Array.isArray(rows) ? rows : []);
+    } catch (err) {
+      setCloudError(err.message || "Cloud branch assignments load nahi ho sakin. Supabase migrations check karein.");
+    } finally {
+      setCloudLoading(false);
+    }
+  }
+
+  async function saveCloudAssignment(event) {
+    event.preventDefault();
+    setCloudMessage("");
+    setCloudError("");
+    if (!cloudBranchId || !cloudUserId.trim()) {
+      setCloudError("Branch aur existing Supabase Auth User ID zaroori hain.");
+      return;
+    }
+    setCloudLoading(true);
+    try {
+      await saveBranchMembership({ branchId: cloudBranchId, userId: cloudUserId.trim(), role: cloudRole, permissions: cloudPermissions, isActive: true });
+      setCloudMessage("Cloud branch assignment save ho gayi.");
+      setCloudUserId("");
+      await loadCloudAssignments(cloudBranchId);
+    } catch (err) {
+      setCloudError(err.message || "Cloud assignment save nahi hui.");
+    } finally {
+      setCloudLoading(false);
+    }
+  }
+
+  async function toggleCloudAssignment(item) {
+    setCloudLoading(true);
+    setCloudError("");
+    setCloudMessage("");
+    try {
+      await saveBranchMembership({ branchId: item.branch_id, userId: item.user_id, role: item.role, permissions: item.permissions || {}, isActive: !item.is_active });
+      setCloudMessage(item.is_active ? "Staff branch access deactivate kar diya." : "Staff branch access activate kar diya.");
+      await loadCloudAssignments(cloudBranchId);
+    } catch (err) {
+      setCloudError(err.message || "Assignment status update nahi hua.");
+    } finally {
+      setCloudLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (cloudBranchId) loadCloudAssignments(cloudBranchId);
+  }, [cloudBranchId]);
   const [users, setUsers] = useState(loadUsers);
   const [editing, setEditing] = useState(null);
   const [newUsername, setNewUsername] = useState("");
@@ -516,6 +579,54 @@ export default function UserManagement({ user }) {
           ))
         )}
       </div>
+
+      <section style={{ marginTop: 24, padding: 20, background: "#fff", border: "1px solid #c7d2fe", borderRadius: 14 }}>
+        <h3 style={{ marginTop: 0 }}>Cloud Branch Access & Permissions</h3>
+        <p style={{ color: "#64748b", fontSize: 13, lineHeight: 1.6 }}>
+          Sirf pehle se registered Supabase Auth user ko branch access diya ja sakta hai. Ye form naya staff account ya email invitation create nahi karta. Database migrations 002–004 apply hona zaroori hain.
+        </p>
+        <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
+        <select value={cloudBranchId} onChange={event => setCloudBranchId(event.target.value)} style={{ ...inputStyle, marginBottom: 14 }}>
+          <option value="">Select branch</option>
+          {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+        </select>
+        <form onSubmit={saveCloudAssignment} style={{ display: "grid", gap: 12 }}>
+          <label>Existing Supabase Auth User ID</label>
+          <input style={inputStyle} value={cloudUserId} onChange={event => setCloudUserId(event.target.value)} placeholder="Paste registered user's UUID" required />
+          <label>Role</label>
+          <select style={inputStyle} value={cloudRole} onChange={event => setCloudRole(event.target.value)}>
+            <option value="staff">Staff</option><option value="manager">Manager</option><option value="admin">Branch Admin</option>
+          </select>
+          <strong>Allowed actions</strong>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {["view", "create", "edit", "delete"].map(permission => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input type="checkbox" checked={cloudPermissions[permission] === true} onChange={event => setCloudPermissions(current => ({ ...current, [permission]: event.target.checked }))} />
+                {permission[0].toUpperCase() + permission.slice(1)}
+              </label>
+            ))}
+          </div>
+          <button type="submit" disabled={cloudLoading || !cloudBranchId} style={{ ...primaryButton, opacity: cloudLoading ? .65 : 1 }}>
+            {cloudLoading ? "Saving..." : "Save Cloud Branch Access"}
+          </button>
+        </form>
+        {(cloudMessage || cloudError) && <p role="status" style={{ color: cloudError ? "#b91c1c" : "#047857", lineHeight: 1.5 }}>{cloudError || cloudMessage}</p>}
+        <div style={{ marginTop: 18, borderTop: "1px solid #e2e8f0", paddingTop: 14 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <strong>Registered branch assignments</strong>
+            <button type="button" onClick={() => loadCloudAssignments()} disabled={cloudLoading} style={{ ...primaryButton, background: "#334155" }}>Refresh</button>
+          </div>
+          {cloudAssignments.length === 0 ? <p style={{ color: "#64748b", fontSize: 13 }}>{cloudLoading ? "Loading..." : "No cloud assignments found for this branch."}</p> : cloudAssignments.map(item => (
+            <div key={item.user_id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "12px 0", borderBottom: "1px solid #f1f5f9" }}>
+              <div style={{ minWidth: 0 }}>
+                <strong style={{ fontSize: 13 }}>{item.user_id}</strong>
+                <div style={{ color: "#64748b", fontSize: 12 }}>{item.role} · {item.is_active ? "Active" : "Inactive"} · {Object.entries(item.permissions || {}).filter(([, allowed]) => allowed === true).map(([key]) => key).join(", ") || "No permissions"}</div>
+              </div>
+              <button type="button" disabled={cloudLoading} onClick={() => toggleCloudAssignment(item)} style={{ ...primaryButton, background: item.is_active ? "#b45309" : "#15803d" }}>{item.is_active ? "Deactivate" : "Activate"}</button>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <div style={{
         marginTop: 22,
