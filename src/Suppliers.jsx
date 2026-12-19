@@ -55,7 +55,7 @@ export default function Suppliers({ branchId = "", branchIsDefault = false }) {
       saveBranchData("suppliers", branchId, updated);
       setSuppliers(updated);
     }
-  }, [storageScope]);
+  }, []);
 
   const summaries = useMemo(() => {
     const map = new Map();
