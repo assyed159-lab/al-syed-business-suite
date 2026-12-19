@@ -638,7 +638,7 @@ export async function inviteBranchStaff({ email, branchId, role = "staff", permi
     throw new Error("Login session ya business access nahi mila.");
   }
   const normalizedEmail = String(email || "").trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     throw new Error("Staff email address durust enter karein.");
   }
   if (!branchId) throw new Error("Branch select karein.");
