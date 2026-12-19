@@ -619,6 +619,32 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
         )}
       </section>
 
+      <section className="panel">
+        <h3 style={{ marginTop: 0 }}>Store Credit Applied (Non-cash)</h3>
+        <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 13 }}>
+          Customer credit used against invoices. This reduces outstanding dues but is not cash received and is excluded from payment-method receipts.
+        </p>
+        <h2>{money(storeCreditAppliedTotal)}</h2>
+        {storeCreditApplications.length > 0 && (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", minWidth: 420, borderCollapse: "collapse" }}>
+              <thead><tr style={{ textAlign: "left" }}>
+                <th style={{ padding: 10 }}>Date</th><th style={{ padding: 10 }}>Invoice</th>
+                <th style={{ padding: 10 }}>Customer</th><th style={{ padding: 10, textAlign: "right" }}>Applied</th>
+              </tr></thead>
+              <tbody>{storeCreditApplications.map((item, index) => (
+                <tr key={item.id || index} style={{ borderTop: "1px solid var(--border-color, #e5e7eb)" }}>
+                  <td style={{ padding: 10 }}>{item.date ? new Date(item.date).toLocaleDateString() : "—"}</td>
+                  <td style={{ padding: 10 }}>{item.saleId || "—"}</td>
+                  <td style={{ padding: 10 }}>{item.customer}</td>
+                  <td style={{ padding: 10, textAlign: "right" }}>{money(item.amount)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <section style={{
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
