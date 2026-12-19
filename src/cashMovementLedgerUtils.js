@@ -55,7 +55,7 @@ export function buildCashMovementLedger({
       const initial = Math.max(0,
         positive(sale.received ?? sale.payment) -
         laterTotal -
-        positive(sale.changeGiven ?? sale.change) * -1 +
+        positive(sale.changeGiven ?? sale.change) +
         (refundsBySale.get(String(sale.id || "")) || 0)
       );
       const row = movement({
