@@ -2,6 +2,7 @@
 import React, { useMemo, useState } from "react";
 import { Wallet, TrendingUp, TrendingDown, Users, Truck, Receipt, CalendarDays } from "lucide-react";
 import { getBranchData } from "./storage.js";
+import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -89,6 +90,7 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
   const expenses = getBranchData("expenses", branchId, [], branchIsDefault);
   const purchases = getBranchData("purchases", branchId, [], branchIsDefault);
   const supplierPayments = getBranchData("supplier_payments", branchId, [], branchIsDefault);
+  const salesReturns = getBranchData("sales_returns", branchId, [], branchIsDefault);
 
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -128,16 +130,13 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
     (sum, item) => sum + Number(item.total || 0), 0
   );
 
-  // Actual received amount = tendered amount minus returned change.
-  // Older records without a change value remain unchanged.
-  const salesReceived = filteredSales.reduce(
-    (sum, item) =>
-      sum + Math.max(
-        0,
-        Number(item.received || 0) - Number(item.change || 0)
-      ),
-    0
-  );
+  // Attribute initial receipts to invoice dates and later customer
+  // collections to their actual payment dates; reconstruct returns safely.
+  const salesReceived = calculateReceivedForPeriod({
+    sales,
+    returns: salesReturns,
+    isInRange: record => isInRange(record, start, end)
+  });
 
   const customerDue = filteredSales.reduce(
     (sum, item) => sum + Number(item.remaining || 0), 0
