@@ -15,18 +15,48 @@ test("groups initial and later receipts by payment method", () => {
   ]);
 });
 
-test("shows refunds against their selected payment method", () => {
+test("shows paid refunds against their selected payment method", () => {
   const sales = [{ id: "INV-2", received: 750, paymentMethod: "Cash" }];
-  const returns = [{ saleId: "INV-2", refundAmount: 250, refundMethod: "Easypaisa", date: "2026-12-18" }];
+  const returns = [{
+    saleId: "INV-2", refundAmount: 250, refundMethod: "Easypaisa",
+    refundStatus: "paid", date: "2026-12-17", refundedAt: "2026-12-18"
+  }];
   assert.deepEqual(calculateReceiptBreakdown({ sales, returns, isInRange: all }), [
     { method: "Cash", received: 1000, refunded: 0, net: 1000 },
     { method: "Easypaisa", received: 0, refunded: 250, net: -250 }
   ]);
 });
 
+test("does not count a pending manual refund as money already refunded", () => {
+  const sales = [{ id: "INV-3", received: 750, paymentMethod: "Cash" }];
+  const returns = [{
+    saleId: "INV-3", refundAmount: 250, refundMethod: "Easypaisa",
+    refundStatus: "pending_manual_refund", date: "2026-12-18"
+  }];
+  assert.deepEqual(calculateReceiptBreakdown({ sales, returns, isInRange: all }), [
+    { method: "Cash", received: 1000, refunded: 0, net: 1000 }
+  ]);
+});
+
+test("attributes a paid refund to its actual payout date", () => {
+  const sales = [{ id: "INV-4", received: 750, paymentMethod: "Cash" }];
+  const returns = [{
+    saleId: "INV-4", refundAmount: 250, refundMethod: "Bank",
+    refundStatus: "paid", date: "2026-12-10", refundedAt: "2026-12-18"
+  }];
+  const onReturnDate = record => String(record.date || "").startsWith("2026-12-10");
+  const onPayoutDate = record => String(record.date || "").startsWith("2026-12-18");
+  const earlier = calculateReceiptBreakdown({ sales, returns, isInRange: onReturnDate });
+  const payout = calculateReceiptBreakdown({ sales, returns, isInRange: onPayoutDate });
+  assert.deepEqual(earlier, []);
+  assert.deepEqual(payout, [
+    { method: "Bank", received: 0, refunded: 250, net: -250 }
+  ]);
+});
+
 test("attributes receipts and refunds only to selected period", () => {
   const sales = [{
-    id: "INV-3", received: 500, paymentMethod: "Cash", date: "2026-12-01",
+    id: "INV-5", received: 500, paymentMethod: "Cash", date: "2026-12-01",
     paymentHistory: [{ amount: 300, method: "Bank", date: "2026-12-18" }]
   }];
   const inPeriod = record => String(record.date || "").startsWith("2026-12-18");
