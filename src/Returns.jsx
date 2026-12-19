@@ -131,6 +131,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       profit: round(Number(liveSale.profit || 0) - chosen.reduce((sum, item) => sum + item.profit, 0)),
       received: round(paidAfterChange),
       remaining: liveSettlement.remainingDue,
+      changeGiven: Number(liveSale.changeGiven ?? liveSale.change ?? 0),
       change: 0,
       returnedTotal: round(Number(liveSale.returnedTotal || 0) + amount),
       returnedProfit: round(Number(liveSale.returnedProfit || 0) + chosen.reduce((sum, item) => sum + item.profit, 0)),
