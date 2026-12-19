@@ -63,3 +63,15 @@ test("attributes receipts and refunds only to selected period", () => {
   const rows = calculateReceiptBreakdown({ sales, returns: [], isInRange: inPeriod });
   assert.deepEqual(rows, [{ method: "Bank", received: 300, refunded: 0, net: 300 }]);
 });
+
+test("paid refund total excludes pending refunds and uses payout date", async () => {
+  const { calculatePaidRefundTotal } = await import("../src/receiptBreakdownUtils.js");
+  const returns = [
+    { refundAmount: 100, refundStatus: "pending_manual_refund", date: "2026-12-18" },
+    { refundAmount: 200, refundStatus: "paid", date: "2026-12-10", refundedAt: "2026-12-18" }
+  ];
+  const onReturnDate = record => record.date === "2026-12-10";
+  const onPayoutDate = record => record.date === "2026-12-18";
+  assert.equal(calculatePaidRefundTotal(returns, onReturnDate), 0);
+  assert.equal(calculatePaidRefundTotal(returns, onPayoutDate), 200);
+});
