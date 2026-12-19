@@ -185,6 +185,14 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   const totalSales = (customer) =>
     customerSales(customer).reduce((sum, sale) => sum + Number(sale.total || 0), 0);
 
+  const totalReceived = (customer) =>
+    customerSales(customer).reduce((sum, sale) => sum + Number(sale.received ?? sale.payment ?? 0), 0);
+
+  const totalDue = (customer) =>
+    customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
+
+  const outstandingCustomerDues = customers.reduce((sum, customer) => sum + totalDue(customer), 0);
+
   const totalCustomers = customers.length;
   const platinumCustomers = customers.filter((c) => c.membership === "Platinum").length;
   const totalCustomerSales = customers.reduce((sum, customer) => sum + totalSales(customer), 0);
@@ -220,6 +228,10 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
         <div style={styles.stat}>
           <div style={styles.statLabel}>Customer Sales (matched)</div>
           <div style={styles.statValue}>{money(totalCustomerSales)}</div>
+        </div>
+        <div style={styles.stat}>
+          <div style={styles.statLabel}>Outstanding Customer Dues</div>
+          <div style={{ ...styles.statValue, color: outstandingCustomerDues > 0 ? "#b91c1c" : "#15803d" }}>{money(outstandingCustomerDues)}</div>
         </div>
       </div>
 
@@ -285,6 +297,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                 <th style={styles.th}>Membership</th>
                 <th style={styles.th}>Purchases</th>
                 <th style={styles.th}>Sales Total</th>
+                <th style={styles.th}>Outstanding</th>
                 <th style={styles.th}>Actions</th>
               </tr>
             </thead>
@@ -301,6 +314,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                     <td style={styles.td}><span style={styles.badge}>{customer.membership || "Basic"}</span></td>
                     <td style={styles.td}>{history.length}</td>
                     <td style={styles.td}>{money(totalSales(customer))}</td>
+                    <td style={{ ...styles.td, color: totalDue(customer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 700 }}>{money(totalDue(customer))}</td>
                     <td style={styles.td}>
                       <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
                         <button style={{ ...styles.button, ...styles.secondary, padding: "7px 9px" }} onClick={() => setSelectedCustomer(customer)}>View</button>
@@ -313,7 +327,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
               })}
 
               {filteredCustomers.length === 0 && (
-                <tr><td style={styles.td} colSpan="6">No customers found. Register your first customer above.</td></tr>
+                <tr><td style={styles.td} colSpan="7">No customers found. Register your first customer above.</td></tr>
               )}
             </tbody>
           </table>
@@ -335,6 +349,8 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
           <p><strong>Membership:</strong> {selectedCustomer.membership || "Basic"}</p>
           <p><strong>Notes:</strong> {selectedCustomer.notes || "No notes"}</p>
           <p><strong>Total Matched Sales:</strong> {money(totalSales(selectedCustomer))}</p>
+          <p><strong>Total Received:</strong> {money(totalReceived(selectedCustomer))}</p>
+          <p><strong>Outstanding Due:</strong> <span style={{ color: totalDue(selectedCustomer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 800 }}>{money(totalDue(selectedCustomer))}</span></p>
 
           <h4>Purchase History</h4>
           <div style={styles.tableWrap}>
@@ -363,7 +379,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
             </table>
           </div>
           <p style={{ color: "#64748b", fontSize: 12 }}>
-            Older sales are matched by customer name. New sales can be linked more accurately after we connect Customer Management to POS.
+            New POS sales are linked by customer ID where available. Older sales may be matched by phone number or customer name, so review matched records if customer names are shared.
           </p>
         </div>
       )}
