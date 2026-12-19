@@ -1,3 +1,5 @@
+import { resolveAuthorizedMembership } from "./membershipUtils.js";
+
 
 /**
  * Al Syed Business Suite
@@ -86,55 +88,34 @@ async function getAuthorizedMembership(userId, accessToken) {
     )
   ]);
 
-  if (
-    !Array.isArray(businessRows) ||
-    businessRows.length !== 1 ||
-    !Array.isArray(groupRows) ||
-    groupRows.length !== 1
-  ) {
-    throw new Error(
-      "Is account ki valid Business aur Group membership nahi mili."
-    );
-  }
-
-  const membership = businessRows[0];
-  const groupMembership = groupRows[0];
-
-  if (!membership.business_id || !groupMembership.group_id) {
-    throw new Error("Business aur Group mapping mukammal nahi.");
-  }
+  const resolved = resolveAuthorizedMembership({
+    userId,
+    businessRows,
+    groupRows
+  });
 
   const businessRowsById = await request(
-    `/rest/v1/businesses?select=id,name,group_id&id=eq.${encodeURIComponent(membership.business_id)}&limit=1`,
+    `/rest/v1/businesses?select=id,name,group_id&id=eq.${encodeURIComponent(resolved.businessId)}&limit=1`,
     {},
     accessToken
   );
 
   const business = businessRowsById?.[0];
-
-  if (
-    !business?.id ||
-    business.group_id !== groupMembership.group_id
-  ) {
-    throw new Error("Business aur Group mapping match nahi karti.");
-  }
-
-  const isAdmin =
-    ["owner", "admin"].includes(
-      String(groupMembership.role || "").toLowerCase()
-    ) ||
-    ["owner", "admin"].includes(
-      String(membership.role || "").toLowerCase()
-    );
+  const profile = resolveAuthorizedMembership({
+    userId,
+    businessRows,
+    groupRows,
+    business
+  });
 
   return {
     id: userId,
-    role: isAdmin ? "admin" : "staff",
-    business_id: business.id,
-    business_name: business.name,
-    group_id: groupMembership.group_id,
-    business_role: membership.role,
-    group_role: groupMembership.role
+    role: profile.role,
+    business_id: profile.business_id,
+    business_name: profile.business_name,
+    group_id: profile.group_id,
+    business_role: profile.business_role,
+    group_role: profile.group_role
   };
 }
 
