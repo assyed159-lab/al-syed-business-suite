@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   getReturnableQuantity,
   getReturnLineAmounts,
-  calculateReturnSettlement
+  calculateReturnSettlement,
+  calculateExchangeSettlement
 } from "../src/returnUtils.js";
 
 test("returnable quantity never goes below zero", () => {
@@ -56,4 +57,32 @@ test("rejects zero, excessive, and unsupported refunds", () => {
   assert.equal(calculateReturnSettlement({ total: 100 }, 0).ok, false);
   assert.equal(calculateReturnSettlement({ total: 100 }, 101).ok, false);
   assert.equal(calculateReturnSettlement({ total: 100, received: 20, remaining: 0 }, 50).ok, false);
+});
+
+
+test("exchange calculates extra amount customer must pay", () => {
+  assert.deepEqual(calculateExchangeSettlement(500, 750), {
+    ok: true,
+    returnValue: 500,
+    replacementValue: 750,
+    difference: 250,
+    customerPays: 250,
+    customerCredit: 0
+  });
+});
+
+test("exchange records customer credit when replacement costs less", () => {
+  assert.deepEqual(calculateExchangeSettlement(800, 650), {
+    ok: true,
+    returnValue: 800,
+    replacementValue: 650,
+    difference: -150,
+    customerPays: 0,
+    customerCredit: 150
+  });
+});
+
+test("exchange rejects zero or invalid values", () => {
+  assert.equal(calculateExchangeSettlement(0, 100).ok, false);
+  assert.equal(calculateExchangeSettlement(100, -1).ok, false);
 });
