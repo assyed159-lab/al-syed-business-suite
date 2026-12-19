@@ -33,7 +33,7 @@ test("rejects a business ID that does not match the signed-in business", () => {
   assert.throws(() => validateCloudTransactionInput({
     ...valid,
     businessId: "123e4567-e89b-42d3-a456-426614174099"
-  }), /does not match/);
+  }), /match nahi karta/);
 });
 
 test("rejects missing authentication or business identity", () => {
