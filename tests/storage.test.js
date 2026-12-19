@@ -64,6 +64,16 @@ test("saveData and getData round-trip business records", () => {
   assert.deepEqual(getData("products"), products);
 });
 
+test("saveData rejects values that JSON cannot serialize", () => {
+  assert.equal(saveData("products", undefined), false);
+  assert.equal(store.has("alsyed_suite_products"), false);
+});
+
+test("saveBranchData rejects values that JSON cannot serialize", () => {
+  assert.equal(saveBranchData("products", "branch-a", undefined), false);
+  assert.equal(store.has("alsyed_suite_branch_branch-a_products"), false);
+});
+
 test("getData returns the supplied fallback for missing or malformed records", () => {
   assert.deepEqual(getData("missing", ["fallback"]), ["fallback"]);
   store.set("alsyed_suite_broken", "{");
