@@ -14,6 +14,7 @@ import {
   Printer
 } from "lucide-react";
 import { getBranchData } from "./storage.js";
+import { getCashRegisterTransactions } from "./supabase.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 import { calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
 import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./storeCreditReportUtils.js";
@@ -25,8 +26,8 @@ const money = value =>
   });
 
 function getRecordDate(record) {
-  if (record?.createdAt) {
-    const date = new Date(record.createdAt);
+  if (record?.createdAt || record?.created_at) {
+    const date = new Date(record.createdAt || record.created_at);
     if (!Number.isNaN(date.getTime())) return date;
   }
 
@@ -132,6 +133,22 @@ function ReportCard({ title, value, icon: Icon, color }) {
 
 export default function Reports({ branchId = "", branchIsDefault = false }) {
   const [period, setPeriod] = useState("month");
+  const [manualTransactions, setManualTransactions] = useState([]);
+  const [manualLedgerError, setManualLedgerError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setManualLedgerError("");
+    getCashRegisterTransactions(branchId)
+      .then(rows => { if (active) setManualTransactions(Array.isArray(rows) ? rows : []); })
+      .catch(error => {
+        if (active) {
+          setManualTransactions([]);
+          setManualLedgerError(error?.message || "Approved cash requests load nahi ho sakin.");
+        }
+      });
+    return () => { active = false; };
+  }, [branchId]);
 
   const sales = getBranchData("sales", branchId, [], branchIsDefault);
   const expenses = getBranchData("expenses", branchId, [], branchIsDefault);
@@ -204,6 +221,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   const received = calculateReceivedForPeriod({
     sales,
     returns: salesReturns,
+    manualTransactions,
     isInRange: record => isInRange(record, start, end)
   });
 
@@ -642,8 +660,9 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       <section className="panel">
         <h3 style={{ marginTop: 0 }}>Cash Movement Ledger (Reconstructed)</h3>
         <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 13 }}>
-          Historical cash movements reconstructed from saved invoices, collections, purchase payments, supplier payments and completed refunds. Pending manual refunds are excluded. This is not yet a live or cloud-atomic cash drawer ledger; payment methods not saved on older records show as Unspecified.
+          Historical cash movements reconstructed from saved invoices, collections, purchase payments, supplier payments, completed refunds and approved cash requests. Pending manual refunds and unapproved cash requests are excluded. This is not yet a live or cloud-atomic cash drawer ledger; payment methods not saved on older records show as Unspecified.
         </p>
+        {manualLedgerError && <p role="status" style={{ color: "#b45309", fontSize: 13 }}>Approved cash requests load nahi ho sakin: {manualLedgerError}. Baqi local records report mein shamil hain.</p>}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>
           <div><small>Recorded In</small><h3>{money(cashMovementSummary.cashIn)}</h3></div>
           <div><small>Recorded Out</small><h3>{money(cashMovementSummary.cashOut)}</h3></div>
