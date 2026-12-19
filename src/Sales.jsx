@@ -184,12 +184,12 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
     setItems(old => {
       const existing = old.find(
-        item => String(item.productId || "") === String(currentProduct.id || "")
+        item => currentProduct.id ? String(item.productId || "") === String(currentProduct.id) : (!item.productId && item.code === currentProduct.code)
       );
 
       if (existing) {
         return old.map(item =>
-          item.code === currentProduct.code
+          (currentProduct.id ? String(item.productId || "") === String(currentProduct.id) : (!item.productId && item.code === currentProduct.code))
             ? { ...item, quantity: item.quantity + qty }
             : item
         );
