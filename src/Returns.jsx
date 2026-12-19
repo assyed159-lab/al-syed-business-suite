@@ -1,0 +1,269 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Search, RotateCcw, RefreshCw, AlertTriangle } from "lucide-react";
+import { getBranchData, saveBranchData } from "./storage.js";
+
+const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
+const round = value => Number(Number(value || 0).toFixed(2));
+
+export default function Returns({ branchId = "", branchIsDefault = false }) {
+  const [sales, setSales] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [returns, setReturns] = useState([]);
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [quantities, setQuantities] = useState({});
+  const [reason, setReason] = useState("Customer return");
+  const [message, setMessage] = useState("");
+
+  const load = () => {
+    setSales(getBranchData("sales", branchId, [], branchIsDefault));
+    setProducts(getBranchData("products", branchId, [], branchIsDefault));
+    setReturns(getBranchData("sales_returns", branchId, [], branchIsDefault));
+  };
+
+  useEffect(() => {
+    load();
+    const refresh = () => load();
+    window.addEventListener("salesUpdated", refresh);
+    window.addEventListener("returnsUpdated", refresh);
+    return () => {
+      window.removeEventListener("salesUpdated", refresh);
+      window.removeEventListener("returnsUpdated", refresh);
+    };
+  }, [branchId, branchIsDefault]);
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return [...sales].reverse().filter(sale =>
+      !term || String(sale.id || "").toLowerCase().includes(term) ||
+      String(sale.customer || "").toLowerCase().includes(term) ||
+      String(sale.customerPhone || "").toLowerCase().includes(term)
+    );
+  }, [sales, search]);
+
+  const selected = sales.find(sale => String(sale.id) === selectedId);
+  const selectedReturns = returns.filter(item => String(item.saleId) === selectedId);
+
+  const returnedForLine = (sale, lineIndex) =>
+    Number(sale.items?.[lineIndex]?.returnedQuantity || 0);
+
+  const remainingQty = (sale, lineIndex) => Math.max(
+    0,
+    Number(sale.items?.[lineIndex]?.quantity || 0) - returnedForLine(sale, lineIndex)
+  );
+
+  const returnTotal = selected ? (selected.items || []).reduce((sum, item, index) => {
+    const qty = Math.max(0, Math.min(remainingQty(selected, index), Number(quantities[index] || 0)));
+    const lineQty = Number(item.quantity || 0);
+    const unitNet = lineQty > 0
+      ? Number(item.total ?? Number(item.price || 0) * lineQty) / lineQty
+      : 0;
+    return sum + unitNet * qty;
+  }, 0) : 0;
+
+  const styles = {
+    panel: { background: "var(--card-bg, #fff)", border: "1px solid var(--border-color, #e5e7eb)", borderRadius: 13, padding: 16 },
+    input: { width: "100%", boxSizing: "border-box", padding: 11, border: "1px solid #cbd5e1", borderRadius: 8, background: "var(--card-bg, #fff)", color: "inherit" },
+    button: { padding: "10px 14px", border: 0, borderRadius: 8, background: "#172554", color: "#fff", fontWeight: 700, cursor: "pointer" },
+    muted: { color: "var(--text-secondary, #64748b)", fontSize: 13 }
+  };
+
+  function processReturn() {
+    if (!selected) return;
+    const chosen = (selected.items || []).map((item, index) => {
+      const quantity = Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0))));
+      const originalQty = Number(item.quantity || 0);
+      const unitNet = originalQty > 0 ? Number(item.total ?? Number(item.price || 0) * originalQty) / originalQty : 0;
+      const unitCost = originalQty > 0
+        ? Number(item.cost ?? Number(item.purchasePrice || 0) * originalQty) / originalQty
+        : 0;
+      return {
+        lineIndex: index,
+        name: item.name || "Product",
+        code: item.code || "",
+        quantity,
+        amount: round(unitNet * quantity),
+        cost: round(unitCost * quantity),
+        profit: round((unitNet - unitCost) * quantity)
+      };
+    }).filter(item => item.quantity > 0);
+
+    if (!chosen.length) {
+      setMessage("Return ke liye kam az kam aik valid item quantity select karein.");
+      return;
+    }
+
+    const amount = round(chosen.reduce((sum, item) => sum + item.amount, 0));
+    if (amount <= 0 || amount > Number(selected.total || 0)) {
+      setMessage("Return amount valid nahi. Invoice balance verify karein.");
+      return;
+    }
+
+    const latestSales = getBranchData("sales", branchId, [], branchIsDefault);
+    const liveSale = latestSales.find(item => String(item.id) === selectedId);
+    if (!liveSale) {
+      setMessage("Original invoice nahi mili. Return save nahi hua.");
+      return;
+    }
+
+    for (const item of chosen) {
+      const line = liveSale.items?.[item.lineIndex];
+      const availableToReturn = Number(line?.quantity || 0) - Number(line?.returnedQuantity || 0);
+      if (!line || item.quantity > availableToReturn) {
+        setMessage("Invoice item ki returnable quantity change ho chuki hai. Refresh karke dobara check karein.");
+        load();
+        return;
+      }
+    }
+
+    const now = new Date();
+    const oldRemaining = Math.max(0, Number(liveSale.remaining || 0));
+    const dueAdjusted = Math.min(oldRemaining, amount);
+    const refund = round(Math.max(0, amount - dueAdjusted));
+    const paidAfterChange = Math.max(0, Number(liveSale.received ?? liveSale.payment ?? 0) - Number(liveSale.change || 0));
+    if (refund > paidAfterChange) {
+      setMessage("Refund amount original received payment se zyada hai. Invoice payment record verify karein.");
+      return;
+    }
+
+    const updatedSale = {
+      ...liveSale,
+      items: liveSale.items.map((line, index) => {
+        const returned = chosen.find(item => item.lineIndex === index);
+        return returned ? { ...line, returnedQuantity: Number(line.returnedQuantity || 0) + returned.quantity } : line;
+      }),
+      total: round(Number(liveSale.total || 0) - amount),
+      cost: round(Math.max(0, Number(liveSale.cost || 0) - chosen.reduce((sum, item) => sum + item.cost, 0))),
+      profit: round(Number(liveSale.profit || 0) - chosen.reduce((sum, item) => sum + item.profit, 0)),
+      received: round(paidAfterChange - refund),
+      remaining: round(Math.max(0, oldRemaining - dueAdjusted)),
+      change: 0,
+      returnedTotal: round(Number(liveSale.returnedTotal || 0) + amount),
+      lastReturnAt: now.toISOString()
+    };
+
+    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
+    const updatedProducts = latestProducts.map(product => {
+      const returnedQty = chosen.filter(item => item.code && item.code === product.code)
+        .reduce((sum, item) => sum + item.quantity, 0);
+      return returnedQty ? { ...product, quantity: Number(product.quantity || 0) + returnedQty } : product;
+    });
+
+    const returnRecord = {
+      id: "RET-" + now.getTime(),
+      saleId: selectedId,
+      customer: liveSale.customer || "Walk-in Customer",
+      customerId: liveSale.customerId || null,
+      items: chosen,
+      amount,
+      appliedToDue: round(dueAdjusted),
+      refundAmount: refund,
+      reason: reason.trim() || "Customer return",
+      date: now.toISOString(),
+      createdAt: now.toISOString()
+    };
+
+    const previousReturns = getBranchData("sales_returns", branchId, [], branchIsDefault);
+    if (!saveBranchData("products", branchId, updatedProducts)) {
+      setMessage("Stock update save nahi hua. Return cancel kar diya.");
+      return;
+    }
+    const updatedSales = latestSales.map(item => String(item.id) === selectedId ? updatedSale : item);
+    if (!saveBranchData("sales", branchId, updatedSales)) {
+      saveBranchData("products", branchId, latestProducts);
+      setMessage("Invoice update fail hui. Stock rollback ki koshish ki gayi; return record nahi bana.");
+      return;
+    }
+    if (!saveBranchData("sales_returns", branchId, [...previousReturns, returnRecord])) {
+      saveBranchData("sales", branchId, latestSales);
+      saveBranchData("products", branchId, latestProducts);
+      setMessage("Return ledger save nahi hua. Invoice aur stock rollback ki koshish ki gayi.");
+      return;
+    }
+
+    setQuantities({});
+    setMessage("Return " + returnRecord.id + " save ho gaya. " +
+      (refund > 0 ? "Customer refund: " + money(refund) : "Amount customer outstanding se adjust hua.") +
+      " Stock update ho gaya.");
+    load();
+    window.dispatchEvent(new Event("salesUpdated"));
+    window.dispatchEvent(new Event("returnsUpdated"));
+  }
+
+  return (
+    <div style={{ display: "grid", gap: 18 }}>
+      <header>
+        <h2 style={{ margin: 0 }}>Sales Returns & Exchanges</h2>
+        <p style={styles.muted}>Original invoice se item return karein, stock restore karein aur customer balance adjust karein.</p>
+      </header>
+
+      <div style={{ ...styles.panel, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12 }}>
+        <div><div style={styles.muted}>Return Records</div><strong style={{ fontSize: 22 }}>{returns.length}</strong></div>
+        <div><div style={styles.muted}>Total Returned Value</div><strong style={{ fontSize: 22 }}>{money(returns.reduce((sum, item) => sum + Number(item.amount || 0), 0))}</strong></div>
+        <div><div style={styles.muted}>Customer Refunds</div><strong style={{ fontSize: 22 }}>{money(returns.reduce((sum, item) => sum + Number(item.refundAmount || 0), 0))}</strong></div>
+      </div>
+
+      <section style={styles.panel}>
+        <h3 style={{ marginTop: 0 }}>1. Find Original Invoice</h3>
+        <div style={{ position: "relative" }}>
+          <Search size={17} style={{ position: "absolute", left: 11, top: 12, color: "#64748b" }} />
+          <input style={{ ...styles.input, paddingLeft: 36 }} value={search} onChange={event => setSearch(event.target.value)} placeholder="Invoice number, customer name ya phone..." />
+        </div>
+        <div style={{ display: "grid", gap: 8, marginTop: 12, maxHeight: 260, overflowY: "auto" }}>
+          {filtered.map(sale => (
+            <button key={sale.id} onClick={() => { setSelectedId(String(sale.id)); setQuantities({}); setMessage(""); }} style={{ textAlign: "left", padding: 12, borderRadius: 9, border: selectedId === String(sale.id) ? "2px solid #2563eb" : "1px solid #e2e8f0", background: "var(--card-bg, #fff)", color: "inherit", cursor: "pointer" }}>
+              <strong>{sale.id}</strong> · {sale.customer || "Walk-in Customer"}
+              <div style={styles.muted}>Invoice total: {money(sale.total)} · Due: {money(sale.remaining)} · Returned: {money(sale.returnedTotal)}</div>
+            </button>
+          ))}
+          {!filtered.length && <p style={styles.muted}>No matching invoices found.</p>}
+        </div>
+      </section>
+
+      {selected && (
+        <section style={styles.panel}>
+          <h3 style={{ marginTop: 0 }}>2. Select Return Items — {selected.id}</h3>
+          <p style={styles.muted}>Returned quantity pehle deduct hoti hai. Sirf remaining sold quantity return ho sakti hai.</p>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
+              <thead><tr>{["Product","Sold","Already Returned","Available","Return Qty","Return Value"].map(label => <th key={label} style={{ textAlign: "left", padding: 9, borderBottom: "1px solid #e2e8f0" }}>{label}</th>)}</tr></thead>
+              <tbody>
+                {(selected.items || []).map((item, index) => {
+                  const available = remainingQty(selected, index);
+                  const qty = Math.max(0, Math.min(available, Math.floor(Number(quantities[index] || 0))));
+                  const unit = Number(item.quantity || 0) > 0 ? Number(item.total ?? Number(item.price || 0) * Number(item.quantity || 0)) / Number(item.quantity) : 0;
+                  return <tr key={index}>
+                    <td style={{ padding: 9, borderBottom: "1px solid #e2e8f0" }}>{item.name}<div style={styles.muted}>{item.code}</div></td>
+                    <td style={{ padding: 9 }}>{item.quantity}</td>
+                    <td style={{ padding: 9 }}>{item.returnedQuantity || 0}</td>
+                    <td style={{ padding: 9 }}>{available}</td>
+                    <td style={{ padding: 9 }}><input aria-label={"Return quantity " + item.name} type="number" min="0" max={available} step="1" disabled={!available} value={quantities[index] || ""} onChange={event => setQuantities(old => ({ ...old, [index]: event.target.value }))} style={{ ...styles.input, width: 82, padding: 7 }} /></td>
+                    <td style={{ padding: 9 }}>{money(unit * qty)}</td>
+                  </tr>;
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <label style={{ display: "grid", gap: 6, marginTop: 14, maxWidth: 420 }}>Return reason
+            <select style={styles.input} value={reason} onChange={event => setReason(event.target.value)}>
+              <option>Customer return</option><option>Damaged item</option><option>Wrong item supplied</option><option>Exchange</option><option>Other</option>
+            </select>
+          </label>
+          <div style={{ marginTop: 16, padding: 14, borderRadius: 9, background: "var(--surface-secondary, #f8fafc)" }}>
+            <div style={styles.muted}>Return value</div><strong style={{ fontSize: 24 }}>{money(returnTotal)}</strong>
+            <p style={styles.muted}>Return value pehle invoice outstanding se adjust hoga. Agar return value due se zyada ho, baqi paid amount customer ko refund record hoga.</p>
+            <button style={styles.button} onClick={processReturn} disabled={returnTotal <= 0}><RotateCcw size={16} style={{ verticalAlign: "middle", marginRight: 6 }}/>Confirm Return</button>
+          </div>
+          {selectedReturns.length > 0 && <div style={{ marginTop: 18 }}>
+            <h4>Previous returns for this invoice</h4>
+            {selectedReturns.map(item => <div key={item.id} style={{ padding: 9, borderTop: "1px solid #e2e8f0" }}><strong>{item.id}</strong> · {money(item.amount)} · {new Date(item.date).toLocaleString()}<div style={styles.muted}>{item.reason} · Refund {money(item.refundAmount)} · Due adjustment {money(item.appliedToDue)}</div></div>)}
+          </div>}
+        </section>
+      )}
+
+      {message && <div role="status" style={{ ...styles.panel, color: message.includes("save nahi") || message.includes("fail") || message.includes("valid nahi") ? "#b91c1c" : "#166534" }}>{message}</div>}
+      <div style={{ ...styles.panel, display: "flex", alignItems: "center", gap: 10 }}><AlertTriangle size={19} color="#b45309"/><span style={styles.muted}>Local browser storage workflow. Cloud transaction, cross-device sync, cash drawer refund posting aur formal exchange pricing abhi implement nahi hain.</span><button style={{ ...styles.button, marginLeft: "auto" }} onClick={load}><RefreshCw size={15}/> Refresh</button></div>
+    </div>
+  );
+}
