@@ -880,6 +880,7 @@ export async function getCloudBranchSales(branchId) {
   return (Array.isArray(rows) ? rows : []).map(sale => ({
     ...sale,
     id: sale.invoice_number,
+    cloudSaleId: sale.id,
     customer: sale.customer_name || "",
     customerId: sale.customer_id,
     customerPhone: sale.customer_phone || "",
@@ -908,6 +909,12 @@ export async function getCloudBranchSales(branchId) {
   }));
 }
 
+
+export async function commitCustomerPayment({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_customer_payment", {
+    businessId, idempotencyKey, payload
+  });
+}
 
 export async function commitExpense({ businessId, idempotencyKey, payload }) {
   return callCloudTransactionRpc("commit_expense", {
