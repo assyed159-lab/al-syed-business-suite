@@ -773,3 +773,26 @@ export async function getCloudBranchCustomers(branchId) {
     membership: customer.membership || "Basic"
   }));
 }
+
+
+export async function getCloudBranchSuppliers(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  if (session.offline) {
+    throw new Error("Offline session mein cloud suppliers load nahi ho sakte.");
+  }
+
+  const rows = await request(
+    `/rest/v1/suppliers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=name.asc`,
+    {},
+    session.access_token
+  );
+
+  return (Array.isArray(rows) ? rows : []).map(supplier => ({
+    ...supplier,
+    cloud_id: supplier.id,
+    id: supplier.id
+  }));
+}
