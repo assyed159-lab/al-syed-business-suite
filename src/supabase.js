@@ -873,14 +873,35 @@ export async function getCloudBranchSales(branchId) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
   const rows = await request(
-    `/rest/v1/sales?select=*,sale_items(*)&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=sale_date.desc&limit=500`,
+    `/rest/v1/sales?select=*,sale_items(*)&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=sale_date.desc&limit=1000`,
     {},
     session.access_token
   );
+  const saleIds = (Array.isArray(rows) ? rows : []).map(sale => sale.id);
+  const paymentRows = saleIds.length
+    ? await request(
+        `/rest/v1/sale_payments?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&sale_id=in.(${saleIds.map(encodeURIComponent).join(",")})&entry_type=eq.receipt&order=created_at.asc&limit=5000`,
+        {},
+        session.access_token
+      )
+    : [];
+  const paymentsBySale = new Map();
+  for (const payment of Array.isArray(paymentRows) ? paymentRows : []) {
+    const list = paymentsBySale.get(String(payment.sale_id)) || [];
+    list.push({
+      id: payment.id,
+      amount: Number(payment.amount || 0),
+      method: payment.payment_method || "cash",
+      date: payment.created_at,
+      reference: payment.reference || ""
+    });
+    paymentsBySale.set(String(payment.sale_id), list);
+  }
   return (Array.isArray(rows) ? rows : []).map(sale => ({
     ...sale,
     id: sale.invoice_number,
     cloudSaleId: sale.id,
+    paymentHistory: paymentsBySale.get(String(sale.id)) || [],
     customer: sale.customer_name || "",
     customerId: sale.customer_id,
     customerPhone: sale.customer_phone || "",
