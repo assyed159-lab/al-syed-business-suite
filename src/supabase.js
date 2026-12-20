@@ -931,6 +931,12 @@ export async function getCloudBranchSales(branchId) {
 }
 
 
+export async function commitCustomerProfile({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_customer_profile", {
+    businessId, idempotencyKey, payload
+  });
+}
+
 export async function commitCustomerPayment({ businessId, idempotencyKey, payload }) {
   return callCloudTransactionRpc("commit_customer_payment", {
     businessId, idempotencyKey, payload
