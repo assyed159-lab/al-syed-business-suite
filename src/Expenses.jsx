@@ -1,159 +1,180 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Wallet, Plus } from "lucide-react";
+import {
+  getCloudSessionContext,
+  createCloudIdempotencyKey,
+  getCloudBranchExpenses,
+  commitExpense
+} from "./supabase.js";
 
-import React, { useEffect, useState } from "react";
-import { Wallet, Plus, Trash2, Pencil, X } from "lucide-react";
-import { getBranchData, saveBranchData } from "./storage.js";
+const CATEGORIES = [
+  "Shop Rent",
+  "Electricity Bill",
+  "Water Bill",
+  "Internet Bill",
+  "Salary",
+  "Transport",
+  "Packaging",
+  "Marketing",
+  "Maintenance",
+  "Other"
+];
 
-export default function Expenses({ branchId = "", branchIsDefault = false }) {
-  const [expenses, setExpenses] = useState(
-    () => getBranchData("expenses", branchId, [], branchIsDefault)
-  );
+const PAYMENT_METHODS = ["Cash", "JazzCash", "Easypaisa", "Bank", "Card"];
 
-  useEffect(() => {
-    setExpenses(getBranchData("expenses", branchId, [], branchIsDefault));
-    // Never carry an unfinished expense draft into another branch.
-    setEditingId(null);
-    setCategory("Shop Rent");
-    setDescription("");
-    setAmount("");
-    setDate(new Date().toISOString().slice(0, 10));
-  }, [branchId, branchIsDefault]);
+const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
 
+export default function Expenses({ branchId = "" }) {
+  const [expenses, setExpenses] = useState([]);
   const [category, setCategory] = useState("Shop Rent");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(
-    new Date().toISOString().slice(0, 10)
-  );
-  const [editingId, setEditingId] = useState(null);
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [cloudStatus, setCloudStatus] = useState("loading");
+  const [cloudError, setCloudError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const idempotencyKeyRef = useRef(null);
+
+  async function refreshExpenses() {
+    const rows = await getCloudBranchExpenses(branchId);
+    setExpenses(rows);
+    return rows;
+  }
+
+  useEffect(() => {
+    let active = true;
+    setExpenses([]);
+    setCloudStatus("loading");
+    setCloudError("");
+    idempotencyKeyRef.current = null;
+    (async () => {
+      try {
+        const session = getCloudSessionContext();
+        if (!session.online) throw new Error("Expenses ke liye online Supabase login zaroori hai.");
+        if (!branchId) throw new Error("Pehle active business branch select karein.");
+        const rows = await getCloudBranchExpenses(branchId);
+        if (!active) return;
+        setExpenses(rows);
+        setCloudStatus("ready");
+      } catch (error) {
+        if (!active) return;
+        setCloudStatus("error");
+        setCloudError(error?.message || "Cloud expense history load nahi hui.");
+      }
+    })();
+    return () => { active = false; };
+  }, [branchId]);
 
   const totalExpenses = expenses.reduce(
     (sum, item) => sum + Number(item.amount || 0),
     0
   );
 
-  function addExpense() {
+  async function addExpense() {
+    if (saving) return;
+    if (cloudStatus !== "ready") {
+      alert("Cloud expense system ready nahi. Local saving disabled hai.");
+      return;
+    }
     const value = Number(amount);
+    if (!description.trim()) return alert("Expense description enter karein.");
+    if (!Number.isFinite(value) || value <= 0 || value > 999999999999) {
+      return alert("Valid expense amount enter karein.");
+    }
+    if (!date) return alert("Expense date select karein.");
+    if (description.trim().length > 1000) return alert("Description 1000 characters se zyada nahi ho sakti.");
 
-    if (!description.trim()) {
-      alert("Expense description enter karein.");
-      return;
+    const session = getCloudSessionContext();
+    if (!session.online || !session.businessId || !branchId) {
+      setCloudStatus("error");
+      return alert("Online login ya branch connection available nahi.");
     }
 
-    if (!Number.isFinite(value) || value <= 0) {
-      alert("Valid expense amount enter karein.");
-      return;
+    if (!idempotencyKeyRef.current) {
+      try {
+        idempotencyKeyRef.current = createCloudIdempotencyKey();
+      } catch (error) {
+        return alert(error?.message || "Secure expense key generate nahi hui.");
+      }
     }
 
-    if (!date) {
-      alert("Expense date select karein.");
-      return;
+    setSaving(true);
+    try {
+      const result = await commitExpense({
+        businessId: session.businessId,
+        idempotencyKey: idempotencyKeyRef.current,
+        payload: {
+          branch_id: branchId,
+          category,
+          description: description.trim(),
+          amount: Number(value.toFixed(2)),
+          expense_date: date,
+          payment_method: paymentMethod.toLowerCase()
+        }
+      });
+      if (!result?.success || !result?.expense_id || !result?.ledger_entry_id) {
+        throw new Error("Cloud database ne expense aur ledger confirmation return nahi ki.");
+      }
+
+      try {
+        await refreshExpenses();
+        setCloudStatus("ready");
+        idempotencyKeyRef.current = null;
+      } catch (refreshError) {
+        setCloudStatus("error");
+        setCloudError(refreshError?.message || "Expense commit hui, history refresh fail hua.");
+        throw new Error("Expense cloud mein commit ho gayi, lekin history refresh nahi hui. Dobara save karne par duplicate entry nahi banegi.");
+      }
+
+      window.dispatchEvent(new Event("expensesUpdated"));
+      window.dispatchEvent(new Event("cashLedgerUpdated"));
+      setDescription("");
+      setAmount("");
+      setDate(new Date().toISOString().slice(0, 10));
+      setCategory("Shop Rent");
+      setPaymentMethod("Cash");
+      alert("Cloud expense save ho gayi aur cash ledger mein Money Out record ban gaya. " + money(result.amount));
+    } catch (error) {
+      alert("Expense confirmation nahi mili: " + (error?.message || "Unknown error") + "\nForm ko clear na karein. Retry par isi transaction key ka istemal hoga.");
+    } finally {
+      setSaving(false);
     }
-
-    const latestExpenses = getBranchData("expenses", branchId, [], branchIsDefault);
-    const existing = editingId
-      ? latestExpenses.find(item => String(item.id) === String(editingId))
-      : null;
-    if (editingId && !existing) {
-      alert("Yeh expense record ab available nahi. History refresh karke dobara check karein.");
-      setExpenses(latestExpenses);
-      setEditingId(null);
-      return;
-    }
-
-    const now = new Date().toISOString();
-    const expense = {
-      id: editingId || "EXP-" + Date.now(),
-      category,
-      description: description.trim(),
-      amount: value,
-      date,
-      createdAt: existing?.createdAt || now,
-      updatedAt: editingId ? now : null
-    };
-
-    const updated = editingId
-      ? latestExpenses.map(item => String(item.id) === String(editingId) ? expense : item)
-      : [expense, ...latestExpenses];
-
-    if (!saveBranchData("expenses", branchId, updated)) {
-      alert("Expense save nahi ho saka. Storage space ya browser permissions check karein; record unchanged rakha gaya hai.");
-      return;
-    }
-    setExpenses(updated);
-
-    setDescription("");
-    setAmount("");
-    setEditingId(null);
-
-    alert(editingId ? "Expense successfully updated!" : "Expense successfully saved!");
-  }
-
-  function editExpense(item) {
-    setEditingId(item.id);
-    setCategory(item.category || "Other");
-    setDescription(item.description || "");
-    setAmount(String(item.amount ?? ""));
-    setDate(item.date || new Date().toISOString().slice(0, 10));
-  }
-
-  function cancelEdit() {
-    setEditingId(null);
-    setCategory("Shop Rent");
-    setDescription("");
-    setAmount("");
-    setDate(new Date().toISOString().slice(0, 10));
-  }
-
-  function deleteExpense(id) {
-    if (!window.confirm("Kya aap ye expense delete karna chahte hain?")) {
-      return;
-    }
-
-    const latestExpenses = getBranchData("expenses", branchId, [], branchIsDefault);
-    const updated = latestExpenses.filter(item => String(item.id) !== String(id));
-
-    if (updated.length === latestExpenses.length) {
-      setExpenses(latestExpenses);
-      alert("Expense record pehle hi remove ho chuka hai.");
-      return;
-    }
-    if (!saveBranchData("expenses", branchId, updated)) {
-      alert("Expense delete nahi ho saka. Record unchanged rakha gaya hai.");
-      return;
-    }
-    setExpenses(updated);
   }
 
   return (
     <div className="panel">
-      <h2>
-        <Wallet size={22} /> Expense Management
-      </h2>
+      <h2><Wallet size={22} /> Expense Management</h2>
 
-      <div className="stat-card" style={{ margin: "20px 0" }}>
-        <span>Total Expenses</span>
-        <h2>
-          Rs. {totalExpenses.toLocaleString()}
-        </h2>
+      <div role="status" style={{
+        margin: "12px 0",
+        padding: "10px 13px",
+        borderRadius: 9,
+        background: cloudStatus === "ready" ? "#ecfdf5" : "#fff7ed",
+        color: cloudStatus === "ready" ? "#065f46" : "#9a3412",
+        fontSize: 13
+      }}>
+        {cloudStatus === "ready"
+          ? "Cloud connected • Expenses and cash ledger sync with Supabase."
+          : cloudStatus === "loading"
+            ? "Cloud expense history loading..."
+            : "Cloud expenses unavailable • Local saving disabled. " + cloudError}
       </div>
 
-      <h3>{editingId ? "Edit Expense" : "Add New Expense"}</h3>
+      <div className="stat-card" style={{ margin: "20px 0" }}>
+        <span>Total Cloud Expenses</span>
+        <h2>{money(totalExpenses)}</h2>
+        <small>{expenses.length} cloud records</small>
+      </div>
+
+      <h3>Add New Expense</h3>
 
       <label>Expense Category</label>
-      <select
-        value={category}
-        onChange={e => setCategory(e.target.value)}
-      >
-        <option>Shop Rent</option>
-        <option>Electricity Bill</option>
-        <option>Water Bill</option>
-        <option>Internet Bill</option>
-        <option>Salary</option>
-        <option>Transport</option>
-        <option>Packaging</option>
-        <option>Marketing</option>
-        <option>Maintenance</option>
-        <option>Other</option>
+      <select value={category} onChange={e => setCategory(e.target.value)} disabled={cloudStatus !== "ready" || saving}>
+        {CATEGORIES.map(item => <option key={item}>{item}</option>)}
       </select>
 
       <label>Description</label>
@@ -161,77 +182,60 @@ export default function Expenses({ branchId = "", branchIsDefault = false }) {
         value={description}
         onChange={e => setDescription(e.target.value)}
         placeholder="Expense details..."
+        maxLength={1000}
+        disabled={cloudStatus !== "ready" || saving}
       />
 
       <label>Amount (Rs.)</label>
       <input
         type="number"
-        min="0"
+        min="0.01"
+        max="999999999999"
+        step="0.01"
         value={amount}
         onChange={e => setAmount(e.target.value)}
         placeholder="Enter amount"
+        disabled={cloudStatus !== "ready" || saving}
       />
+
+      <label>Payment Method</label>
+      <select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)} disabled={cloudStatus !== "ready" || saving}>
+        {PAYMENT_METHODS.map(item => <option key={item}>{item}</option>)}
+      </select>
 
       <label>Expense Date</label>
       <input
         type="date"
         value={date}
         onChange={e => setDate(e.target.value)}
+        disabled={cloudStatus !== "ready" || saving}
       />
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" onClick={addExpense}>
-          {editingId ? <Pencil size={18} /> : <Plus size={18} />}
-          {editingId ? "Update Expense" : "Save Expense"}
-        </button>
-        {editingId && (
-          <button type="button" onClick={cancelEdit}>
-            <X size={18} /> Cancel Edit
-          </button>
-        )}
-      </div>
+      <button type="button" onClick={addExpense} disabled={cloudStatus !== "ready" || saving}
+        style={{ opacity: cloudStatus === "ready" && !saving ? 1 : 0.55 }}>
+        <Plus size={18} /> {saving ? "Saving Cloud Expense..." : "Save Cloud Expense"}
+      </button>
 
-      <h3 style={{ marginTop: 30 }}>Expense History</h3>
+      <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 12, marginTop: 10 }}>
+        Posted expenses are financial records and cannot be edited or deleted directly. Any correction must use an audited reversal/adjustment workflow.
+      </p>
 
+      <h3 style={{ marginTop: 30 }}>Cloud Expense History</h3>
       {expenses.length === 0 ? (
-        <p>No expenses recorded yet.</p>
+        <p>{cloudStatus === "ready" ? "No cloud expenses recorded yet." : "Expense history is unavailable until cloud connection is ready."}</p>
       ) : (
         expenses.map(item => (
-          <div
-            key={item.id}
-            className="sale-item"
-            style={{
-              justifyContent: "space-between",
-              gap: 12,
-              flexWrap: "wrap"
-            }}
-          >
+          <div key={item.id} className="sale-item" style={{
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap"
+          }}>
             <div>
               <strong>{item.category}</strong>
               <p>{item.description}</p>
               <small>{item.date}</small>
             </div>
-
-            <strong>
-              Rs. {Number(item.amount).toLocaleString()}
-            </strong>
-
-            <div style={{ display: "flex", gap: 6 }}>
-              <button
-                type="button"
-                onClick={() => editExpense(item)}
-                title="Edit expense"
-              >
-                <Pencil size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() => deleteExpense(item.id)}
-                title="Delete expense"
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
+            <strong>{money(item.amount)}</strong>
           </div>
         ))
       )}
