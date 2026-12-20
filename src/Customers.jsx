@@ -3,8 +3,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
 import { getCustomerCreditBalance, summarizeCustomerCredits, applyStoreCreditToInvoice } from "./customerCreditUtils.js";
 import {
+  getCloudBranchCustomers,
   getCloudBranchSales,
   getCloudSessionContext,
+  commitCustomerProfile,
   commitCustomerPayment,
   createCloudIdempotencyKey
 } from "./supabase.js";
@@ -53,7 +55,10 @@ function money(value) {
 }
 
 export default function Customers({ branchId = "", branchIsDefault = false }) {
-  const [customers, setCustomers] = useState(() => getBranchData(CUSTOMER_KEY, branchId, [], branchIsDefault));
+  const [customers, setCustomers] = useState([]);
+  const [cloudCustomersStatus, setCloudCustomersStatus] = useState("loading");
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const profileKeyRef = useRef(null);
   const [sales, setSales] = useState(() => getBranchData(SALES_KEY, branchId, [], branchIsDefault));
   const [cloudSales, setCloudSales] = useState([]);
   const [cloudSalesStatus, setCloudSalesStatus] = useState("loading");
@@ -66,11 +71,8 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   const [membershipFilter, setMembershipFilter] = useState("All");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [message, setMessage] = useState("");
-  const storageScope = `${branchId || "__unassigned__"}:${branchIsDefault ? "default" : "branch"}`;
-  const lastLoadedScope = useRef(storageScope);
 
   useEffect(() => {
-    setCustomers(getBranchData(CUSTOMER_KEY, branchId, [], branchIsDefault));
     setSales(getBranchData(SALES_KEY, branchId, [], branchIsDefault));
     setCustomerCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
     setExchanges(getBranchData("sales_exchanges", branchId, [], branchIsDefault));
@@ -78,6 +80,30 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     setEditingId(null);
     setForm(emptyForm);
   }, [branchId, branchIsDefault]);
+
+  useEffect(() => {
+    let active = true;
+    setCustomers([]);
+    setCloudCustomersStatus("loading");
+    profileKeyRef.current = null;
+    (async () => {
+      try {
+        const session = getCloudSessionContext();
+        if (!session.online) throw new Error("Customer records ke liye online Supabase login zaroori hai.");
+        if (!branchId) throw new Error("Pehle active branch select karein.");
+        const rows = await getCloudBranchCustomers(branchId);
+        if (!active) return;
+        setCustomers(rows);
+        setCloudCustomersStatus("ready");
+      } catch (error) {
+        if (!active) return;
+        setCustomers([]);
+        setCloudCustomersStatus("error");
+        setMessage(error?.message || "Cloud customers load nahi ho sake.");
+      }
+    })();
+    return () => { active = false; };
+  }, [branchId]);
 
   useEffect(() => {
     let active = true;
@@ -123,16 +149,6 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     };
   }, [branchId, branchIsDefault]);
 
-  useEffect(() => {
-    // Do not persist the previous branch state during the render in which
-    // branchId changes; the branch-loading effect above must run first.
-    if (lastLoadedScope.current !== storageScope) {
-      lastLoadedScope.current = storageScope;
-      return;
-    }
-    saveBranchData(CUSTOMER_KEY, branchId, customers);
-  }, [customers, branchId, branchIsDefault, storageScope]);
-
   const updateField = (field, value) => {
     setForm((old) => ({ ...old, [field]: value }));
   };
@@ -144,51 +160,67 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
 
   const normalizePhone = (value) => String(value || "").replace(/\D/g, "");
 
-  const saveCustomer = (event) => {
+  const saveCustomer = async (event) => {
     event.preventDefault();
     const name = form.name.trim();
-
-    if (!name) {
-      setMessage("Customer name is required.");
-      return;
-    }
+    if (!name) return setMessage("Customer name is required.");
+    if (cloudCustomersStatus !== "ready") return setMessage("Cloud customer connection ready nahi. Local-only saving disabled hai.");
 
     const phone = form.phone.trim();
     const normalized = normalizePhone(phone);
+    const duplicate = customers.find(customer =>
+      String(customer.id) !== String(editingId || "") &&
+      normalized && normalizePhone(customer.phone) === normalized
+    );
+    if (duplicate) return setMessage("This phone number is already registered to " + duplicate.name + ".");
 
-    const duplicate = customers.find((customer) => {
-      if (customer.id === editingId) return false;
-      if (!normalized) return false;
-      return normalizePhone(customer.phone) === normalized;
-    });
-
-    if (duplicate) {
-      setMessage("This phone number is already registered to " + duplicate.name + ".");
-      return;
+    const session = getCloudSessionContext();
+    if (!session.online || !session.businessId || !branchId) {
+      setCloudCustomersStatus("error");
+      return setMessage("Online login ya active branch available nahi.");
     }
 
-    if (editingId) {
-      setCustomers((old) =>
-        old.map((customer) =>
-          customer.id === editingId
-            ? { ...customer, ...form, name, phone, updatedAt: new Date().toISOString() }
-            : customer
-        )
-      );
-      setMessage("Customer updated successfully.");
-    } else {
-      const newCustomer = {
-        ...form,
-        id: makeId(),
-        name,
-        phone,
-        createdAt: new Date().toISOString(),
-      };
-      setCustomers((old) => [newCustomer, ...old]);
-      setMessage("Customer registered successfully.");
+    const payload = {
+      action: editingId ? "update" : "create",
+      branch_id: branchId,
+      ...(editingId ? { customer_id: editingId } : {}),
+      name,
+      phone,
+      address: form.address.trim(),
+      membership: form.membership || "Basic",
+      notes: form.notes.trim()
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (!profileKeyRef.current || profileKeyRef.current.fingerprint !== fingerprint) {
+      try {
+        profileKeyRef.current = { fingerprint, key: createCloudIdempotencyKey() };
+      } catch (error) {
+        return setMessage(error?.message || "Secure customer key generate nahi hui.");
+      }
     }
 
-    resetForm();
+    setSavingCustomer(true);
+    setMessage("");
+    try {
+      const result = await commitCustomerProfile({
+        businessId: session.businessId,
+        idempotencyKey: profileKeyRef.current.key,
+        payload
+      });
+      if (!result?.success || !result?.customer_id) {
+        throw new Error("Database ne customer profile confirmation return nahi ki.");
+      }
+      const rows = await getCloudBranchCustomers(branchId);
+      setCustomers(rows);
+      setCloudCustomersStatus("ready");
+      profileKeyRef.current = null;
+      setMessage(editingId ? "Customer cloud profile updated successfully." : "Customer registered in cloud successfully.");
+      resetForm();
+    } catch (error) {
+      setMessage("Customer save confirmation nahi mili: " + (error?.message || "Unknown error") + ". Retry par duplicate customer create nahi hoga.");
+    } finally {
+      setSavingCustomer(false);
+    }
   };
 
   const editCustomer = (customer) => {
@@ -204,15 +236,8 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const deleteCustomer = (customer) => {
-    const confirmed = window.confirm(
-      "Delete " + customer.name + "? Existing sales records will not be deleted."
-    );
-    if (!confirmed) return;
-
-    setCustomers((old) => old.filter((item) => item.id !== customer.id));
-    if (selectedCustomer?.id === customer.id) setSelectedCustomer(null);
-    setMessage("Customer deleted. Existing sales history remains محفوظ.");
+  const deleteCustomer = () => {
+    setMessage("Customer deletion cloud audit/archive workflow ke baad enable hoga. Existing customer records protected hain.");
   };
 
   const customerSales = (customer) => {
@@ -444,6 +469,9 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
 
       <div style={styles.panel}>
         <h3 style={{ marginTop: 0 }}>{editingId ? "Edit Customer" : "Register New Customer"}</h3>
+        <p role="status" style={{ color: cloudCustomersStatus === "ready" ? "#047857" : "#b91c1c", fontSize: 12 }}>
+          {cloudCustomersStatus === "ready" ? "Supabase connected • Customer profiles and memberships sync across devices." : cloudCustomersStatus === "loading" ? "Cloud customer directory loading..." : "Cloud customer directory unavailable. Saving is disabled. " + (message || "")}
+        </p>
 
         <form onSubmit={saveCustomer}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12 }}>
@@ -476,8 +504,8 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
           </label>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="submit" style={styles.button}>{editingId ? "Update Customer" : "Save Customer"}</button>
-            <button type="button" style={{ ...styles.button, ...styles.secondary }} onClick={resetForm}>Clear Form</button>
+            <button type="submit" style={{ ...styles.button, opacity: cloudCustomersStatus === "ready" && !savingCustomer ? 1 : 0.55 }} disabled={cloudCustomersStatus !== "ready" || savingCustomer}>{savingCustomer ? "Saving to Cloud..." : editingId ? "Update Customer" : "Save Customer"}</button>
+            <button type="button" style={{ ...styles.button, ...styles.secondary }} onClick={resetForm} disabled={savingCustomer}>Clear Form</button>
           </div>
         </form>
 
@@ -527,8 +555,8 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                     <td style={styles.td}>
                       <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
                         <button style={{ ...styles.button, ...styles.secondary, padding: "7px 9px" }} onClick={() => setSelectedCustomer(customer)}>View</button>
-                        <button style={{ ...styles.button, ...styles.secondary, padding: "7px 9px" }} onClick={() => editCustomer(customer)}>Edit</button>
-                        <button style={{ ...styles.button, ...styles.danger, padding: "7px 9px" }} onClick={() => deleteCustomer(customer)}>Delete</button>
+                        <button style={{ ...styles.button, ...styles.secondary, padding: "7px 9px" }} onClick={() => editCustomer(customer)} disabled={cloudCustomersStatus !== "ready"}>Edit</button>
+                        <button style={{ ...styles.button, ...styles.danger, padding: "7px 9px", opacity: 0.45 }} onClick={() => deleteCustomer(customer)} disabled title="Customer archive workflow pending">Protected</button>
                       </div>
                     </td>
                   </tr>
