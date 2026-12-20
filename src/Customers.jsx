@@ -268,7 +268,11 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     customerSales(customer).reduce((sum, sale) => sum + Number(sale.total || 0), 0);
 
   const totalReceived = (customer) =>
-    customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.received ?? sale.payment ?? 0) - Number(sale.changeGiven ?? sale.change ?? 0)), 0);
+    customerSales(customer).reduce((sum, sale) => sum + (
+      cloudSalesStatus === "ready"
+        ? Math.max(0, Number(sale.received || 0))
+        : Math.max(0, Number(sale.received ?? sale.payment ?? 0) - Number(sale.changeGiven ?? sale.change ?? 0))
+    ), 0);
 
   const totalDue = (customer) =>
     customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
@@ -600,8 +604,8 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                       <div style={{ fontSize: 11, color: Number(sale.remaining || 0) > 0 ? "#b91c1c" : "#15803d" }}>
                         Received {money(sale.received ?? sale.payment ?? 0)} · Due {money(sale.remaining || 0)}
                       </div>
-                      {Number(sale.remaining || 0) > 0 && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Payment</button>}
-                      {Number(sale.remaining || 0) > 0 && selectedCreditBalance > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
+                      {Number(sale.remaining || 0) > 0 && sale.cloudSaleId && cloudSalesStatus === "ready" && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Cloud Payment</button>}
+                      {cloudSalesStatus !== "ready" && Number(sale.remaining || 0) > 0 && selectedCreditBalance > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
                         <button key={credit.id} style={{ ...styles.button, marginTop: 6, marginLeft: 6, padding: "6px 9px", background: "#0f766e" }} onClick={() => applyCreditToInvoice(sale, credit)}>Apply Credit ({money(Math.min(Number(credit.remaining ?? credit.amount), Number(sale.remaining || 0)))})</button>
                       ))}
                       {(sale.paymentHistory || []).map(payment => <div key={payment.id} style={{ fontSize: 11, color: "#64748b" }}>{money(payment.amount)} · {payment.method || "Payment"} · {payment.date ? new Date(payment.date).toLocaleString() : ""}</div>)}
@@ -614,6 +618,9 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
               </tbody>
             </table>
           </div>
+          {cloudSalesStatus === "loading" && <p style={{ color: "#64748b", fontSize: 12 }}>Cloud invoice balances loading...</p>}
+          {cloudSalesStatus === "error" && <p role="status" style={{ color: "#b91c1c", fontSize: 12 }}>Cloud invoice history unavailable. Payment collection is disabled until connection returns.</p>}
+          {cloudSalesStatus === "ready" && <p style={{ color: "#64748b", fontSize: 12 }}>Invoice balances and received payments are read from Supabase. Store-credit redemption is temporarily disabled on cloud invoices until its matching atomic cloud workflow is ready.</p>}
           <p style={{ color: "#64748b", fontSize: 12 }}>
             New POS sales are linked by customer ID where available. Older sales may be matched by phone number or customer name, so review matched records if customer names are shared.
           </p>
