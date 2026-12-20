@@ -47,7 +47,7 @@ begin
     raise exception 'Authentication required';
   end if;
   if p_business_id is null or p_idempotency_key is null
-     or jsonb_typeof(p_payload) <> 'object' then
+     or coalesce(jsonb_typeof(p_payload), '') <> 'object' then
     raise exception 'Invalid transaction request';
   end if;
 
