@@ -14,7 +14,7 @@ import {
   Printer
 } from "lucide-react";
 import { getBranchData } from "./storage.js";
-import { getCashRegisterTransactions, getCloudCashLedgerEntries } from "./supabase.js";
+import { getCashRegisterTransactions, getCloudCashLedgerEntries, getCloudBranchExpenses } from "./supabase.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 import { calculatePaidRefundTotal, calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
 import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./storeCreditReportUtils.js";
@@ -103,6 +103,8 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   const [cloudLedgerEntries, setCloudLedgerEntries] = useState([]);
   const [cloudLedgerStatus, setCloudLedgerStatus] = useState("loading");
   const [cloudLedgerError, setCloudLedgerError] = useState("");
+  const [cloudExpenses, setCloudExpenses] = useState([]);
+  const [cloudExpensesStatus, setCloudExpensesStatus] = useState("loading");
 
   useEffect(() => {
     let active = true;
@@ -137,8 +139,26 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     return () => { active = false; };
   }, [branchId]);
 
+  useEffect(() => {
+    let active = true;
+    setCloudExpensesStatus("loading");
+    getCloudBranchExpenses(branchId)
+      .then(rows => {
+        if (!active) return;
+        setCloudExpenses(Array.isArray(rows) ? rows : []);
+        setCloudExpensesStatus("ready");
+      })
+      .catch(error => {
+        if (!active) return;
+        setCloudExpenses([]);
+        setCloudExpensesStatus("error");
+        console.error("Cloud expenses report load failed:", error);
+      });
+    return () => { active = false; };
+  }, [branchId]);
+
   const sales = getBranchData("sales", branchId, [], branchIsDefault);
-  const expenses = getBranchData("expenses", branchId, [], branchIsDefault);
+  const expenses = cloudExpenses;
   const purchases = getBranchData("purchases", branchId, [], branchIsDefault);
   const supplierPayments = getBranchData("supplier_payments", branchId, [], branchIsDefault);
   const salesReturns = getBranchData("sales_returns", branchId, [], branchIsDefault);
