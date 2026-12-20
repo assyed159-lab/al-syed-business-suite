@@ -446,7 +446,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     const nextQuantity = item.quantity + amount;
     if (nextQuantity < 1) return;
 
-    const latestProducts = getBranchData("products", branchId, products, branchIsDefault);
+    const latestProducts = products;
     const product = latestProducts.find(p => p.code === item.code);
 
     if (!product) {
