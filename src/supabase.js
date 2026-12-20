@@ -717,3 +717,59 @@ export async function commitPurchase({ businessId, idempotencyKey, payload }) {
     businessId, idempotencyKey, payload
   });
 }
+
+
+/**
+ * Read-only cloud workspace loaders.
+ * These do not write to browser storage or mutate business records.
+ */
+export async function getCloudBranchProducts(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  if (session.offline) {
+    throw new Error("Offline session mein cloud inventory load nahi ho sakti.");
+  }
+
+  const rows = await request(
+    `/rest/v1/products?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&is_active=eq.true&order=name.asc`,
+    {},
+    session.access_token
+  );
+
+  return (Array.isArray(rows) ? rows : []).map(product => ({
+    ...product,
+    purchase: Number(product.purchase_price || 0),
+    sale: Number(product.sale_price || 0),
+    quantity: Number(product.quantity || 0),
+    code: product.code || "",
+    barcode: product.barcode || "",
+    sku: product.sku || "",
+    cloud_id: product.id,
+    id: product.id
+  }));
+}
+
+export async function getCloudBranchCustomers(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  if (session.offline) {
+    throw new Error("Offline session mein cloud customers load nahi ho sakte.");
+  }
+
+  const rows = await request(
+    `/rest/v1/customers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=name.asc`,
+    {},
+    session.access_token
+  );
+
+  return (Array.isArray(rows) ? rows : []).map(customer => ({
+    ...customer,
+    cloud_id: customer.id,
+    id: customer.id,
+    membership: customer.membership || "Basic"
+  }));
+}
