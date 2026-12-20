@@ -561,6 +561,8 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       branch_id: branchId,
       customer_id: selectedCustomer?.id || null,
       customer_name: selectedCustomer?.name || customer.trim() || null,
+      customer_phone: selectedCustomer?.phone || customerPhone.trim() || null,
+      customer_address: selectedCustomer?.address || null,
       discount: Number(manualDiscountAmount.toFixed(2)),
       manual_discount: Number(manualDiscountAmount.toFixed(2)),
       voucher_code: appliedVoucher?.code || null,
