@@ -268,7 +268,6 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         payload
       });
       if (!result?.success || !result?.purchase_id) throw new Error("Cloud database ne purchase confirmation return nahi ki.");
-      purchaseKeyRef.current = null;
       try {
         const [cloudProducts, cloudSuppliers, cloudPurchases, cloudPayments] = await Promise.all([
           getCloudBranchProducts(branchId),
@@ -281,9 +280,11 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         setPurchases(cloudPurchases);
         setPayments(cloudPayments);
         setCloudStatus("ready");
+        purchaseKeyRef.current = null;
       } catch (refreshError) {
         setCloudStatus("error");
         console.error("Purchase committed; refresh failed:", refreshError);
+        throw new Error("Purchase cloud mein commit ho gayi, lekin refresh fail hua. Duplicate se bachne ke liye isi cart ko retry karein.");
       }
       window.dispatchEvent(new Event("purchaseUpdated"));
       alert("Cloud purchase saved!\nTotal: " + money(result.total) + "\nPaid: " + money(result.paid) + "\nRemaining: " + money(result.remaining) + "\nInventory stock updated.");
@@ -335,13 +336,13 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         }
       });
       if (!result?.success || !result?.payment_event_id) throw new Error("Cloud database ne supplier payment confirmation return nahi ki.");
-      paymentKeyRef.current = null;
       const [cloudPurchases, cloudPayments] = await Promise.all([
         getCloudBranchPurchases(branchId),
         getCloudBranchSupplierPayments(branchId)
       ]);
       setPurchases(cloudPurchases);
       setPayments(cloudPayments);
+      paymentKeyRef.current = null;
       window.dispatchEvent(new Event("purchaseUpdated"));
       alert("Supplier payment cloud mein save ho gayi. Outstanding aur cash ledger update ho gaye.");
       setPaymentAmount("");
