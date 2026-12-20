@@ -14,7 +14,7 @@ import {
   Printer
 } from "lucide-react";
 import { getBranchData } from "./storage.js";
-import { getCashRegisterTransactions } from "./supabase.js";
+import { getCashRegisterTransactions, getCloudCashLedgerEntries } from "./supabase.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 import { calculatePaidRefundTotal, calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
 import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./storeCreditReportUtils.js";
@@ -100,6 +100,9 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   const [period, setPeriod] = useState("month");
   const [manualTransactions, setManualTransactions] = useState([]);
   const [manualLedgerError, setManualLedgerError] = useState("");
+  const [cloudLedgerEntries, setCloudLedgerEntries] = useState([]);
+  const [cloudLedgerStatus, setCloudLedgerStatus] = useState("loading");
+  const [cloudLedgerError, setCloudLedgerError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -111,6 +114,25 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
           setManualTransactions([]);
           setManualLedgerError(error?.message || "Approved cash requests load nahi ho sakin.");
         }
+      });
+    return () => { active = false; };
+  }, [branchId]);
+
+  useEffect(() => {
+    let active = true;
+    setCloudLedgerStatus("loading");
+    setCloudLedgerError("");
+    getCloudCashLedgerEntries(branchId)
+      .then(rows => {
+        if (!active) return;
+        setCloudLedgerEntries(Array.isArray(rows) ? rows : []);
+        setCloudLedgerStatus("ready");
+      })
+      .catch(error => {
+        if (!active) return;
+        setCloudLedgerEntries([]);
+        setCloudLedgerStatus("error");
+        setCloudLedgerError(error?.message || "Cloud cash ledger load nahi ho saka.");
       });
     return () => { active = false; };
   }, [branchId]);
@@ -214,6 +236,12 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     isInRange: record => isInRange(record, start, end)
   });
   const cashMovementSummary = summarizeCashMovementLedger(cashMovements);
+  const filteredCloudLedger = useMemo(
+    () => cloudLedgerEntries.filter(item => isInRange({ date: item.date }, start, end)),
+    [cloudLedgerEntries, period]
+  );
+  const cloudLedgerSummary = summarizeCashMovementLedger(filteredCloudLedger);
+
 
 
 
@@ -615,6 +643,39 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
             </table>
           </div>
         )}
+      </section>
+
+      <section className="panel">
+        <h3 style={{ marginTop: 0 }}>Authoritative Cloud Cash Ledger</h3>
+        <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 13 }}>
+          Supabase ke posted financial transactions: POS receipts, purchase payments, supplier payments aur approved cash register movements. Yeh server-side atomic records hain aur legacy local reconstruction se alag dikhaye gaye hain.
+        </p>
+        {cloudLedgerStatus === "loading" && <p>Cloud ledger loading...</p>}
+        {cloudLedgerStatus === "error" && <p role="status" style={{ color: "#b91c1c", fontSize: 13 }}>Cloud ledger unavailable: {cloudLedgerError}</p>}
+        {cloudLedgerStatus === "ready" && <>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12 }}>
+            <div><small>Cloud Money In</small><h3>{money(cloudLedgerSummary.cashIn)}</h3></div>
+            <div><small>Cloud Money Out</small><h3>{money(cloudLedgerSummary.cashOut)}</h3></div>
+            <div><small>Cloud Net Movement</small><h3>{money(cloudLedgerSummary.net)}</h3></div>
+          </div>
+          {filteredCloudLedger.length === 0 ? <p style={{ color: "var(--text-secondary, #64748b)" }}>Is period mein koi posted cloud ledger entry nahi.</p> : <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", minWidth: 760, borderCollapse: "collapse" }}>
+              <thead><tr style={{ textAlign: "left" }}>
+                <th style={{ padding: 9 }}>Date</th><th style={{ padding: 9 }}>Type</th>
+                <th style={{ padding: 9 }}>Reference / Party</th><th style={{ padding: 9 }}>Method</th>
+                <th style={{ padding: 9 }}>Direction</th><th style={{ padding: 9, textAlign: "right" }}>Amount</th>
+              </tr></thead>
+              <tbody>{filteredCloudLedger.slice(0, 200).map(item => <tr key={item.id} style={{ borderTop: "1px solid var(--border-color, #e5e7eb)" }}>
+                <td style={{ padding: 9 }}>{item.date ? new Date(item.date).toLocaleString("en-PK") : "—"}</td>
+                <td style={{ padding: 9 }}>{String(item.type || "").replaceAll("_", " ")}</td>
+                <td style={{ padding: 9 }}>{item.referenceLabel || "—"} {item.party ? "· " + item.party : ""}</td>
+                <td style={{ padding: 9 }}>{item.paymentMethod}</td>
+                <td style={{ padding: 9, color: item.direction === "in" ? "#047857" : "#b91c1c" }}>{item.direction === "in" ? "Money In" : "Money Out"}</td>
+                <td style={{ padding: 9, textAlign: "right" }}>{money(item.amount)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>}
+        </>}
       </section>
 
       <section className="panel">
