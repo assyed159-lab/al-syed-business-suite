@@ -1,42 +1,43 @@
-import React, { useEffect, useRef, useState } from "react";
-import { getBranchData, saveBranchData } from "./storage.js";
+import React, { useEffect, useState } from "react";
+import { getCloudBranchVouchers, saveCloudVoucher, deleteCloudVoucher } from "./supabase.js";
 import { getLocalDateKey } from "./voucherValidationUtils.js";
 
-const KEY = "vouchers";
 const blank = { code: "", type: "percent", value: "", minPurchase: "0", maxUses: "", expiresOn: "", active: true };
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const field = { width: "100%", boxSizing: "border-box", padding: "10px 11px", border: "1px solid #cbd5e1", borderRadius: 8, marginTop: 5, background: "#fff" };
 const button = { border: 0, borderRadius: 8, padding: "9px 13px", background: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" };
 
 export default function Vouchers({ branchId = "", branchIsDefault = false }) {
-  const [vouchers, setVouchers] = useState(() => getBranchData(KEY, branchId, [], branchIsDefault));
+  const [vouchers, setVouchers] = useState([]);
+  const [cloudStatus, setCloudStatus] = useState("loading");
   const [form, setForm] = useState(blank);
   const [editingId, setEditingId] = useState("");
   const [message, setMessage] = useState("");
-  const storageScope = `${branchId || "__unassigned__"}:${branchIsDefault ? "default" : "branch"}`;
-  const lastLoadedScope = useRef(storageScope);
-
   useEffect(() => {
-    setVouchers(getBranchData(KEY, branchId, [], branchIsDefault));
+    let active = true;
+    setVouchers([]);
     setForm(blank);
     setEditingId("");
+    setCloudStatus("loading");
+    (async () => {
+      try {
+        const rows = await getCloudBranchVouchers(branchId);
+        if (!active) return;
+        setVouchers(rows);
+        setCloudStatus("ready");
+      } catch (error) {
+        if (!active) return;
+        setCloudStatus("error");
+        setMessage(error?.message || "Cloud vouchers load nahi ho sake.");
+      }
+    })();
+    return () => { active = false; };
   }, [branchId, branchIsDefault]);
-
-  useEffect(() => {
-    // A branch switch first loads that branch. Skip the effect from the render
-    // that still contains the previous branch state, or it can overwrite the
-    // newly selected branch with the old branch vouchers.
-    if (lastLoadedScope.current !== storageScope) {
-      lastLoadedScope.current = storageScope;
-      return;
-    }
-    saveBranchData(KEY, branchId, vouchers);
-  }, [vouchers, branchId, branchIsDefault, storageScope]);
 
   const update = (key, value) => setForm(old => ({ ...old, [key]: value }));
   const reset = () => { setForm(blank); setEditingId(""); };
 
-  const save = event => {
+  const save = async event => {
     event.preventDefault();
     const code = form.code.trim().toUpperCase().replace(/\s+/g, "");
     const value = Number(form.value);
@@ -67,22 +68,22 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
         return;
       }
     }
-    const duplicate = vouchers.find(item => item.code === code && item.id !== editingId);
-    if (duplicate) { setMessage("Yeh voucher code pehle se maujood hai."); return; }
-
-    if (editingId) {
-      setVouchers(old => old.map(item => item.id === editingId ? {
-        ...item, code, type: form.type, value, minPurchase, maxUses, expiresOn: form.expiresOn, active: form.active, updatedAt: new Date().toISOString()
-      } : item));
-      setMessage("Voucher update ho gaya.");
-    } else {
-      setVouchers(old => [{
-        id: "VCH-" + Date.now(), code, type: form.type, value, minPurchase, maxUses,
-        usedCount: 0, expiresOn: form.expiresOn, active: form.active, createdAt: new Date().toISOString()
-      }, ...old]);
-      setMessage("Voucher create ho gaya.");
+    if (cloudStatus !== "ready") {
+      setMessage("Cloud connection ready nahi. Voucher local storage mein save nahi hoga.");
+      return;
     }
-    reset();
+    try {
+      await saveCloudVoucher({
+        branchId, id: editingId || null, code, type: form.type, value,
+        minPurchase, maxUses, expiresOn: form.expiresOn, active: form.active
+      });
+      const latest = await getCloudBranchVouchers(branchId);
+      setVouchers(latest);
+      setMessage(editingId ? "Voucher cloud mein update ho gaya." : "Voucher cloud mein create ho gaya.");
+      reset();
+    } catch (error) {
+      setMessage(error?.message || "Voucher cloud mein save nahi ho saka.");
+    }
   };
 
   const edit = item => {
@@ -95,11 +96,16 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
     setMessage("");
   };
 
-  const remove = item => {
+  const remove = async item => {
     if (!window.confirm("Voucher " + item.code + " delete karna hai?")) return;
-    setVouchers(old => old.filter(v => v.id !== item.id));
-    if (editingId === item.id) reset();
-    setMessage("Voucher delete ho gaya.");
+    try {
+      await deleteCloudVoucher({ branchId, id: item.id });
+      setVouchers(await getCloudBranchVouchers(branchId));
+      if (editingId === item.id) reset();
+      setMessage("Voucher cloud se delete ho gaya.");
+    } catch (error) {
+      setMessage(error?.message || "Voucher delete nahi ho saka.");
+    }
   };
 
   const status = item => {
@@ -113,6 +119,9 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
     <div style={{ padding: 20, color: "#1e293b", fontFamily: "Arial,sans-serif" }}>
       <h1 style={{ margin: "0 0 6px", fontSize: 25 }}>Vouchers & Coupons</h1>
       <p style={{ color: "#64748b", marginTop: 0, fontSize: 13 }}>Branch-wise voucher codes create aur manage karein. POS par eligible voucher checkout ke waqt redeem ho sakta hai.</p>
+      <div role="status" style={{ padding: 10, borderRadius: 8, background: cloudStatus === "ready" ? "#ecfdf5" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : "#9a3412", fontSize: 13 }}>
+        {cloudStatus === "ready" ? "Cloud voucher management connected • POS redemptions are server-validated." : cloudStatus === "loading" ? "Cloud vouchers loading..." : "Cloud voucher connection unavailable. Local voucher saving is disabled."}
+      </div>
       <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16, margin: "18px 0" }}>
         <h3 style={{ marginTop: 0 }}>{editingId ? "Edit Voucher" : "Create New Voucher"}</h3>
         <form onSubmit={save}>
@@ -125,7 +134,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
             <label style={{ fontSize: 13, fontWeight: 700 }}>Expiry Date<input type="date" value={form.expiresOn} onChange={e => update("expiresOn", e.target.value)} style={field} /></label>
           </div>
           <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "14px 0", fontSize: 13 }}><input type="checkbox" checked={form.active} onChange={e => update("active", e.target.checked)} /> Voucher active</label>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="submit" style={button}>{editingId ? "Save Changes" : "Create Voucher"}</button>{editingId && <button type="button" onClick={reset} style={{ ...button, background: "#e2e8f0", color: "#1e293b" }}>Cancel</button>}</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="submit" disabled={cloudStatus !== "ready"} style={{ ...button, opacity: cloudStatus === "ready" ? 1 : .5 }}>{editingId ? "Save Changes" : "Create Voucher"}</button>{editingId && <button type="button" onClick={reset} style={{ ...button, background: "#e2e8f0", color: "#1e293b" }}>Cancel</button>}</div>
         </form>
         {message && <p role="status" style={{ marginBottom: 0, color: "#0f766e", fontSize: 13 }}>{message}</p>}
       </section>
