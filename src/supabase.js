@@ -909,6 +909,31 @@ export async function getCloudBranchSales(branchId) {
 }
 
 
+export async function commitExpense({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_expense", {
+    businessId, idempotencyKey, payload
+  });
+}
+
+export async function getCloudBranchExpenses(branchId, limit = 2000) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const safeLimit = Math.min(5000, Math.max(1, Number(limit) || 2000));
+  const rows = await request(
+    `/rest/v1/expenses?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=expense_date.desc,created_at.desc&limit=${safeLimit}`,
+    {},
+    session.access_token
+  );
+  return (Array.isArray(rows) ? rows : []).map(item => ({
+    ...item,
+    date: item.expense_date,
+    createdAt: item.created_at,
+    amount: Number(item.amount || 0)
+  }));
+}
+
 export async function commitSupplierPayment({ businessId, idempotencyKey, payload }) {
   return callCloudTransactionRpc("commit_supplier_payment", {
     businessId, idempotencyKey, payload
