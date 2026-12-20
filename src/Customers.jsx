@@ -2,7 +2,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
 import { getCustomerCreditBalance, summarizeCustomerCredits, applyStoreCreditToInvoice } from "./customerCreditUtils.js";
-import { applyCustomerPaymentToInvoice } from "./customerPaymentUtils.js";
+import {
+  getCloudBranchSales,
+  getCloudSessionContext,
+  commitCustomerPayment,
+  createCloudIdempotencyKey
+} from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 
 const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
@@ -50,6 +55,9 @@ function money(value) {
 export default function Customers({ branchId = "", branchIsDefault = false }) {
   const [customers, setCustomers] = useState(() => getBranchData(CUSTOMER_KEY, branchId, [], branchIsDefault));
   const [sales, setSales] = useState(() => getBranchData(SALES_KEY, branchId, [], branchIsDefault));
+  const [cloudSales, setCloudSales] = useState([]);
+  const [cloudSalesStatus, setCloudSalesStatus] = useState("loading");
+  const paymentKeysRef = useRef({});
   const [customerCredits, setCustomerCredits] = useState(() => getBranchData("customer_credits", branchId, [], branchIsDefault));
   const [exchanges, setExchanges] = useState(() => getBranchData("sales_exchanges", branchId, [], branchIsDefault));
   const [form, setForm] = useState(emptyForm);
@@ -70,6 +78,36 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     setEditingId(null);
     setForm(emptyForm);
   }, [branchId, branchIsDefault]);
+
+  useEffect(() => {
+    let active = true;
+    const refreshCloudSales = async () => {
+      try {
+        const rows = await getCloudBranchSales(branchId);
+        if (!active) return;
+        setCloudSales(rows);
+        setCloudSalesStatus("ready");
+      } catch (error) {
+        if (!active) return;
+        setCloudSales([]);
+        setCloudSalesStatus("error");
+        console.error("Customer cloud invoice load failed:", error);
+      }
+    };
+    setCloudSales([]);
+    setCloudSalesStatus("loading");
+    refreshCloudSales();
+    const handleCloudRefresh = () => refreshCloudSales();
+    window.addEventListener("salesUpdated", handleCloudRefresh);
+    window.addEventListener("returnsUpdated", handleCloudRefresh);
+    window.addEventListener("cashLedgerUpdated", handleCloudRefresh);
+    return () => {
+      active = false;
+      window.removeEventListener("salesUpdated", handleCloudRefresh);
+      window.removeEventListener("returnsUpdated", handleCloudRefresh);
+      window.removeEventListener("cashLedgerUpdated", handleCloudRefresh);
+    };
+  }, [branchId]);
 
   useEffect(() => {
     const refreshFinancials = () => {
@@ -181,16 +219,18 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     const customerId = String(customer.id ?? customer._id ?? "");
     const customerPhone = normalizePhone(customer.phone);
 
-    return sales.filter((sale) => {
+    const sourceSales = cloudSalesStatus === "ready" ? cloudSales : sales;
+    return sourceSales.filter((sale) => {
       // A saved customer ID is authoritative. Never attach that invoice to
       // another customer merely because their name or phone happens to match.
-      if (sale.customerId != null && String(sale.customerId) !== "") {
-        return customerId !== "" && String(sale.customerId) === customerId;
-      }
+      if (sale.customerId != null && String(sale.customerId) !== "" &&
+          customerId !== "" && String(sale.customerId) === customerId) return true;
 
-      // Legacy invoices without an ID can be matched safely by phone.
+      // Cloud customer IDs are UUIDs while older local customer cards may
+      // still carry legacy IDs. A normalized phone is a safe cross-reference.
       const salePhone = normalizePhone(sale.customerPhone);
       if (customerPhone && salePhone) return customerPhone === salePhone;
+      if (sale.customerId != null && String(sale.customerId) !== "") return false;
 
       // Name-only legacy matching is safe only when the name is unique in
       // this branch's customer directory.
@@ -233,32 +273,70 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   const totalDue = (customer) =>
     customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
 
-  const collectCustomerPayment = (sale) => {
+  const collectCustomerPayment = async (sale) => {
     const outstanding = Math.max(0, Number(sale.remaining || 0));
-    if (!sale.id || outstanding <= 0) { setMessage("Is invoice par koi outstanding balance nahi hai."); return; }
+    if (!sale.cloudSaleId || outstanding <= 0) {
+      setMessage("Cloud invoice unavailable ya outstanding balance zero hai.");
+      return;
+    }
     const entered = window.prompt("Invoice " + sale.id + " ka payment enter karein. Outstanding: " + money(outstanding));
     if (entered === null) return;
     const amount = Number(entered);
-    if (!Number.isFinite(amount) || amount <= 0 || amount > outstanding) { window.alert("Payment amount outstanding se zyada ya zero nahi ho sakta."); return; }
-    const method = window.prompt("Payment method (Cash / JazzCash / Easypaisa / Bank):", "Cash");
-    if (method === null) return;
-    const now = new Date();
-    const paymentEntry = { id: "PAY-" + now.getTime(), amount, method: method.trim() || "Cash", date: now.toISOString() };
-    const latestSales = getBranchData(SALES_KEY, branchId, [], branchIsDefault);
-    const target = latestSales.find(item => String(item.id) === String(sale.id));
-    if (!target) { window.alert("Invoice latest sales record mein nahi mili. Payment save nahi hui."); return; }
-    const result = applyCustomerPaymentToInvoice({ sale: target, amount, payment: paymentEntry });
-    if (!result.ok) {
-      const currentDue = Math.max(0, Number(target.remaining || 0));
-      window.alert("Invoice balance change ho gaya hai ya payment amount valid nahi. Latest outstanding: " + money(currentDue));
-      setSales(latestSales);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > outstanding) {
+      window.alert("Payment amount outstanding se zyada ya zero nahi ho sakta.");
       return;
     }
-    const updatedSales = latestSales.map(item => String(item.id) === String(sale.id) ? result.sale : item);
-    if (!saveBranchData(SALES_KEY, branchId, updatedSales)) { window.alert("Payment save nahi hui. Invoice balance unchanged rakha gaya hai."); return; }
-    setSales(updatedSales);
-    window.dispatchEvent(new Event("salesUpdated"));
-    setMessage("Customer payment successfully recorded for " + sale.id + ".");
+    const method = window.prompt("Payment method (Cash / JazzCash / Easypaisa / Bank / Card):", "Cash");
+    if (method === null) return;
+
+    const session = getCloudSessionContext();
+    if (!session.online || !session.businessId) {
+      window.alert("Customer payment ke liye online Supabase login zaroori hai.");
+      return;
+    }
+
+    const keySlot = String(sale.cloudSaleId) + ":" + amount.toFixed(2) + ":" + String(method).trim().toLowerCase();
+    if (!paymentKeysRef.current[keySlot]) {
+      try {
+        paymentKeysRef.current[keySlot] = createCloudIdempotencyKey();
+      } catch (error) {
+        window.alert(error?.message || "Secure payment key generate nahi hui.");
+        return;
+      }
+    }
+
+    try {
+      const result = await commitCustomerPayment({
+        businessId: session.businessId,
+        idempotencyKey: paymentKeysRef.current[keySlot],
+        payload: {
+          branch_id: branchId,
+          sale_id: sale.cloudSaleId,
+          amount: Number(amount.toFixed(2)),
+          payment_method: String(method || "Cash").trim().toLowerCase()
+        }
+      });
+      if (!result?.success || !result?.payment_id || !result?.ledger_entry_id) {
+        throw new Error("Database ne payment aur cash ledger ki complete confirmation nahi di.");
+      }
+      delete paymentKeysRef.current[keySlot];
+
+      try {
+        const latestCloudSales = await getCloudBranchSales(branchId);
+        setCloudSales(latestCloudSales);
+        setCloudSalesStatus("ready");
+      } catch (refreshError) {
+        setCloudSales(old => old.map(item => String(item.cloudSaleId) === String(sale.cloudSaleId)
+          ? { ...item, received: Number(result.received), remaining: Number(result.remaining) }
+          : item));
+        setCloudSalesStatus("error");
+        console.error("Invoice payment committed; cloud refresh failed:", refreshError);
+      }
+      window.dispatchEvent(new Event("cashLedgerUpdated"));
+      setMessage("Cloud payment successfully recorded for " + sale.id + ". Outstanding: " + money(result.remaining));
+    } catch (error) {
+      window.alert("Payment confirmation nahi mili: " + (error?.message || "Unknown error") + "\nRetry karne par isi payment key ka istemal hoga; duplicate payment nahi banegi.");
+    }
   };
 
   const applyCreditToInvoice = (sale, credit) => {
