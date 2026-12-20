@@ -812,6 +812,61 @@ export async function getCloudBranchVouchers(branchId) {
   }));
 }
 
+
+export async function saveCloudVoucher({ branchId, id, code, type, value, minPurchase, maxUses, expiresOn, active }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
+    throw new Error("Online admin login aur branch select karna zaroori hai.");
+  }
+  const cleanCode = String(code || "").trim().toUpperCase().replace(/\\s+/g, "");
+  if (!/^[A-Z0-9_-]{3,24}$/.test(cleanCode)) throw new Error("Voucher code 3–24 valid characters ka hona chahiye.");
+  const numericValue = Number(value);
+  const minimum = Number(minPurchase || 0);
+  const maximum = maxUses === "" || maxUses == null ? null : Number(maxUses);
+  if (!["percent", "fixed"].includes(type) || !Number.isFinite(numericValue) || numericValue <= 0 || (type === "percent" && numericValue > 100)) {
+    throw new Error("Voucher discount type/value valid nahi.");
+  }
+  if (!Number.isFinite(minimum) || minimum < 0 || (maximum !== null && (!Number.isInteger(maximum) || maximum < 1))) {
+    throw new Error("Minimum purchase ya maximum uses valid nahi.");
+  }
+  const body = {
+    business_id: session.business_id,
+    branch_id: branchId,
+    code: cleanCode,
+    discount_type: type,
+    discount_value: numericValue,
+    min_purchase: minimum,
+    max_uses: maximum,
+    expires_on: expiresOn || null,
+    is_active: Boolean(active),
+    updated_at: new Date().toISOString()
+  };
+  const path = id
+    ? `/rest/v1/vouchers?id=eq.${encodeURIComponent(id)}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`
+    : "/rest/v1/vouchers";
+  const rows = await request(path, {
+    method: id ? "PATCH" : "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(body)
+  }, session.access_token);
+  if (!Array.isArray(rows) || rows.length !== 1) throw new Error("Voucher cloud mein save nahi hua.");
+  return rows[0];
+}
+
+export async function deleteCloudVoucher({ branchId, id }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline || !branchId || !id) {
+    throw new Error("Online admin login, branch aur voucher select karna zaroori hai.");
+  }
+  const rows = await request(
+    `/rest/v1/vouchers?id=eq.${encodeURIComponent(id)}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`,
+    { method: "DELETE", headers: { Prefer: "return=representation" } },
+    session.access_token
+  );
+  if (!Array.isArray(rows) || rows.length !== 1) throw new Error("Voucher delete nahi hua.");
+  return true;
+}
+
 export async function getCloudBranchSales(branchId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
