@@ -1,7 +1,15 @@
 
-import React, { useEffect, useMemo, useState } from "react";
-import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
-import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries } from "./stockMovementUtils.js";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  getCloudSessionContext,
+  createCloudIdempotencyKey,
+  getCloudBranchProducts,
+  getCloudBranchSuppliers,
+  getCloudBranchPurchases,
+  getCloudBranchSupplierPayments,
+  commitPurchase,
+  commitSupplierPayment
+} from "./supabase.js";
 
 const supplierKey = (name, phone) =>
   `${String(name || "").trim().toLowerCase()}|${String(phone || "").replace(/\D/g, "")}`;
@@ -13,17 +21,49 @@ const getProductPrice = product =>
   product?.purchase ?? product?.purchasePrice ?? product?.purchase_price ?? "";
 
 export default function Purchases({ branchId = "", branchIsDefault = false }) {
-  const [products, setProducts] = useState(() => getBranchData("products", branchId, [], branchIsDefault));
-  const [purchases, setPurchases] = useState(() => getBranchData("purchases", branchId, [], branchIsDefault));
-  const [payments, setPayments] = useState(() => getBranchData("supplier_payments", branchId, [], branchIsDefault));
-  const [suppliers, setSuppliers] = useState(() => getBranchData("suppliers", branchId, [], branchIsDefault));
+  const [products, setProducts] = useState([]);
+  const [purchases, setPurchases] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
+  const [cloudStatus, setCloudStatus] = useState("loading");
+  const [savingPurchase, setSavingPurchase] = useState(false);
+  const [savingPayment, setSavingPayment] = useState(false);
+  const purchaseKeyRef = useRef(null);
+  const paymentKeyRef = useRef(null);
   const [selectedPurchaseSupplier, setSelectedPurchaseSupplier] = useState("");
 
   useEffect(() => {
-    setProducts(getBranchData("products", branchId, [], branchIsDefault));
-    setPurchases(getBranchData("purchases", branchId, [], branchIsDefault));
-    setPayments(getBranchData("supplier_payments", branchId, [], branchIsDefault));
-    setSuppliers(getBranchData("suppliers", branchId, [], branchIsDefault));
+    let active = true;
+    setCloudStatus("loading");
+    setProducts([]);
+    setPurchases([]);
+    setPayments([]);
+    setSuppliers([]);
+    purchaseKeyRef.current = null;
+    paymentKeyRef.current = null;
+    (async () => {
+      try {
+        const session = getCloudSessionContext();
+        if (!session.online) throw new Error("Purchase aur supplier payments ke liye online Supabase login zaroori hai.");
+        if (!branchId) throw new Error("Pehle active business branch select karein.");
+        const [cloudProducts, cloudSuppliers, cloudPurchases, cloudPayments] = await Promise.all([
+          getCloudBranchProducts(branchId),
+          getCloudBranchSuppliers(branchId),
+          getCloudBranchPurchases(branchId),
+          getCloudBranchSupplierPayments(branchId)
+        ]);
+        if (!active) return;
+        setProducts(cloudProducts);
+        setSuppliers(cloudSuppliers);
+        setPurchases(cloudPurchases);
+        setPayments(cloudPayments);
+        setCloudStatus("ready");
+      } catch (error) {
+        if (!active) return;
+        setCloudStatus("error");
+        console.error("Cloud purchase workspace load failed:", error);
+      }
+    })();
     setCart([]);
     setSelectedPurchaseSupplier("");
     setPaymentSupplier("");
@@ -42,6 +82,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
     setPaymentDate(new Date().toISOString().slice(0, 10));
     setPaymentNote("");
     setSupplierPaymentMethod("Cash");
+    return () => { active = false; };
   }, [branchId, branchIsDefault]);
 
   const [supplier, setSupplier] = useState("");
@@ -107,7 +148,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       const key = supplierKey(p.supplier, p.phone);
       if (!map.has(key)) {
         map.set(key, {
-          key, name: p.supplier, phone: p.phone || "",
+          key, name: p.supplier, phone: p.phone || "", supplierId: p.supplierId || null,
           total: 0, paid: 0, outstanding: 0
         });
       }
@@ -117,18 +158,10 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       item.outstanding += Number(p.remaining || 0);
     });
 
-    payments.forEach(payment => {
-      const key = supplierKey(payment.supplier, payment.phone);
-      if (map.has(key)) {
-        map.get(key).paid += Number(payment.amount || 0);
-        map.get(key).outstanding -= Number(payment.amount || 0);
-      }
-    });
-
     return Array.from(map.values()).map(s => ({
       ...s, outstanding: Math.max(0, s.outstanding)
     }));
-  }, [purchases, payments]);
+  }, [purchases]);
 
   const totalOutstanding = supplierSummary.reduce((s, x) => s + x.outstanding, 0);
   const totalSupplierPurchases = supplierSummary.reduce((s, x) => s + x.total, 0);
@@ -172,20 +205,15 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
 
   const removeItem = index => setCart(old => old.filter((_, i) => i !== index));
 
-  const savePurchase = () => {
+  const savePurchase = async () => {
+    if (cloudStatus !== "ready" || savingPurchase) return alert("Cloud purchase system ready nahi.");
     if (!supplier.trim()) return alert("Please enter supplier name.");
 
-    // Include the currently selected product automatically when Save is pressed.
     let finalCart = [...cart];
-
     if (selectedProduct && draftValid) {
       const existingIndex = finalCart.findIndex(item => item.productKey === selectedProduct);
       if (existingIndex >= 0) {
-        finalCart[existingIndex] = {
-          ...finalCart[existingIndex],
-          qty: finalCart[existingIndex].qty + draftQty,
-          purchasePrice: draftPrice
-        };
+        finalCart[existingIndex] = { ...finalCart[existingIndex], qty: draftQty, purchasePrice: draftPrice };
       } else {
         finalCart.push({
           productKey: selectedProduct,
@@ -197,186 +225,133 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         });
       }
     }
-
     if (!finalCart.length) return alert("Please add at least one product.");
-    if (selectedProduct && !draftValid)
-      return alert("Please complete the selected product quantity and price.");
+    if (selectedProduct && !draftValid) return alert("Please complete the selected product quantity and price.");
 
-    const finalTotal = finalCart.reduce(
-      (sum, item) => sum + Number(item.qty) * Number(item.purchasePrice), 0
-    );
-
-    if (paidAmount > finalTotal)
+    const finalTotal = Number(finalCart.reduce((sum, item) => sum + Number(item.qty) * Number(item.purchasePrice), 0).toFixed(2));
+    if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > finalTotal)
       return alert("Paid amount cannot be greater than total.");
 
-    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
-    const latestPurchases = getBranchData("purchases", branchId, [], branchIsDefault);
-    const latestSuppliers = getBranchData("suppliers", branchId, [], branchIsDefault);
-    const missingProducts = finalCart.filter(item => !latestProducts.some(product =>
-      (item.productId != null && String(product.id) === String(item.productId)) ||
-      (item.productId == null &&
-        String(product.id ?? product.code ?? product.name) === item.productKey)
-    ));
-    if (missingProducts.length) {
-      alert("Inventory mein yeh product ab available nahi: " + missingProducts.map(item => item.productName).join(", ") + ". Purchase save nahi hui.");
-      setProducts(latestProducts);
-      return;
+    const session = getCloudSessionContext();
+    if (!session.online || !session.businessId || !branchId) {
+      setCloudStatus("error");
+      return alert("Online login ya branch connection available nahi. Purchase local save nahi hogi.");
     }
-
-    const updatedProducts = latestProducts.map(product => {
-      const item = finalCart.find(cartItem =>
-        (cartItem.productId != null && String(product.id) === String(cartItem.productId)) ||
-        (cartItem.productId == null &&
-          String(product.id ?? product.code ?? product.name) === cartItem.productKey)
-      );
-
-      if (!item) return product;
-
-      const currentQty = Number(product.quantity ?? product.stock ?? product.qty ?? 0);
-
-      // Keep Inventory's original purchase field updated.
-      return {
-        ...product,
-        quantity: currentQty + item.qty,
-        purchase: item.purchasePrice
-      };
+    const cloudItems = finalCart.map(item => {
+      const product = products.find(p => String(p.id) === String(item.productId));
+      return product ? { product_id: product.id, quantity: Number(item.qty), purchase_price: Number(item.purchasePrice) } : null;
     });
+    if (cloudItems.some(item => !item)) return alert("Cart ka product cloud inventory mein nahi mila. Purchase save nahi hui.");
 
-    const purchase = {
-      id: Date.now(),
-      supplier: supplier.trim(),
-      phone,
-      address,
-      invoiceNo: invoiceNo.trim(),
-      date: purchaseDate,
-      items: finalCart,
-      total: finalTotal,
-      paid: paidAmount,
-      paymentMethod: purchasePaymentMethod,
-      remaining: Math.max(0, finalTotal - paidAmount),
-      createdAt: new Date().toISOString()
+    if (!purchaseKeyRef.current) {
+      try { purchaseKeyRef.current = createCloudIdempotencyKey(); }
+      catch (error) { return alert(error.message); }
+    }
+    const payload = {
+      branch_id: branchId,
+      supplier_id: registeredSupplier?.id || null,
+      supplier_name: supplier.trim(),
+      supplier_phone: phone.trim() || null,
+      supplier_address: address.trim() || null,
+      invoice_number: invoiceNo.trim() || null,
+      purchase_date: purchaseDate,
+      paid: Number(paidAmount.toFixed(2)),
+      payment_method: String(purchasePaymentMethod || "Cash").toLowerCase(),
+      items: cloudItems
     };
 
-    const updatedPurchases = [purchase, ...latestPurchases];
-
-    // Prepare supplier registration before committing the purchase records.
-    const matchingSupplier = latestSuppliers.find(s =>
-      supplierKey(s.name, s.phone) === supplierKey(purchase.supplier, purchase.phone)
-    );
-    let updatedSuppliers = latestSuppliers;
-    if (!matchingSupplier) {
-      updatedSuppliers = [{
-        id: Date.now() + 1,
-        name: purchase.supplier,
-        phone: purchase.phone.trim(),
-        company: "",
-        address: purchase.address.trim(),
-        notes: "Auto-registered from purchase entry.",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }, ...latestSuppliers];
+    setSavingPurchase(true);
+    try {
+      const result = await commitPurchase({
+        businessId: session.businessId,
+        idempotencyKey: purchaseKeyRef.current,
+        payload
+      });
+      if (!result?.success || !result?.purchase_id) throw new Error("Cloud database ne purchase confirmation return nahi ki.");
+      purchaseKeyRef.current = null;
+      try {
+        const [cloudProducts, cloudSuppliers, cloudPurchases, cloudPayments] = await Promise.all([
+          getCloudBranchProducts(branchId),
+          getCloudBranchSuppliers(branchId),
+          getCloudBranchPurchases(branchId),
+          getCloudBranchSupplierPayments(branchId)
+        ]);
+        setProducts(cloudProducts);
+        setSuppliers(cloudSuppliers);
+        setPurchases(cloudPurchases);
+        setPayments(cloudPayments);
+        setCloudStatus("ready");
+      } catch (refreshError) {
+        setCloudStatus("error");
+        console.error("Purchase committed; refresh failed:", refreshError);
+      }
+      window.dispatchEvent(new Event("purchaseUpdated"));
+      alert("Cloud purchase saved!\nTotal: " + money(result.total) + "\nPaid: " + money(result.paid) + "\nRemaining: " + money(result.remaining) + "\nInventory stock updated.");
+      setSelectedPurchaseSupplier("");
+      setSupplier("");
+      setPhone("");
+      setAddress("");
+      setInvoiceNo("");
+      setPaid("");
+      setCart([]);
+      setSelectedProduct("");
+      setQty("1");
+      setPrice("");
+    } catch (error) {
+      alert("Cloud purchase confirm nahi hui: " + (error?.message || "Unknown error") + "\nCart clear na karein. Retry par isi transaction key ka istemal hoga.");
+    } finally {
+      setSavingPurchase(false);
     }
-
-    const oldMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
-    const purchaseMovements = buildStockMovementEntries(products, updatedProducts, {
-      movementType: "purchase",
-      referenceId: purchase.id,
-      referenceLabel: purchase.invoiceNo || purchase.id,
-      createdAt: purchase.createdAt
-    });
-    const updatedMovements = appendStockMovements(oldMovements, purchaseMovements);
-    const purchaseWrites = [
-      { key: "products", data: updatedProducts },
-      { key: STOCK_MOVEMENTS_KEY, data: updatedMovements },
-      { key: "purchases", data: updatedPurchases }
-    ];
-    if (!matchingSupplier) {
-      purchaseWrites.push({ key: "suppliers", data: updatedSuppliers });
-    }
-
-    const transactionSave = saveBranchDataBatch(purchaseWrites, branchId);
-    if (!transactionSave.success) {
-      alert(
-        transactionSave.rollbackSucceeded
-          ? "Purchase save nahi hui. Stock, purchase history aur supplier record ki purani entries restore kar di gayi hain."
-          : "Critical storage error: rollback confirm nahi ho saka. Dobara purchase enter na karein; inventory aur purchase history verify karein."
-      );
-      return;
-    }
-    setSuppliers(updatedSuppliers);
-
-    setProducts(updatedProducts);
-    setPurchases(updatedPurchases);
-    window.dispatchEvent(new Event("purchaseUpdated"));
-
-    alert("Purchase saved and stock updated successfully!");
-
-    setSelectedPurchaseSupplier("");
-    setSupplier("");
-    setPhone("");
-    setAddress("");
-    setInvoiceNo("");
-    setPaid("");
-    setCart([]);
-    setSelectedProduct("");
-    setQty("1");
-    setPrice("");
   };
 
-  const saveSupplierPayment = () => {
-    if (!selectedSupplier) return alert("Please select a supplier.");
-
+  const saveSupplierPayment = async () => {
+    if (cloudStatus !== "ready" || savingPayment) return alert("Cloud supplier payment system ready nahi.");
+    if (!selectedSupplier?.supplierId) return alert("Cloud supplier record select karein.");
     const amount = Number(paymentAmount);
-    if (!Number.isFinite(amount) || amount <= 0)
-      return alert("Enter a valid payment amount.");
+    if (!Number.isFinite(amount) || amount <= 0) return alert("Enter a valid payment amount.");
+    if (amount > selectedSupplier.outstanding) return alert("Payment outstanding se zyada nahi ho sakti. Current due: " + money(selectedSupplier.outstanding));
 
-    const latestPurchases = getBranchData("purchases", branchId, [], branchIsDefault);
-    const latestPayments = getBranchData("supplier_payments", branchId, [], branchIsDefault);
-    const sameSupplier = record =>
-      supplierKey(record.supplier, record.phone) === selectedSupplier.key;
-    const purchasedDue = latestPurchases
-      .filter(sameSupplier)
-      .reduce((sum, record) => sum + Math.max(0, Number(record.remaining || 0)), 0);
-    const alreadyPaid = latestPayments
-      .filter(sameSupplier)
-      .reduce((sum, record) => sum + Math.max(0, Number(record.amount || 0)), 0);
-    const currentOutstanding = Math.max(0, Number((purchasedDue - alreadyPaid).toFixed(2)));
-
-    if (currentOutstanding <= 0) {
-      alert("Is supplier ka outstanding balance ab zero hai. Latest records refresh kar diye gaye hain.");
-      setPurchases(latestPurchases);
-      setPayments(latestPayments);
-      return;
+    const session = getCloudSessionContext();
+    if (!session.online || !session.businessId) {
+      setCloudStatus("error");
+      return alert("Online login available nahi. Payment local save nahi hogi.");
     }
-    if (amount > currentOutstanding) {
-      alert("Payment latest outstanding se zyada nahi ho sakti. Current due: " + money(currentOutstanding));
-      setPurchases(latestPurchases);
-      setPayments(latestPayments);
-      return;
+    if (!paymentKeyRef.current) {
+      try { paymentKeyRef.current = createCloudIdempotencyKey(); }
+      catch (error) { return alert(error.message); }
     }
-
-    const payment = {
-      id: Date.now(),
-      supplier: selectedSupplier.name,
-      phone: selectedSupplier.phone,
-      amount,
-      method: supplierPaymentMethod,
-      date: paymentDate,
-      note: paymentNote.trim(),
-      createdAt: new Date().toISOString()
-    };
-
-    const updated = [payment, ...latestPayments];
-    if (!saveBranchData("supplier_payments", branchId, updated)) {
-      alert("Supplier payment save nahi hui. Payment history unchanged rakhi gayi hai.");
-      return;
+    setSavingPayment(true);
+    try {
+      const result = await commitSupplierPayment({
+        businessId: session.businessId,
+        idempotencyKey: paymentKeyRef.current,
+        payload: {
+          branch_id: branchId,
+          supplier_id: selectedSupplier.supplierId,
+          amount: Number(amount.toFixed(2)),
+          payment_date: paymentDate,
+          payment_method: String(supplierPaymentMethod || "Cash").toLowerCase(),
+          note: paymentNote.trim() || null
+        }
+      });
+      if (!result?.success || !result?.payment_event_id) throw new Error("Cloud database ne supplier payment confirmation return nahi ki.");
+      paymentKeyRef.current = null;
+      const [cloudPurchases, cloudPayments] = await Promise.all([
+        getCloudBranchPurchases(branchId),
+        getCloudBranchSupplierPayments(branchId)
+      ]);
+      setPurchases(cloudPurchases);
+      setPayments(cloudPayments);
+      window.dispatchEvent(new Event("purchaseUpdated"));
+      alert("Supplier payment cloud mein save ho gayi. Outstanding aur cash ledger update ho gaye.");
+      setPaymentAmount("");
+      setPaymentNote("");
+      setSupplierPaymentMethod("Cash");
+    } catch (error) {
+      alert("Supplier payment confirm nahi hui: " + (error?.message || "Unknown error") + "\nRetry par isi payment key ka istemal hoga.");
+    } finally {
+      setSavingPayment(false);
     }
-    setPurchases(latestPurchases);
-    setPayments(updated);
-    alert("Supplier payment recorded successfully!");
-    setPaymentAmount("");
-    setPaymentNote("");
-    setSupplierPaymentMethod("Cash");
   };
 
   return (
@@ -427,6 +402,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         @media(max-width:700px){.purchase-page{padding:0}.purchase-card{padding:15px}.purchase-heading{align-items:flex-start;flex-direction:column}.purchase-heading h2{font-size:20px}.purchase-grid,.purchase-product-grid,.purchase-payment-form{grid-template-columns:1fr}.purchase-kpis{grid-template-columns:1fr}.purchase-summary{max-width:100%}.purchase-note{grid-column:auto}}
       `}</style>
 
+      <div role="status" style={{margin:"0 0 14px",padding:"10px 13px",borderRadius:9,background:cloudStatus==="ready"?"#ecfdf5":"#fff7ed",color:cloudStatus==="ready"?"#065f46":"#9a3412",fontSize:13}}>{cloudStatus==="ready"?"Cloud Purchase connected • Stock, supplier balances and payments sync with Supabase.":cloudStatus==="loading"?"Cloud purchase records loading...":"Cloud purchase unavailable • Local purchase/payment saving disabled."}</div>
       <div className="purchase-heading">
         <div>
           <h2>Purchase Management</h2>
@@ -519,7 +495,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
             </select>
           </div>
           <div className="purchase-balance"><span>Remaining Balance</span><span>{money(balance)}</span></div>
-          <button className="purchase-btn purchase-btn-gold" type="button" onClick={savePurchase}>✓ Save Purchase & Update Stock</button>
+          <button className="purchase-btn purchase-btn-gold" type="button" onClick={savePurchase} disabled={cloudStatus !== "ready" || savingPurchase} style={{opacity:cloudStatus === "ready" && !savingPurchase ? 1 : .55}}>✓ {savingPurchase ? "Saving Cloud Purchase..." : "Save Cloud Purchase & Update Stock"}</button>
         </div>
       </div>
 
@@ -574,7 +550,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
           <div className="purchase-note"><Field label="Payment Note (Optional)" value={paymentNote} onChange={setPaymentNote} placeholder="Cash, bank transfer or payment details" /></div>
         </div>
         {selectedSupplier && <div className="purchase-balance"><span>Supplier Outstanding</span><span>{money(selectedSupplier.outstanding)}</span></div>}
-        <button className="purchase-btn purchase-btn-primary" style={{marginTop:16}} type="button" onClick={saveSupplierPayment}>✓ Record Supplier Payment</button>
+        <button className="purchase-btn purchase-btn-primary" style={{marginTop:16}} type="button" onClick={saveSupplierPayment} disabled={cloudStatus !== "ready" || savingPayment} style={{opacity:cloudStatus === "ready" && !savingPayment ? 1 : .55}}>✓ {savingPayment ? "Saving..." : "Record Cloud Supplier Payment"}</button>
 
         <div className="purchase-payment-history">
           <div className="purchase-history-heading"><h2>Supplier Payment History</h2><span className="purchase-count">{payments.length} Payments</span></div>
