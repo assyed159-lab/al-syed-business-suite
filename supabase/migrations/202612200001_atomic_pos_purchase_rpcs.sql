@@ -31,6 +31,7 @@ declare
   v_profit numeric(14,2) := 0;
   v_sale_id uuid;
   v_existing jsonb;
+  v_saved_payload jsonb;
   v_item jsonb;
   v_product record;
   v_qty numeric(14,3);
@@ -56,7 +57,7 @@ begin
     raise exception 'Branch create permission required';
   end if;
 
-  if jsonb_typeof(p_payload->'items') <> 'array'
+  if coalesce(jsonb_typeof(p_payload->'items'), '') <> 'array'
      or jsonb_array_length(p_payload->'items') < 1
      or jsonb_array_length(p_payload->'items') > 500 then
     raise exception 'Sale must contain between 1 and 500 items';
@@ -97,15 +98,13 @@ begin
 
   if not found then
     select r.result, r.request_payload
-      into v_existing, p_payload
+      into v_existing, v_saved_payload
     from public.business_transaction_requests r
     where r.business_id = p_business_id
       and r.operation = 'pos_sale'
       and r.idempotency_key = p_idempotency_key
     for update;
-    if p_payload is distinct from (select r.request_payload from public.business_transaction_requests r
-      where r.business_id = p_business_id and r.operation = 'pos_sale'
-        and r.idempotency_key = p_idempotency_key) then
+    if v_saved_payload is distinct from p_payload then
       raise exception 'Idempotency key was already used for a different request';
     end if;
     if v_existing is not null then
@@ -127,7 +126,7 @@ begin
   loop
     v_item_count := v_item_count + 1;
     v_qty := (v_item->>'quantity')::numeric;
-    if v_qty <= 0 or v_qty > 999999 then
+    if v_qty is null or v_qty <= 0 or v_qty > 999999 then
       raise exception 'Invalid sale quantity';
     end if;
     select p.id, p.name, p.code, p.sale_price, p.purchase_price, p.quantity
@@ -367,7 +366,7 @@ begin
     v_item_count := v_item_count + 1;
     v_qty := (v_item->>'quantity')::numeric;
     v_price := (v_item->>'purchase_price')::numeric;
-    if v_qty <= 0 or v_qty > 999999 or v_price < 0 or v_price > 999999999 then
+    if v_qty is null or v_qty <= 0 or v_qty > 999999 or v_price is null or v_price < 0 or v_price > 999999999 then
       raise exception 'Invalid purchase quantity or price';
     end if;
     select p.id, p.name, p.code, p.quantity
