@@ -921,11 +921,18 @@ export async function getCloudBranchPurchases(branchId) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
   const filter = `business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`;
-  const [purchaseRows, itemRows, supplierRows] = await Promise.all([
+  const [purchaseRows, supplierRows] = await Promise.all([
     request(`/rest/v1/purchases?select=*&${filter}&order=purchase_date.desc,created_at.desc&limit=1000`, {}, session.access_token),
-    request(`/rest/v1/purchase_items?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&order=created_at.asc&limit=5000`, {}, session.access_token),
     getCloudBranchSuppliers(branchId)
   ]);
+  const purchaseIds = (Array.isArray(purchaseRows) ? purchaseRows : []).map(row => row.id);
+  const itemRows = purchaseIds.length
+    ? await request(
+        `/rest/v1/purchase_items?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&purchase_id=in.(${purchaseIds.map(encodeURIComponent).join(",")})&order=created_at.asc&limit=5000`,
+        {},
+        session.access_token
+      )
+    : [];
   const suppliersById = new Map(supplierRows.map(item => [String(item.id), item]));
   const itemsByPurchase = new Map();
   for (const item of Array.isArray(itemRows) ? itemRows : []) {
