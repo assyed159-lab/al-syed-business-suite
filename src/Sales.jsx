@@ -594,9 +594,8 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
         throw new Error("Cloud database ne sale ki complete confirmation nahi di.");
       }
 
-      // The database transaction is authoritative. Refresh cloud stock and
-      // voucher/customer balances; never write sale or stock to local storage.
-      idempotencyKeyRef.current = null;
+      // The database transaction is authoritative. Keep the same idempotency
+      // key and cart until cloud stock/history refresh also succeeds.
       let refreshed = false;
       try {
         const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
@@ -608,9 +607,11 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
         setCustomers(cloudCustomers);
         setCloudVouchers(vouchers);
         refreshed = true;
+        idempotencyKeyRef.current = null;
       } catch (refreshError) {
         setCloudStatus("error");
-        setScanMessage("Sale cloud mein save ho gayi, lekin latest stock refresh nahi hua. Refresh button se dobara load karein.");
+        setScanMessage("Sale cloud mein commit ho chuki hai, lekin refresh fail hua. Duplicate se bachne ke liye isi cart ko retry karein.");
+        throw new Error("Sale cloud mein save ho gayi, lekin inventory refresh nahi hua. Same cart ko retry karein; duplicate sale nahi banegi.");
       }
 
       window.dispatchEvent(new Event("salesUpdated"));
