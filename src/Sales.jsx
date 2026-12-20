@@ -6,9 +6,8 @@ import {
   Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
-import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
-import { calculateStockDeductions } from "./stockIdentityUtils.js";
-import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries } from "./stockMovementUtils.js";
+import { getBranchData } from "./storage.js";
+import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 
@@ -49,8 +48,12 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [customerExpanded, setCustomerExpanded] = useState(false);
   const [productsExpanded, setProductsExpanded] = useState(false);
-  const [customers, setCustomers] = useState(() => getBranchData("customers", branchId, [], branchIsDefault));
-  const [products, setProducts] = useState(() => getBranchData("products", branchId, [], branchIsDefault));
+  const [customers, setCustomers] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [cloudVouchers, setCloudVouchers] = useState([]);
+  const [cloudStatus, setCloudStatus] = useState("loading");
+  const [savingSale, setSavingSale] = useState(false);
+  const idempotencyKeyRef = useRef(null);
   const [search, setSearch] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [discount, setDiscount] = useState(0);
@@ -73,8 +76,11 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const lastScanRef = useRef({ value: "", time: 0 });
 
   useEffect(() => {
-    setProducts(getBranchData("products", branchId, [], branchIsDefault));
-    setCustomers(getBranchData("customers", branchId, [], branchIsDefault));
+    let active = true;
+    setCloudStatus("loading");
+    setProducts([]);
+    setCustomers([]);
+    setCloudVouchers([]);
     setItems([]);
     setCustomer("");
     setCustomerPhone("");
@@ -82,6 +88,33 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     setVoucherCode("");
     setAppliedVoucher(null);
     setVoucherMessage("");
+    idempotencyKeyRef.current = null;
+
+    (async () => {
+      try {
+        const session = getCloudSessionContext();
+        if (!session.online) {
+          throw new Error("POS checkout ke liye active internet aur Supabase login zaroori hai. Local checkout band hai taa-ke stock mismatch na ho.");
+        }
+        if (!branchId) throw new Error("Pehle active business branch select karein.");
+        const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
+          getCloudBranchProducts(branchId),
+          getCloudBranchCustomers(branchId),
+          getCloudBranchVouchers(branchId)
+        ]);
+        if (!active) return;
+        setProducts(cloudProducts);
+        setCustomers(cloudCustomers);
+        setCloudVouchers(vouchers);
+        setCloudStatus("ready");
+      } catch (error) {
+        if (!active) return;
+        setCloudStatus("error");
+        setScanMessage(error?.message || "Cloud POS data load nahi ho saka.");
+      }
+    })();
+
+    return () => { active = false; };
   }, [branchId, branchIsDefault]);
 
   useEffect(() => {
@@ -451,7 +484,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   function applyVoucher() {
     const code = voucherCode.trim().toUpperCase().replace(/\s+/g, "");
     if (!code) { setVoucherMessage("Voucher code enter karein."); return; }
-    const list = getBranchData("vouchers", branchId, [], branchIsDefault);
+    const list = cloudVouchers;
     const voucher = list.find(item => String(item.code || "").toUpperCase() === code);
     if (!voucher) { setAppliedVoucher(null); setVoucherMessage("Voucher code nahi mila."); return; }
     const result = evaluateVoucher(voucher, voucherBase, getLocalDateKey());
@@ -480,197 +513,128 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
   function removeVoucher() { setAppliedVoucher(null); setVoucherMessage("Voucher remove kar diya gaya."); }
 
-  function saveSale() {
+  async function saveSale() {
+    if (cloudStatus !== "ready" || savingSale) {
+      alert("Cloud POS abhi ready nahi. Internet aur branch connection check karein.");
+      return;
+    }
     if (!items.length) {
       alert("Pehle Inventory se product select karein.");
       return;
     }
-
-    if (
-      !Number.isFinite(discountAmount) ||
-      discountAmount < 0 ||
-      discountAmount > subtotal
-    ) {
+    if (!Number.isFinite(discountAmount) || discountAmount < 0 || discountAmount > subtotal) {
       alert("Discount valid enter karein.");
       return;
     }
-
     if (!Number.isFinite(receivedAmount) || receivedAmount < 0) {
       alert("Payment amount valid enter karein.");
       return;
     }
 
-    const latestVoucherList = getBranchData("vouchers", branchId, [], branchIsDefault);
-    const previousVoucherList = latestVoucherList;
-    let updatedVoucherList = latestVoucherList;
-    if (appliedVoucher) {
-      const liveVoucher = latestVoucherList.find(item => item.id === appliedVoucher.id && String(item.code || "").toUpperCase() === appliedVoucher.code);
-      const liveResult = liveVoucher ? evaluateVoucher(liveVoucher, voucherBase, getLocalDateKey()) : { ok: false };
-      if (!liveResult.ok) {
-        alert("Voucher ab valid nahi raha ya uski settings ghalat hain. Voucher dobara apply karein."); setAppliedVoucher(null); return;
-      }
-      if (liveResult.discount !== Number(Number(appliedVoucher.discount).toFixed(2))) { alert("Voucher discount change ho gaya hai. Dobara apply karein."); setAppliedVoucher(null); return; }
-      updatedVoucherList = latestVoucherList.map(item => item.id === liveVoucher.id ? { ...item, usedCount: Number(item.usedCount || 0) + 1, lastRedeemedAt: new Date().toISOString() } : item);
+    const session = getCloudSessionContext();
+    if (!session.online || !session.businessId || !branchId) {
+      alert("Cloud login expire/offline hai. Dobara login karein; local sale save nahi ki jayegi.");
+      setCloudStatus("error");
+      return;
     }
 
-    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
-
+    const latestProducts = products;
     for (const item of items) {
-      const product = latestProducts.find(p => p.code === item.code);
-
-      if (!product) {
-        alert(`${item.name} Inventory mein nahi mila.`);
-        return;
-      }
-
-      if (Number(product.quantity || 0) < item.quantity) {
-        alert(
-          `${item.name} ka stock ab sirf ${product.quantity} hai. Sale save nahi hui.`
-        );
-        setProducts(latestProducts);
+      const matches = latestProducts.filter(p => String(p.id) === String(item.productId));
+      if (matches.length !== 1) {
+        alert(item.name + " ka cloud product record identify nahi hua. Sale save nahi hui.");
         return;
       }
     }
 
-    const saleItems = items.map(item => {
-      const gross = item.price * item.quantity;
-      const itemDiscount =
-        subtotal > 0 ? discountAmount * (gross / subtotal) : 0;
-
-      const netSale = gross - itemDiscount;
-      const cost = item.purchasePrice * item.quantity;
-
-      return {
-        name: item.name,
-        productId: item.productId || null,
-        code: item.code,
-        barcode: item.barcode || "",
-        sku: item.sku || "",
-        price: item.price,
-        purchasePrice: item.purchasePrice,
-        quantity: item.quantity,
-        discount: Number(itemDiscount.toFixed(2)),
-        total: Number(netSale.toFixed(2)),
-        cost: Number(cost.toFixed(2)),
-        profit: Number((netSale - cost).toFixed(2))
-      };
-    });
-
-    const totalProfit = Number(
-      saleItems.reduce((sum, item) => sum + item.profit, 0).toFixed(2)
-    );
-
-    const now = new Date();
-
-    const sale = {
-      id: "INV-" + Date.now(),
-      customer: selectedCustomer
-        ? selectedCustomer.name || ""
-        : customer.trim(),
-      customerId: selectedCustomer
-        ? selectedCustomer.id ?? selectedCustomer._id ?? null
-        : null,
-      customerPhone: selectedCustomer
-        ? selectedCustomer.phone || ""
-        : customerPhone.trim(),
-      customerAddress: selectedCustomer
-        ? selectedCustomer.address || ""
-        : "",
-      customerMembership: selectedCustomer
-        ? selectedCustomer.membership || "Basic"
-        : "",
-      loyaltyPointsEarned,
-      items: saleItems,
-      subtotal,
-      discount: discountAmount,
-      manualDiscount: manualDiscountAmount,
-      voucherDiscount: Number(voucherDiscount.toFixed(2)),
-      voucherCode: appliedVoucher?.code || "",
-      total,
-      cost: Number(
-        saleItems.reduce((sum, item) => sum + item.cost, 0).toFixed(2)
-      ),
-      profit: totalProfit,
-      received: receivedAmount,
-      paymentMethod,
-      remaining,
-      change,
-      date: now.toLocaleString(),
-      createdAt: now.toISOString()
+    const payload = {
+      branch_id: branchId,
+      customer_id: selectedCustomer?.id || null,
+      customer_name: selectedCustomer?.name || customer.trim() || null,
+      discount: Number(manualDiscountAmount.toFixed(2)),
+      manual_discount: Number(manualDiscountAmount.toFixed(2)),
+      voucher_code: appliedVoucher?.code || null,
+      received: Number(receivedAmount.toFixed(2)),
+      payment_method: String(paymentMethod || "Cash").toLowerCase(),
+      items: items.map(item => ({
+        product_id: item.productId,
+        quantity: Number(item.quantity)
+      }))
     };
 
-    const stockResult = calculateStockDeductions(latestProducts, items);
-    if (!stockResult.ok) {
-      if (appliedVoucher) saveBranchData("vouchers", branchId, previousVoucherList);
-      alert(stockResult.error === "duplicate"
-        ? "Product code duplicate hai. Sale cancel kar di gayi; pehle inventory codes resolve karein."
-        : stockResult.error === "invalid_quantity"
-          ? "Product quantity invalid hai. Sale cancel kar di gayi."
-          : "Sale ka product inventory mein uniquely match nahi hua. Sale cancel kar di gayi.");
-      return;
-    }
-    const updatedProducts = latestProducts.map((product, index) => {
-      const sold = stockResult.deductions.get(index) || 0;
-      return sold ? { ...product, quantity: Number(product.quantity || 0) - sold } : product;
-    });
-
-    const oldSales = getBranchData("sales", branchId, [], branchIsDefault);
-
-    // Persist invoice, stock, movement history and voucher redemption together.
-    const oldMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
-    const saleMovements = buildStockMovementEntries(latestProducts, updatedProducts, {
-      movementType: "sale",
-      referenceId: sale.id,
-      referenceLabel: sale.id,
-      createdAt: sale.createdAt
-    });
-    const updatedMovements = appendStockMovements(oldMovements, saleMovements);
-    const saleWrites = [
-      { key: "products", data: updatedProducts },
-      { key: STOCK_MOVEMENTS_KEY, data: updatedMovements },
-      { key: "sales", data: [...oldSales, sale] }
-    ];
-    if (appliedVoucher) {
-      saleWrites.push({ key: "vouchers", data: updatedVoucherList });
+    if (!idempotencyKeyRef.current) {
+      try {
+        idempotencyKeyRef.current = createCloudIdempotencyKey();
+      } catch (error) {
+        alert(error.message);
+        return;
+      }
     }
 
-    const transactionSave = saveBranchDataBatch(saleWrites, branchId);
-    if (!transactionSave.success) {
+    setSavingSale(true);
+    try {
+      const result = await commitPosSale({
+        businessId: session.businessId,
+        idempotencyKey: idempotencyKeyRef.current,
+        payload
+      });
+      if (!result?.success || !result?.sale_id || !result?.invoice_number) {
+        throw new Error("Cloud database ne sale ki complete confirmation nahi di.");
+      }
+
+      // The database transaction is authoritative. Refresh cloud stock and
+      // voucher/customer balances; never write sale or stock to local storage.
+      idempotencyKeyRef.current = null;
+      let refreshed = false;
+      try {
+        const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
+          getCloudBranchProducts(branchId),
+          getCloudBranchCustomers(branchId),
+          getCloudBranchVouchers(branchId)
+        ]);
+        setProducts(cloudProducts);
+        setCustomers(cloudCustomers);
+        setCloudVouchers(vouchers);
+        refreshed = true;
+      } catch (refreshError) {
+        setCloudStatus("error");
+        setScanMessage("Sale cloud mein save ho gayi, lekin latest stock refresh nahi hua. Refresh button se dobara load karein.");
+      }
+
+      window.dispatchEvent(new Event("salesUpdated"));
       alert(
-        transactionSave.rollbackSucceeded
-          ? "Sale save nahi hui. Stock, invoice aur voucher ki purani entries restore kar di gayi hain. Dobara try karein."
-          : "Critical storage error: rollback confirm nahi ho saka. Dobara sale enter na karein; inventory aur invoice history verify karein."
+        "Cloud sale successfully saved!\n" +
+        "Invoice: " + result.invoice_number +
+        "\nTotal: Rs. " + money(result.total) +
+        "\nProfit: Rs. " + money(result.profit) +
+        "\nRemaining: Rs. " + money(result.remaining) +
+        "\nChange: Rs. " + money(result.change_amount) +
+        (refreshed ? "\nCloud stock and voucher updated." : "\nCloud transaction confirmed; refresh required.")
       );
-      return;
+
+      setCustomer("");
+      setCustomerPhone("");
+      setSelectedCustomerId("");
+      setCustomerExpanded(false);
+      setProductsExpanded(false);
+      setItems([]);
+      setDiscount(0);
+      setReceived(0);
+      setPaymentMethod("Cash");
+      setVoucherCode("");
+      setAppliedVoucher(null);
+      setVoucherMessage("");
+      setSearch("");
+      setQuantity(1);
+      setScanMessage("Cloud sale saved. Invoice history is synced.");
+    } catch (error) {
+      // Keep the same idempotency key for a retry: a timed-out request may
+      // already have committed on the server.
+      alert("Cloud sale confirm nahi hui: " + (error?.message || "Unknown error") +
+        "\nCart ko clear na karein. Retry par wahi transaction key use hogi.");
+    } finally {
+      setSavingSale(false);
     }
-
-    window.dispatchEvent(new Event("salesUpdated"));
-    setProducts(updatedProducts);
-
-    alert(
-      "Sale successfully saved!\n" +
-      "Invoice: " + sale.id +
-      "\nTotal: Rs. " + money(total) +
-      "\nProfit: Rs. " + money(totalProfit) +
-      "\nRemaining: Rs. " + money(remaining) +
-      "\nInventory stock updated."
-    );
-
-    setCustomer("");
-    setCustomerPhone("");
-    setSelectedCustomerId("");
-    setCustomerExpanded(false);
-    setProductsExpanded(false);
-    setItems([]);
-    setDiscount(0);
-    setReceived(0);
-    setPaymentMethod("Cash");
-    setVoucherCode("");
-    setAppliedVoucher(null);
-    setVoucherMessage("");
-    setSearch("");
-    setQuantity(1);
-    setScanMessage("Sale saved successfully.");
   }
 
   const cardStyle = {
@@ -699,6 +663,9 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
   return (
     <div className="panel" style={{ maxWidth: 1500, margin: "0 auto" }}>
+      <div role="status" style={{ margin: "0 0 14px", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : "#9a3412", border: "1px solid " + (cloudStatus === "ready" ? "#a7f3d0" : "#fed7aa"), fontSize: 13 }}>
+        {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
+      </div>
       <style>{`
         .pos-layout {
           display:grid;
@@ -1471,7 +1438,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
               type="button"
               className="pos-desktop-save"
               onClick={saveSale}
-              disabled={!items.length}
+              disabled={!items.length || cloudStatus !== "ready" || savingSale}
               style={{
                 width: "100%",
                 marginTop: 16,
@@ -1489,7 +1456,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
                 gap: 9
               }}
             >
-              <Receipt size={19} /> Save Sale
+              <Receipt size={19} /> {savingSale ? "Saving Cloud Sale..." : "Save Cloud Sale"}
             </button>
 
             <p style={{
@@ -1533,9 +1500,9 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
             type="button"
             className="pos-mobile-save"
             onClick={saveSale}
-            disabled={!items.length}
+            disabled={!items.length || cloudStatus !== "ready" || savingSale}
           >
-            <Receipt size={18} /> Save Sale
+            <Receipt size={18} /> {savingSale ? "Saving..." : "Save Cloud Sale"}
           </button>
         </div>
       </div>
