@@ -775,6 +775,81 @@ export async function getCloudBranchCustomers(branchId) {
 }
 
 
+
+export function getCloudSessionContext() {
+  const session = getCurrentSession();
+  return {
+    businessId: session?.business_id || "",
+    online: Boolean(session?.access_token && session?.business_id && session?.user?.id && session.offline !== true),
+    userId: session?.user?.id || ""
+  };
+}
+
+export function createCloudIdempotencyKey() {
+  if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
+  throw new Error("Secure checkout key generate nahi ho saki. Updated browser use karein.");
+}
+
+export async function getCloudBranchVouchers(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const rows = await request(
+    `/rest/v1/vouchers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=code.asc`,
+    {},
+    session.access_token
+  );
+  return (Array.isArray(rows) ? rows : []).map(voucher => ({
+    ...voucher,
+    type: voucher.discount_type,
+    value: Number(voucher.discount_value),
+    minPurchase: Number(voucher.min_purchase || 0),
+    maxUses: voucher.max_uses,
+    usedCount: Number(voucher.used_count || 0),
+    expiresOn: voucher.expires_on,
+    active: voucher.is_active
+  }));
+}
+
+export async function getCloudBranchSales(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const rows = await request(
+    `/rest/v1/sales?select=*,sale_items(*)&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=sale_date.desc&limit=500`,
+    {},
+    session.access_token
+  );
+  return (Array.isArray(rows) ? rows : []).map(sale => ({
+    ...sale,
+    id: sale.invoice_number,
+    customer: sale.customer_name || "",
+    customerId: sale.customer_id,
+    date: sale.sale_date,
+    createdAt: sale.sale_date,
+    paymentMethod: sale.payment_method || "cash",
+    change: Number(sale.change_amount || 0),
+    manualDiscount: Number(sale.manual_discount || 0),
+    voucherDiscount: Number(sale.voucher_discount || 0),
+    voucherCode: sale.voucher_code || "",
+    loyaltyPointsEarned: Number(sale.loyalty_points_earned || 0),
+    items: (sale.sale_items || []).map(item => ({
+      name: item.product_name,
+      productId: item.product_id,
+      code: item.product_code || "",
+      price: Number(item.unit_price || 0),
+      purchasePrice: Number(item.purchase_price || 0),
+      quantity: Number(item.quantity || 0),
+      discount: Number(item.discount || 0),
+      total: Number(item.line_total || 0),
+      cost: Number(item.line_cost || 0),
+      profit: Number(item.line_profit || 0)
+    }))
+  }));
+}
+
 export async function getCloudBranchSuppliers(branchId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId) {
