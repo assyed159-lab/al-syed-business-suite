@@ -155,7 +155,7 @@ begin
 
   v_manual_discount := coalesce(nullif(p_payload->>'manual_discount', '')::numeric, nullif(p_payload->>'discount', '')::numeric, 0);
   v_discount := v_manual_discount;
-  v_voucher_code := nullif(upper(pg_catalog.regexp_replace(pg_catalog.btrim(coalesce(p_payload->>'voucher_code', '')), '\\s+', '', 'g')), '');
+  v_voucher_code := nullif(upper(pg_catalog.regexp_replace(pg_catalog.btrim(coalesce(p_payload->>'voucher_code', '')), '[[:space:]]+', '', 'g')), '');
   v_received := coalesce(nullif(p_payload->>'received', '')::numeric, 0);
   if v_discount < 0 or v_received < 0 or v_discount > 999999999999
      or v_received > 999999999999 then
