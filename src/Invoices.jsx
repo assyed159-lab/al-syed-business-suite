@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { getBranchData } from "./storage.js";
+import { getCloudBranchSales } from "./supabase.js";
 import { normalizeWhatsAppNumber, buildWhatsAppInvoiceMessage } from "./whatsappUtils.js";
 import {
   Search, Printer, Eye, MessageCircle, Settings,
@@ -305,6 +305,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [cloudStatus, setCloudStatus] = useState("loading");
 
   const [settings, setSettings] = useState(() =>
     readSettings(INVOICE_SETTINGS_KEY, defaults)
@@ -314,12 +315,21 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     readSettings(BUSINESS_SETTINGS_KEY, businessDefaults)
   );
 
-  const loadSales = () => {
-    try {
-      const saved = getBranchData("sales", branchId, [], branchIsDefault);
-      setSales(Array.isArray(saved) ? [...saved].reverse() : []);
-    } catch {
+  const loadSales = async () => {
+    if (!branchId) {
       setSales([]);
+      setCloudStatus("error");
+      return;
+    }
+    setCloudStatus("loading");
+    try {
+      const saved = await getCloudBranchSales(branchId);
+      setSales(Array.isArray(saved) ? saved : []);
+      setCloudStatus("ready");
+    } catch (error) {
+      setSales([]);
+      setCloudStatus("error");
+      console.error("Cloud invoice history load failed:", error);
     }
   };
 
@@ -420,6 +430,9 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
         </button>
       </div>
 
+      <div role="status" style={{ margin: "12px 0", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : "#9a3412", fontSize: 13 }}>
+        {cloudStatus === "ready" ? "Cloud invoice history connected • Invoices are loaded from Supabase." : cloudStatus === "loading" ? "Cloud invoice history loading..." : "Cloud invoice history unavailable. Online login and selected branch required."}
+      </div>
       <div style={ui.stats}>
         <div className="panel" style={ui.stat}>
           <Receipt size={23}/>
