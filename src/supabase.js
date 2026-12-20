@@ -908,6 +908,88 @@ export async function getCloudBranchSales(branchId) {
   }));
 }
 
+
+export async function commitSupplierPayment({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_supplier_payment", {
+    businessId, idempotencyKey, payload
+  });
+}
+
+export async function getCloudBranchPurchases(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const filter = `business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`;
+  const [purchaseRows, itemRows, supplierRows] = await Promise.all([
+    request(`/rest/v1/purchases?select=*&${filter}&order=purchase_date.desc,created_at.desc&limit=1000`, {}, session.access_token),
+    request(`/rest/v1/purchase_items?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&order=created_at.asc&limit=5000`, {}, session.access_token),
+    getCloudBranchSuppliers(branchId)
+  ]);
+  const suppliersById = new Map(supplierRows.map(item => [String(item.id), item]));
+  const itemsByPurchase = new Map();
+  for (const item of Array.isArray(itemRows) ? itemRows : []) {
+    const key = String(item.purchase_id);
+    if (!itemsByPurchase.has(key)) itemsByPurchase.set(key, []);
+    itemsByPurchase.get(key).push({
+      productId: item.product_id,
+      productName: item.product_name,
+      code: item.product_code || "",
+      qty: Number(item.quantity || 0),
+      purchasePrice: Number(item.purchase_price || 0),
+      total: Number(item.line_total || 0)
+    });
+  }
+  return (Array.isArray(purchaseRows) ? purchaseRows : []).map(purchase => {
+    const supplier = suppliersById.get(String(purchase.supplier_id));
+    return {
+      ...purchase,
+      id: purchase.id,
+      supplierId: purchase.supplier_id,
+      supplier: purchase.supplier_name || supplier?.name || "Unknown supplier",
+      phone: purchase.supplier_phone || supplier?.phone || "",
+      address: purchase.supplier_address || supplier?.address || "",
+      invoiceNo: purchase.invoice_number || "",
+      date: purchase.purchase_date,
+      total: Number(purchase.total || 0),
+      paid: Number(purchase.paid || 0),
+      remaining: Number(purchase.remaining || 0),
+      items: itemsByPurchase.get(String(purchase.id)) || []
+    };
+  });
+}
+
+export async function getCloudBranchSupplierPayments(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const [events, suppliers] = await Promise.all([
+    request(
+      `/rest/v1/supplier_payment_events?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=payment_date.desc,created_at.desc&limit=2000`,
+      {},
+      session.access_token
+    ),
+    getCloudBranchSuppliers(branchId)
+  ]);
+  const supplierById = new Map(suppliers.map(item => [String(item.id), item]));
+  return (Array.isArray(events) ? events : []).map(event => {
+    const supplier = supplierById.get(String(event.supplier_id));
+    return {
+      ...event,
+      id: event.id,
+      supplierId: event.supplier_id,
+      supplier: event.supplier_name || supplier?.name || "Unknown supplier",
+      phone: supplier?.phone || "",
+      amount: Number(event.amount || 0),
+      method: event.payment_method || "cash",
+      date: event.payment_date,
+      note: event.note || "",
+      reference: event.reference || ""
+    };
+  });
+}
+
 export async function getCloudBranchSuppliers(branchId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId) {
