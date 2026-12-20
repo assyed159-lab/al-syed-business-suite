@@ -915,6 +915,29 @@ export async function commitSupplierPayment({ businessId, idempotencyKey, payloa
   });
 }
 
+
+export async function getCloudCashLedgerEntries(branchId, limit = 2000) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const safeLimit = Math.min(5000, Math.max(1, Number(limit) || 2000));
+  const rows = await request(
+    `/rest/v1/cash_ledger_entries?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=occurred_at.desc,created_at.desc&limit=${safeLimit}`,
+    {},
+    session.access_token
+  );
+  return (Array.isArray(rows) ? rows : []).map(entry => ({
+    ...entry,
+    date: entry.occurred_at || entry.created_at,
+    type: entry.entry_type,
+    paymentMethod: entry.payment_method,
+    referenceLabel: entry.reference || entry.source_table,
+    party: entry.party_label || "",
+    amount: Number(entry.amount || 0)
+  }));
+}
+
 export async function getCloudBranchPurchases(branchId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
