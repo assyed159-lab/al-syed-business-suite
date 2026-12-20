@@ -6,7 +6,6 @@ import {
   Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
-import { getBranchData } from "./storage.js";
 import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
@@ -136,15 +135,26 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     c => getCustomerId(c) === selectedCustomerId
   );
 
-  function refreshProducts() {
-    setProducts(getBranchData("products", branchId, [], branchIsDefault));
-    setScanMessage("Inventory stock refreshed.");
+  async function refreshProducts() {
+    try {
+      const latest = await getCloudBranchProducts(branchId);
+      setProducts(latest);
+      setCloudStatus("ready");
+      setScanMessage("Cloud inventory refreshed.");
+    } catch (error) {
+      setCloudStatus("error");
+      setScanMessage(error?.message || "Cloud inventory refresh failed.");
+    }
   }
 
-  function refreshCustomers() {
-    const latest = getBranchData("customers", branchId, [], branchIsDefault);
-    setCustomers(latest);
-    setScanMessage(latest.length + " registered customers loaded.");
+  async function refreshCustomers() {
+    try {
+      const latest = await getCloudBranchCustomers(branchId);
+      setCustomers(latest);
+      setScanMessage(latest.length + " cloud customers loaded.");
+    } catch (error) {
+      setScanMessage(error?.message || "Cloud customers refresh failed.");
+    }
   }
 
   function handleCustomerChange(value) {
@@ -168,7 +178,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     const value = normalize(identifier);
     if (!value) return null;
 
-    const latest = getBranchData("products", branchId, products, branchIsDefault);
+    const latest = products;
 
     return latest.find(p =>
       [p.code, p.barcode, p.sku].some(
@@ -189,7 +199,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
   function addItem(product, requestedQuantity = quantity) {
     const qty = Number(requestedQuantity);
-    const latestProducts = getBranchData("products", branchId, products, branchIsDefault);
+    const latestProducts = products;
 
     const productMatches = product.id
       ? latestProducts.filter(p => String(p.id || "") === String(product.id))
