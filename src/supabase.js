@@ -818,7 +818,7 @@ export async function getCloudBranchSales(branchId) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
   const rows = await request(
-    `/rest/v1/sales?select=*,sale_items(*)&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=sale_date.desc&limit=500`,
+    `/rest/v1/sales?select=*,sale_items(*),customers(name,phone,address,membership)&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=sale_date.desc&limit=500`,
     {},
     session.access_token
   );
@@ -827,6 +827,9 @@ export async function getCloudBranchSales(branchId) {
     id: sale.invoice_number,
     customer: sale.customer_name || "",
     customerId: sale.customer_id,
+    customerPhone: sale.customers?.phone || "",
+    customerAddress: sale.customers?.address || "",
+    customerMembership: sale.customers?.membership || "",
     date: sale.sale_date,
     createdAt: sale.sale_date,
     paymentMethod: sale.payment_method || "cash",
