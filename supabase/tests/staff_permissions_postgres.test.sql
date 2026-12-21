@@ -39,6 +39,70 @@ begin
     'sales.create'
   ) then raise exception 'Explicit sales.create grant was denied'; end if;
 
+  -- POS voucher redemption requires both vouchers.view and vouchers.redeem,
+  -- independently of the staff member's sales.create grant.
+  v_ok:=false;
+  begin
+    perform public.commit_pos_sale(
+      '10000000-0000-4000-8000-000000000001',
+      jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','voucher_code','WELCOME10')
+    );
+    raise exception 'POS voucher redemption succeeded without voucher grants';
+  exception when others then
+    if sqlerrm='POS voucher redemption succeeded without voucher grants' then raise; end if;
+    if position('Voucher redemption permission required' in sqlerrm)=0 then raise; end if;
+    v_ok:=true;
+  end;
+  if not v_ok then raise exception 'Missing voucher grants were not rejected'; end if;
+
+  update public.branch_memberships
+  set permissions='{"branches":{"view":true},"sales":{"view":true,"create":true},"vouchers":{"view":true}}'::jsonb
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002';
+  v_ok:=false;
+  begin
+    perform public.commit_pos_sale(
+      '10000000-0000-4000-8000-000000000001',
+      jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','voucher_code','WELCOME10')
+    );
+    raise exception 'POS voucher redemption succeeded without vouchers.redeem';
+  exception when others then
+    if sqlerrm='POS voucher redemption succeeded without vouchers.redeem' then raise; end if;
+    if position('Voucher redemption permission required' in sqlerrm)=0 then raise; end if;
+    v_ok:=true;
+  end;
+  if not v_ok then raise exception 'Missing vouchers.redeem grant was not rejected'; end if;
+
+  update public.branch_memberships
+  set permissions='{"branches":{"view":true},"sales":{"view":true,"create":true},"vouchers":{"redeem":true}}'::jsonb
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002';
+  v_ok:=false;
+  begin
+    perform public.commit_pos_sale(
+      '10000000-0000-4000-8000-000000000001',
+      jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','voucher_code','WELCOME10')
+    );
+    raise exception 'POS voucher redemption succeeded without vouchers.view';
+  exception when others then
+    if sqlerrm='POS voucher redemption succeeded without vouchers.view' then raise; end if;
+    if position('Voucher redemption permission required' in sqlerrm)=0 then raise; end if;
+    v_ok:=true;
+  end;
+  if not v_ok then raise exception 'Missing vouchers.view grant was not rejected'; end if;
+
+  update public.branch_memberships
+  set permissions='{"branches":{"view":true},"sales":{"view":true,"create":true},"vouchers":{"view":true,"redeem":true}}'::jsonb
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002';
+  perform public.commit_pos_sale(
+    '10000000-0000-4000-8000-000000000001',
+    jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','voucher_code','WELCOME10')
+  );
+
   if public.has_branch_access(
     '10000000-0000-4000-8000-000000000001',
     '20000000-0000-4000-8000-000000000001',
