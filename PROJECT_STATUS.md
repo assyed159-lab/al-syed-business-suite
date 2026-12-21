@@ -530,3 +530,12 @@ Work these in order, checking current code and evidence before implementation.
 - CI for the latest test commit was queued at the time of this update. Verification is pending until all eight required PR workflows complete successfully.
 - No production policy, grant, row, setting or migration changed. PR #13 remains open/draft; no merge or deployment. Legacy recovery remains preview-only.
 - Next: verify the current CI, then continue active mutation/read-model acceptance review and add missing direct-REST regression coverage where needed.
+
+
+### 2026-12-21 — Category delete confirmation regression coverage
+
+- Added mocked authenticated REST tests for `deleteCloudInventoryCategory`, covering a successful one-row deletion and an RLS/filter result with zero deleted rows.
+- Both supplier and category deletion now require a representation row before the client reports success; voucher deletion already had this response check.
+- Test commit: `c2d7a81b661eb425a7c36738d54504994cb36423`.
+- CI for this latest test commit has started; the first four workflow runs were queued at status capture. Full verification remains pending.
+- No production changes. PR #13 remains draft/unmerged; no deployment.
