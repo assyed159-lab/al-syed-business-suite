@@ -7,8 +7,8 @@ import {
 } from "lucide-react";
 
 import { getCloudBusinessSettings, saveCloudBusinessSettings, getCloudSessionContext, requestEmailChange } from "./supabase.js";
+import { readBusinessSettingsCache, writeBusinessSettingsCache } from "./businessSettingsCache.js";
 
-const STORAGE_KEY = "alsyed_suite_business_settings";
 const SESSION_KEY = "alsyed_suite_supabase_session";
 
 const defaultSettings = {
@@ -21,15 +21,8 @@ const defaultSettings = {
   receiptMessage: "We appreciate your trust."
 };
 
-function loadSettings() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved
-      ? { ...defaultSettings, ...JSON.parse(saved) }
-      : defaultSettings;
-  } catch {
-    return defaultSettings;
-  }
+function loadSettings(businessId) {
+  return readBusinessSettingsCache(localStorage, businessId, defaultSettings);
 }
 
 function getCurrentAccountEmail() {
@@ -60,7 +53,7 @@ export default function Settings() {
     const session = getCloudSessionContext();
 
     if (!session.online) {
-      setForm(loadSettings());
+      setForm(loadSettings(session.businessId));
       setCloudStatus("offline");
       return () => { active = false; };
     }
@@ -69,7 +62,7 @@ export default function Settings() {
     getCloudBusinessSettings()
       .then(settings => {
         if (!active) return;
-        const cached = loadSettings();
+        const cached = loadSettings(session.businessId);
         const cloud = settings || {};
         const next = {
           ...defaultSettings,
@@ -82,12 +75,12 @@ export default function Settings() {
           receiptMessage: cloud.receiptMessage ?? cached.receiptMessage ?? defaultSettings.receiptMessage
         };
         setForm(next);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        writeBusinessSettingsCache(localStorage, businessId, next);
         setCloudStatus("ready");
       })
       .catch(error => {
         if (!active) return;
-        setForm(loadSettings());
+        setForm(loadSettings(session.businessId));
         setCloudStatus("error");
         setMessage(error?.message || "Cloud business settings load nahi ho sakin.");
       });
@@ -111,16 +104,18 @@ export default function Settings() {
       return;
     }
 
+    const businessId = getCloudSessionContext().businessId;
+    const businessId = getCloudSessionContext().businessId;
     setSaving(true);
     try {
       if (cloudStatus === "ready") {
         const saved = await saveCloudBusinessSettings(form);
         const next = { ...defaultSettings, ...saved };
         setForm(next);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        writeBusinessSettingsCache(localStorage, businessId, next);
         setMessage("Business settings Supabase mein save ho gayi hain aur authorized devices par sync hongi.");
       } else {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+        writeBusinessSettingsCache(localStorage, businessId, form);
         setMessage("Offline settings sirf is browser mein save hui hain. Internet aane par cloud mein save karein.");
       }
       window.dispatchEvent(new Event("businessSettingsUpdated"));
@@ -150,10 +145,10 @@ export default function Settings() {
         const saved = await saveCloudBusinessSettings(next);
         const normalized = { ...defaultSettings, ...saved };
         setForm(normalized);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+        writeBusinessSettingsCache(localStorage, businessId, normalized);
       } else {
         setForm(next);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        writeBusinessSettingsCache(localStorage, businessId, next);
       }
       setMessage(cloudStatus === "ready" ? "Business settings cloud mein reset ho gayi hain." : "Offline defaults sirf is browser mein restore hue hain.");
       window.dispatchEvent(new Event("businessSettingsUpdated"));
