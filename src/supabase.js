@@ -537,6 +537,34 @@ export async function retryBusinessDeviceActivation() {
   return establishBusinessDeviceSession(session);
 }
 
+export async function refreshBusinessDeviceActivation() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) return null;
+
+  // Businesses grandfathered before subscription/device licensing do not have
+  // activation rows; preserve their existing access path.
+  if (session.device_activation_status === "legacy") return session;
+
+  const deviceId = getOrCreateBusinessDeviceId(session.business_id);
+  const rows = await request(
+    "/rest/v1/business_device_activations?select=device_id,is_active&business_id=eq." +
+      encodeURIComponent(session.business_id) + "&device_id=eq." +
+      encodeURIComponent(deviceId) + "&limit=1",
+    {},
+    session.access_token
+  );
+  const isActive = Array.isArray(rows) && rows.length === 1 && rows[0]?.is_active === true;
+  const updated = {
+    ...session,
+    device_activation_status: isActive ? "active" : "blocked",
+    device_activation_error: isActive
+      ? null
+      : "Is device ki license deactivate ho chuki hai. Owner/admin se dobara activation karwayein."
+  };
+  saveSession(updated);
+  return updated;
+}
+
 export async function getBusinessDevices() {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline) {
