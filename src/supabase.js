@@ -417,8 +417,6 @@ function getCurrentSession() {
 }
 
 const CLOUD_BACKUP_TABLES = [
-  { table: "business_groups", scope: "group", filter: "id", order: "id.asc" },
-  { table: "business_group_members", scope: "group", filter: "group_id", order: "id.asc" },
   { table: "businesses", scope: "business", filter: "id", order: "id.asc" },
   { table: "business_members", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "branch_memberships", scope: "business", filter: "business_id", order: "branch_id.asc,user_id.asc" },
@@ -467,12 +465,7 @@ export async function getCloudBusinessBackup() {
   const maxTotalRecords = 100000;
 
   for (const config of CLOUD_BACKUP_TABLES) {
-    const filterValue = config.scope === "group" ? session.group_id : session.business_id;
-    if (!filterValue) {
-      data[config.table] = [];
-      continue;
-    }
-
+    const filterValue = session.business_id;
     const rows = [];
     for (let page = 0; page < maxPagesPerTable; page += 1) {
       const offset = page * pageSize;
