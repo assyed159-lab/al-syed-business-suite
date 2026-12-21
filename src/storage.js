@@ -106,7 +106,7 @@ function branchStorageKey(key, branchId) {
 }
 
 export function getBranchData(key, branchId, fallback = [], isDefaultBranch = false) {
-  if (!branchId) return getData(key, fallback);
+  if (!branchId) return fallback;
   try {
     const scopedKey = branchStorageKey(key, branchId);
     const scoped = localStorage.getItem(scopedKey);
@@ -121,7 +121,10 @@ export function getBranchData(key, branchId, fallback = [], isDefaultBranch = fa
 }
 
 export function saveBranchData(key, branchId, data) {
-  if (!branchId) return saveData(key, data);
+  if (!branchId) {
+    console.warn("Branch-scoped business data requires a verified branch ID.");
+    return false;
+  }
   try {
     const serialized = JSON.stringify(data);
     if (typeof serialized !== "string") {
@@ -144,6 +147,9 @@ export function saveBranchData(key, branchId, data) {
  * server-side database transaction.
  */
 export function saveBranchDataBatch(entries, branchId = "") {
+  if (!branchId) {
+    return { success: false, rollbackSucceeded: true, error: "A verified branch ID is required." };
+  }
   if (!Array.isArray(entries) || entries.length === 0) {
     return { success: false, rollbackSucceeded: true, error: "No business records supplied." };
   }
