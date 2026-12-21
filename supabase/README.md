@@ -69,3 +69,15 @@ The draft branch contains:
 **Important limitation:** the fixture is representative, not a full dump of the live Supabase production schema. The production migration remains unapplied; the matching Edge Function is not deployed (the live function still uses the previous permission format); and no real staff Auth account has been created for end-to-end invitation/login testing. The PR remains draft and unmerged. No production database, Edge Function, staff account, or business data was changed.
 
 Before production rollout, complete the full live-schema compatibility review, take and verify a restorable backup, and obtain explicit approval. Then apply the migration, deploy the matching `invite-branch-staff` Edge Function, and only then deploy the frontend that depends on the nested permission payload.
+
+## Cloud stock transfers (draft rollout)
+
+The draft \`20261221100000_cloud_stock_transfers.sql\` migration:
+
+- Changes product code, barcode and SKU uniqueness from business-wide to branch-specific, allowing the same catalog item to have independent stock records in different branches.
+- Adds a business-scoped stock transfer ledger with source/destination branch and product snapshots, quantity math checks, and a unique idempotency key.
+- Adds an admin-only \`commit_stock_transfer\` RPC. It locks source and destination product rows, verifies both branches are active, moves stock atomically, writes both stock movement records, and records the transfer.
+- Adds an admin-only cloud transfer history read policy. Direct authenticated table writes are revoked.
+- Replaces the browser-local stock transfer screen with Supabase-backed transfer and history calls. The same request key is reused after an uncertain response to prevent duplicate stock movement.
+
+**Status:** this is a draft GitHub change only. Free GitHub Actions has executed the migration against a disposable PostgreSQL 16 fixture and exercised destination-product creation, existing destination-product updates, stock movement history, idempotent replay, insufficient-stock rollback, same-branch uniqueness, and inactive-branch rejection. The fixture is representative, not a full dump of the production Supabase schema. Existing app tests and the Vite build also pass. Before production use, complete the full production-schema compatibility review, backup/restore plan, and explicit production approval. No production data or schema has been changed.

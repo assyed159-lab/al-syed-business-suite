@@ -127,7 +127,7 @@ export default function BranchManagement() {
           ))}
         </div>
       )}
-      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>POS, inventory, purchases, sales, expenses and reports use the cloud database where supported. Stock transfers are still browser-local and do not sync across devices. Detailed staff module/action permissions are awaiting the reviewed security rollout; do not rely on staff access controls as production-ready until that rollout is completed.</p>
+      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Branch-wise POS, inventory, purchases, sales, expenses and reports use Supabase. Stock transfers now use an atomic cloud transaction and sync across authorized devices. Detailed staff module/action permissions remain subject to the reviewed security rollout; database RLS remains the final authority.</p>
     </div>
   );
 }

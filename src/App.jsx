@@ -604,7 +604,7 @@ export default function App() {
           lineHeight: 1.5
         }}>
           <strong>Cloud data status:</strong>{" "}
-          Online branch data, POS sales, purchases, expenses, returns, inventory aur payment records Supabase se load hote hain. Dashboard selected branch ke cloud records se calculate hota hai; local browser backup alag hota hai.
+          POS sales, inventory, purchases, expenses, returns, invoices, cash ledger aur branch stock transfers Supabase se load hote hain. Dashboard selected branch ke permitted cloud records se calculate hota hai; local settings aur backup isi device par rehte hain.
         </div>
 
         {(!networkOnline || user?.offline) && (
@@ -619,7 +619,7 @@ export default function App() {
             lineHeight: 1.5
           }}>
             <strong>Offline / Cloud connection unavailable.</strong>{" "}
-            Cloud connection unavailable hai. Cloud-backed screens par save karne ke liye internet aur valid login zaroori hai. Browser-local branch transfer records sirf isi device par available hain.
+            Cloud connection unavailable hai. Cloud-backed screens par save karne ke liye internet aur valid login zaroori hai. Browser-local settings aur backup data sirf isi device par available hain.
           </div>
         )}
 
