@@ -87,10 +87,17 @@ test("branch records remain isolated between branches", () => {
   assert.deepEqual(getBranchData("products", "branch-b"), [{ id: "b" }]);
 });
 
-test("legacy records are adopted only by the designated default branch", () => {
-  assert.equal(saveData("customers", [{ id: "legacy-customer" }]), true);
-  assert.deepEqual(getBranchData("customers", "main", [], true), [{ id: "legacy-customer" }]);
+test("unscoped legacy records are never auto-assigned to a branch", () => {
+  const legacyCustomers = [{ id: "legacy-customer" }];
+  assert.equal(saveData("customers", legacyCustomers), true);
+
+  assert.deepEqual(getBranchData("customers", "main", [], true), []);
   assert.deepEqual(getBranchData("customers", "other", []), []);
+
+  // The original legacy record remains available for an owner-reviewed recovery.
+  assert.deepEqual(getData("customers"), legacyCustomers);
+  assert.equal(store.has("alsyed_suite_branch_main_customers"), false);
+  assert.equal(store.has("alsyed_suite_branch_other_customers"), false);
 });
 
 test("business cleanup preserves account/session and recovery journal keys", () => {
