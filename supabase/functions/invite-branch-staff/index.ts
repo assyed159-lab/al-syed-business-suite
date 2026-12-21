@@ -56,7 +56,11 @@ Deno.serve(async (req: Request) => {
     permissions?: Record<string, unknown>;
   };
   try {
-    input = await req.json();
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json(400, { error: "Request body must be a JSON object." }, origin);
+    }
+    input = parsed as typeof input;
   } catch {
     return json(400, { error: "Invalid JSON request." }, origin);
   }
@@ -69,9 +73,35 @@ Deno.serve(async (req: Request) => {
   if (!businessId || !branchId) return json(400, { error: "Business and branch are required." }, origin);
   if (!["staff", "manager", "admin"].includes(role)) return json(400, { error: "Invalid staff role." }, origin);
 
-  const allowed = ["view", "create", "edit", "delete"];
-  const permissions: Record<string, boolean> = {};
-  for (const key of allowed) permissions[key] = input.permissions?.[key] === true;
+  const permissionCatalog: Record<string, string[]> = {
+    dashboard: ["view"],
+    sales: ["view", "create", "edit", "delete", "discount", "create_return", "confirm_refund_payout", "create_exchange"],
+    inventory: ["view", "create", "edit", "delete", "adjust_stock"],
+    purchases: ["view", "create"],
+    customers: ["view", "create", "edit", "collect_payment", "issue_store_credit", "redeem_store_credit"],
+    suppliers: ["view", "create", "edit", "delete", "record_supplier_payment"],
+    expenses: ["view", "create"],
+    cash_register: ["view", "request_cash_in", "request_cash_out"],
+    invoices: ["view", "share"],
+    vouchers: ["view", "create", "edit", "delete", "redeem"],
+    reports: ["view", "export"],
+    branches: ["view"],
+  };
+  const permissions: Record<string, Record<string, boolean>> = {};
+  for (const [module, actions] of Object.entries(permissionCatalog)) {
+    const supplied = input.permissions?.[module] as Record<string, unknown> | undefined;
+    permissions[module] = {};
+    for (const action of actions) {
+      permissions[module][action] =
+        Boolean(supplied && typeof supplied === "object" && supplied[action] === true);
+    }
+  }
+
+  // Branch listing is required to load the staff member's assigned branch.
+  // Reject this configuration before creating an Auth invitation.
+  if (permissions.branches?.view !== true) {
+    return json(400, { error: "Branch view access is required for staff accounts." }, origin);
+  }
 
   const callerClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -94,6 +124,7 @@ Deno.serve(async (req: Request) => {
     .select("id,business_id")
     .eq("id", branchId)
     .eq("business_id", businessId)
+    .eq("is_active", true)
     .maybeSingle();
   if (branchError || !branch) return json(404, { error: "Branch not found in this business." }, origin);
 
@@ -118,9 +149,17 @@ Deno.serve(async (req: Request) => {
   );
 
   if (assignmentError || assignment?.success !== true) {
+    // Auth invitations are created before the database assignment. If the
+    // assignment fails, remove the unassigned Auth user so a failed invite
+    // does not leave an orphan account or a still-valid invitation link.
+    const { error: cleanupError } = await adminClient.auth.admin.deleteUser(invited.user.id);
     return json(500, {
-      error: "Invitation was created, but secure business/branch assignment failed. Ask an administrator to reconcile the pending invitation.",
-      invitedUserId: invited.user.id,
+      error: cleanupError
+        ? "Staff assignment failed and the pending Auth invitation could not be removed. An administrator must reconcile this account."
+        : "Staff assignment failed. The pending Auth invitation was cancelled.",
+      invitedUserId: cleanupError ? invited.user.id : undefined,
+      assignmentError: assignmentError?.message || "Assignment was not confirmed.",
+      cleanupError: cleanupError?.message,
     }, origin);
   }
 

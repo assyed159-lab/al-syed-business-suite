@@ -54,3 +54,18 @@ Before applying these migrations to production:
 - Test payment allocations, idempotency retries, and ledger reconciliation before enabling cloud transaction writes.
 
 **Status note:** Committing SQL to GitHub does not mean it has been applied to Supabase. Until the live database migrations and authorization tests are confirmed, branch-level database isolation and cloud POS/purchase writes must be treated as pending.
+
+
+## Staff module/action permission hardening (draft rollout)
+
+The draft branch contains:
+
+- `20261221080000_staff_module_permissions.sql` — changes staff grants to strict nested `module.action` permissions, remaps branch-scoped RLS policies and transaction RPC checks, and removes direct authenticated writes to `branch_memberships`.
+- `supabase/tests/staff_permissions_migration.test.js` — Node regression checks for permission mapping and migration safety assertions.
+- `supabase/tests/staff_permissions_postgres_fixture.sql` and `staff_permissions_postgres.test.sql` — a disposable PostgreSQL 16 schema fixture and integration checks.
+
+**Validation completed in free GitHub Actions:** PostgreSQL executed the migration against the disposable fixture. Integration checks exercised nested permission allow/deny, legacy flat permission rejection, admin permission updates, staff deactivation, service-role-only provisioning, invalid permission matrix rejection, RLS policy rewrites, POS discount/voucher checks, cash-in/cash-out permission separation, and revocation of direct authenticated branch-membership writes. The existing app tests and Vite build also passed.
+
+**Important limitation:** the fixture is representative, not a full dump of the live Supabase production schema. The production migration remains unapplied; the matching Edge Function is not deployed (the live function still uses the previous permission format); and no real staff Auth account has been created for end-to-end invitation/login testing. The PR remains draft and unmerged. No production database, Edge Function, staff account, or business data was changed.
+
+Before production rollout, complete the full live-schema compatibility review, take and verify a restorable backup, and obtain explicit approval. Then apply the migration, deploy the matching `invite-branch-staff` Edge Function, and only then deploy the frontend that depends on the nested permission payload.

@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { hasModulePermission } from "./permissionUtils.js";
 import {
   getCloudSessionContext,
   createCloudIdempotencyKey,
@@ -20,7 +21,9 @@ const money = value =>
 const getProductPrice = product =>
   product?.purchase ?? product?.purchasePrice ?? product?.purchase_price ?? "";
 
-export default function Purchases({ branchId = "", branchIsDefault = false }) {
+export default function Purchases({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
+  const canCreatePurchase = isAdmin || hasModulePermission(permissions, "purchases", "create");
+  const canRecordSupplierPayment = isAdmin || hasModulePermission(permissions, "suppliers", "record_supplier_payment");
   const [products, setProducts] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -207,6 +210,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   const removeItem = index => setCart(old => old.filter((_, i) => i !== index));
 
   const savePurchase = async () => {
+    if (!canCreatePurchase) return;
     if (cloudStatus !== "ready" || savingPurchase) return alert("Cloud purchase system ready nahi.");
     if (!supplier.trim()) return alert("Please enter supplier name.");
 
@@ -307,6 +311,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   };
 
   const saveSupplierPayment = async () => {
+    if (!canRecordSupplierPayment) return;
     if (cloudStatus !== "ready" || savingPayment) return alert("Cloud supplier payment system ready nahi.");
     if (!selectedSupplier?.supplierId) return alert("Cloud supplier record select karein.");
     const amount = Number(paymentAmount);
@@ -503,7 +508,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
             </select>
           </div>
           <div className="purchase-balance"><span>Remaining Balance</span><span>{money(balance)}</span></div>
-          <button className="purchase-btn purchase-btn-gold" type="button" onClick={savePurchase} disabled={cloudStatus !== "ready" || savingPurchase} style={{opacity:cloudStatus === "ready" && !savingPurchase ? 1 : .55}}>✓ {savingPurchase ? "Saving Cloud Purchase..." : "Save Cloud Purchase & Update Stock"}</button>
+          {canCreatePurchase && <button className="purchase-btn purchase-btn-gold" type="button" onClick={savePurchase} disabled={cloudStatus !== "ready" || savingPurchase} style={{opacity:cloudStatus === "ready" && !savingPurchase ? 1 : .55}}>✓ {savingPurchase ? "Saving Cloud Purchase..." : "Save Cloud Purchase & Update Stock"}</button>}
         </div>
       </div>
 
@@ -535,6 +540,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       </div>
 
       <div className="purchase-card">
+        {canRecordSupplierPayment && <>
         <h3 className="purchase-section-title"><span>04</span> Record Supplier Payment</h3>
         <p style={{fontSize:12,color:"#77849a",marginBottom:18}}>Record a new payment to reduce a supplier's outstanding balance.</p>
         <div className="purchase-payment-form">
@@ -560,6 +566,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         {selectedSupplier && <div className="purchase-balance"><span>Supplier Outstanding</span><span>{money(selectedSupplier.outstanding)}</span></div>}
         <button className="purchase-btn purchase-btn-primary" style={{marginTop:16,opacity:cloudStatus === "ready" && !savingPayment ? 1 : .55}} type="button" onClick={saveSupplierPayment} disabled={cloudStatus !== "ready" || savingPayment}>✓ {savingPayment ? "Saving..." : "Record Cloud Supplier Payment"}</button>
 
+        </>}
         <div className="purchase-payment-history">
           <div className="purchase-history-heading"><h2>Supplier Payment History</h2><span className="purchase-count">{payments.length} Payments</span></div>
           <div className="purchase-table-wrap">
