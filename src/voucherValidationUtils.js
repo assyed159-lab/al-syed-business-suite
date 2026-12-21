@@ -45,3 +45,12 @@ export function evaluateVoucher(voucher, voucherBase, today = getLocalDateKey())
   if (!Number.isFinite(discount) || discount <= 0) return { ok: false, reason: "no_discount" };
   return { ok: true, discount };
 }
+
+
+// Voucher redemption rows reference their voucher and must remain auditable.
+// Only vouchers with a verified zero-use count can be deleted; used vouchers
+// should be deactivated instead of removed.
+export function isVoucherUnusedForDeletion(voucher) {
+  const usedCount = Number(voucher?.usedCount ?? 0);
+  return Number.isInteger(usedCount) && usedCount === 0;
+}
