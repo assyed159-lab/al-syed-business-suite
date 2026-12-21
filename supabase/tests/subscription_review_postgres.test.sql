@@ -266,7 +266,9 @@ begin
 
   -- An expired trial must block activation just like an expired paid period.
   update public.business_subscriptions
-  set status='trialing', trial_ends_at=now()-interval '1 second'
+  set status='trialing',
+      trial_started_at=now()-interval '14 days',
+      trial_ends_at=now()-interval '1 second'
   where business_id=v_business_id;
   begin
     perform public.activate_business_device(v_business_id,'50000000-0000-4000-8000-000000000005','Expired trial device');
