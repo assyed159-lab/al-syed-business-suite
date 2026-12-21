@@ -454,6 +454,15 @@ begin
     v_business,v_branch,'WELCOME10','percent',10,0,1,0,
     (pg_catalog.now() at time zone 'Asia/Karachi')::date,true
   );
+  v_voucher_failed:=false;
+  begin
+    insert into public.vouchers(
+      business_id,branch_id,code,discount_type,discount_value
+    ) values (v_business,v_branch,'WELCOME10','fixed',5);
+  exception when unique_violation then v_voucher_failed:=true;
+  end;
+  if not v_voucher_failed then raise exception 'Duplicate normalized voucher code was accepted'; end if;
+
   select loyalty_points into v_points_before from public.customers
   where id='60000000-0000-4000-8000-000000000001';
   v_payload := jsonb_build_object(
