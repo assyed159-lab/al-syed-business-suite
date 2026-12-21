@@ -1,7 +1,14 @@
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Wallet, TrendingUp, TrendingDown, Users, Truck, Receipt, CalendarDays } from "lucide-react";
-import { getBranchData } from "./storage.js";
+import {
+  getCloudBranchSales,
+  getCloudBranchSalesReturns,
+  getCloudBranchExpenses,
+  getCloudBranchPurchases,
+  getCloudBranchSupplierPayments,
+  getCloudCashLedgerEntries
+} from "./supabase.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 
 const money = value =>
@@ -86,11 +93,47 @@ function StatCard({ title, value, icon: Icon, color, note }) {
 export default function Accounts({ branchId = "", branchIsDefault = false }) {
   const [period, setPeriod] = useState("month");
 
-  const sales = getBranchData("sales", branchId, [], branchIsDefault);
-  const expenses = getBranchData("expenses", branchId, [], branchIsDefault);
-  const purchases = getBranchData("purchases", branchId, [], branchIsDefault);
-  const supplierPayments = getBranchData("supplier_payments", branchId, [], branchIsDefault);
-  const salesReturns = getBranchData("sales_returns", branchId, [], branchIsDefault);
+  const [sales, setSales] = useState([]);
+  const [expenses, setExpenses] = useState([]);
+  const [purchases, setPurchases] = useState([]);
+  const [supplierPayments, setSupplierPayments] = useState([]);
+  const [salesReturns, setSalesReturns] = useState([]);
+  const [ledgerEntries, setLedgerEntries] = useState([]);
+  const [cloudStatus, setCloudStatus] = useState("loading");
+  const [cloudError, setCloudError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    if (!branchId) {
+      setCloudStatus("error");
+      setCloudError("Pehle branch select karein.");
+      return () => { active = false; };
+    }
+    setCloudStatus("loading");
+    setCloudError("");
+    Promise.all([
+      getCloudBranchSales(branchId),
+      getCloudBranchSalesReturns(branchId),
+      getCloudBranchExpenses(branchId),
+      getCloudBranchPurchases(branchId),
+      getCloudBranchSupplierPayments(branchId),
+      getCloudCashLedgerEntries(branchId)
+    ]).then(([nextSales, nextReturns, nextExpenses, nextPurchases, nextPayments, nextLedger]) => {
+      if (!active) return;
+      setSales(nextSales || []);
+      setSalesReturns(nextReturns || []);
+      setExpenses(nextExpenses || []);
+      setPurchases(nextPurchases || []);
+      setSupplierPayments(nextPayments || []);
+      setLedgerEntries(nextLedger || []);
+      setCloudStatus("ready");
+    }).catch(error => {
+      if (!active) return;
+      setCloudError(error?.message || "Cloud accounts data load nahi ho saka.");
+      setCloudStatus("error");
+    });
+    return () => { active = false; };
+  }, [branchId]);
 
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -170,11 +213,16 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
 
   const netProfit = grossProfit - totalExpenses;
 
-  const recordedCashMovement =
-    salesReceived -
-    totalExpenses -
-    purchasePaid -
-    supplierPaymentTotal;
+  const recordedCashMovement = ledgerEntries.reduce((sum, entry) => {
+    const amount = Number(entry.amount || 0);
+    return sum + (entry.direction === "in" ? amount : -amount);
+  }, 0);
+  const ledgerBalances = ledgerEntries.reduce((summary, entry) => {
+    const method = String(entry.paymentMethod || entry.payment_method || "other").toLowerCase();
+    summary[method] = (summary[method] || 0) + (entry.direction === "in" ? Number(entry.amount || 0) : -Number(entry.amount || 0));
+    return summary;
+  }, {});
+  const purchasePaymentDetailGap = purchases.reduce((sum, item) => sum + Number(item.paymentDetailGap || 0), 0);
 
   const allPurchaseDue = purchases.reduce(
     (sum, item) => sum + Number(item.remaining || 0), 0
@@ -184,42 +232,18 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
     (sum, item) => sum + Number(item.amount || 0), 0
   );
 
-  const supplierDue = Math.max(0, allPurchaseDue - allSupplierPayments);
+  const supplierDue = allPurchaseDue;
 
-  const recentTransactions = [
-    ...filteredSales.map(item => ({
+  const recentTransactions = ledgerEntries
+    .filter(item => isInRange(item, start, end))
+    .map(item => ({
       id: item.id,
-      type: "Sale",
-      detail: item.customer || "Customer",
-      amount: Number(item.total || 0),
-      date: getRecordDate(item),
-      direction: "in"
-    })),
-    ...filteredExpenses.map(item => ({
-      id: item.id,
-      type: "Expense",
-      detail: item.description || item.category || "Expense",
+      type: item.type || item.entry_type || "Ledger Entry",
+      detail: item.referenceLabel || item.reference || item.party || item.party_label || "—",
       amount: Number(item.amount || 0),
       date: getRecordDate(item),
-      direction: "out"
-    })),
-    ...filteredPurchases.map(item => ({
-      id: item.id,
-      type: "Purchase",
-      detail: item.supplier || "Supplier",
-      amount: Number(item.paid || 0),
-      date: getRecordDate(item),
-      direction: "out"
-    })),
-    ...filteredSupplierPayments.map(item => ({
-      id: item.id,
-      type: "Supplier Payment",
-      detail: item.supplier || "Supplier",
-      amount: Number(item.amount || 0),
-      date: getRecordDate(item),
-      direction: "out"
+      direction: item.direction
     }))
-  ]
     .sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0))
     .slice(0, 20);
 
@@ -258,6 +282,14 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
         </select>
       </div>
 
+      {cloudStatus === "loading" && <p role="status">Cloud accounts data loading...</p>}
+      {cloudStatus === "error" && <p role="alert" style={{ color: "#b91c1c" }}>Cloud accounts unavailable: {cloudError}</p>}
+      {cloudStatus === "ready" && purchasePaymentDetailGap > 0.01 && (
+        <div role="status" style={{ padding: 14, border: "1px solid #f0d7a8", borderRadius: 10, background: "#fff8e9", color: "#805b1d" }}>
+          <strong>Earlier purchase payments without detail: {money(purchasePaymentDetailGap)}</strong>
+          <div>Yeh paid amounts purchases mein maujood hain, lekin matching supplier payment allocation record nahi mila. Cash ledger mein add nahi kiye gaye.</div>
+        </div>
+      )}
       <div
         style={{
           display: "grid",
@@ -275,9 +307,19 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
         <StatCard title="Paid on Purchases" value={purchasePaid} icon={Wallet} color="#0d9488" />
         <StatCard title="Supplier Payments" value={supplierPaymentTotal} icon={TrendingDown} color="#ea580c" />
         <StatCard title="Supplier Outstanding" value={supplierDue} icon={Truck} color="#b45309" note="Overall outstanding balance" />
-        <StatCard title="Recorded Net Cash Movement" value={recordedCashMovement} icon={Wallet} color="#475569" note="Recorded receipts minus recorded payments" />
+        <StatCard title="Cloud Ledger Net Movement" value={recordedCashMovement} icon={Wallet} color="#475569" note="Posted server-side cash ledger only" />
       </div>
 
+      {cloudStatus === "ready" && (
+        <section style={{ background: "var(--card-bg, #fff)", border: "1px solid var(--border-color, #e5e7eb)", borderRadius: 12, padding: 16 }}>
+          <h3 style={{ marginTop: 0 }}>Actual Cloud Ledger Balances</h3>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12 }}>
+            {["cash", "jazzcash", "easypaisa", "bank", "card", "other"].map(method => (
+              <div key={method}><small style={{ textTransform: "capitalize" }}>{method === "cash" ? "Physical Cash" : method}</small><h3>{money(ledgerBalances[method] || 0)}</h3></div>
+            ))}
+          </div>
+        </section>
+      )}
       <section
         style={{
           background: "var(--card-bg, #fff)",
@@ -343,8 +385,9 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
         <ul style={{ paddingLeft: 20, lineHeight: 1.8, color: "var(--text-secondary, #64748b)" }}>
           <li>Net profit = sales gross profit minus operating expenses.</li>
           <li>Supplier purchases and supplier payments are cash outflows; they are not subtracted again from net profit.</li>
-          <li>Cash and bank balances are not shown because existing transactions do not record whether payment was made by cash or bank.</li>
-          <li>Recorded net cash movement is an estimate from saved receipts and payments, not your actual cash-in-hand balance.</li>
+          <li>Cash, JazzCash, Easypaisa, bank and card balances below are calculated only from posted cloud ledger entries.</li>
+          <li>Ledger balance is not a physical cash count; use Cash Register daily closing to compare actual counted balances.</li>
+          <li>Supplier outstanding equals purchase invoices remaining; supplier payments are already reflected in those remaining balances.</li>
         </ul>
       </div>
     </div>
