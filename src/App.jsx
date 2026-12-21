@@ -26,7 +26,7 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getBusinessSubscription } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
 import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 
@@ -93,6 +93,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
   const [branches, setBranches] = useState([]);
+  const [businessSubscription, setBusinessSubscription] = useState(null);
   const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem("alsyed_suite_selected_branch") || "");
   const [branchLoadError, setBranchLoadError] = useState("");
   const [cloudProductCount, setCloudProductCount] = useState(null);
@@ -144,6 +145,16 @@ export default function App() {
       window.removeEventListener("online", handleOnline);
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setBusinessSubscription(null);
+    if (!user || user.offline) return () => { active = false; };
+    getBusinessSubscription()
+      .then(subscription => { if (active) setBusinessSubscription(subscription); })
+      .catch(error => console.warn("Business trial status unavailable:", error));
+    return () => { active = false; };
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -455,6 +466,25 @@ export default function App() {
           <strong>Cloud status:</strong>{" "}
           Inventory products aur stock history Supabase ke saath sync hoti hai. POS sales, purchases, expenses, customers, suppliers aur vouchers abhi browser-local hain aur doosre mobile/computer par automatically sync nahi hote. Cloud migration complete hone tak regular Backup banate rahein.
         </div>
+
+        {businessSubscription?.plan_code === "trial" && (
+          <div role="status" style={{
+            margin: "14px 20px 0",
+            padding: "12px 15px",
+            borderRadius: 10,
+            background: "#eff6ff",
+            border: "1px solid #bfdbfe",
+            color: "#1e40af",
+            fontSize: 13,
+            lineHeight: 1.5
+          }}>
+            <strong>Al Syed 14-Day Free Trial:</strong>{" "}
+            {new Date(businessSubscription.trial_ends_at).getTime() > Date.now()
+              ? `Aapka trial ${new Date(businessSubscription.trial_ends_at).toLocaleDateString("en-PK")} ko khatam hoga.`
+              : `Aapka trial ${new Date(businessSubscription.trial_ends_at).toLocaleDateString("en-PK")} ko khatam ho chuka hai.`}
+            {" "}Trial tracking active hai; paid subscription aur device activation public launch se pehle connect ki jayegi.
+          </div>
+        )}
 
         {(!networkOnline || user?.offline) && (
           <div role="status" style={{
