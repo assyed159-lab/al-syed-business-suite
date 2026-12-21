@@ -263,6 +263,23 @@ $function$;
 revoke all on function public.update_branch_staff_membership(uuid,uuid,uuid,text,jsonb,boolean) from public,anon;
 grant execute on function public.update_branch_staff_membership(uuid,uuid,uuid,text,jsonb,boolean) to authenticated;
 
+-- All branch membership writes must pass the validated security-definer RPCs.
+-- Keep SELECT available for the admin editor and a user's own active-branch lookup.
+drop policy if exists "Business admins can create branch assignments" on public.branch_memberships;
+drop policy if exists "Business admins can delete branch assignments" on public.branch_memberships;
+drop policy if exists "Business admins can update branch assignments" on public.branch_memberships;
+revoke insert, update, delete on table public.branch_memberships from public, anon, authenticated;
+
+do $membership_write_guard$
+begin
+  if has_table_privilege('authenticated','public.branch_memberships','INSERT')
+     or has_table_privilege('authenticated','public.branch_memberships','UPDATE')
+     or has_table_privilege('authenticated','public.branch_memberships','DELETE') then
+    raise exception 'Authenticated users still have direct branch membership write privileges';
+  end if;
+end;
+$membership_write_guard$;
+
 -- Re-scope existing table RLS policies from generic verbs to module-specific grants.
 do $policy_migration$
 declare
