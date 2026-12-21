@@ -9,9 +9,10 @@
 **Active pull request:** [#13 — Integration validation: complete Al Syed cloud business suite](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)  
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
-**Latest application implementation commit:** `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`  
-**Latest verified branch head before this status update:** `70650157e1deb0c64a096cbbf539e1aae2dfc0e5`  
+**Latest application implementation commit:** `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`  
+**Latest verified branch head before this status update:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
 **Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
+**Latest branch permission security audit commit:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
 
 ---
@@ -293,7 +294,7 @@ Work these in order, checking current code and evidence before implementation.
 
 ## 8. Current next action / exact resume point
 
-**Resume from the live branch head. Latest application implementation commit is `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`; latest documentation/audit commit is `6c2966c38580265ac77b56f304a2df50ddaab6dd` on `integration/subscription-licensing-review`.**
+**Resume from the live branch head. Latest application implementation commit is `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`; latest branch permission audit commit is `3e3e671d733929ac2489e4dfa9d18b05335ffd95` on `integration/subscription-licensing-review`.**
 
 1. First verify the live branch head and PR/CI state.
 2. Do not redo backup/device-local hardening or the read-only archive preview; these are committed and verified.
@@ -393,3 +394,13 @@ Work these in order, checking current code and evidence before implementation.
 - All 8 CI workflows for application commit `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48` passed. The security audit was read-only; no production permissions, RLS policies, functions, grants, data, migration history or settings were changed.
 - Audit document commit: `8eb49f7f0e9a465cfc8dbe1d246a50ee7e722357`.
 - Next: continue end-to-end security review of remaining branch-scoped mutation flows and acceptance tests, then design the secure legacy staging/import transaction. Keep PR #13 draft and production untouched.
+
+
+### 2026-12-21 — Frontend mutation permission guards hardened
+- Added invocation-time permission checks to inventory create/edit/archive/stock-adjust handlers and admin-only category handlers; customer profile/payment/store-credit handlers; supplier create/edit/delete/payment handlers; cash register cash-in/cash-out request, admin review, opening balance and daily closing handlers; and POS voucher redemption.
+- Added `tests/frontendPermissionGuards.test.js` to assert the handler-level checks remain in place.
+- Updated `docs/branch-permission-security-audit.md` with the defense-in-depth changes and test record.
+- Application commit: `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`; security audit doc commit: `3e3e671d733929ac2489e4dfa9d18b05335ffd95`.
+- All 8 GitHub Actions workflows for application commit `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15` completed successfully. This includes Node tests, production build, migration syntax, PostgreSQL transaction integration, stock transfers, cloud backup, subscription checks, business settings RLS and Edge Function type check.
+- PR #13 remains open/draft. No production merge, deployment, live SQL/migration, permissions, settings or business data were changed.
+- Next: continue review of remaining branch-scoped mutation and RLS boundaries and end-to-end acceptance; resume legacy staging/import design after this security pass.
