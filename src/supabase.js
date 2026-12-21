@@ -420,12 +420,12 @@ function mapCloudBusinessSettings(row) {
   if (!row) return null;
   return {
     businessName: row.business_name || "",
-    phone: row.phone || "",
-    address: row.address || "",
+    phone: row.phone ?? "",
+    address: row.address ?? "",
     currency: row.currency || "PKR",
     dateFormat: row.date_format || "DD/MM/YYYY",
-    invoiceFooter: row.invoice_footer || "",
-    receiptMessage: row.receipt_message || ""
+    invoiceFooter: row.invoice_footer ?? "Thank you for your business!",
+    receiptMessage: row.receipt_message ?? "We appreciate your trust."
   };
 }
 
@@ -498,12 +498,12 @@ export async function saveCloudBusinessSettings(settings) {
       body: JSON.stringify({
         business_id: session.business_id,
         business_name: businessName,
-        phone: phone || null,
-        address: address || null,
+        phone,
+        address,
         currency,
         date_format: dateFormat,
-        invoice_footer: invoiceFooter || null,
-        receipt_message: receiptMessage || null,
+        invoice_footer: invoiceFooter,
+        receipt_message: receiptMessage,
         updated_at: new Date().toISOString()
       })
     },
