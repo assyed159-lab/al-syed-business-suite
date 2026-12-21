@@ -26,8 +26,19 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getMyBranchMembership } from "./supabase.js";
+import {
+  restoreSession,
+  signOut,
+  getBusinessBranches,
+  getCloudBranchProducts,
+  getMyBranchMembership,
+  getCloudBranchSales,
+  getCloudBranchSalesReturns,
+  getCloudBranchSalesExchanges,
+  getCloudBranchExpenses
+} from "./supabase.js";
 import { hasModulePermission, normalizeModulePermissions } from "./permissionUtils.js";
+import { prepareCloudDashboardRecords, calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 import { isInRange } from "./reportDateUtils.js";
 import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 
@@ -86,7 +97,10 @@ export default function App() {
   const [branchLoadError, setBranchLoadError] = useState("");
   const [cloudProductCount, setCloudProductCount] = useState(null);
   const [staffPermissions, setStaffPermissions] = useState(null);
-  const [, setRefreshKey] = useState(0);
+  const [cloudDashboardData, setCloudDashboardData] = useState(null);
+  const [cloudDashboardStatus, setCloudDashboardStatus] = useState("loading");
+  const [cloudDashboardError, setCloudDashboardError] = useState("");
+  const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -154,6 +168,63 @@ export default function App() {
       .catch(error => { if (active) setBranchLoadError(error.message || "Branches load nahi ho sakin."); });
     return () => { active = false; };
   }, [user]);
+
+  useEffect(() => {
+    let active = true;
+    const isAdminUser = user?.role === "admin";
+    const canReadDashboard = isAdminUser || hasModulePermission(staffPermissions, "dashboard", "view");
+    if (page !== "Dashboard") return () => { active = false; };
+    if (!user || user.offline) {
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("offline");
+      setCloudDashboardError("");
+      return () => { active = false; };
+    }
+    if (!canReadDashboard) {
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("offline");
+      setCloudDashboardError("");
+      return () => { active = false; };
+    }
+    if (!selectedBranchId) {
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("error");
+      setCloudDashboardError("Dashboard ke liye active branch available nahi.");
+      return () => { active = false; };
+    }
+
+    const canReadSales = isAdminUser || hasModulePermission(staffPermissions, "sales", "view");
+    const canReadExpenses = isAdminUser || hasModulePermission(staffPermissions, "expenses", "view");
+    setCloudDashboardStatus("loading");
+    setCloudDashboardError("");
+    Promise.all([
+      canReadSales ? getCloudBranchSales(selectedBranchId) : Promise.resolve([]),
+      canReadSales ? getCloudBranchSalesReturns(selectedBranchId) : Promise.resolve([]),
+      canReadSales ? getCloudBranchSalesExchanges(selectedBranchId) : Promise.resolve([]),
+      canReadExpenses ? getCloudBranchExpenses(selectedBranchId) : Promise.resolve([])
+    ])
+      .then(([cloudSales, cloudReturns, cloudExchanges, cloudExpenses]) => {
+        if (!active) return;
+        const normalized = prepareCloudDashboardRecords({
+          sales: cloudSales,
+          returns: cloudReturns,
+          exchanges: cloudExchanges
+        });
+        setCloudDashboardData({
+          ...normalized,
+          expenses: Array.isArray(cloudExpenses) ? cloudExpenses : []
+        });
+        setCloudDashboardStatus("ready");
+      })
+      .catch(error => {
+        if (!active) return;
+        setCloudDashboardData(null);
+        setCloudDashboardStatus("error");
+        setCloudDashboardError(error?.message || "Cloud dashboard data load nahi ho saka.");
+      });
+
+    return () => { active = false; };
+  }, [user, staffPermissions, page, selectedBranchId, dashboardRefreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -298,14 +369,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const refreshData = () => setRefreshKey(value => value + 1);
+    const refreshData = () => setDashboardRefreshKey(value => value + 1);
 
     window.addEventListener("salesUpdated", refreshData);
     window.addEventListener("purchaseUpdated", refreshData);
+    window.addEventListener("expensesUpdated", refreshData);
+    window.addEventListener("returnsUpdated", refreshData);
 
     return () => {
       window.removeEventListener("salesUpdated", refreshData);
       window.removeEventListener("purchaseUpdated", refreshData);
+      window.removeEventListener("expensesUpdated", refreshData);
+      window.removeEventListener("returnsUpdated", refreshData);
     };
   }, []);
 
@@ -327,20 +402,21 @@ export default function App() {
   }
 
   const branchIsDefault = branches.some(branch => branch.id === selectedBranchId && branch.is_default);
-  // Dashboard must not read legacy browser-stored financial records for a staff
-  // member who lacks the corresponding module read permission.
-  const sales = canAccess("sales", "view")
-    ? getBranchData("sales", selectedBranchId, [], branchIsDefault)
-    : [];
-  const expenses = canAccess("expenses", "view")
-    ? getBranchData("expenses", selectedBranchId, [], branchIsDefault)
-    : [];
-  const salesReturns = canAccess("sales", "view")
-    ? getBranchData("sales_returns", selectedBranchId, [], branchIsDefault)
-    : [];
-  const salesExchanges = canAccess("sales", "view")
-    ? getBranchData("sales_exchanges", selectedBranchId, [], branchIsDefault)
-    : [];
+  // Online dashboard records are cloud-backed and permission-filtered.
+  // Local browser records are used only for an explicitly offline session.
+  const useLocalDashboard = Boolean(user?.offline);
+  const sales = useLocalDashboard
+    ? (canAccess("sales", "view") ? getBranchData("sales", selectedBranchId, [], branchIsDefault) : [])
+    : (cloudDashboardData?.sales || []);
+  const expenses = useLocalDashboard
+    ? (canAccess("expenses", "view") ? getBranchData("expenses", selectedBranchId, [], branchIsDefault) : [])
+    : (cloudDashboardData?.expenses || []);
+  const salesReturns = useLocalDashboard
+    ? (canAccess("sales", "view") ? getBranchData("sales_returns", selectedBranchId, [], branchIsDefault) : [])
+    : (cloudDashboardData?.returns || []);
+  const salesExchanges = useLocalDashboard
+    ? (canAccess("sales", "view") ? getBranchData("sales_exchanges", selectedBranchId, [], branchIsDefault) : [])
+    : (cloudDashboardData?.exchanges || []);
 
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -529,7 +605,7 @@ export default function App() {
           lineHeight: 1.5
         }}>
           <strong>Cloud data status:</strong>{" "}
-          POS sales, inventory, purchases, expenses, customers, suppliers, vouchers, invoices aur cash ledger Supabase use karte hain jab internet available ho. Branch stock transfers abhi browser-local hain aur doosre devices ke saath sync nahi hote.
+          Online branch data, POS sales, purchases, expenses, returns, inventory aur payment records Supabase se load hote hain. Dashboard selected branch ke cloud records se calculate hota hai; local browser backup alag hota hai.
         </div>
 
         {(!networkOnline || user?.offline) && (
@@ -599,6 +675,18 @@ export default function App() {
 
             <h3 className="section-title">Business Summary</h3>
 
+            {!useLocalDashboard && cloudDashboardStatus !== "ready" ? (
+              <section className="panel" role="status" style={{ marginTop: 18 }}>
+                <h3>{cloudDashboardStatus === "loading" ? "Dashboard data loading..." : "Dashboard data unavailable"}</h3>
+                <p>{cloudDashboardStatus === "loading" ? "Selected branch ki permitted sales, returns aur expenses Supabase se load ho rahe hain." : cloudDashboardError}</p>
+                {cloudDashboardStatus === "error" && (
+                  <button type="button" onClick={() => setDashboardRefreshKey(value => value + 1)}>
+                    Retry Dashboard
+                  </button>
+                )}
+              </section>
+            ) : (
+              <>
             <section className="stats">
               {stats.map(([label, value]) => (
                 <div className="stat-card" key={label}>
@@ -690,6 +778,8 @@ export default function App() {
                 </p>
               </div>
             </section>
+              </>
+            )}
 
             <section className="panel" style={{ marginTop: 25 }}>
               <h3>Quick Actions</h3>

@@ -1089,7 +1089,8 @@ export async function getCloudBranchSalesExchanges(branchId) {
       name: item.product_name,
       code: item.product_code || "",
       quantity: Number(item.quantity || 0),
-      amount: Number(item.line_total || 0)
+      amount: Number(item.line_total || 0),
+      cost: Number(item.line_cost || 0)
     }))
   }));
 }

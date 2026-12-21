@@ -29,7 +29,7 @@ import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./
 import { buildCashMovementLedger, summarizeCashMovementLedger } from "./cashMovementLedgerUtils.js";
 import { getRecordDate, isInRange } from "./reportDateUtils.js";
 import { calculateCurrentCustomerOutstanding } from "./customerOutstandingReportUtils.js";
-import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
+import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -120,6 +120,23 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
   const [salesExchanges, setSalesExchanges] = useState([]);
   const [cloudBusinessStatus, setCloudBusinessStatus] = useState("loading");
   const [cloudBusinessError, setCloudBusinessError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setRefreshKey(value => value + 1);
+    window.addEventListener("salesUpdated", refresh);
+    window.addEventListener("returnsUpdated", refresh);
+    window.addEventListener("expensesUpdated", refresh);
+    window.addEventListener("purchaseUpdated", refresh);
+    window.addEventListener("cashLedgerUpdated", refresh);
+    return () => {
+      window.removeEventListener("salesUpdated", refresh);
+      window.removeEventListener("returnsUpdated", refresh);
+      window.removeEventListener("expensesUpdated", refresh);
+      window.removeEventListener("purchaseUpdated", refresh);
+      window.removeEventListener("cashLedgerUpdated", refresh);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -133,7 +150,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
         }
       });
     return () => { active = false; };
-  }, [branchId]);
+  }, [branchId, refreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -152,7 +169,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
         setCloudLedgerError(error?.message || "Cloud cash ledger load nahi ho saka.");
       });
     return () => { active = false; };
-  }, [branchId]);
+  }, [branchId, refreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -170,7 +187,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
         console.error("Cloud expenses report load failed:", error);
       });
     return () => { active = false; };
-  }, [branchId]);
+  }, [branchId, refreshKey]);
 
   const expenses = cloudExpenses;
 
@@ -191,9 +208,14 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
       getCloudBranchSupplierPayments(branchId)
     ]).then(([nextSales, nextReturns, nextExchanges, nextPurchases, nextPayments]) => {
       if (!active) return;
-      setSales(nextSales || []);
-      setSalesReturns(nextReturns || []);
-      setSalesExchanges(nextExchanges || []);
+      const normalized = prepareCloudDashboardRecords({
+        sales: nextSales,
+        returns: nextReturns,
+        exchanges: nextExchanges
+      });
+      setSales(normalized.sales);
+      setSalesReturns(normalized.returns);
+      setSalesExchanges(normalized.exchanges);
       setPurchases(nextPurchases || []);
       setSupplierPayments(nextPayments || []);
       setCloudBusinessStatus("ready");
@@ -203,7 +225,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
       setCloudBusinessStatus("error");
     });
     return () => { active = false; };
-  }, [branchId]);
+  }, [branchId, refreshKey]);
 
   const cloudBusinessBanner = cloudBusinessStatus === "loading"
     ? "Cloud sales, purchases aur supplier records load ho rahe hain..."
