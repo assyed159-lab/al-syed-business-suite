@@ -64,3 +64,20 @@ Commits:
 - `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`
 
 All 8 GitHub Actions workflows for final application commit `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15` completed successfully, including the full Node test suite, Vite production build, PostgreSQL transaction integration, migration syntax, stock transfer, cloud backup, subscription and RLS checks. No production changes were made.
+
+
+## Direct REST mutation boundary follow-up (2026-12-21)
+
+Read-only review covered the direct REST mutations in active `src/supabase.js` and their corresponding production RLS policies / integration-branch permission migration:
+
+- Branch create/update/deactivate: production policies require `is_business_admin(business_id)`; active Branch Management is an admin-only surface. Staff branch access is read-only and branch-scoped.
+- Product category create/rename/delete: production RLS policies require business admin; active Inventory UI and mutation handlers are admin-only for category changes.
+- Voucher create/update/delete: production currently allows business-admin ALL and branch-member SELECT. The draft staff-permission migration adds separate action-scoped staff insert/update/delete policies (`vouchers.create/edit/delete`) while preserving the admin policy.
+- Supplier create/update/delete: production policies currently use generic `has_branch_access(...,'create/edit/delete')`; the draft migration rewrites these to `suppliers.create/edit/delete`. Active UI handlers also check the matching permission before calling the REST mutation.
+- Core POS, purchase, inventory stock, customer, cash, return/exchange and supplier-payment financial writes remain on the protected transaction RPC paths.
+
+A response-verification defect was found in direct deletes: `deleteCloudSupplier` and `deleteCloudInventoryCategory` previously used `Prefer: return=minimal` and returned success even if RLS/filtering deleted zero rows. Updated both to request `return=representation` and require exactly one deleted row before confirming success. Added mocked authenticated-request regression tests for supplier deletion success and no-row/RLS denial.
+- Implementation commit: `ae0c12216956140e95ea956eadd3c8371214a1cd`.
+- Supplier deletion test commit: `39a0021c9a12196e88870e6bb94418fe94a89521`.
+- Full CI for the latest test commit is queued/in progress; do not treat this fix as verified until the Build and all required workflows complete.
+- Production policies were inspected read-only. No production grants, policies, rows, settings or migrations changed. The draft permission migration is not applied to production.
