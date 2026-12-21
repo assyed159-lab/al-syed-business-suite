@@ -272,7 +272,7 @@ begin
           $replace$has_branch_access(\1,\2,'inventory.adjust_stock')$replace$, 'g');
       when 'archive_inventory_product' then v_module := 'inventory';
       when 'close_cash_register_day' then v_module := 'cash_register';
-      when 'commit_customer_payment' then v_module := 'sales';
+      when 'commit_customer_payment' then v_module := 'customers';
       when 'commit_customer_profile' then v_module := 'customers';
       when 'commit_expense' then v_module := 'expenses';
       when 'commit_pos_sale' then v_module := 'sales';
@@ -301,7 +301,7 @@ begin
     elsif r.proname='commit_customer_payment' then
       v_definition := regexp_replace(v_definition,
         'has_branch_access\(([^,]+),[[:space:]]*([^,]+),[[:space:]]*''create''\)',
-        $replace$has_branch_access(\1,\2,'sales.collect_payment')$replace$, 'g');
+        $replace$has_branch_access(\1,\2,'customers.collect_payment')$replace$, 'g');
     elsif r.proname='commit_customer_profile' then
       v_definition := regexp_replace(v_definition,
         'has_branch_access\(([^,]+),[[:space:]]*([^,]+),[[:space:]]*''create''\)',
