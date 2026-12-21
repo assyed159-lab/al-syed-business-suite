@@ -144,6 +144,8 @@ test("database enforces subscription expiry on all business-owned writes", () =>
 
 test("open app sessions periodically recheck subscription and device activation and route restricted owners to recovery", () => {
   assert.match(app, /window\.setInterval\(refreshEntitlements, 60_000\)/);
+  assert.match(app, /window\.addEventListener\("focus", refreshEntitlements\)/);
+  assert.match(app, /document\.addEventListener\("visibilitychange", handleVisibilityChange\)/);
   assert.match(app, /refreshBusinessDeviceActivation/);
   assert.match(client, /export async function refreshBusinessDeviceActivation/);
   assert.match(client, /if \(!isActive\)/);
