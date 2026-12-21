@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const migration = readFileSync(new URL('../migrations/20261221100000_cloud_stock_transfers.sql', import.meta.url), 'utf8');
+const hardening = readFileSync(new URL('../migrations/20261221110000_harden_stock_movement_audit_suppression.sql', import.meta.url), 'utf8');
 const ui = readFileSync(new URL('../../src/StockTransfers.jsx', import.meta.url), 'utf8');
 const api = readFileSync(new URL('../../src/supabase.js', import.meta.url), 'utf8');
 
@@ -56,4 +57,19 @@ test('cloud UI uses the server transfer RPC and no longer mutates browser-local 
   assert.doesNotMatch(ui, /getBranchData|saveBranchData|localStorage/);
   assert.match(api, /rest\/v1\/rpc\/commit_stock_transfer/);
   assert.match(api, /p_idempotency_key: idempotencyKey/);
+});
+
+
+test('stock movement audit suppression is private and cannot be bypassed with a client GUC', () => {
+  assert.match(hardening, /create table if not exists private\\.stock_movement_suppressions/i);
+  assert.match(hardening, /revoke all on table private\\.stock_movement_suppressions from public, anon, authenticated/i);
+  assert.match(hardening, /delete from private\\.stock_movement_suppressions/i);
+  assert.doesNotMatch(hardening, /set_config\\([^)]*skip_stock_movement/i);
+  assert.match(hardening, /inventory\\.adjust_stock/);
+});
+
+test('stock transfer serializes duplicate idempotency keys and destination item creation', () => {
+  assert.match(hardening, /pg_advisory_xact_lock/i);
+  assert.match(hardening, /hashtextextended\\(p_business_id::text \\|\\| ':' \\|\\| p_idempotency_key::text/i);
+  assert.match(hardening, /p_destination_branch_id::text \\|\\| ':' \\|\\| v_product_code/i);
 });
