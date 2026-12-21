@@ -102,7 +102,7 @@ $function$;
 
 revoke all on function public.submit_business_subscription_payment(uuid,text,numeric,text,text,text)
   from public, anon;
-grant execute on function public.submit_business_subscription_payment(text,numeric,text,text,text)
+grant execute on function public.submit_business_subscription_payment(uuid,text,numeric,text,text,text)
   to authenticated;
 
 comment on table public.business_subscription_payments is
