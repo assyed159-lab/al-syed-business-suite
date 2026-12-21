@@ -1392,3 +1392,49 @@ export async function getCloudBranchSuppliers(branchId) {
     id: supplier.id
   }));
 }
+
+export async function saveCloudSupplier({ branchId, supplierId = null, payload }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Supplier save karne ke liye online cloud session aur active branch zaroori hai.");
+  }
+  const body = {
+    name: String(payload?.name || "").trim(),
+    phone: String(payload?.phone || "").trim() || null,
+    company: String(payload?.company || "").trim() || null,
+    address: String(payload?.address || "").trim() || null,
+    notes: String(payload?.notes || "").trim() || null,
+    updated_at: new Date().toISOString()
+  };
+  if (!body.name) throw new Error("Supplier name required hai.");
+
+  const path = supplierId
+    ? `/rest/v1/suppliers?id=eq.${encodeURIComponent(supplierId)}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`
+    : "/rest/v1/suppliers";
+  const response = await request(path, {
+    method: supplierId ? "PATCH" : "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(supplierId ? body : {
+      ...body,
+      business_id: session.business_id,
+      branch_id: branchId
+    })
+  }, session.access_token);
+  if (!Array.isArray(response) || !response[0]?.id) {
+    throw new Error("Supplier save confirm nahi hua. Permission aur branch access check karein.");
+  }
+  return response[0];
+}
+
+export async function deleteCloudSupplier({ branchId, supplierId }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || !supplierId || session.offline) {
+    throw new Error("Supplier remove karne ke liye online cloud session aur active branch zaroori hai.");
+  }
+  await request(
+    `/rest/v1/suppliers?id=eq.${encodeURIComponent(supplierId)}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`,
+    { method: "DELETE", headers: { Prefer: "return=minimal" } },
+    session.access_token
+  );
+  return true;
+}
