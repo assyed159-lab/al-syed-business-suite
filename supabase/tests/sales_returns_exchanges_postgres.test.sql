@@ -2,13 +2,22 @@
 -- Run only after sales_returns_exchanges_postgres_fixture.sql and migrations 009/010/011/001/002/022.
 
 insert into public.businesses(id)
-values ('10000000-0000-4000-8000-000000000001');
+values
+ ('10000000-0000-4000-8000-000000000001'),
+ ('10000000-0000-4000-8000-000000000002');
 
 insert into public.branches(id,business_id,name,is_active)
-values ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Main',true);
+values
+ ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Main',true),
+ ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','Other Business Branch',true);
 
 insert into public.test_branch_permissions(business_id,branch_id,user_id,can_create)
-values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',true);
+values
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',true),
+ ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001',true),
+ -- Deliberately malformed fixture membership: helper must still reject a branch
+ -- whose actual owner business differs from the requested business.
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001',true);
 
 insert into public.customers(id,business_id,branch_id,name,phone,membership,loyalty_points)
 values ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Test Customer','03000000000','Basic',10);
@@ -262,6 +271,106 @@ begin
   select count(*) into v_count from public.business_transaction_requests
   where operation='sales_exchange' and idempotency_key='80000000-0000-4000-8000-000000000007';
   if v_count<>0 then raise exception 'Failed exchange left an idempotency request row'; end if;
+
+  -- An inactive branch must not authorize a return even if its permission row remains active.
+  update public.branches set is_active=false where id='20000000-0000-4000-8000-000000000001';
+  v_failed:=false;
+  begin
+    perform public.commit_sales_return(
+      '10000000-0000-4000-8000-000000000001',
+      '80000000-0000-4000-8000-000000000008',
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000001',
+        'sale_id','60000000-0000-4000-8000-000000000005',
+        'items',jsonb_build_array(jsonb_build_object('sale_item_id','70000000-0000-4000-8000-000000000005','quantity',1))
+      )
+    );
+  exception when others then
+    if position('Branch create permission required' in sqlerrm)=0 then raise; end if;
+    v_failed:=true;
+  end;
+  if not v_failed then raise exception 'Inactive branch return was unexpectedly accepted'; end if;
+  update public.branches set is_active=true where id='20000000-0000-4000-8000-000000000001';
+
+  -- A branch ID from another business is rejected even if a malformed permission row exists.
+  v_failed:=false;
+  begin
+    perform public.commit_sales_return(
+      '10000000-0000-4000-8000-000000000001',
+      '80000000-0000-4000-8000-000000000009',
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000002',
+        'sale_id','60000000-0000-4000-8000-000000000005',
+        'items',jsonb_build_array(jsonb_build_object('sale_item_id','70000000-0000-4000-8000-000000000005','quantity',1))
+      )
+    );
+  exception when others then
+    if position('Branch create permission required' in sqlerrm)=0 then raise; end if;
+    v_failed:=true;
+  end;
+  if not v_failed then raise exception 'Cross-business branch return was unexpectedly accepted'; end if;
+
+  v_failed:=false;
+  begin
+    perform public.commit_sales_exchange(
+      '10000000-0000-4000-8000-000000000001',
+      '80000000-0000-4000-8000-000000000010',
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000002',
+        'sale_id','60000000-0000-4000-8000-000000000005',
+        'payment_received',0,'payment_method','cash',
+        'returned_items',jsonb_build_array(jsonb_build_object('sale_item_id','70000000-0000-4000-8000-000000000005','quantity',1)),
+        'replacement_items',jsonb_build_array(jsonb_build_object('product_id','50000000-0000-4000-8000-000000000002','quantity',1))
+      )
+    );
+  exception when others then
+    if position('Branch create permission required' in sqlerrm)=0 then raise; end if;
+    v_failed:=true;
+  end;
+  if not v_failed then raise exception 'Cross-business branch exchange was unexpectedly accepted'; end if;
+
+  -- The correct branch without the action grant cannot create a return or exchange.
+  update public.test_branch_permissions set can_create=false
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000001';
+  v_failed:=false;
+  begin
+    perform public.commit_sales_return(
+      '10000000-0000-4000-8000-000000000001',
+      '80000000-0000-4000-8000-000000000011',
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000001',
+        'sale_id','60000000-0000-4000-8000-000000000005',
+        'items',jsonb_build_array(jsonb_build_object('sale_item_id','70000000-0000-4000-8000-000000000005','quantity',1))
+      )
+    );
+  exception when others then
+    if position('Branch create permission required' in sqlerrm)=0 then raise; end if;
+    v_failed:=true;
+  end;
+  if not v_failed then raise exception 'Return without create permission was unexpectedly accepted'; end if;
+
+  v_failed:=false;
+  begin
+    perform public.commit_sales_exchange(
+      '10000000-0000-4000-8000-000000000001',
+      '80000000-0000-4000-8000-000000000012',
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000001',
+        'sale_id','60000000-0000-4000-8000-000000000005',
+        'payment_received',0,'payment_method','cash',
+        'returned_items',jsonb_build_array(jsonb_build_object('sale_item_id','70000000-0000-4000-8000-000000000005','quantity',1)),
+        'replacement_items',jsonb_build_array(jsonb_build_object('product_id','50000000-0000-4000-8000-000000000002','quantity',1))
+      )
+    );
+  exception when others then
+    if position('Branch create permission required' in sqlerrm)=0 then raise; end if;
+    v_failed:=true;
+  end;
+  if not v_failed then raise exception 'Exchange without create permission was unexpectedly accepted'; end if;
+  update public.test_branch_permissions set can_create=true
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000001';
 end;
 $test$;
 
