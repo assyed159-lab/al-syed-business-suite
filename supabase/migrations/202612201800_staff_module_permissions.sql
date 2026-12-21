@@ -75,7 +75,7 @@ declare
     "invoices":["view","share"],
     "vouchers":["view","create","edit","delete","redeem"],
     "reports":["view","export"],
-    "branches":["view"],
+    "branches":["view"]
   }'::jsonb;
   v_permissions jsonb;
 begin
