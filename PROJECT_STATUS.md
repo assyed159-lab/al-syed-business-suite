@@ -2,17 +2,17 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (voucher authorization, subscription/device and expense acceptance CI-verified)  
+**Last updated:** 2026-12-21 (device activation revalidation and combined integration CI verified)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
 **Active pull request:** [#13 — Integration validation: complete Al Syed cloud business suite](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)  
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
-**Latest application implementation commit:** `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`  
-**Latest verified code/test commit:** `750e9a9fd2e92c413fadbb0badc3fcf7ec1baca1`  
-**Latest device licensing review documentation commit:** `cfba9715836b8bb0716c21d5e85e1812e69ab7a0`  
-**Latest branch head before this status update:** `750e9a9fd2e92c413fadbb0badc3fcf7ec1baca1`  
+**Latest application implementation commit:** `59ded6bf83aaefe6f32fe47c1f32fc50746d102a` (periodic device activation revalidation)  
+**Latest verified code/test commit:** `bd8253e3f4d47939bfba651421c39fae8ca7dd73` (device revalidation regression test correction; all 8 PR workflows passed)  
+**Latest device licensing review documentation commit:** `d0cfbb0815cdb9e5c3aaec94f80f205464f05d4b`  
+**Latest branch head before this status update:** `f295f5f9021ac6e800459bf4ddd655d8dfbe6b86`  
 **Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
 **Latest branch permission security audit commit:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
@@ -247,7 +247,6 @@ Important prerequisites/risks:
 ## 7. Pending work / next tasks
 
 Work these in order, checking current code and evidence before implementation.
-
 ### Priority 1 — Safe legacy data recovery workflow
 - Design owner-reviewed recovery/import from the legacy archive.
 - Require verified business and branch identity before import.
@@ -497,8 +496,6 @@ Work these in order, checking current code and evidence before implementation.
 - Latest branch head before this status update: `f96fbbed1763af6b90a9f6902391a8b6bda93b38`. PR #13 remains open, draft and unmerged.
 - No production database changes, merge or deployment. Legacy archive import remains disabled/preview-only.
 - Next: continue complete legacy producer inventory and acceptance review, then implement only a disposable PostgreSQL staging/import test harness. Do not deploy operational recovery without resolved payment policy, complete mapping, owner authorization tests, rollback/idempotency tests and separate owner approval.
-
-
 ### 2026-12-21 — Legacy producer provenance review
 
 - Inspected the complete recursive integration-branch Git tree (231 files) and the remaining legacy-looking source modules.
@@ -842,3 +839,15 @@ Work these in order, checking current code and evidence before implementation.
 - Test adjustment commit: `bd8253e3f4d47939bfba651421c39fae8ca7dd73`.
 - The rerun has been triggered across PR workflows and the push-triggered PostgreSQL checks. Do not mark the device change CI-verified until these complete. The prior failure was a stale test expectation, not a runtime/build error; the failing job ran 245 tests with 244 passing and only this assertion failing.
 - No production database, live Supabase migration, business data, merge or deployment changed. PR #13 remains draft/unmerged.
+
+### 2026-12-21 — Device activation revalidation CI passed
+
+- Rechecked GitHub Actions for exact code/test commit `bd8253e3f4d47939bfba651421c39fae8ca7dd73`.
+- All 8 required PR workflows completed successfully: Build, Migration Syntax, Cloud Stock Transfer, Business Settings PostgreSQL RLS, Subscription Onboarding/Review PostgreSQL, Supabase Edge Function Type Check, POS/Purchase PostgreSQL Integration, and Cloud Backup Export.
+- The Migration Syntax workflow explicitly executed the staff-permission PostgreSQL integration suite and application tests. The POS/Purchase workflow passed all three jobs: transaction (including expenses, POS/purchases and voucher integrity), cash register, and returns/refunds/exchanges/store credit. Cloud Backup Export passed both export and supplier-payment backup PostgreSQL jobs.
+- The separate push-triggered POS/Purchase PostgreSQL run `50859738364` also passed all three jobs. Subscription push run `50859738290` passed.
+- The earlier failing application assertion was stale: it expected the old timer callback name. The corrected test now verifies the combined 60-second entitlement/device refresh and activation-blocking behavior.
+- Device revalidation is now CI-verified as a **client-side, bounded-delay check**. It is not immediate server-enforced revocation: direct REST/RPC writes are not yet cryptographically bound to a trusted active-device session. Do not overstate the security guarantee.
+- Status recorded on branch head `f295f5f9021ac6e800459bf4ddd655d8dfbe6b86`; this status-only update will create a new commit. PR #13 remains open/draft/unmerged.
+- No production database, live migration, business data, merge or deployment changed.
+- Next: design and test a server-verifiable device session with authorization enforced on business writes/RPCs/Edge Functions, preserving owner renewal/recovery access. Continue acceptance coverage for remaining business workflows. Legacy recovery import remains preview-only.
