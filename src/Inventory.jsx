@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from "react";
+import { hasModulePermission } from "./permissionUtils.js";
 import {
   getCloudBranchInventory,
   saveCloudInventoryProduct,
@@ -59,7 +60,11 @@ const getProductCode = product => product.code || "";
 const getBarcode = product => product.barcode || "";
 const getSku = product => product.sku || "";
 
-export default function Inventory({ branchId = "", branchIsDefault = false }) {
+export default function Inventory({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
+  const canCreateProduct = isAdmin || hasModulePermission(permissions, "inventory", "create");
+  const canEditProduct = isAdmin || hasModulePermission(permissions, "inventory", "edit");
+  const canDeleteProduct = isAdmin || hasModulePermission(permissions, "inventory", "delete");
+  const canAdjustStock = isAdmin || hasModulePermission(permissions, "inventory", "adjust_stock");
   const [products, setProducts] = useState([]);
   const [stockMovements, setStockMovements] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -698,7 +703,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           <button type="submit" style={buttonStyle(colors.primary)}>
             + Add Category
           </button>
-        </form>
+        </form>}
 
         <div style={{
           display: "grid",
@@ -714,14 +719,14 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
               background: colors.light
             }}>
               <strong style={{ display: "block", marginBottom: 12 }}>{category}</strong>
-              <div style={{ display: "flex", gap: 8 }}>
+              {isAdmin && <div style={{ display: "flex", gap: 8 }}>
                 <button type="button" onClick={() => editCategory(category)} style={buttonStyle(colors.primary)}>
                   ✎ Edit
                 </button>
                 <button type="button" onClick={() => deleteCategory(category)} style={buttonStyle(colors.red)}>
                   Delete
                 </button>
-              </div>
+              </div>}
             </div>
           ))}
         </div>
@@ -796,9 +801,9 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           </div>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 20 }}>
-            <button type="submit" style={buttonStyle(colors.green)}>
+            {(editingProductId ? canEditProduct : canCreateProduct) && <button type="submit" style={buttonStyle(colors.green)}>
               {editingProductId ? "Save Product Changes" : "+ Save Product"}
-            </button>
+            </button>}
             {editingProductId && (
               <button type="button" onClick={cancelEditProduct} style={buttonStyle("#64748b")}>
                 Cancel Edit
@@ -893,37 +898,37 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
                     </td>
                     <td style={cellStyle}>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        <button
+                        {canEditProduct && <button
                           type="button"
                           onClick={() => startEditProduct(p)}
                           style={buttonStyle("#475569")}
                         >
                           Edit Details
-                        </button>
+                        </button>}
 
-                        <button
+                        {canAdjustStock && <button
                           type="button"
                           onClick={() => updateProductQty(p)}
                           style={buttonStyle(colors.primary)}
                         >
                           Update Qty
-                        </button>
+                        </button>}
 
-                        <button
+                        {canAdjustStock && <button
                           type="button"
                           onClick={() => addStock(p)}
                           style={buttonStyle(colors.green)}
                         >
                           + Add Stock
-                        </button>
+                        </button>}
 
-                        <button
+                        {canDeleteProduct && <button
                           type="button"
                           onClick={() => deleteProduct(p.id)}
                           style={buttonStyle(colors.red)}
                         >
                           Delete
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>
