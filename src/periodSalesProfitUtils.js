@@ -26,6 +26,13 @@ function getExchangeProfit(record) {
   );
 }
 
+function getExchangeReturnedProfit(record) {
+  return (Array.isArray(record?.returnedItems) ? record.returnedItems : []).reduce(
+    (sum, item) => sum + number(item?.profit),
+    0
+  );
+}
+
 /**
  * Cloud sales rows are updated in place by returns and exchanges. Rebuild the
  * original sale totals for date-based reporting, then attribute each return
@@ -71,10 +78,7 @@ export function prepareCloudDashboardRecords({ sales = [], returns = [], exchang
   for (const record of normalizedExchanges) {
     const adjustment = getAdjustment(record?.saleId);
     adjustment.returnedTotal += positive(record?.returnValue);
-    adjustment.returnedProfit += (record.returnedItems || []).reduce(
-      (sum, item) => sum + number(item?.profit),
-      0
-    );
+    adjustment.returnedProfit += getExchangeReturnedProfit(record);
     adjustment.exchangedTotal += positive(record?.replacementValue);
   }
 
@@ -125,7 +129,7 @@ export function calculatePeriodSalesAndProfit({ sales = [], returns = [], exchan
 
   const periodExchanges = exchangeRows.filter(isInRange).reduce((summary, record) => {
     summary.revenue += positive(record?.replacementValue);
-    summary.profit += getExchangeProfit(record);
+    summary.profit += getExchangeProfit(record) - getExchangeReturnedProfit(record);
     return summary;
   }, { revenue: 0, profit: 0 });
 
