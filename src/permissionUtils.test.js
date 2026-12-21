@@ -60,6 +60,16 @@ test("legacy flat permission grants are never promoted to module grants", () => 
   assert.equal(hasModulePermission(permissions, "inventory", "edit"), false);
 });
 
+test("cash opening and closing permissions are explicitly grantable but not defaulted", () => {
+  assert.ok(PERMISSION_CATALOG.cash_register.includes("opening_balance"));
+  assert.ok(PERMISSION_CATALOG.cash_register.includes("close_day"));
+  const grants = { cash_register: { opening_balance: true, close_day: true } };
+  assert.equal(hasModulePermission(grants, "cash_register", "opening_balance"), true);
+  assert.equal(hasModulePermission(grants, "cash_register", "close_day"), true);
+  assert.equal(createRolePermissionDefaults("manager").cash_register.opening_balance, false);
+  assert.equal(createRolePermissionDefaults("manager").cash_register.close_day, false);
+});
+
 test("unknown modules and actions are always denied", () => {
   assert.equal(hasModulePermission({ sales: { view: true } }, "admin", "all"), false);
   assert.equal(hasModulePermission({ sales: { view: true } }, "sales", "refund_anything"), false);
