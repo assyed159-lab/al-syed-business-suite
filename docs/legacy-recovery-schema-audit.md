@@ -74,3 +74,27 @@ The connected production project's `information_schema`, constraints and indexes
 - Old customer IDs and invoice IDs are not cloud UUIDs. New cloud UUIDs and an immutable source-ID mapping are required; invoice number conflicts must be previewed before commit.
 - Because client grants are read-only on the core financial/inventory tables, a secure server-side, owner-authorized RPC is required for any future write. It must validate the branch/business pair, apply all rows transactionally and remain idempotent.
 - This was a read-only schema inspection of the live Supabase project. No tables, rows, grants, policies, settings or migration history were changed.
+
+
+## Local-only archive data quality analysis (2026-12-21)
+
+The owner-facing archive preview now performs a deeper, local-only quality analysis for the three legacy sections whose source shapes have been verified:
+
+- Products: object shape, name/code/category, non-negative purchase/sale/stock values, whole-number stock, duplicate legacy IDs and duplicate product codes.
+- Customers: object shape, required name, legacy ID duplicates, phone data type and membership values that may need mapping.
+- Sales: invoice/source ID duplicates, date validity, monetary field validity, non-empty item lists, item name/code/quantity/prices, unique product-code resolution, and optional customer-ID linkage.
+- Historical profit may be negative; a loss-making sale is valid and is not incorrectly rejected.
+- Any other namespaced archive section is reported as **unmapped**. Its meaning is never guessed and it is not considered import-ready.
+- Invalid section JSON or non-array known sections are reported as blocking findings.
+- The UI displays supported/unmapped sections, blocking findings and owner-review warnings. It still does not upload, stage, import, assign a business/branch, or modify local/cloud data.
+
+A further backup-safety issue was identified during the active storage audit: the business-scoped settings cache uses the prefix `alsyed_suite_business_settings_`. It is a cloud-derived cache, not a business record, so it is now excluded from both normal local backups and unassigned legacy recovery archives. A regression test covers this exclusion.
+
+### Files and commits
+- `src/legacyRecoveryAnalysis.js` — local-only archive analysis utility.
+- `tests/legacyRecoveryAnalysis.test.js` — known-good mappings, duplicate product codes, unresolved sale product references, unmapped sections, malformed shapes and negative historical profit tests.
+- `src/Backup.jsx` — displays the data-quality findings alongside the existing archive preview.
+- `src/backupUtils.js` and `src/backupUtils.test.js` — exclude business-scoped settings cache from backup/recovery export and test it.
+- Implementation commits: `f2da270a12b2f2cf51e35be6371a1a05ef0e2d0b`, `ce2f9064e7adcd70b8d413016977e69e0de3be7e`, `3748da2d99691069a16ea4002908e7148ec0eba6`, `35fba658abb924e03eb3796f0c6f4f9bece987e9`, `e0a88cac849ca7716ca5b7d8872da5d9c0775417`, `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`.
+- GitHub Actions for the current implementation head are still running/queued at the time of this audit update. Two checks have completed successfully (Edge Function type check and Business Settings PostgreSQL RLS); remaining checks are pending/in progress. Do not report the entire suite passed until all eight complete successfully.
+- No production SQL, data, settings, deployment or merge was performed.
