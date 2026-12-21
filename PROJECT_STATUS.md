@@ -632,3 +632,12 @@ Work these in order, checking current code and evidence before implementation.
 - Latest migration commit: `ba0297700bda7acda3f99a63772a6f8f500feaca`; test commit: `ded69a457796248fb83399436c0e49d713779dba`; workflow commit: `60e79c8a31d255df2443a1086559c8ca1e2a86a6`.
 - CI for migration commit `ba0297700bda7acda3f99a63772a6f8f500feaca` has been queued; verification pending. The prior return/exchange authorization suite passed all eight workflows, but this new store-credit migration and its expanded tests must pass separately.
 - No production SQL, migration, grant, RLS, setting or business data changed. PR #13 remains draft/unmerged.
+
+
+### 2026-12-21 — Store-credit migration order aligned with production sequence
+
+- Finalized the store-credit retry migration so the optional reference is deterministically assigned to `v_reference` before the replay comparison, not only at insert time. The stored row and replay payload now compare the same value.
+- The redemption guard adds note equality on top of the existing branch equality introduced by migration 030.
+- Reordered the disposable PostgreSQL workflow to apply migrations in version order: store credit 009, returns 010, return idempotency 011, exchange 001, exchange hardening 002, refund guard 022, store-credit retry guard 030, then new idempotency migration 1200.
+- Workflow commit: `2d407a7e41c79f2c34309757278d0933bdaf2935`. All eight PR workflows have been queued for this exact head; final verification is pending.
+- No production changes. PR #13 remains draft/unmerged.
