@@ -233,6 +233,9 @@ create table auth.users (
 alter table public.branches
   add constraint branches_id_business_unique unique (id,business_id);
 
+alter table public.sales
+  add column sale_date date not null default current_date;
+
 create table public.test_business_admins (
   business_id uuid not null references public.businesses(id),
   user_id uuid not null references auth.users(id),
