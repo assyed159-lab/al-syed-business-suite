@@ -1,0 +1,88 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { getCloudBusinessBackup } from "./supabase.js";
+
+const SESSION_KEY = "alsyed_suite_supabase_session";
+
+function installSession(session) {
+  const values = new Map([[SESSION_KEY, JSON.stringify(session)]]);
+  globalThis.localStorage = {
+    getItem(key) { return values.get(key) ?? null; },
+    setItem(key, value) { values.set(key, value); },
+    removeItem(key) { values.delete(key); },
+    key(index) { return [...values.keys()][index] ?? null; },
+    get length() { return values.size; }
+  };
+}
+
+test("cloud backup reads only the current business and group with the session token", async () => {
+  const oldStorage = globalThis.localStorage;
+  const oldFetch = globalThis.fetch;
+  const calls = [];
+
+  installSession({
+    access_token: "test-access-token",
+    business_id: "business-123",
+    business_name: "Test Shop",
+    group_id: "group-123",
+    role: "admin",
+    offline: false
+  });
+
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), authorization: options.headers.get("Authorization") });
+    return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    const result = await getCloudBusinessBackup();
+    assert.equal(result.business.id, "business-123");
+    assert.equal(result.business.groupId, "group-123");
+    assert.ok(Object.keys(result.data).includes("sales"));
+    assert.ok(Object.keys(result.data).includes("products"));
+    assert.ok(Object.keys(result.data).includes("business_group_members"));
+    assert.equal(result.totalRecords, 0);
+    assert.ok(calls.length >= 30);
+    assert.ok(calls.every(call => call.authorization === "Bearer test-access-token"));
+    assert.ok(calls.some(call => call.url.includes("/business_groups?select=*&id=eq.group-123")));
+    assert.ok(calls.some(call => call.url.includes("/sales?select=*&business_id=eq.business-123")));
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = oldStorage;
+  }
+});
+
+test("cloud backup rejects staff and offline sessions before querying tables", async () => {
+  const oldStorage = globalThis.localStorage;
+  const oldFetch = globalThis.fetch;
+  let calls = 0;
+
+  globalThis.fetch = async () => {
+    calls += 1;
+    return new Response("[]", { status: 200 });
+  };
+
+  try {
+    installSession({
+      access_token: "staff-token",
+      business_id: "business-123",
+      role: "staff",
+      offline: false
+    });
+    await assert.rejects(getCloudBusinessBackup(), /sirf business admin/);
+
+    installSession({
+      access_token: "admin-token",
+      business_id: "business-123",
+      role: "admin",
+      offline: true
+    });
+    await assert.rejects(getCloudBusinessBackup(), /online Supabase login/);
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = oldStorage;
+  }
+});
