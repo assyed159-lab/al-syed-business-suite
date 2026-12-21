@@ -441,3 +441,17 @@ Work these in order, checking current code and evidence before implementation.
 - CI for the new test commit has not completed at the time of this update. Push workflow `Subscription Onboarding and Review PostgreSQL Check` is queued; PR event workflow runs were not yet listed. Mark verification pending until the relevant PostgreSQL integration workflow reports success.
 - No production changes, merge or deployment. PR #13 remains open/draft.
 - Next: verify the new PostgreSQL test in CI, then add coverage for invalid cross-business staff provisioning and continue the remaining end-to-end recovery/import design.
+
+
+### 2026-12-21 — Staff permission negative-case PostgreSQL tests passed
+
+- GitHub Actions run `50847028890` (Supabase Migration Syntax Check) for application/test commit `ea0ca37168254506ff09e26a2608ee92e11d8fec` completed these critical steps successfully:
+  - Parsed every Supabase migration and checked unique version ordering.
+  - Prepared the disposable PostgreSQL fixture.
+  - Applied `20261221080000_staff_module_permissions.sql`.
+  - Ran `supabase/tests/staff_permissions_postgres.test.sql`, including new cross-business branch mismatch, inactive branch, and cross-business staff provisioning denial cases.
+  - Ran `supabase/tests/staff_permissions_migration.test.js`.
+- At status capture, the same workflow was still installing app dependencies; its full `npm test` and `npm run build` steps were pending. The separate Build workflow had already completed successfully for this same test commit, including application tests and production build.
+- Separate PR workflows for this test commit: Build success, Subscription PostgreSQL success, Edge Function type check success; POS/Purchase, Cloud Stock Transfer, Cloud Backup, Business Settings RLS and Migration Syntax were still running at last check. Verify the latest exact statuses before claiming all eight are green.
+- Latest application/test commit: `ea0ca37168254506ff09e26a2608ee92e11d8fec`; latest branch head at this note was the documentation update `03634b86f53f5b07075de021b1be7841c332cc36`.
+- No production changes, merge or deployment. PR #13 remains draft.
