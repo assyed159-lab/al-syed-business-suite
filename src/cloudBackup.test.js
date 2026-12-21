@@ -40,6 +40,7 @@ test("cloud backup reads only the current business and group with the session to
     assert.equal(result.business.groupId, "group-123");
     assert.ok(Object.keys(result.data).includes("sales"));
     assert.ok(Object.keys(result.data).includes("products"));
+    assert.ok(Object.keys(result.data).includes("stock_transfers"));
     assert.ok(Object.keys(result.data).includes("business_members"));
     assert.equal(Object.keys(result.data).includes("business_group_members"), false);
     assert.equal(result.totalRecords, 0);
