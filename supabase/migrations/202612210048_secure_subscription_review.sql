@@ -43,7 +43,7 @@ begin
   ) then
     raise exception 'Trusted platform administrator required';
   end if;
-  if p_payment_id is null or p_decision not in ('approved','rejected') then
+  if p_payment_id is null or p_decision is null or p_decision not in ('approved','rejected') then
     raise exception 'A valid payment request and decision are required';
   end if;
 
