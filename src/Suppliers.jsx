@@ -3,6 +3,7 @@ import {
   getCloudBranchSuppliers,
   getCloudBranchPurchases,
   getCloudBranchSupplierPayments,
+  commitSupplierPayment,
   saveCloudSupplier,
   deleteCloudSupplier
 } from "./supabase.js";
@@ -13,6 +14,17 @@ const supplierKey = (id, name, phone) => id
   ? "id:" + String(id)
   : `legacy:${String(name || "").trim().toLowerCase()}|${cleanPhone(phone)}`;
 const emptyForm = { name: "", phone: "", company: "", address: "", notes: "" };
+const localDate = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+};
+const newIdempotencyKey = () => {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+    const r = Math.random()*16|0;
+    return (c==="x"?r:(r&0x3|0x8)).toString(16);
+  });
+};
 
 export default function Suppliers({ branchId = "" }) {
   const [suppliers, setSuppliers] = useState([]);
@@ -24,6 +36,12 @@ export default function Suppliers({ branchId = "" }) {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
+  const [paymentForm, setPaymentForm] = useState({
+    supplierId: "", amount: "", payment_method: "cash",
+    payment_date: localDate(), reference: "", note: ""
+  });
+  const [paymentSaving, setPaymentSaving] = useState(false);
+  const [paymentIdempotencyKey, setPaymentIdempotencyKey] = useState(null);
 
   const loadCloud = async () => {
     if (!branchId) {
@@ -118,6 +136,54 @@ export default function Suppliers({ branchId = "" }) {
 
   const updateField = (field, value) => setForm(old => ({ ...old, [field]: value }));
   const resetForm = () => { setForm(emptyForm); setEditingId(null); };
+  const updatePaymentField = (field, value) =>
+    setPaymentForm(old => ({ ...old, [field]: value }));
+
+  const payableSuppliers = summaries.filter(s => s.id && s.outstanding > 0.009);
+  const selectedPaymentSupplier = payableSuppliers.find(
+    s => String(s.id) === String(paymentForm.supplierId)
+  );
+
+  const recordSupplierPayment = async () => {
+    if (cloudStatus !== "ready" || paymentSaving) return alert("Cloud supplier system ready nahi.");
+    if (!selectedPaymentSupplier) return alert("Outstanding balance wala supplier select karein.");
+    const amount = Number(paymentForm.amount);
+    if (!Number.isFinite(amount) || amount <= 0) return alert("Payment amount durust enter karein.");
+    if (amount > selectedPaymentSupplier.outstanding + 0.001) {
+      return alert("Payment supplier ke current outstanding se zyada nahi ho sakti.");
+    }
+    if (!paymentForm.payment_date) return alert("Payment date select karein.");
+    const key = paymentIdempotencyKey || newIdempotencyKey();
+    setPaymentIdempotencyKey(key);
+    setPaymentSaving(true);
+    try {
+      const session = JSON.parse(localStorage.getItem("alsyed_suite_supabase_session") || "null");
+      const businessId = session?.business_id;
+      if (!businessId) throw new Error("Active business session nahi mila.");
+      await commitSupplierPayment({
+        businessId,
+        idempotencyKey: key,
+        payload: {
+          branch_id: branchId,
+          supplier_id: selectedPaymentSupplier.id,
+          amount: Math.round(amount * 100) / 100,
+          payment_method: paymentForm.payment_method,
+          payment_date: paymentForm.payment_date,
+          reference: paymentForm.reference.trim(),
+          note: paymentForm.note.trim()
+        }
+      });
+      setPaymentForm({
+        supplierId: "", amount: "", payment_method: "cash",
+        payment_date: localDate(), reference: "", note: ""
+      });
+      setPaymentIdempotencyKey(null);
+      await loadCloud();
+      alert("Supplier payment cloud ledger mein record ho gayi aur invoices par allocate ho gayi.");
+    } catch (error) {
+      alert("Supplier payment record nahi ho saki. Retry karte waqt isi request ko reuse karein: " + (error?.message || "Unknown error"));
+    } finally { setPaymentSaving(false); }
+  };
 
   const saveSupplier = async () => {
     if (cloudStatus !== "ready" || saving) return alert("Cloud supplier system ready nahi.");
@@ -174,7 +240,7 @@ export default function Suppliers({ branchId = "" }) {
         .supplier-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
         .supplier-field{display:flex;flex-direction:column;gap:7px;min-width:0}.supplier-field label{color:#526178;font-size:11px;font-weight:750}
         .supplier-field input,.supplier-field textarea,.supplier-search{width:100%;min-width:0;padding:12px;border:1px solid #dfe5ee;border-radius:10px;background:#fff;color:#17243a;font-size:12px}
-        .supplier-field input{height:44px}.supplier-field textarea{min-height:78px;resize:vertical}
+        .supplier-field input,.supplier-field select{height:44px}.supplier-field textarea{min-height:78px;resize:vertical}
         .supplier-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:17px}
         .supplier-btn{display:inline-flex;align-items:center;justify-content:center;min-height:39px;padding:0 15px;border:0;border-radius:9px;font-size:11px;font-weight:800;cursor:pointer}
         .supplier-primary{background:linear-gradient(120deg,#172943,#344c69);color:white}.supplier-secondary{background:#f1f4f8;color:#43516a}.supplier-danger{background:#fff0f0;color:#c3434d}
@@ -216,6 +282,38 @@ export default function Suppliers({ branchId = "" }) {
           <button className="supplier-btn supplier-primary" type="button" disabled={cloudStatus!=="ready"||saving} onClick={saveSupplier}>{saving?"Saving...":editingId?"Save Changes":"+ Add Supplier"}</button>
           {editingId&&<button className="supplier-btn supplier-secondary" type="button" onClick={resetForm}>Cancel Edit</button>}
           <button className="supplier-btn supplier-secondary" type="button" disabled={cloudStatus==="loading"||saving} onClick={loadCloud}>Refresh Cloud Data</button>
+        </div>
+      </section>
+      <section className="supplier-card">
+        <h3>Record Supplier Payment</h3>
+        <p style={{fontSize:11,color:"#7d899c",marginTop:-8,marginBottom:16}}>
+          Payment secure RPC se post hogi, outstanding purchase invoices par oldest-first allocate hogi aur cash ledger mein entry banegi.
+        </p>
+        <div className="supplier-grid">
+          <div className="supplier-field">
+            <label>Supplier *</label>
+            <select value={paymentForm.supplierId} onChange={e=>updatePaymentField("supplierId",e.target.value)}>
+              <option value="">Select supplier with outstanding</option>
+              {payableSuppliers.map(s=><option key={s.id} value={s.id}>{s.name} — Due {money(s.outstanding)}</option>)}
+            </select>
+          </div>
+          <Field label="Payment Amount (PKR) *" value={paymentForm.amount} onChange={v=>updatePaymentField("amount",v)} placeholder="Enter amount"/>
+          <div className="supplier-field">
+            <label>Payment Method *</label>
+            <select value={paymentForm.payment_method} onChange={e=>updatePaymentField("payment_method",e.target.value)}>
+              {["cash","jazzcash","easypaisa","bank","card","other"].map(m=><option key={m} value={m}>{m.toUpperCase()}</option>)}
+            </select>
+          </div>
+          <div className="supplier-field">
+            <label>Payment Date *</label>
+            <input type="date" max={localDate()} value={paymentForm.payment_date} onChange={e=>updatePaymentField("payment_date",e.target.value)}/>
+          </div>
+          <Field label="Reference / Transaction ID" value={paymentForm.reference} onChange={v=>updatePaymentField("reference",v)} placeholder="Optional reference"/>
+          <Field label="Note" value={paymentForm.note} onChange={v=>updatePaymentField("note",v)} placeholder="Optional note"/>
+        </div>
+        {selectedPaymentSupplier&&<p style={{fontSize:12,color:"#9a6a25",fontWeight:800,margin:"13px 0 0"}}>Current outstanding: {money(selectedPaymentSupplier.outstanding)}</p>}
+        <div className="supplier-actions">
+          <button className="supplier-btn supplier-primary" type="button" disabled={cloudStatus!=="ready"||paymentSaving||!selectedPaymentSupplier} onClick={recordSupplierPayment}>{paymentSaving?"Posting Payment...":"Record Supplier Payment"}</button>
         </div>
       </section>
       <section className="supplier-kpis">
