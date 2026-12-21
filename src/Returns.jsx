@@ -241,7 +241,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
 
       <section style={styles.panel}>
         <h3 style={{ marginTop: 0 }}>Pending Customer Refunds</h3>
-        <p style={styles.muted}>Payment waqai complete hone ke baad hi “Mark as Paid” karein. Is se local refund record update hoga; cash drawer ya bank account automatically update nahi hota.</p>
+        <p style={styles.muted}>Payment waqai complete hone ke baad hi “Mark as Paid” karein. Confirmation se refund status aur branch Cash Ledger ki outgoing entry ek hi cloud transaction mein update hoti hai.</p>
         {pendingRefunds.length === 0 ? <p style={styles.muted}>Koi pending refund nahi.</p> : (
           <div style={{ display: "grid", gap: 10 }}>
             {pendingRefunds.map(item => (
