@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { hasModulePermission } from "./permissionUtils.js";
 import { Wallet, Plus } from "lucide-react";
 import {
   getCloudSessionContext,
@@ -27,7 +28,8 @@ const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", {
   maximumFractionDigits: 2
 });
 
-export default function Expenses({ branchId = "" }) {
+export default function Expenses({ branchId = "", permissions = null, isAdmin = false }) {
+  const canCreateExpense = isAdmin || hasModulePermission(permissions, "expenses", "create");
   const [expenses, setExpenses] = useState([]);
   const [category, setCategory] = useState("Shop Rent");
   const [description, setDescription] = useState("");
