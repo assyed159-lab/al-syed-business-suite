@@ -32,3 +32,38 @@ jobs:
 
       - name: Build application
         run: npm run build
+
+
+  supplier-payment-backup-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: backup_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d backup_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: backup_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable supplier payment fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/cloud_backup_supplier_payments_fixture.sql
+
+      - name: Apply admin-only supplier payment backup RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210045_supplier_payments_admin_backup_read.sql
+
+      - name: Verify supplier payment backup RPC security and paging
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/cloud_backup_supplier_payments.test.sql
