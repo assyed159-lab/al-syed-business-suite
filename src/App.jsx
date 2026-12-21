@@ -452,8 +452,8 @@ export default function App() {
           fontSize: 12,
           lineHeight: 1.5
         }}>
-          <strong>Local data mode:</strong>{" "}
-          POS, inventory, purchases, expenses, customers aur supplier records filhal isi browser mein save ho rahe hain. Yeh records abhi doosre mobile/computer ya Supabase ke saath automatically sync nahi hote. Regular Backup banate rahein.
+          <strong>Cloud data status:</strong>{" "}
+          POS sales, inventory, purchases, expenses, customers, suppliers, vouchers, invoices, cash ledger aur branch stock transfers Supabase use karte hain jab internet available ho. Browser-local settings aur backup data sirf isi device par rehte hain.
         </div>
 
         {(!networkOnline || user?.offline) && (
@@ -468,7 +468,7 @@ export default function App() {
             lineHeight: 1.5
           }}>
             <strong>Offline / Cloud connection unavailable.</strong>{" "}
-            Aapka saved local data browser mein available hai. Cloud sync abhi configure nahi hui; internet wapas aane par login session recheck hoga.
+            Cloud connection unavailable hai. Cloud-backed screens par save karne ke liye internet aur valid login zaroori hai. Browser-local settings aur local backup data sirf isi device par available hain.
           </div>
         )}
 
