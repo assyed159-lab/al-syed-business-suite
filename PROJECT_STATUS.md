@@ -823,3 +823,13 @@ Work these in order, checking current code and evidence before implementation.
 - All 8 workflows completed successfully: Supabase Migration Syntax; POS and Purchase PostgreSQL Integration (transaction, returns/exchanges/store-credit, and cash-register jobs); application Build; Cloud Stock Transfer; Cloud Backup Export (including supplier-payment backup PostgreSQL); Subscription Onboarding/Review PostgreSQL; Business Settings PostgreSQL RLS; and Supabase Edge Function Type Check.
 - This confirms the integration branch's current combined CI checks are green at that commit, including the staff-permission/voucher test invocation in Migration Syntax, expense/transaction tests, subscription/device licensing tests, and the listed integration workflows.
 - No production database, live Supabase migration, business data, merge or deployment was changed. PR #13 remains draft/unmerged and the subscription review Edge Function remains undeployed.
+
+
+### 2026-12-21 — Periodic device activation revalidation implemented (CI pending)
+
+- `src/supabase.js` now exports `refreshBusinessDeviceActivation()`. While online, it checks the current browser/PWA device's activation row for the signed-in business and updates the cached session to `active` or `blocked` accordingly. Legacy/grandfathered businesses retain their prior path; offline sessions and transient network failures are not falsely revoked.
+- `src/App.jsx` now runs that check with the existing 60-second subscription entitlement refresh. The existing restricted-access view responds when activation is revoked and restores access after successful reactivation.
+- Updated `docs/device-licensing-security-review.md` to state the bounded-delay client-side detection and remaining limitation: direct REST/RPC writes are not yet cryptographically bound to a trusted device session. This is not immediate or tamper-resistant server-side revocation.
+- Implementation commits: `59ded6bf83aaefe6f32fe47c1f32fc50746d102a` (App), `568dd6e5a4152824f18fc99adaf58e28f43cb4fc` (Supabase client), `d0cfbb0815cdb9e5c3aaec94f80f205464f05d4b` (security review). Combined branch content was re-fetched and confirmed present.
+- CI for the final docs commit is running; do not mark this change verified until Build and relevant workflows complete successfully.
+- No production migration, live database, business data, merge or deployment changed. PR #13 remains draft/unmerged.
