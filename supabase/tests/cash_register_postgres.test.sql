@@ -236,22 +236,56 @@ begin
     'End of day'
   );
   if (v_closing->>'total_variance')::numeric<>10
-     or (v_closing->'variances'->>'cash')::numeric<>10 then
-    raise exception 'Cash closing variance is incorrect: %',v_closing;
+     or (v_closing->'variances'->>'cash')::numeric<>10
+     or v_closing->>'replayed'<>'false' then
+    raise exception 'Cash closing variance or first-submit state is incorrect: %',v_closing;
   end if;
+
+  -- Exact retry after a lost response returns the original immutable close.
+  v_replay := public.close_cash_register_day(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    v_closing_date,'{"cash":610}'::jsonb,'End of day'
+  );
+  if v_replay->>'replayed'<>'true'
+     or v_replay->>'closing_id'<>v_closing->>'closing_id'
+     or v_replay->'system_balances'<>v_closing->'system_balances'
+     or v_replay->'variances'<>v_closing->'variances' then
+    raise exception 'Exact daily closing retry did not return the original snapshot: %',v_replay;
+  end if;
+
+  -- Same date with changed counted amount or note is not an exact retry.
+  v_failed:=false;
+  begin
+    perform public.close_cash_register_day(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      v_closing_date,'{"cash":611}'::jsonb,'End of day'
+    );
+  exception when others then
+    if position('different payload' in sqlerrm)=0 then raise; end if;
+    v_failed:=true;
+  end;
+  if not v_failed then raise exception 'Changed daily closing amount was accepted'; end if;
 
   v_failed:=false;
   begin
     perform public.close_cash_register_day(
       '10000000-0000-4000-8000-000000000001',
       '20000000-0000-4000-8000-000000000001',
-      v_closing_date,'{"cash":610}'::jsonb,'End of day'
+      v_closing_date,'{"cash":610}'::jsonb,'Changed note'
     );
   exception when others then
-    if position('already has a closing record' in sqlerrm)=0 then raise; end if;
+    if position('different payload' in sqlerrm)=0 then raise; end if;
     v_failed:=true;
   end;
-  if not v_failed then raise exception 'Duplicate daily closing was accepted'; end if;
+  if not v_failed then raise exception 'Changed daily closing note was accepted'; end if;
+
+  select count(*) into v_count from public.cash_register_closings
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000001'
+    and closing_date=v_closing_date;
+  if v_count<>1 then raise exception 'Daily closing replay created duplicate rows'; end if;
 
   v_failed:=false;
   begin
