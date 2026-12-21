@@ -129,6 +129,11 @@ Deno.serve(async (req: Request) => {
   if (adminError || isAdmin !== true) return json(403, { error: "Only a business admin can invite branch staff." }, origin);
 
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    global: {
+      headers: {
+        "x-client-info": req.headers.get("x-client-info") || "",
+      },
+    },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
@@ -151,13 +156,14 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: assignment, error: assignmentError } = await adminClient.rpc(
-    "assign_branch_staff_membership",
+    "assign_branch_staff_membership_with_device_session",
     {
       p_business_id: businessId,
       p_branch_id: branchId,
       p_user_id: invited.user.id,
       p_role: role,
       p_permissions: permissions,
+      p_actor_user_id: callerData.user.id,
     },
   );
 
