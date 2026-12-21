@@ -46,6 +46,18 @@ test("role templates are limited to their explicit starter grants", () => {
   assert.equal(manager.cash_register.close_day, undefined);
 });
 
+test("legacy flat permission grants are never promoted to module grants", () => {
+  const permissions = normalizeModulePermissions({
+    view: true,
+    create: true,
+    edit: true,
+    delete: true
+  });
+  assert.equal(hasModulePermission(permissions, "sales", "view"), false);
+  assert.equal(hasModulePermission(permissions, "sales", "create"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "edit"), false);
+});
+
 test("unknown modules and actions are always denied", () => {
   assert.equal(hasModulePermission({ sales: { view: true } }, "admin", "all"), false);
   assert.equal(hasModulePermission({ sales: { view: true } }, "sales", "refund_anything"), false);
