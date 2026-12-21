@@ -105,3 +105,46 @@ test('staff invitation requires an active branch and branch-view permission befo
     'The target branch must be confirmed active before creating an invitation'
   );
 });
+
+
+test('frontend, invitation function and both SQL RPC validators share one permission catalogue', async () => {
+  const { PERMISSION_CATALOG } = await import('../../src/permissionUtils.js');
+  const edgePath = resolve(here, '../functions/invite-branch-staff/index.ts');
+  const edge = readFileSync(edgePath, 'utf8');
+
+  function parseCatalog(source, startMarker, endMarker) {
+    const start = source.indexOf(startMarker);
+    assert.notEqual(start, -1, `Missing catalogue marker: ${startMarker}`);
+    const end = source.indexOf(endMarker, start);
+    assert.notEqual(end, -1, `Missing catalogue end marker: ${endMarker}`);
+    const block = source.slice(start, end);
+    const entries = [...block.matchAll(/^\\s*"?([a-z_]+)"?:\\s*\\[([^\\]]*)\\]/gm)];
+    assert.ok(entries.length > 0, 'Permission catalogue must contain module entries');
+    return Object.fromEntries(entries.map(([, module, actions]) => [
+      module,
+      [...actions.matchAll(/"([^"]+)"/g)].map(([, action]) => action)
+    ]));
+  }
+
+  const expected = Object.fromEntries(
+    Object.entries(PERMISSION_CATALOG).map(([module, actions]) => [module, [...actions]])
+  );
+  const edgeCatalog = parseCatalog(
+    edge,
+    'const permissionCatalog: Record<string, string[]> = {',
+    '\\n  };'
+  );
+
+  const sqlCatalogs = [...sql.matchAll(/v_allowed jsonb := '([\\s\\S]*?)'::jsonb/g)];
+  assert.equal(sqlCatalogs.length, 2, 'Both SQL RPC validators must define the allowlist');
+  const parsedSqlCatalogs = sqlCatalogs.map(([, json]) => JSON.parse(json));
+
+  const normalize = (catalog) => Object.fromEntries(
+    Object.entries(catalog).sort(([a], [b]) => a.localeCompare(b))
+      .map(([module, actions]) => [module, [...actions].sort()])
+  );
+  assert.deepEqual(normalize(edgeCatalog), normalize(expected), 'Edge Function catalogue differs from frontend');
+  for (const catalog of parsedSqlCatalogs) {
+    assert.deepEqual(normalize(catalog), normalize(expected), 'SQL RPC catalogue differs from frontend');
+  }
+});
