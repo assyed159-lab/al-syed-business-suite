@@ -441,6 +441,7 @@ const CLOUD_BACKUP_TABLES = [
   { table: "sales_return_items", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "sales_returns", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "stock_movements", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "stock_transfers", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "supplier_payment_allocations", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "supplier_payment_events", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "supplier_payments", scope: "business", filter: "business_id", order: "id.asc" },
