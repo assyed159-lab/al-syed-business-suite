@@ -288,7 +288,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
         <section style={styles.panel}>
           <h3 style={{ marginTop: 0 }}>2. Select Items — {selected.id}</h3>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "10px 0 16px" }}>
-            <button type="button" style={{ ...styles.button, background: operation === "return" ? "#172554" : "#64748b" }} onClick={() => { setOperation("return"); setReplacementQuantities({}); setMessage(""); }}>Return only</button>
+            <span style={{ ...styles.button, display: "inline-block" }}>Cloud Return</span>
             <button type="button" disabled title="Cloud exchange workflow is being prepared; local exchange is disabled to prevent stock mismatch." style={{ ...styles.button, background: "#64748b", opacity: 0.55, cursor: "not-allowed" }}>Exchange (Cloud pending)</button>
           </div>
           <p style={styles.muted}>Returned quantity pehle deduct hoti hai. Sirf remaining sold quantity return ho sakti hai.</p>
