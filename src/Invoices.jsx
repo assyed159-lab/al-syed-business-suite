@@ -641,7 +641,9 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
                 <div><span>Discount</span><strong>{money(selected.discount, business.currency)}</strong></div>
                 <div style={ui.grand}><span>Grand Total</span><strong>{money(selected.total, business.currency)}</strong></div>
                 <div><span>Payment Method</span><strong>{selected.paymentMethod || "Not recorded"}</strong></div>
-                <div><span>Amount Received</span><strong>{money(selected.received, business.currency)}</strong></div>
+                <div><span>Cash / Gateway Received</span><strong>{money((selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0), business.currency)}</strong></div>
+                <div><span>Store Credit Applied</span><strong>{money(selected.storeCreditApplied || 0, business.currency)}</strong></div>
+                <div><span>Total Paid / Applied</span><strong>{money(selected.received, business.currency)}</strong></div>
                 <div><span>Remaining Balance</span><strong>{money(selected.remaining, business.currency)}</strong></div>
               </div>
 
