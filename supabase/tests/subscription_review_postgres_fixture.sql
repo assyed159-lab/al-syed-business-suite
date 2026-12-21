@@ -114,3 +114,22 @@ as $function$
     )
   );
 $function$;
+
+
+-- Stub for the service-role staff assignment RPC used by the device-session
+-- wrapper in this isolated subscription fixture. The real implementation is
+-- installed by the staff provisioning migration in the full integration suite.
+create or replace function public.assign_branch_staff_membership(
+  p_business_id uuid,
+  p_branch_id uuid,
+  p_user_id uuid,
+  p_role text,
+  p_permissions jsonb
+)
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $function$
+  select jsonb_build_object('success', true);
+$function$;
