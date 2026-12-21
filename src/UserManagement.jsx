@@ -47,7 +47,7 @@ function PermissionEditor({ value, onChange }) {
                 <input
                   type="checkbox"
                   checked={value?.[module]?.[action] === true}
-                  disabled={module === "branches" && action === "view"}
+                  disabled={module === "branches" && action === "view" && value?.branches?.view === true}
                   onChange={event => onChange(current => ({
                     ...current,
                     [module]: {
