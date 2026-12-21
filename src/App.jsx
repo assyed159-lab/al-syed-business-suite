@@ -452,8 +452,8 @@ export default function App() {
           fontSize: 12,
           lineHeight: 1.5
         }}>
-          <strong>Cloud status:</strong>{" "}
-          Inventory products aur stock history Supabase ke saath sync hoti hai. POS sales, purchases, expenses, customers, suppliers aur vouchers abhi browser-local hain aur doosre mobile/computer par automatically sync nahi hote. Cloud migration complete hone tak regular Backup banate rahein.
+          <strong>Cloud data status:</strong>{" "}
+          POS sales, inventory, purchases, expenses, customers, suppliers, vouchers, invoices, cash ledger aur branch stock transfers Supabase use karte hain jab internet available ho. Browser-local settings aur backup data sirf isi device par rehte hain.
         </div>
 
         {(!networkOnline || user?.offline) && (
@@ -468,7 +468,7 @@ export default function App() {
             lineHeight: 1.5
           }}>
             <strong>Offline / Cloud connection unavailable.</strong>{" "}
-            Browser mein saved local data available hai. Supabase inventory aur cloud features internet ke baghair update nahi honge; connection wapas aane par login session recheck hoga.
+            Cloud connection unavailable hai. Cloud-backed screens par save karne ke liye internet aur valid login zaroori hai. Browser-local settings aur local backup data sirf isi device par available hain.
           </div>
         )}
 

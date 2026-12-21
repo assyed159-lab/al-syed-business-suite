@@ -795,6 +795,84 @@ export async function getCloudBranchProducts(branchId) {
   }));
 }
 
+export async function getCloudStockTransfers() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Cloud stock transfer history ke liye online admin login zaroori hai.");
+  }
+  if (session.role !== "admin") {
+    throw new Error("Stock transfers sirf business admin kar sakta hai.");
+  }
+  const rows = await request(
+    `/rest/v1/stock_transfers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&order=created_at.desc&limit=500`,
+    {},
+    session.access_token
+  );
+  return Array.isArray(rows) ? rows.map(row => ({
+    id: row.id,
+    sourceBranchId: row.source_branch_id,
+    destinationBranchId: row.destination_branch_id,
+    sourceProductId: row.source_product_id,
+    destinationProductId: row.destination_product_id,
+    productName: row.product_name,
+    productCode: row.product_code,
+    quantity: Number(row.quantity),
+    sourcePreviousQuantity: Number(row.source_previous_quantity),
+    sourceNewQuantity: Number(row.source_new_quantity),
+    destinationPreviousQuantity: Number(row.destination_previous_quantity),
+    destinationNewQuantity: Number(row.destination_new_quantity),
+    note: row.note || "",
+    createdAt: row.created_at
+  })) : [];
+}
+
+export async function commitCloudStockTransfer({
+  sourceBranchId,
+  destinationBranchId,
+  productId,
+  quantity,
+  note = "",
+  idempotencyKey
+}) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !session?.user?.id || session.offline) {
+    throw new Error("Stock transfer ke liye online Supabase login zaroori hai.");
+  }
+  if (session.role !== "admin") {
+    throw new Error("Stock transfer sirf business admin kar sakta hai.");
+  }
+  const amount = Number(quantity);
+  const cleanNote = String(note || "").trim();
+  if (!sourceBranchId || !destinationBranchId || sourceBranchId === destinationBranchId || !productId) {
+    throw new Error("Source branch, destination branch aur product select karein.");
+  }
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 999999) {
+    throw new Error("Transfer quantity positive aur valid honi chahiye.");
+  }
+  if (cleanNote.length > 500) throw new Error("Transfer note 500 characters se zyada nahi ho sakta.");
+  if (!idempotencyKey || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+    throw new Error("Secure transfer request key generate nahi hui. Dobara try karein.");
+  }
+
+  const result = await request("/rest/v1/rpc/commit_stock_transfer", {
+    method: "POST",
+    body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_source_branch_id: sourceBranchId,
+      p_destination_branch_id: destinationBranchId,
+      p_source_product_id: productId,
+      p_quantity: amount,
+      p_note: cleanNote || null,
+      p_idempotency_key: idempotencyKey
+    })
+  }, session.access_token);
+
+  if (!result?.success || !result?.transfer_id) {
+    throw new Error("Cloud database ne stock transfer confirm nahi kiya.");
+  }
+  return result;
+}
+
 export async function getCloudBranchCustomers(branchId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId) {
