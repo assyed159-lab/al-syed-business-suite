@@ -9,9 +9,9 @@
 **Active pull request:** [#13 — Integration validation: complete Al Syed cloud business suite](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)  
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
-**Latest application implementation commit:** `80cc00fc43537a4ffb79ce7862b4bd5011b73e09`  
-**Latest verified branch head before this status update:** `05e87889895d27b3f8824ee1bf9d39189aa5c03a`  
-**Latest recovery audit commit:** `62c2fdbdc490839ee73f2edf603bbbbea3abc08b`  
+**Latest application implementation commit:** `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`  
+**Latest verified branch head before this status update:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
+**Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
 
 ---
@@ -85,8 +85,8 @@ At the beginning of every new ChatGPT session:
 ## 4. Current working point — exact snapshot
 
 **Branch:** `integration/subscription-licensing-review`  
-**Latest branch commit before this status update:** `ecc12a780ec2dc8893eeab7bfa784b10266a8b9f`  
-**Latest application implementation commit:** `80cc00fc43537a4ffb79ce7862b4bd5011b73e09`  
+**Latest branch commit before this status update:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
+**Latest application implementation commit:** `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`  
 **PR #13:** open / draft / unmerged.
 
 ### Latest completed application work
@@ -293,7 +293,7 @@ Work these in order, checking current code and evidence before implementation.
 
 ## 8. Current next action / exact resume point
 
-**Resume from the live branch head. Latest verified application implementation commit is `80cc00fc43537a4ffb79ce7862b4bd5011b73e09`; latest documentation/audit commit is `ecc12a780ec2dc8893eeab7bfa784b10266a8b9f` on `integration/subscription-licensing-review`.**
+**Resume from the live branch head. Latest application implementation commit is `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`; latest documentation/audit commit is `6c2966c38580265ac77b56f304a2df50ddaab6dd` on `integration/subscription-licensing-review`.**
 
 1. First verify the live branch head and PR/CI state.
 2. Do not redo backup/device-local hardening or the read-only archive preview; these are committed and verified.
@@ -362,3 +362,16 @@ Work these in order, checking current code and evidence before implementation.
 - This was read-only. No SQL writes, migration, row changes, grants, RLS policies, deployment or production settings were changed.
 - Audit documentation commit: `62c2fdbdc490839ee73f2edf603bbbbea3abc08b`.
 - Next: review remaining archive keys/legacy producers and design the owner-only server-side staging/import transaction; do not build or apply a production import until its full mapping and transaction tests are ready.
+
+
+### 2026-12-21 — Legacy archive quality analysis and backup cache isolation
+- Added `src/legacyRecoveryAnalysis.js` to validate known legacy product/customer/sale structures locally, identify duplicate product codes/IDs/invoices, check sale item-to-product and customer references, and flag malformed values. Unknown archive sections are marked unmapped rather than guessed.
+- Added `tests/legacyRecoveryAnalysis.test.js` covering valid relationships, duplicate product codes, unresolved sale references, unknown sections, malformed records and legitimate negative historical profit.
+- Updated `src/Backup.jsx` to show quality findings and owner-review warnings beside the existing archive preview. It remains preview-only; no upload/import/ownership assignment occurs.
+- During the broader storage scan, identified business-scoped settings cache keys (`alsyed_suite_business_settings_*`) as cloud-derived cache rather than transferable business data. Updated `src/backupUtils.js` to exclude them from normal local backups and legacy recovery archives, with regression coverage in `src/backupUtils.test.js`.
+- Updated `docs/legacy-recovery-schema-audit.md` with the supported-section rules, cache exclusion and file/commit record.
+- Implementation commits: `f2da270a12b2f2cf51e35be6371a1a05ef0e2d0b`, `ce2f9064e7adcd70b8d413016977e69e0de3be7e`, `3748da2d99691069a16ea4002908e7148ec0eba6`, `35fba658abb924e03eb3796f0c6f4f9bece987e9`, `e0a88cac849ca7716ca5b7d8872da5d9c0775417`, `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`. Audit doc commit: `6c2966c38580265ac77b56f304a2df50ddaab6dd`.
+- GitHub Actions for application head `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`: Migration Syntax, Edge Function Type Check and Business Settings RLS workflows completed successfully; Build, Stock Transfer, POS/Purchase, Cloud Backup and Subscription workflows were still in progress. The Build workflow's Storage Tests step had completed successfully; application build step was still running. Final verification remains pending.
+- Read-only storage audit scanned active JS modules. Direct browser storage use in active modules is limited to device-selected branch, printer preferences, authenticated session/device identity and business-scoped settings cache; business data reads/writes use branch-scoped local storage or authenticated cloud APIs/RPCs. Old root/nested Sales/Inventory modules and `src/SalesHistory.jsx` remain orphaned and were not reactivated or modified.
+- No production SQL/data/settings changes, merge or deployment. PR #13 remains open/draft.
+- Next: finish CI verification for the current head, then continue the server-side legacy staging/import design and remaining end-to-end acceptance/security audit.
