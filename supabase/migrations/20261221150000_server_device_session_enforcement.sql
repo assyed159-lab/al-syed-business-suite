@@ -173,10 +173,21 @@ declare
   v_client_info text;
   v_token text;
   v_token_hash text;
+declare
+  v_jwt_role text;
 begin
   -- Trusted server-side jobs may use the service role. User-facing Edge Functions
   -- that write operational data must authorize the original user and pass a session.
-  if coalesce(auth.jwt() ->> 'role', '') = 'service_role' or auth.uid() is null then
+  v_jwt_role := coalesce(auth.jwt() ->> 'role', '');
+  if v_jwt_role = 'service_role' then
+    if tg_op = 'DELETE' then return old; else return new; end if;
+  end if;
+  if auth.uid() is null then
+    if v_jwt_role in ('anon', 'authenticated') then
+      raise exception 'Authentication required for business writes.'
+        using errcode = 'P0001';
+    end if;
+    -- Auth-user provisioning triggers and trusted SQL migrations run without a user JWT.
     if tg_op = 'DELETE' then return old; else return new; end if;
   end if;
 
@@ -206,6 +217,11 @@ begin
   if not found then
     -- Preserve grandfathered businesses that predate subscription/device licensing.
     if tg_op = 'DELETE' then return old; else return new; end if;
+  end if;
+
+  if not public.is_business_member(v_business_id) then
+    raise exception 'Business membership required for this operation.'
+      using errcode = 'P0001';
   end if;
 
   if not (
