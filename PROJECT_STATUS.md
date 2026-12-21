@@ -2,7 +2,7 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (receipt reporting fix CI-verified)  
+**Last updated:** 2026-12-21 (voucher redemption and subscription/device acceptance tests CI-verified)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
@@ -10,7 +10,9 @@
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
 **Latest application implementation commit:** `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`  
-**Latest verified branch head before this status update:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
+**Latest verified code/test commit:** `794d21d83977e5c1c201deea9f958fd84397ae89`  
+**Latest device licensing review documentation commit:** `cfba9715836b8bb0716c21d5e85e1812e69ab7a0`  
+**Latest branch head before this status update:** `cfba9715836b8bb0716c21d5e85e1812e69ab7a0`  
 **Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
 **Latest branch permission security audit commit:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
@@ -86,8 +88,8 @@ At the beginning of every new ChatGPT session:
 ## 4. Current working point — exact snapshot
 
 **Branch:** `integration/subscription-licensing-review`  
-**Latest branch commit before this status update:** `80e0fc8ad167b1b586d5b9b1b616dc8a6c4ae40a`  
-**Latest application implementation commit:** `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`  
+**Latest branch commit before this status update:** `cfba9715836b8bb0716c21d5e85e1812e69ab7a0`  
+**Latest application implementation commit:** `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`  
 **PR #13:** open / draft / unmerged.
 
 ### Latest completed application work
@@ -757,3 +759,19 @@ Work these in order, checking current code and evidence before implementation.
 - Removed those duplicate declarations so the returns/exchanges and cash-register fixtures consistently reuse the shared auth/branch objects.
 - Fix commit: `e6a9c844d6debbc4558188f601e77b6a953ab043`.
 - The earlier voucher/cash run is still pending; the latest commit will trigger a fresh full CI matrix. No production changes.
+
+
+### 2026-12-21 — Voucher redemption and subscription/device edge acceptance
+
+- Reviewed voucher checkout and integrity paths in `src/Sales.jsx`, `src/Vouchers.jsx`, `src/voucherValidationUtils.js`, `202612200002_cloud_pos_voucher_loyalty_invoice.sql`, `20261221080000_staff_module_permissions.sql` and `20261221140000_harden_voucher_integrity.sql`.
+- Confirmed server-side voucher lookup is scoped to the exact business and branch; checkout locks the voucher row; inactive, expired, over-limit and below-minimum vouchers are rejected; usage increment and redemption audit row are part of the atomic sale transaction; completed retries return the original sale; direct authenticated usage-count mutation is blocked. The staff-permission migration requires both `vouchers.view` and `vouchers.redeem` at the POS RPC boundary.
+- Added PostgreSQL transaction regression cases for changed-payload voucher retry rejection and unauthorized voucher redemption. The unauthorized case asserts no sale, transaction request, stock change, redemption row or usage-count change.
+- Added the missing `service_role` to the disposable transaction fixture and made its role creation idempotent. Corrected an existing sale-count assertion so it accounts for the separate customer-credit invoice sale in the same fixture.
+- Reviewed subscription access, device licensing and entitlement code. Extended `supabase/tests/subscription_review_postgres.test.sql` to cover blocked reactivation of a previously licensed device after paid expiry, idempotent repeated deactivation, renewal approval after expiry with a fresh period starting now, device reactivation after renewal, and expired-trial activation denial. Adjusted the synthetic expired-trial timestamps to satisfy the existing trial-date constraint.
+- CI initially exposed two test-fixture issues: missing disposable `service_role`, and a stale expected POS sale count. Both were corrected; the final latest PR head below passed all required workflows.
+- Updated `transaction-postgres-check.yml` so the transaction acceptance workflow also runs on `integration/subscription-licensing-review`, rather than only the separate test branch.
+- Code/test commits: `52bce4f618156c5f710c8a921f9c445b56db75fb`, `32c8a401eefd6c077bbf122bc6e67f572106d93f`, `6fed33c1f5023d3727956b50d585ec988a3b773a`, `2d6d9bb599e45db61522f34acb343e4e2bf5d47e`, `29a93f42adbcfb55140ee42b7aab0170231f38ae`, `75fafe3147337fafc0041992e4d5bdb21d0c542f`, `212def6c32f52a5599a14ac5a2334d9a356dfbf3`, `794d21d83977e5c1c201deea9f958fd84397ae89`.
+- Exact latest code/test commit `794d21d83977e5c1c201deea9f958fd84397ae89`: all 8 required PR workflows completed successfully — Build, Migration Syntax, Cloud Stock Transfer, Business Settings RLS, Subscription Onboarding/Review PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL (all three jobs: transaction, returns/exchanges/store credit and cash register), and Cloud Backup Export (both jobs).
+- Device licensing limitation documented in `docs/device-licensing-security-review.md`, commit `cfba9715836b8bb0716c21d5e85e1812e69ab7a0`: current device activation is checked at login, but periodic app refresh checks subscription only; an already-authenticated device is not immediately revoked after admin deactivation, and business writes are not cryptographically bound to a trusted device claim. Do not describe current licensing as immediate session revocation or tamper-resistant hardware binding.
+- Legacy recovery archive remains strictly preview-only. No import/staging operation was enabled. No production migration, SQL write, grant, RLS, setting, business data, merge or deployment was performed.
+- Remaining work: build a dedicated disposable PostgreSQL acceptance test for the expense RPC/ledger workflow; finish remaining operational end-to-end acceptance; design trusted device-session revocation before production licensing claims. Keep PR #13 draft/unmerged and production untouched.
