@@ -916,6 +916,8 @@ export async function getCloudBranchSales(branchId) {
     voucherCode: sale.voucher_code || "",
     loyaltyPointsEarned: Number(sale.loyalty_points_earned || 0),
     items: (sale.sale_items || []).map(item => ({
+      cloudSaleItemId: item.id,
+      returnedQuantity: Number(item.returned_quantity || 0),
       name: item.product_name,
       productId: item.product_id,
       code: item.product_code || "",
@@ -930,6 +932,53 @@ export async function getCloudBranchSales(branchId) {
   }));
 }
 
+
+export async function getCloudBranchSalesReturns(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const rows = await request(
+    `/rest/v1/sales_returns?select=*,sales_return_items(*)&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.desc&limit=2000`,
+    {},
+    session.access_token
+  );
+  return (Array.isArray(rows) ? rows : []).map(row => ({
+    id: row.id,
+    cloudReturnId: row.id,
+    saleId: row.invoice_number,
+    cloudSaleId: row.sale_id,
+    customer: row.customer_name || "Walk-in Customer",
+    customerId: row.customer_id,
+    amount: Number(row.amount || 0),
+    appliedToDue: Number(row.applied_to_due || 0),
+    refundAmount: Number(row.refund_amount || 0),
+    refundMethod: row.refund_method || "",
+    refundStatus: row.refund_status,
+    reason: row.reason,
+    restocked: row.restocked,
+    date: row.created_at,
+    createdAt: row.created_at,
+    items: (row.sales_return_items || []).map(item => ({
+      saleItemId: item.sale_item_id,
+      productId: item.product_id,
+      name: item.product_name,
+      code: item.product_code || "",
+      quantity: Number(item.quantity || 0),
+      amount: Number(item.amount || 0),
+      cost: Number(item.cost || 0),
+      restock: item.restocked
+    }))
+  }));
+}
+
+export async function commitSalesReturn({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_sales_return", { businessId, idempotencyKey, payload });
+}
+
+export async function confirmSalesReturnRefund({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("confirm_sales_return_refund", { businessId, idempotencyKey, payload });
+}
 
 export async function getCloudBranchStoreCredits(branchId) {
   const session = getCurrentSession();
