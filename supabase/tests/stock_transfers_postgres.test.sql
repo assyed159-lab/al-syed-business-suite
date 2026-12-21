@@ -1,0 +1,143 @@
+-- Execute against the disposable PostgreSQL fixture after applying
+-- 20261221100000_cloud_stock_transfers.sql.
+
+insert into public.businesses(id)
+values ('10000000-0000-4000-8000-000000000001');
+
+insert into public.branches(id,business_id,name,is_active) values
+  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Source',true),
+  ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','Destination',true);
+
+insert into public.products(
+  id,business_id,branch_id,name,code,barcode,sku,purchase_price,sale_price,quantity
+) values
+  ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Test Lotion','ITEM-001','100000000001','SKU-001',100,150,10),
+  ('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Test Cream','ITEM-002','100000000002','SKU-002',200,300,5),
+  ('30000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','Test Cream','ITEM-002','100000000002','SKU-002',210,320,3);
+
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+
+do $test$
+declare
+  v_result jsonb;
+  v_source numeric;
+  v_destination numeric;
+  v_destination_id uuid;
+  v_count integer;
+begin
+  -- First transfer creates a branch-specific destination product row.
+  v_result := public.commit_stock_transfer(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000002',
+    '30000000-0000-4000-8000-000000000001',
+    2.5,
+    'First transfer',
+    '50000000-0000-4000-8000-000000000001'
+  );
+  if v_result->>'success' <> 'true' or v_result->>'replayed' <> 'false' then
+    raise exception 'Initial transfer did not return success: %', v_result;
+  end if;
+
+  select quantity into v_source from public.products
+  where id='30000000-0000-4000-8000-000000000001';
+  if v_source <> 7.5 then raise exception 'Source stock mismatch: %', v_source; end if;
+
+  select id, quantity into v_destination_id, v_destination from public.products
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000002'
+    and code='ITEM-001';
+  if v_destination_id is null or v_destination <> 2.5 then
+    raise exception 'Destination product creation/quantity mismatch: %, %', v_destination_id, v_destination;
+  end if;
+
+  select count(*) into v_count from public.stock_movements
+  where business_id='10000000-0000-4000-8000-000000000001';
+  if v_count <> 2 then raise exception 'Expected exactly two stock movements, got %', v_count; end if;
+
+  -- Replaying the exact same request must not move stock twice.
+  v_result := public.commit_stock_transfer(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000002',
+    '30000000-0000-4000-8000-000000000001',
+    2.5,
+    'First transfer',
+    '50000000-0000-4000-8000-000000000001'
+  );
+  if v_result->>'replayed' <> 'true' then raise exception 'Idempotent replay was not acknowledged: %', v_result; end if;
+
+  select quantity into v_source from public.products
+  where id='30000000-0000-4000-8000-000000000001';
+  if v_source <> 7.5 then raise exception 'Replay deducted source stock twice: %', v_source; end if;
+  select count(*) into v_count from public.stock_movements
+  where business_id='10000000-0000-4000-8000-000000000001';
+  if v_count <> 2 then raise exception 'Replay created duplicate stock movements: %', v_count; end if;
+
+  -- Existing destination product receives stock without creating a duplicate.
+  v_result := public.commit_stock_transfer(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000002',
+    '30000000-0000-4000-8000-000000000002',
+    2,
+    'Existing destination item',
+    '50000000-0000-4000-8000-000000000002'
+  );
+  if v_result->>'success' <> 'true' then raise exception 'Existing destination transfer failed: %', v_result; end if;
+  select quantity into v_destination from public.products
+  where id='30000000-0000-4000-8000-000000000003';
+  if v_destination <> 5 then raise exception 'Existing destination quantity mismatch: %', v_destination; end if;
+
+  -- Insufficient stock must fail without creating a transfer or changing stock.
+  begin
+    perform public.commit_stock_transfer(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000002',
+      '30000000-0000-4000-8000-000000000001',
+      100,
+      'Insufficient stock',
+      '50000000-0000-4000-8000-000000000003'
+    );
+    raise exception 'Insufficient stock request unexpectedly succeeded';
+  exception when others then
+    if sqlerrm = 'Insufficient stock request unexpectedly succeeded' then raise; end if;
+    if position('not have enough stock' in sqlerrm) = 0 then raise; end if;
+  end;
+
+  select quantity into v_source from public.products
+  where id='30000000-0000-4000-8000-000000000001';
+  if v_source <> 7.5 then raise exception 'Failed transfer changed source stock: %', v_source; end if;
+
+  -- Same item code is allowed in a different branch, but not twice in one branch.
+  begin
+    insert into public.products(business_id,branch_id,name,code,quantity)
+    values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Duplicate','ITEM-001',0);
+    raise exception 'Duplicate same-branch item code unexpectedly succeeded';
+  exception when unique_violation then
+    null;
+  end;
+
+  -- Inactive destination branches are rejected before stock changes.
+  update public.branches set is_active=false
+  where id='20000000-0000-4000-8000-000000000002';
+  begin
+    perform public.commit_stock_transfer(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000002',
+      '30000000-0000-4000-8000-000000000001',
+      1,
+      'Inactive destination',
+      '50000000-0000-4000-8000-000000000004'
+    );
+    raise exception 'Inactive destination transfer unexpectedly succeeded';
+  exception when others then
+    if sqlerrm = 'Inactive destination transfer unexpectedly succeeded' then raise; end if;
+    if position('must be active' in sqlerrm) = 0 then raise; end if;
+  end;
+end;
+$test$;
+
+select 'cloud stock transfer PostgreSQL integration checks passed' as result;
