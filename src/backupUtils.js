@@ -221,3 +221,69 @@ export function makeCloudBackup(data, business, now = new Date()) {
   }
   return backup;
 }
+
+
+export const LEGACY_RECOVERY_FORMAT = "alsyed-unassigned-legacy-recovery";
+export const LEGACY_RECOVERY_VERSION = 1;
+
+/**
+ * Export old unscoped browser records without assigning them to a business.
+ * The archive is evidence for an owner-reviewed recovery/import process only.
+ */
+export function collectLegacyRecoveryData(storage = globalThis.localStorage) {
+  const data = {};
+  for (let index = 0; index < storage.length; index += 1) {
+    const key = storage.key(index);
+    if (
+      typeof key !== "string" ||
+      !key.startsWith(PREFIX) ||
+      key.startsWith(`${PREFIX}branch_`) ||
+      PROTECTED_KEYS.has(key) ||
+      key.length > MAX_KEY_LENGTH
+    ) continue;
+    const value = storage.getItem(key);
+    if (value !== null) data[key] = value;
+  }
+  return data;
+}
+
+export function makeLegacyRecoveryBackup(data, now = new Date()) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Legacy recovery data must be an object.");
+  }
+  const entries = Object.entries(data);
+  if (entries.length > MAX_BACKUP_KEYS) {
+    throw new Error("Legacy recovery archive mein bohat zyada records hain.");
+  }
+  for (const [key, value] of entries) {
+    if (
+      typeof key !== "string" ||
+      !key.startsWith(PREFIX) ||
+      key.startsWith(`${PREFIX}branch_`) ||
+      PROTECTED_KEYS.has(key) ||
+      key.length > MAX_KEY_LENGTH ||
+      typeof value !== "string"
+    ) {
+      throw new Error("Legacy recovery archive mein invalid ya protected data mila.");
+    }
+  }
+  const backup = {
+    app: "Al Syed Business Suite",
+    format: LEGACY_RECOVERY_FORMAT,
+    version: LEGACY_RECOVERY_VERSION,
+    exportedAt: now.toISOString(),
+    scope: "unassigned-legacy-local-data",
+    requiresOwnerReview: true,
+    recordCount: entries.length,
+    data,
+    warnings: [
+      "Legacy records have no verified business or branch identity.",
+      "This archive is not a restore file and must not be imported automatically.",
+      "Review ownership and duplicates before any future manual import."
+    ]
+  };
+  if (new TextEncoder().encode(JSON.stringify(backup)).length > MAX_FILE_SIZE) {
+    throw new Error("Legacy recovery archive 20 MB se bari hai.");
+  }
+  return backup;
+}
