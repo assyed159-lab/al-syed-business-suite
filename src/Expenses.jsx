@@ -77,7 +77,7 @@ export default function Expenses({ branchId = "", permissions = null, isAdmin = 
   );
 
   async function addExpense() {
-    if (saving) return;
+    if (!canCreateExpense || saving) return;
     if (cloudStatus !== "ready") {
       alert("Cloud expense system ready nahi. Local saving disabled hai.");
       return;
@@ -213,10 +213,10 @@ export default function Expenses({ branchId = "", permissions = null, isAdmin = 
         disabled={cloudStatus !== "ready" || saving}
       />
 
-      <button type="button" onClick={addExpense} disabled={cloudStatus !== "ready" || saving}
+      {canCreateExpense && <button type="button" onClick={addExpense} disabled={cloudStatus !== "ready" || saving}
         style={{ opacity: cloudStatus === "ready" && !saving ? 1 : 0.55 }}>
         <Plus size={18} /> {saving ? "Saving Cloud Expense..." : "Save Cloud Expense"}
-      </button>
+      </button>}
 
       <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 12, marginTop: 10 }}>
         Posted expenses are financial records and cannot be edited or deleted directly. Any correction must use an audited reversal/adjustment workflow.
