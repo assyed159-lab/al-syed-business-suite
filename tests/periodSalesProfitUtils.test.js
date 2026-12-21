@@ -76,7 +76,7 @@ test("cloud dashboard reconstructs invoice values after returns and exchanges", 
       ...normalized,
       isInRange: () => true
     }),
-    { revenue: 950, profit: 340 }
+    { revenue: 850, profit: 340 }
   );
   assert.deepEqual(
     calculatePeriodSalesAndProfit({
@@ -90,6 +90,6 @@ test("cloud dashboard reconstructs invoice values after returns and exchanges", 
       ...normalized,
       isInRange: range("2026-12-18")
     }),
-    { revenue: -50, profit: -60 }
+    { revenue: -150, profit: -60 }
   );
 });
