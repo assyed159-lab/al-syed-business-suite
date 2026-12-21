@@ -12,8 +12,8 @@ $old$;
 $new$;
   v_redeem_old text := $old$
     if v_existing.credit_id<>v_credit_id or v_existing.sale_id is distinct from v_sale_id
-      or v_existing.customer_id<>v_customer_id or v_existing.transaction_type<>'redeem'
-      or v_existing.amount<>v_amount then
+      or v_existing.customer_id<>v_customer_id or v_existing.branch_id<>v_branch_id
+      or v_existing.transaction_type<>'redeem' or v_existing.amount<>v_amount then
 $new$;
   v_redeem_new text := $new$
     if v_existing.credit_id<>v_credit_id or v_existing.sale_id is distinct from v_sale_id
