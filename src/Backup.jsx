@@ -13,6 +13,7 @@ import {
   MAX_FILE_SIZE
 } from "./backupUtils.js";
 import { getCloudBusinessBackup } from "./supabase.js";
+import { analyzeLegacyRecoveryArchive } from "./legacyRecoveryAnalysis.js";
 import {
   Database,
   Download,
@@ -121,9 +122,11 @@ export default function Backup({ user }) {
       try {
         const parsed = JSON.parse(reader.result);
         const preview = validateLegacyRecoveryArchive(parsed);
+        const analysis = analyzeLegacyRecoveryArchive(parsed);
         setLegacyReview({
           fileName: file.name,
-          ...preview
+          ...preview,
+          analysis
         });
         showMessage(
           "Legacy archive verify ho gayi. Ye sirf preview hai; abhi koi data import ya change nahi hua.",
@@ -518,6 +521,30 @@ export default function Backup({ user }) {
                       <div>{item.validJson ? `${item.recordCount} records · ${item.dataType}` : "Invalid JSON · manual review required"}</div>
                     </div>
                   ))}
+                </div>
+                <div style={{ marginTop: 12, padding: 11, borderRadius: 8, background: "#ffffff", border: "1px solid #fed7aa", fontSize: 12 }}>
+                  <strong>Data quality review</strong>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 7 }}>
+                    <span>Supported: {legacyReview.analysis.supportedSections}</span>
+                    <span>Unmapped: {legacyReview.analysis.unmappedSections}</span>
+                    <span style={{ color: legacyReview.analysis.blockingIssues ? "#b91c1c" : "#166534" }}>Blocking: {legacyReview.analysis.blockingIssues}</span>
+                    <span>Warnings: {legacyReview.analysis.reviewWarnings}</span>
+                  </div>
+                  {legacyReview.analysis.issues.length > 0 ? (
+                    <div style={{ display: "grid", gap: 6, marginTop: 9, maxHeight: 220, overflowY: "auto" }}>
+                      {legacyReview.analysis.issues.slice(0, 20).map((issue, index) => (
+                        <div key={`${issue.section}-${issue.code}-${index}`} style={{ padding: 8, borderRadius: 7, background: issue.severity === "blocking" ? "#fef2f2" : "#fffbeb", color: issue.severity === "blocking" ? "#991b1b" : "#92400e" }}>
+                          <strong>{issue.severity === "blocking" ? "Needs correction" : "Owner review"} · {issue.section}</strong>
+                          <div>{issue.message}</div>
+                        </div>
+                      ))}
+                      {legacyReview.analysis.totalIssues > 20 && (
+                        <div>Showing first 20 of {legacyReview.analysis.totalIssues} findings.</div>
+                      )}
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: 8, color: "#166534" }}>Known sections ka local data structure check pass hua.</div>
+                  )}
                 </div>
                 <p style={{ fontSize: 11, lineHeight: 1.5, margin: "10px 0 0" }}>
                   Ye archive unassigned hai. Preview kisi business ya branch ko ownership assign nahi karta aur koi record save, delete ya upload nahi karta.
