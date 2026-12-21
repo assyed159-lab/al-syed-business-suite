@@ -53,5 +53,8 @@ jobs:
       - name: Apply secure subscription review migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210048_secure_subscription_review.sql
 
+      - name: Apply active business entitlement migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210049_enforce_active_business_entitlements.sql
+
       - name: Run subscription and device integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/subscription_review_postgres.test.sql
