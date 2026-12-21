@@ -1,6 +1,5 @@
-// Canonical permission catalogue for the planned module/action authorization model.
-// This utility is deliberately not wired to current RLS or staff assignment writes:
-// those still use the legacy flat view/create/edit/delete contract.
+// Canonical permission catalogue shared by the staff editor, app navigation,
+// invitation validation, and database-side module/action authorization.
 export const PERMISSION_CATALOG = Object.freeze({
   dashboard: ["view"],
   sales: ["view", "create", "edit", "delete", "collect_payment", "discount", "create_return", "confirm_refund_payout", "create_exchange"],
@@ -75,6 +74,7 @@ const ROLE_DEFAULT_GRANTS = Object.freeze({
   ],
   manager: [
     "dashboard.view",
+    "branches.view",
     "sales.view",
     "sales.create",
     "sales.collect_payment",
