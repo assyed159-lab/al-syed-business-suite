@@ -35,7 +35,7 @@ BEGIN
   IF p_business_id IS NULL OR p_branch_id IS NULL OR p_idempotency_key IS NULL THEN
     RAISE EXCEPTION 'Business, branch and idempotency key are required';
   END IF;
-  IF p_transaction_type NOT IN ('cash_in','cash_out') THEN
+  IF p_transaction_type IS NULL OR p_transaction_type NOT IN ('cash_in','cash_out') THEN
     RAISE EXCEPTION 'Invalid cash movement type';
   END IF;
   IF p_amount IS NULL OR p_amount<=0 OR p_amount>999999999999
