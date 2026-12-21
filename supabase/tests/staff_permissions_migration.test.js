@@ -65,3 +65,14 @@ test('migration has database-side assertions against generic legacy grants', () 
   assert.match(sql, /Expected permission check .* was not installed in function/);
   assert.match(sql, /No module permission mapping for RLS table/);
 });
+
+test('failed staff assignment attempts to cancel the pending Auth invitation', async () => {
+  const edgePath = resolve(here, '../functions/invite-branch-staff/index.ts');
+  const edge = readFileSync(edgePath, 'utf8');
+  const failureIndex = edge.indexOf('if (assignmentError || assignment?.success !== true)');
+  assert.notEqual(failureIndex, -1, 'Missing assignment failure handling');
+  const failureBlock = edge.slice(failureIndex, edge.indexOf('return json(200', failureIndex));
+  assert.match(failureBlock, /auth\.admin\.deleteUser\(invited\.user\.id\)/);
+  assert.match(failureBlock, /pending Auth invitation was cancelled/);
+  assert.match(failureBlock, /could not be removed/);
+});
