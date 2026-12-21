@@ -11,12 +11,8 @@ export const PERMISSION_CATALOG = Object.freeze({
   cash_register: ["view", "request_cash_in", "request_cash_out"],
   invoices: ["view", "share"],
   vouchers: ["view", "create", "edit", "delete", "redeem"],
-  stock_transfers: ["view", "create", "approve"],
   reports: ["view", "export"],
-  branches: ["view", "create", "edit"],
-  staff: ["view", "invite", "edit_permissions", "deactivate"],
-  settings: ["view", "edit"],
-  backup: ["export", "restore"]
+  branches: ["view"],
 });
 
 export function createEmptyPermissions() {
