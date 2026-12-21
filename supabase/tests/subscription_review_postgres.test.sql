@@ -440,6 +440,20 @@ begin
   end if;
   insert into public.sales(business_id,total) values(v_business_id,907);
 
+  -- Signing out revokes every token issued to this user on the current installation.
+  v_result := public.revoke_business_device_session(v_business_id);
+  if v_result->>'success'<>'true' or v_result->>'revoked'<>'true'
+     or public.validate_business_device_session(v_business_id) is not false then
+    raise exception 'Sign-out did not revoke the current device session: %',v_result;
+  end if;
+  begin
+    insert into public.sales(business_id,total) values(v_business_id,910);
+    raise exception 'Signed-out device session allowed a business write';
+  exception when others then
+    if sqlerrm='Signed-out device session allowed a business write' then raise; end if;
+    if position('Device session is invalid' in sqlerrm)=0 then raise; end if;
+  end;
+
   -- Trusted service-role jobs remain able to write without a browser device token.
   perform set_config('request.jwt.claims','{"role":"service_role"}',false);
   perform set_config('request.headers','{}',false);
