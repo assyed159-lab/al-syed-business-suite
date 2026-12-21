@@ -63,7 +63,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/cloud_backup_supplier_payments_fixture.sql
 
       - name: Apply admin-only supplier payment backup RPC
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210045_supplier_payments_admin_backup_read.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210050_supplier_payments_admin_backup_rpc.sql
 
       - name: Verify supplier payment backup RPC security and paging
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/cloud_backup_supplier_payments.test.sql
