@@ -54,6 +54,7 @@ Deno.serve(async (request) => {
   const paymentId = typeof body.payment_id === "string" ? body.payment_id.trim() : "";
   const decision = body.decision;
   const adminNote = typeof body.admin_note === "string" ? body.admin_note.trim() : null;
+  const verifiedAmount = body.verified_amount;
   const periodDays = body.period_days;
   const maxDevices = body.max_devices;
 
@@ -65,6 +66,7 @@ Deno.serve(async (request) => {
   }
   if (adminNote && adminNote.length > 500) return json({ error: "Admin note is too long" }, 400);
   if (decision === "approved" && (
+    typeof verifiedAmount !== "number" || !Number.isFinite(verifiedAmount) || verifiedAmount <= 0 ||
     typeof periodDays !== "number" || !Number.isInteger(periodDays) || periodDays < 1 || periodDays > 3660 ||
     typeof maxDevices !== "number" || !Number.isInteger(maxDevices) || maxDevices < 1 || maxDevices > 100
   )) {
@@ -85,6 +87,7 @@ Deno.serve(async (request) => {
         p_decision: decision,
         p_reviewer_id: operator.id,
         p_admin_note: adminNote,
+        p_verified_amount: decision === "approved" ? verifiedAmount : null,
         p_period_days: decision === "approved" ? periodDays : null,
         p_max_devices: decision === "approved" ? maxDevices : null
       })
