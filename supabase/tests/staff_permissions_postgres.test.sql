@@ -1,10 +1,13 @@
 -- Execute against the disposable fixture after applying the staff permissions migration.
 
 insert into public.businesses(id)
-values ('10000000-0000-4000-8000-000000000001');
+values
+  ('10000000-0000-4000-8000-000000000001'),
+  ('10000000-0000-4000-8000-000000000002');
 
 insert into public.branches(id,business_id,name,is_active) values
-  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Main',true);
+  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Main',true),
+  ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','Other Business Branch',true);
 
 insert into public.business_members(business_id,user_id,role)
 values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','admin');
@@ -41,6 +44,29 @@ begin
     '20000000-0000-4000-8000-000000000001',
     'sales.delete'
   ) then raise exception 'Unassigned sales.delete grant was allowed'; end if;
+
+  -- A valid membership must not authorize a branch owned by another business.
+  if public.has_branch_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000002',
+    'sales.view'
+  ) then raise exception 'Cross-business branch ID was accepted'; end if;
+  if public.has_branch_access(
+    '10000000-0000-4000-8000-000000000002',
+    '20000000-0000-4000-8000-000000000001',
+    'sales.view'
+  ) then raise exception 'Mismatched business/branch pair was accepted'; end if;
+
+  -- An inactive branch immediately denies staff access even while membership remains active.
+  update public.branches set is_active=false
+  where id='20000000-0000-4000-8000-000000000001';
+  if public.has_branch_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'sales.view'
+  ) then raise exception 'Inactive branch retained staff access'; end if;
+  update public.branches set is_active=true
+  where id='20000000-0000-4000-8000-000000000001';
 
   if public.has_branch_access(
     '10000000-0000-4000-8000-000000000001',
