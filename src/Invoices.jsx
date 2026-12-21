@@ -9,6 +9,7 @@ import {
   getCloudSessionContext
 } from "./supabase.js";
 import { normalizeWhatsAppNumber, buildWhatsAppInvoiceMessage } from "./whatsappUtils.js";
+import { readBusinessSettingsCache, writeBusinessSettingsCache } from "./businessSettingsCache.js";
 import {
   Search, Printer, Eye, MessageCircle, Settings,
   RefreshCw, X, FileText, Receipt
@@ -16,7 +17,6 @@ import {
 
 const SALES_KEY = "alsyed_suite_sales";
 const INVOICE_SETTINGS_KEY = "alsyed_suite_invoice_settings";
-const BUSINESS_SETTINGS_KEY = "alsyed_suite_business_settings";
 
 const defaults = {
   paper: "A4",
@@ -323,7 +323,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false, canSh
   );
 
   const [business, setBusiness] = useState(() =>
-    readSettings(BUSINESS_SETTINGS_KEY, businessDefaults)
+    readBusinessSettingsCache(localStorage, getCloudSessionContext().businessId, businessDefaults)
   );
 
   const loadSales = async () => {
@@ -358,7 +358,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false, canSh
   const loadBusinessSettings = async () => {
     const session = getCloudSessionContext();
     if (!session.online) {
-      setBusiness(readSettings(BUSINESS_SETTINGS_KEY, businessDefaults));
+      setBusiness(readBusinessSettingsCache(localStorage, session.businessId, businessDefaults));
       setBusinessSettingsStatus("offline");
       return;
     }
@@ -367,11 +367,11 @@ export default function Invoices({ branchId = "", branchIsDefault = false, canSh
     try {
       const saved = await getCloudBusinessSettings();
       if (!saved) {
-        setBusiness(readSettings(BUSINESS_SETTINGS_KEY, businessDefaults));
+        setBusiness(readBusinessSettingsCache(localStorage, session.businessId, businessDefaults));
         setBusinessSettingsStatus("missing");
         return;
       }
-      const cached = readSettings(BUSINESS_SETTINGS_KEY, businessDefaults);
+      const cached = readBusinessSettingsCache(localStorage, session.businessId, businessDefaults);
       const cloud = saved || {};
       const next = {
         ...businessDefaults,
@@ -384,11 +384,11 @@ export default function Invoices({ branchId = "", branchIsDefault = false, canSh
         receiptMessage: cloud.receiptMessage ?? cached.receiptMessage ?? businessDefaults.receiptMessage
       };
       setBusiness(next);
-      localStorage.setItem(BUSINESS_SETTINGS_KEY, JSON.stringify(next));
+      writeBusinessSettingsCache(localStorage, session.businessId, next);
       setBusinessSettingsStatus("ready");
     } catch (error) {
       console.error("Cloud business settings load failed:", error);
-      setBusiness(readSettings(BUSINESS_SETTINGS_KEY, businessDefaults));
+      setBusiness(readBusinessSettingsCache(localStorage, session.businessId, businessDefaults));
       setBusinessSettingsStatus("error");
     }
   };
