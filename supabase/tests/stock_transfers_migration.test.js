@@ -54,6 +54,6 @@ test('cloud UI uses the server transfer RPC and no longer mutates browser-local 
   assert.match(ui, /commitCloudStockTransfer/);
   assert.match(ui, /getCloudStockTransfers/);
   assert.doesNotMatch(ui, /getBranchData|saveBranchData|localStorage/);
-  assert.match(api, /rpc\("commit_stock_transfer"/);
+  assert.match(api, /rest\/v1\/rpc\/commit_stock_transfer/);
   assert.match(api, /p_idempotency_key: idempotencyKey/);
 });
