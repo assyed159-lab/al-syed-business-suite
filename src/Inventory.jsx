@@ -381,6 +381,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     };
     try {
       await saveCloudInventoryProduct({ branchId, product: newProduct });
+      window.dispatchEvent(new Event("inventoryUpdated"));
       setForm({
         name: "", code: "", barcode: "", sku: "", category: "",
         purchase: "", sale: "", quantity: "", minimumStock: "5"
@@ -396,6 +397,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     if (!window.confirm("Product ko inventory se archive karna hai? Purani sales history safe rahegi.")) return;
     try {
       await archiveCloudInventoryProduct({ branchId, productId: id });
+      window.dispatchEvent(new Event("inventoryUpdated"));
       await refreshCloudInventory();
       alert("Product archive ho gaya. Purani sales history safe hai.");
     } catch (error) {
