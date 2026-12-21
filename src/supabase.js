@@ -1,5 +1,6 @@
 import { validateCloudTransactionInput } from "./cloudTransactionUtils.js";
 import { resolveAuthorizedMembership } from "./membershipUtils.js";
+import { normalizeModulePermissions } from "./permissionUtils.js";
 
 
 /**
@@ -622,6 +623,19 @@ export async function getBranchMemberships(branchId) {
   );
 }
 
+export async function getMyBranchMembership(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !session?.user?.id || !branchId || session.offline) {
+    return null;
+  }
+  const rows = await request(
+    `/rest/v1/branch_memberships?select=business_id,branch_id,user_id,role,permissions,is_active&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&user_id=eq.${encodeURIComponent(session.user.id)}&is_active=eq.true&limit=1`,
+    {},
+    session.access_token
+  );
+  return Array.isArray(rows) ? (rows[0] || null) : null;
+}
+
 export async function saveBranchMembership({ branchId, userId, role = "staff", permissions = {}, isActive = true }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id) {
@@ -634,11 +648,7 @@ export async function saveBranchMembership({ branchId, userId, role = "staff", p
   if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
     throw new Error("Permissions object durust nahi.");
   }
-  const allowedPermissions = ["view", "create", "edit", "delete"];
-  const normalizedPermissions = {};
-  for (const key of allowedPermissions) {
-    normalizedPermissions[key] = permissions[key] === true;
-  }
+  const normalizedPermissions = normalizeModulePermissions(permissions);
 
   const rows = await request(
     "/rest/v1/branch_memberships?on_conflict=branch_id,user_id",
@@ -677,8 +687,7 @@ export async function inviteBranchStaff({ email, branchId, role = "staff", permi
   }
   if (!branchId) throw new Error("Branch select karein.");
   if (!["staff", "manager", "admin"].includes(role)) throw new Error("Staff role durust nahi.");
-  const normalizedPermissions = {};
-  for (const key of ["view", "create", "edit", "delete"]) normalizedPermissions[key] = permissions?.[key] === true;
+  const normalizedPermissions = normalizeModulePermissions(permissions);
 
   const result = await request("/functions/v1/invite-branch-staff", {
     method: "POST",
