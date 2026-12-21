@@ -173,6 +173,7 @@ begin
   v_manual_discount numeric := 0;
   v_voucher_code text;
 begin
+  v_branch_id := nullif(p_payload->>'branch_id','')::uuid;
   perform public.has_branch_access(p_business_id,v_branch_id,'create');
   v_manual_discount := coalesce(nullif(p_payload->>'manual_discount', '')::numeric, nullif(p_payload->>'discount', '')::numeric, 0);
   v_voucher_code := nullif(upper(pg_catalog.regexp_replace(pg_catalog.btrim(coalesce(p_payload->>'voucher_code', '')), '[[:space:]]+', '', 'g')), '');
