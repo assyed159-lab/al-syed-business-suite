@@ -92,6 +92,10 @@ begin
     raise exception 'Permissions must be a JSON object';
   end if;
 
+  if coalesce(p_permissions #>> '{branches,view}', 'false') <> 'true' then
+    raise exception 'Branch view permission is required for staff access';
+  end if;
+
   for v_module in select key, value from jsonb_each(p_permissions)
   loop
     if not (v_allowed ? v_module.key) or jsonb_typeof(v_module.value) <> 'object' then
@@ -202,6 +206,10 @@ begin
   end if;
   if coalesce(jsonb_typeof(p_permissions),'') <> 'object' then
     raise exception 'Permissions must be a JSON object';
+  end if;
+
+  if coalesce(p_permissions #>> '{branches,view}', 'false') <> 'true' then
+    raise exception 'Branch view permission is required for staff access';
   end if;
 
   for v_module in select key, value from jsonb_each(p_permissions)
