@@ -9,7 +9,8 @@
 **Active pull request:** [#13 — Integration validation: complete Al Syed cloud business suite](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)  
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
-**Latest application/code verification commit:** `bf9dcd44c47a859ccf09037340f14b08da855155`  
+**Latest application implementation commit:** `80cc00fc43537a4ffb79ce7862b4bd5011b73e09`  
+**Latest verified branch head before this status update:** `ecc12a780ec2dc8893eeab7bfa784b10266a8b9f`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
 
 ---
@@ -83,10 +84,11 @@ At the beginning of every new ChatGPT session:
 ## 4. Current working point — exact snapshot
 
 **Branch:** `integration/subscription-licensing-review`  
-**Commit:** `bf9dcd44c47a859ccf09037340f14b08da855155`  
+**Latest branch commit before this status update:** `ecc12a780ec2dc8893eeab7bfa784b10266a8b9f`  
+**Latest application implementation commit:** `80cc00fc43537a4ffb79ce7862b4bd5011b73e09`  
 **PR #13:** open / draft / unmerged.
 
-### Latest completed work in this session
+### Latest completed application work
 
 Added a read-only Legacy Recovery Archive preview to Backup & Restore. Admin can select a previously downloaded archive, validate its metadata and protected keys, and see each section's JSON validity and top-level record count. Invalid JSON sections are reported individually for manual review. The preview does not assign ownership, import data, write to Supabase, or modify browser records.
 
@@ -118,9 +120,9 @@ Commit history for this specific step:
 - `cf722c318aee22f2d0551055d0825f727ace0f69` — backup regression tests.
 - `bf9dcd44c47a859ccf09037340f14b08da855155` — imported-backup device identity rejection test; current head.
 
-### CI verification for current head
+### CI verification for latest branch head
 
-GitHub Actions for `80cc00fc43537a4ffb79ce7862b4bd5011b73e09` were checked and all 8 required workflows reported **completed / success**:
+GitHub Actions for latest branch head `4a4bf691db0e57abef8530307fb9208e55f67c05` were checked on 2026-12-21 and all 8 required workflows reported **completed / success**:
 
 1. Al Syed Business Suite Build
 2. Supabase Migration Syntax Check
@@ -290,13 +292,13 @@ Work these in order, checking current code and evidence before implementation.
 
 ## 8. Current next action / exact resume point
 
-**Resume from latest branch head; latest application implementation commit is `80cc00fc43537a4ffb79ce7862b4bd5011b73e09` on `integration/subscription-licensing-review`.**
+**Resume from the live branch head. Latest verified application implementation commit is `80cc00fc43537a4ffb79ce7862b4bd5011b73e09`; latest documentation/audit commit is `ecc12a780ec2dc8893eeab7bfa784b10266a8b9f` on `integration/subscription-licensing-review`.**
 
-1. First verify this is still the latest branch head and inspect its current PR/CI state.
-2. Do not redo backup/device-local hardening: it is committed and all 8 CI workflows passed for this exact SHA at the time this file was written.
-3. Read-only archive validation/preview is now implemented and tested. Do not repeat it.
-4. Next task: finish mapping historical legacy section schemas to the corresponding cloud table schemas; design a secure server-side staging/import RPC that verifies the signed-in business admin, selected active branch, business/branch ownership, row validation, duplicates/idempotency and rollback. There is currently no verified generic legacy-import path; do not add direct client table writes or import data until the server-side authorization/transaction design is proven.
-5. Continue the local/cloud storage isolation audit after the import design.
+1. First verify the live branch head and PR/CI state.
+2. Do not redo backup/device-local hardening or the read-only archive preview; these are committed and verified.
+3. A verified legacy schema mapping audit is now documented at `docs/legacy-recovery-schema-audit.md` (commit `ecc12a780ec2dc8893eeab7bfa784b10266a8b9f`). It confirms legacy `products`, `customers`, and `sales` sections from the inspected old modules, with important unresolved issues around category mapping, UUID remapping, historical payments and stock snapshots.
+4. Next: inspect remaining archive section producers and the complete live/base cloud schema read-only; then design the server-side owner-authorized staging/import transaction. No direct browser table writes or import until all mappings, authorization, duplicate handling, idempotency and rollback are proven.
+5. Continue the active local/cloud storage isolation audit after the import design.
 6. Keep all work on the integration branch and update this file after each meaningful milestone.
 
 ---
@@ -341,3 +343,12 @@ Work these in order, checking current code and evidence before implementation.
 - CI for the application/code commit `bf9dcd44c47a859ccf09037340f14b08da855155`: all 8 workflows completed successfully. Documentation-only commits do not change application code; verify current branch/PR checks at the next session.
 - Production merge/deployment/live Supabase migration: none.
 - Next task: owner-reviewed legacy archive recovery design, then continue storage isolation audit.
+
+
+### 2026-12-21 — Legacy schema mapping audit documented
+- Re-checked PR #13 and the exact latest head before this work: `4a4bf691db0e57abef8530307fb9208e55f67c05`. All 8 GitHub Actions workflows for that head completed successfully: Build, migration syntax, stock transfer, business settings RLS, subscription onboarding/review, Edge Function type check, POS/purchase PostgreSQL integration and cloud backup export.
+- Inspected the old local-only root `Sales.jsx` and orphaned nested `src/src/src/src/src/Inventory.jsx`. Confirmed the legacy keys `products`, `customers`, and `sales`, with their currently evidenced fields recorded in `docs/legacy-recovery-schema-audit.md`.
+- Compared those fields with current cloud loaders and transaction RPCs. Confirmed product categories require business-owned category IDs; customer/sale/product records require business + branch scope; POS lines require cloud product UUIDs; cloud payment/change semantics differ from the old sale snapshot.
+- Documented transformation rules and unresolved risks in `docs/legacy-recovery-schema-audit.md`. This is documentation only; no import code, production SQL, business data, merge or deployment was changed.
+- Audit document commit: `ecc12a780ec2dc8893eeab7bfa784b10266a8b9f`.
+- Next: read-only review of full base table constraints and remaining archive producers; then design a server-side staging/import transaction with owner authorization, explicit target branch, source-to-cloud ID mapping, duplicate review, idempotency and rollback.
