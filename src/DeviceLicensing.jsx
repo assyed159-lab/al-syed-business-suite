@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   deactivateBusinessDevice,
   getBusinessDevices,
-  getBusinessSubscription
+  getBusinessSubscription,
+  getCurrentBusinessDeviceId
 } from "./supabase.js";
 
 const panel = {
@@ -27,6 +28,7 @@ const date = value => value
 export default function DeviceLicensing() {
   const [devices, setDevices] = useState([]);
   const [subscription, setSubscription] = useState(null);
+  const [currentDeviceId] = useState(() => getCurrentBusinessDeviceId());
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
@@ -120,10 +122,10 @@ export default function DeviceLicensing() {
                     Activated: {date(device.activated_at)} · Last seen: {date(device.last_seen_at)}
                   </p>
                   <span style={{ color: device.is_active ? "#047857" : "#64748b", fontSize: 12, fontWeight: 700 }}>
-                    {device.is_active ? "Active" : "Deactivated"}
+                    {device.is_active ? "Active" : "Deactivated"}{device.device_id === currentDeviceId ? " · This device" : ""}
                   </span>
                 </div>
-                {device.is_active && (
+                {device.is_active && device.device_id !== currentDeviceId && (
                   <button type="button" disabled={Boolean(busyId)} onClick={() => deactivate(device)} style={{ ...button, opacity: busyId ? .6 : 1 }}>
                     {busyId === device.device_id ? "Please wait..." : "Deactivate"}
                   </button>
