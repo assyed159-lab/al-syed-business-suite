@@ -14,6 +14,8 @@ declare
   v_status text;
   v_trial_ends_at timestamptz;
   v_current_period_ends_at timestamptz;
+  v_old_business_id uuid;
+  v_new_business_id uuid;
 begin
   if tg_op = 'DELETE' then
     v_row := to_jsonb(old);
@@ -32,9 +34,24 @@ begin
     raise exception 'Business ownership is required for this operation';
   end if;
 
-  if tg_op = 'UPDATE'
-     and old.business_id is distinct from new.business_id then
-    raise exception 'A record cannot be moved between businesses';
+  if tg_op = 'UPDATE' then
+    v_old_business_id := nullif(
+      coalesce(
+        to_jsonb(old) ->> 'business_id',
+        case when tg_table_name = 'businesses' then to_jsonb(old) ->> 'id' end
+      ),
+      ''
+    )::uuid;
+    v_new_business_id := nullif(
+      coalesce(
+        to_jsonb(new) ->> 'business_id',
+        case when tg_table_name = 'businesses' then to_jsonb(new) ->> 'id' end
+      ),
+      ''
+    )::uuid;
+    if v_old_business_id is distinct from v_new_business_id then
+      raise exception 'A record cannot be moved between businesses';
+    end if;
   end if;
 
   select s.status, s.trial_ends_at, s.current_period_ends_at
