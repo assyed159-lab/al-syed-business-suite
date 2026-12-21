@@ -104,6 +104,7 @@ export default function CashRegister({ user, branchId = "", permissions = null }
 
   async function submitRequest(event) {
     event.preventDefault();
+    if (type === "cash_in" ? !canRequestCashIn : !canRequestCashOut) return;
     setBusy(true); setError(""); setMessage("");
     try {
       await createCashRegisterRequest({ transactionType: type, amount, reason, notes, branchId });
@@ -116,6 +117,7 @@ export default function CashRegister({ user, branchId = "", permissions = null }
   }
 
   async function review(row, status) {
+    if (!isAdmin) return;
     setBusy(true); setError(""); setMessage("");
     try {
       await reviewCashRegisterRequest(row.id, status, reviewNotes[row.id] || "");
@@ -128,6 +130,7 @@ export default function CashRegister({ user, branchId = "", permissions = null }
 
   async function submitDailyClosing(event) {
     event.preventDefault();
+    if (!isAdmin) return;
     setBusy(true); setError(""); setMessage(""); setClosingResult(null);
     try {
       const result = await closeCashRegisterDay({
@@ -148,6 +151,7 @@ export default function CashRegister({ user, branchId = "", permissions = null }
 
   async function submitOpeningBalance(event) {
     event.preventDefault();
+    if (!isAdmin) return;
     setBusy(true); setError(""); setMessage("");
     try {
       await createCashOpeningBalance({
