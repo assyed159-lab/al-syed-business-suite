@@ -57,6 +57,13 @@ declare
   v_payment_event_id uuid;
   v_quantity numeric;
   v_count integer;
+  v_expense_key uuid := '50000000-0000-4000-8000-000000000017';
+  v_expense_missing_key uuid := '50000000-0000-4000-8000-000000000018';
+  v_expense_id uuid;
+  v_expense_ledger_id uuid;
+  v_expense_result jsonb;
+  v_expense_replay jsonb;
+  v_expense_failed boolean;
   v_voucher_key uuid := '50000000-0000-4000-8000-000000000013';
   v_voucher_second_key uuid := '50000000-0000-4000-8000-000000000014';
   v_voucher_expired_key uuid := '50000000-0000-4000-8000-000000000015';
@@ -446,6 +453,120 @@ begin
   select quantity into v_quantity from public.products
   where id='30000000-0000-4000-8000-000000000003';
   if v_quantity <> 0 then raise exception 'Rejected purchase changed stock'; end if;
+
+  -- Expenses and their Money Out ledger event commit atomically and replay safely.
+  v_payload := jsonb_build_object(
+    'branch_id',v_branch,
+    'category','Shop Rent',
+    'description','Synthetic December rent',
+    'amount',1250.50,
+    'expense_date','2026-12-21',
+    'payment_method','jazzcash'
+  );
+  v_expense_result := public.commit_expense(v_business,v_expense_key,v_payload);
+  if v_expense_result->>'success'<>'true'
+     or v_expense_result->>'replayed'<>'false'
+     or (v_expense_result->>'amount')::numeric<>1250.50
+     or v_expense_result->>'expense_id' is null
+     or v_expense_result->>'ledger_entry_id' is null then
+    raise exception 'Expense posting did not return its expense and ledger evidence: %',v_expense_result;
+  end if;
+  v_expense_id := (v_expense_result->>'expense_id')::uuid;
+  v_expense_ledger_id := (v_expense_result->>'ledger_entry_id')::uuid;
+  if not exists(select 1 from public.expenses
+      where id=v_expense_id and business_id=v_business and branch_id=v_branch
+        and category='Shop Rent' and description='Synthetic December rent'
+        and amount=1250.50 and expense_date='2026-12-21'
+        and idempotency_key=v_expense_key) then
+    raise exception 'Expense record was not persisted with the expected business fields';
+  end if;
+  if (select count(*) from public.cash_ledger_entries
+      where id=v_expense_ledger_id and business_id=v_business and branch_id=v_branch
+        and entry_type='expense_payment' and direction='out' and amount=1250.50
+        and payment_method='jazzcash' and source_table='expenses'
+        and source_id=v_expense_id and idempotency_key=v_expense_key)<>1 then
+    raise exception 'Expense Money Out ledger event is missing or mismatched';
+  end if;
+
+  v_expense_replay := public.commit_expense(v_business,v_expense_key,v_payload);
+  if v_expense_replay->>'success'<>'true'
+     or v_expense_replay->>'replayed'<>'true'
+     or v_expense_replay->>'expense_id'<>v_expense_id::text
+     or v_expense_replay->>'ledger_entry_id'<>v_expense_ledger_id::text then
+    raise exception 'Expense retry did not return the original expense and ledger entry: %',v_expense_replay;
+  end if;
+  if (select count(*) from public.expenses where business_id=v_business and idempotency_key=v_expense_key)<>1
+     or (select count(*) from public.cash_ledger_entries where business_id=v_business and idempotency_key=v_expense_key)<>1 then
+    raise exception 'Expense retry created duplicate expense or cash ledger rows';
+  end if;
+
+  v_expense_failed:=false;
+  begin
+    perform public.commit_expense(
+      v_business,v_expense_key,v_payload || jsonb_build_object('payment_method','cash')
+    );
+  exception when others then
+    if position('does not match its original cash ledger payment' in sqlerrm)=0 then raise; end if;
+    v_expense_failed:=true;
+  end;
+  if not v_expense_failed then raise exception 'Expense retry accepted a changed payment method'; end if;
+
+  v_expense_failed:=false;
+  begin
+    perform public.commit_expense(
+      v_business,v_expense_key,v_payload || jsonb_build_object('amount',1251.50)
+    );
+  exception when others then
+    if position('different expense' in sqlerrm)=0 then raise; end if;
+    v_expense_failed:=true;
+  end;
+  if not v_expense_failed then raise exception 'Expense retry accepted a changed amount'; end if;
+
+  -- Missing original ledger evidence must never be reported as a successful retry.
+  v_payload := jsonb_build_object(
+    'branch_id',v_branch,'category','Utilities','description','Synthetic ledger guard',
+    'amount',50,'expense_date','2026-12-21','payment_method','bank'
+  );
+  v_expense_result := public.commit_expense(v_business,v_expense_missing_key,v_payload);
+  delete from public.cash_ledger_entries where business_id=v_business and idempotency_key=v_expense_missing_key;
+  v_expense_failed:=false;
+  begin
+    perform public.commit_expense(v_business,v_expense_missing_key,v_payload);
+  exception when others then
+    if position('does not match its original cash ledger payment' in sqlerrm)=0 then raise; end if;
+    v_expense_failed:=true;
+  end;
+  if not v_expense_failed then raise exception 'Expense retry acknowledged missing cash ledger evidence'; end if;
+
+  -- Staff without branch create permission cannot post an expense or ledger outflow.
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  v_expense_failed:=false;
+  begin
+    perform public.commit_expense(
+      v_business,'50000000-0000-4000-8000-000000000019',
+      jsonb_build_object(
+        'branch_id',v_branch,'category','Other','description','Unauthorized expense',
+        'amount',99,'expense_date','2026-12-21','payment_method','cash'
+      )
+    );
+    raise exception 'Unauthorized expense posting unexpectedly succeeded';
+  exception when others then
+    if sqlerrm='Unauthorized expense posting unexpectedly succeeded' then raise; end if;
+    if position('Branch create permission required' in sqlerrm)=0 then raise; end if;
+    v_expense_failed:=true;
+  end;
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  if not v_expense_failed
+     or exists(select 1 from public.expenses where business_id=v_business and description='Unauthorized expense')
+     or exists(select 1 from public.cash_ledger_entries where business_id=v_business and party_label='Unauthorized expense') then
+    raise exception 'Unauthorized expense posting changed expense or cash ledger data';
+  end if;
+
+  if has_table_privilege('authenticated','public.expenses','INSERT')
+     or has_table_privilege('authenticated','public.expenses','UPDATE')
+     or has_table_privilege('authenticated','public.expenses','DELETE') then
+    raise exception 'Authenticated role has direct mutation privileges on immutable expenses';
+  end if;
 
   -- Voucher code constraints, normalized uniqueness and POS redemption are server-enforced.
   insert into public.vouchers(
