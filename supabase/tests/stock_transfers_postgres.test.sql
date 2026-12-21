@@ -15,8 +15,10 @@ insert into public.products(
   id,business_id,branch_id,name,code,barcode,sku,purchase_price,sale_price,quantity
 ) values
   ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Test Lotion','ITEM-001','100000000001','SKU-001',100,150,10),
-  ('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Test Cream','ITEM-002','100000000002','SKU-002',200,300,5),
-  ('30000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','Test Cream','ITEM-002','100000000002','SKU-002',210,320,3);
+  ('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Test Cream','ITEM-002','100000000022','SKU-022',200,300,5),
+  ('30000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','Test Cream','ITEM-002','100000000002','SKU-002',210,320,3),
+  ('30000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Barcode Conflict Item','ITEM-003','100000000002','SKU-003',50,80,4),
+  ('30000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','SKU Conflict Item','ITEM-004','100000000004','SKU-002',60,90,6);
 
 select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
 
@@ -78,6 +80,57 @@ begin
   select count(*) into v_count from public.stock_movements
   where business_id='10000000-0000-4000-8000-000000000001';
   if v_count <> 2 then raise exception 'Replay created duplicate stock movements: %', v_count; end if;
+
+  -- The same idempotency key with a changed quantity must be rejected.
+  begin
+    perform public.commit_stock_transfer(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000002',
+      '30000000-0000-4000-8000-000000000001',
+      1.5,
+      'First transfer',
+      '50000000-0000-4000-8000-000000000001'
+    );
+    raise exception 'Changed transfer payload unexpectedly replayed';
+  exception when others then
+    if sqlerrm = 'Changed transfer payload unexpectedly replayed' then raise; end if;
+    if position('already used for a different stock transfer' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- A barcode collision in the destination branch must fail without moving stock.
+  begin
+    perform public.commit_stock_transfer(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000002',
+      '30000000-0000-4000-8000-000000000004',
+      1,
+      'Barcode collision',
+      '50000000-0000-4000-8000-000000000008'
+    );
+    raise exception 'Destination barcode collision unexpectedly succeeded';
+  exception when others then
+    if sqlerrm = 'Destination barcode collision unexpectedly succeeded' then raise; end if;
+    if position('already uses this barcode' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- A SKU collision in the destination branch must fail without moving stock.
+  begin
+    perform public.commit_stock_transfer(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000002',
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000003',
+      1,
+      'SKU collision',
+      '50000000-0000-4000-8000-000000000009'
+    );
+    raise exception 'Destination SKU collision unexpectedly succeeded';
+  exception when others then
+    if sqlerrm = 'Destination SKU collision unexpectedly succeeded' then raise; end if;
+    if position('already uses this SKU' in sqlerrm)=0 then raise; end if;
+  end;
 
   -- Existing destination product receives stock without creating a duplicate.
   v_result := public.commit_stock_transfer(
