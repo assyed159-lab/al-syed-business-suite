@@ -537,7 +537,7 @@ begin
       end if;
     end loop;
 
-    if v_definition ~ 'has_branch_access\\([^,]+,[[:space:]]*[^,]+,[[:space:]]*''(view|create|edit|delete)''\\)' then
+    if v_definition ~ 'has_branch_access\([^,]+,[[:space:]]*[^,]+,[[:space:]]*''(view|create|edit|delete)''\)' then
       raise exception 'Generic branch permission remained in function %', r.proname;
     end if;
 
