@@ -87,7 +87,7 @@ export default function CashRegister({ user, branchId = "" }) {
     setBusy(true); setError(""); setMessage("");
     try {
       await reviewCashRegisterRequest(row.id, status, reviewNotes[row.id] || "");
-      setMessage(status === "approved" ? "Cash request approve ho gayi." : "Cash request reject ho gayi.");
+      setMessage(status === "approved" ? "Cash request approve ho gayi aur ledger mein post ho gayi." : "Cash request reject ho gayi.");
       await load();
     } catch (e) {
       setError(e.message || "Review save nahi hui.");
