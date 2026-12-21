@@ -182,11 +182,19 @@ export default function App() {
         console.warn("Business device activation status unavailable:", error);
       }
     };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshEntitlements();
+    };
+    window.addEventListener("focus", refreshEntitlements);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     refreshEntitlements();
     const intervalId = window.setInterval(refreshEntitlements, 60_000);
     return () => {
       active = false;
       window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshEntitlements);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [user]);
 
