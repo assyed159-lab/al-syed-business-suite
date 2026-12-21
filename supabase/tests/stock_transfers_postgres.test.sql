@@ -94,6 +94,23 @@ begin
   where id='30000000-0000-4000-8000-000000000003';
   if v_destination <> 5 then raise exception 'Existing destination quantity mismatch: %', v_destination; end if;
 
+  -- Unsupported precision is rejected before any stock mutation.
+  begin
+    perform public.commit_stock_transfer(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000002',
+      '30000000-0000-4000-8000-000000000001',
+      1.2345,
+      'Excess precision',
+      '50000000-0000-4000-8000-000000000007'
+    );
+    raise exception 'Excess precision transfer unexpectedly succeeded';
+  exception when others then
+    if sqlerrm = 'Excess precision transfer unexpectedly succeeded' then raise; end if;
+    if position('up to three decimal places' in sqlerrm) = 0 then raise; end if;
+  end;
+
   -- Insufficient stock must fail without creating a transfer or changing stock.
   begin
     perform public.commit_stock_transfer(
