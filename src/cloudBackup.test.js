@@ -47,6 +47,12 @@ test("cloud backup reads only the current business and group with the session to
     assert.ok(calls.every(call => call.authorization === "Bearer test-access-token"));
     assert.ok(calls.some(call => call.url.includes("/businesses?select=*&id=eq.business-123")));
     assert.ok(calls.some(call => call.url.includes("/sales?select=*&business_id=eq.business-123")));
+
+    const requests = calls.map(call => new URL(call.url));
+    const branchMembershipRequest = requests.find(url => url.pathname.endsWith("/branch_memberships"));
+    const businessSettingsRequest = requests.find(url => url.pathname.endsWith("/business_settings"));
+    assert.equal(branchMembershipRequest?.searchParams.get("order"), "branch_id.asc,user_id.asc");
+    assert.equal(businessSettingsRequest?.searchParams.get("order"), "business_id.asc");
   } finally {
     globalThis.fetch = oldFetch;
     if (oldStorage === undefined) delete globalThis.localStorage;
