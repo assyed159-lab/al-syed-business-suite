@@ -231,3 +231,21 @@ test("batch save rejects duplicate keys before changing any record", () => {
   assert.equal(result.success, false);
   assert.deepEqual(getBranchData("products", "branch-a"), [{ id: "p1" }]);
 });
+
+
+test("business cleanup preserves device-local branch, invoice and license identity", () => {
+  store.set("alsyed_suite_products", "[]");
+  store.set("alsyed_suite_branch_branch-a_products", "[]");
+  store.set("alsyed_suite_selected_branch", "branch-a");
+  store.set("alsyed_suite_invoice_settings", '{"paper":"thermal"}');
+  store.set("alsyed_suite_device_business-a", "device-identity");
+  store.set("alsyed_suite_business_settings_business-a", '{"currency":"PKR"}');
+
+  assert.equal(clearBusinessData(), 3);
+  assert.equal(store.has("alsyed_suite_products"), false);
+  assert.equal(store.has("alsyed_suite_branch_branch-a_products"), false);
+  assert.equal(store.has("alsyed_suite_business_settings_business-a"), false);
+  assert.equal(store.get("alsyed_suite_selected_branch"), "branch-a");
+  assert.equal(store.get("alsyed_suite_invoice_settings"), '{"paper":"thermal"}');
+  assert.equal(store.get("alsyed_suite_device_business-a"), "device-identity");
+});
