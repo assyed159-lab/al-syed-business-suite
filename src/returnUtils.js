@@ -6,7 +6,7 @@ export function getReturnableQuantity(line) {
 
 export function getReturnLineAmounts(line, quantity) {
   const sold = Math.max(0, Number(line?.quantity || 0));
-  const qty = Math.max(0, Math.min(getReturnableQuantity(line), Math.floor(Number(quantity) || 0)));
+  const qty = Math.max(0, Math.min(getReturnableQuantity(line), Math.round((Number(quantity) || 0) * 1000) / 1000));
   const lineTotal = Number(line?.total ?? Number(line?.price || 0) * sold);
   const lineCost = Number(line?.cost ?? Number(line?.purchasePrice || 0) * sold);
   const unitNet = sold > 0 ? lineTotal / sold : 0;
