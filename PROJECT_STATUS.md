@@ -833,3 +833,12 @@ Work these in order, checking current code and evidence before implementation.
 - Implementation commits: `59ded6bf83aaefe6f32fe47c1f32fc50746d102a` (App), `568dd6e5a4152824f18fc99adaf58e28f43cb4fc` (Supabase client), `d0cfbb0815cdb9e5c3aaec94f80f205464f05d4b` (security review). Combined branch content was re-fetched and confirmed present.
 - CI for the final docs commit is running; do not mark this change verified until Build and relevant workflows complete successfully.
 - No production migration, live database, business data, merge or deployment changed. PR #13 remains draft/unmerged.
+
+
+### 2026-12-21 — Device revalidation test adjustment (verification rerun pending)
+
+- The first CI run after the device refresh implementation exposed one outdated source-level assertion in `tests/businessDeviceLicensing.test.js`: it expected the previous timer callback name `refreshSubscription`, while the implementation now uses the combined `refreshEntitlements` callback.
+- Updated the test to assert the combined 60-second refresh and explicitly check that device activation revalidation is wired into the app, that inactive/missing activations become blocked, and that legacy businesses are preserved.
+- Test adjustment commit: `bd8253e3f4d47939bfba651421c39fae8ca7dd73`.
+- The rerun has been triggered across PR workflows and the push-triggered PostgreSQL checks. Do not mark the device change CI-verified until these complete. The prior failure was a stale test expectation, not a runtime/build error; the failing job ran 245 tests with 244 passing and only this assertion failing.
+- No production database, live Supabase migration, business data, merge or deployment changed. PR #13 remains draft/unmerged.
