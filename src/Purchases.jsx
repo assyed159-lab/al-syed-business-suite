@@ -564,10 +564,20 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
           <div className="purchase-history-heading"><h2>Supplier Payment History</h2><span className="purchase-count">{payments.length} Payments</span></div>
           <div className="purchase-table-wrap">
             <table className="purchase-table">
-              <thead><tr><th>Date</th><th>Supplier</th><th>Phone</th><th>Amount</th><th>Note</th></tr></thead>
+              <thead><tr><th>Date</th><th>Supplier</th><th>Phone</th><th>Amount</th><th>Method</th><th>Allocated Purchase Invoices</th><th>Note / Reference</th></tr></thead>
               <tbody>
-                {payments.map(p => <tr key={p.id}><td>{p.date}</td><td><strong>{p.supplier}</strong></td><td>{p.phone || "-"}</td><td className="purchase-positive">{money(p.amount)}</td><td>{p.note || "-"}</td></tr>)}
-                {!payments.length && <tr><td colSpan="5" className="purchase-empty">No supplier payments recorded yet.</td></tr>}
+                {payments.map(p => <tr key={p.id}>
+                  <td>{p.date}</td><td><strong>{p.supplier}</strong></td><td>{p.phone || "-"}</td>
+                  <td className="purchase-positive">{money(p.amount)}</td><td>{String(p.method || "cash").toUpperCase()}</td>
+                  <td>
+                    {p.allocations?.length
+                      ? p.allocations.map((a, i) => <div key={a.purchaseId + "-" + i} style={{marginBottom:4}}><strong>{a.invoiceNo}</strong> · {money(a.amount)}</div>)
+                      : <span style={{color:"#9a6a25"}}>Allocation detail unavailable</span>}
+                    {p.allocationGap > 0 && <div style={{color:"#b45309",fontSize:10,marginTop:4}}>Unallocated: {money(p.allocationGap)}</div>}
+                  </td>
+                  <td>{p.note || p.reference || "-"}</td>
+                </tr>)}
+                {!payments.length && <tr><td colSpan="7" className="purchase-empty">No supplier payments recorded yet.</td></tr>}
               </tbody>
             </table>
           </div>
