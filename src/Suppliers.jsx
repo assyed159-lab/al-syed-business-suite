@@ -351,7 +351,7 @@ export default function Suppliers({ branchId = "", permissions = null, isAdmin =
                 <td className="supplier-positive">{money(s.paid)}</td><td className={s.outstanding>0?"supplier-due":"supplier-positive"}>{money(s.outstanding)}</td>
                 <td><div className="supplier-row-actions">
                   {s.profile&&<>{canEditSupplier && <button className="supplier-btn supplier-secondary" type="button" onClick={()=>editSupplier(s.profile)}>Edit</button>}
-                  <button className="supplier-btn supplier-danger" type="button" disabled={saving||s.purchaseCount>0||s.paymentCount>0} title={s.purchaseCount>0||s.paymentCount>0?"Existing financial history must be retained":"Remove supplier"} onClick={()=>removeSupplier(s)}>{s.purchaseCount>0||s.paymentCount>0?"History Linked":"Remove"}</button></>}
+                  {canDeleteSupplier && <button className="supplier-btn supplier-danger" type="button" disabled={saving||s.purchaseCount>0||s.paymentCount>0} title={s.purchaseCount>0||s.paymentCount>0?"Existing financial history must be retained":"Remove supplier"} onClick={()=>removeSupplier(s)}>{s.purchaseCount>0||s.paymentCount>0?"History Linked":"Remove"}</button>}</>}
                   {!s.profile&&<span style={{fontSize:10,color:"#8994a6"}}>From purchase history</span>}
                 </div></td>
               </tr>)}
