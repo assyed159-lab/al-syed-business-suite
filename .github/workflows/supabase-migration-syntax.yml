@@ -37,3 +37,12 @@ jobs:
 
       - name: Run staff permission regression tests
         run: node --test supabase/tests/staff_permissions_migration.test.js src/permissionUtils.test.js
+
+      - name: Install application dependencies
+        run: npm ci
+
+      - name: Run application tests
+        run: npm test
+
+      - name: Build application
+        run: npm run build
