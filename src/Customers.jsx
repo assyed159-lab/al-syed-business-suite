@@ -183,6 +183,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
 
   const saveCustomer = async (event) => {
     event.preventDefault();
+    if (editingId ? !canEditCustomer : !canCreateCustomer) return;
     const name = form.name.trim();
     if (!name) return setMessage("Customer name is required.");
     if (cloudCustomersStatus !== "ready") return setMessage("Cloud customer connection ready nahi. Local-only saving disabled hai.");
@@ -324,6 +325,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
     customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
 
   const collectCustomerPayment = async (sale) => {
+    if (!canCollectPayment) return;
     const outstanding = Math.max(0, Number(sale.remaining || 0));
     if (!sale.cloudSaleId || outstanding <= 0) {
       setMessage("Cloud invoice unavailable ya outstanding balance zero hai.");
@@ -401,6 +403,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
   };
 
   const issueCustomerCredit = async () => {
+    if (!canIssueCredit) return;
     if (!selectedCustomer || cloudCustomersStatus !== "ready" || cloudCreditsStatus !== "ready") return;
     const amountText = window.prompt("Customer ko kitna store credit issue karna hai? Rs.");
     if (amountText === null) return;
@@ -448,6 +451,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
   };
 
   const applyCreditToInvoice = async (sale, credit) => {
+    if (!canRedeemCredit) return;
     const maxApply = Math.min(
       getCustomerCreditBalance([credit], selectedCustomer?.id),
       Math.max(0, Number(sale.remaining || 0))
