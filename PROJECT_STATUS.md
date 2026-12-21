@@ -88,7 +88,19 @@ At the beginning of every new ChatGPT session:
 
 ### Latest completed work in this session
 
-Device-local data was excluded from business backups and legacy recovery archives.
+Added a read-only Legacy Recovery Archive preview to Backup & Restore. Admin can select a previously downloaded archive, validate its metadata and protected keys, and see each section's JSON validity and top-level record count. Invalid JSON sections are reported individually for manual review. The preview does not assign ownership, import data, write to Supabase, or modify browser records.
+
+Files changed in the latest implementation:
+- `src/backupUtils.js`
+- `src/backupUtils.test.js`
+- `src/Backup.jsx`
+
+Commits for the latest preview feature:
+- `09ac5e57584bde6de5a1ca2be400e05b013a73d1` — archive validator and preview helper.
+- `b0621cb07cd4cd0684af3de6af105b7b814678e1` — validation tests.
+- `80cc00fc43537a4ffb79ce7862b4bd5011b73e09` — Backup & Restore review UI.
+
+The prior device-local data exclusion remains completed and unchanged.
 
 Files changed:
 - `src/backupUtils.js`
@@ -108,7 +120,7 @@ Commit history for this specific step:
 
 ### CI verification for current head
 
-GitHub Actions for `bf9dcd44c47a859ccf09037340f14b08da855155` were checked and all reported **completed / success**:
+GitHub Actions for `80cc00fc43537a4ffb79ce7862b4bd5011b73e09` were checked and all 8 required workflows reported **completed / success**:
 
 1. Al Syed Business Suite Build
 2. Supabase Migration Syntax Check
@@ -119,7 +131,7 @@ GitHub Actions for `bf9dcd44c47a859ccf09037340f14b08da855155` were checked and a
 7. POS and Purchase PostgreSQL Integration Check
 8. Cloud Backup Export Check (includes cloud backup and supplier-payment backup jobs)
 
-The Cloud Backup Export workflow's cloud-backup-export job was confirmed successful; the final workflow run for the exact current head also reported success. Re-check the live GitHub status before relying on this snapshot.
+The Cloud Backup Export workflow's cloud-backup-export and supplier-payment-backup jobs both passed. The Build workflow runs `npm test` and `npm run build`; both completed successfully as part of the successful build job. Re-check the live GitHub status before relying on this snapshot.
 
 ### Earlier immediately preceding completed work
 
@@ -272,13 +284,14 @@ Work these in order, checking current code and evidence before implementation.
 
 ## 8. Current next action / exact resume point
 
-**Resume from commit `bf9dcd44c47a859ccf09037340f14b08da855155` on `integration/subscription-licensing-review`.**
+**Resume from latest branch head; latest application implementation commit is `80cc00fc43537a4ffb79ce7862b4bd5011b73e09` on `integration/subscription-licensing-review`.**
 
 1. First verify this is still the latest branch head and inspect its current PR/CI state.
 2. Do not redo backup/device-local hardening: it is committed and all 8 CI workflows passed for this exact SHA at the time this file was written.
-3. Next implementation task is to design/test a safe, owner-confirmed legacy archive recovery/import workflow. Start with a read-only audit of current archive format, active storage APIs, branch authorization helpers and existing import RPCs. Do not implement a live write until authorization and rollback are proven.
-4. Continue the local/cloud storage isolation audit after that.
-5. Keep all work on the integration branch and update this file after each meaningful milestone.
+3. Read-only archive validation/preview is now implemented and tested. Do not repeat it.
+4. Next task: audit historical legacy section schemas and the corresponding cloud table schemas; design a secure server-side staging/import RPC that verifies the signed-in business admin, selected active branch, business/branch ownership, row validation, duplicates/idempotency and rollback. There is currently no verified generic legacy-import path; do not add direct client table writes or import data until the server-side authorization/transaction design is proven.
+5. Continue the local/cloud storage isolation audit after the import design.
+6. Keep all work on the integration branch and update this file after each meaningful milestone.
 
 ---
 
@@ -299,6 +312,18 @@ Work these in order, checking current code and evidence before implementation.
 ---
 
 ## 10. Session update log
+
+### 2026-12-21 — Legacy recovery archive preview added
+- Audited the existing unassigned archive format, local storage protections, branch-scoped storage helpers, current branch authorization lookup and active cloud data access patterns.
+- Confirmed the archive stores old unscoped keys as raw JSON strings and explicitly carries `scope: unassigned-legacy-local-data` plus `requiresOwnerReview: true`.
+- Confirmed local branch storage fails closed without a branch ID and does not adopt unscoped legacy data. Existing cloud loaders use the authenticated business session and branch ID; no generic safe legacy-import transaction was identified in the reviewed client API.
+- Added `validateLegacyRecoveryArchive` in `src/backupUtils.js`; it verifies archive metadata, rejects protected/device/branch-scoped keys, and reports valid/invalid JSON sections and top-level counts without writing data.
+- Added regression coverage in `src/backupUtils.test.js` for valid previews, malformed JSON reporting, invalid format, protected branch/device keys and owner-review marker.
+- Added a read-only archive file selector and section preview in `src/Backup.jsx`. No import action was added; no local records, cloud records or production Supabase settings were changed.
+- Commits: `09ac5e57584bde6de5a1ca2be400e05b013a73d1`, `b0621cb07cd4cd0684af3de6af105b7b814678e1`, `80cc00fc43537a4ffb79ce7862b4bd5011b73e09`.
+- CI for final implementation commit `80cc00fc43537a4ffb79ce7862b4bd5011b73e09`: all 8 required workflows completed successfully, including `npm test`, build, migration syntax, cloud backup, transaction, stock transfer, subscription, business settings RLS and Edge Function checks.
+- PR #13 remains open/draft; production merge/deployment/live migration: none.
+- Next: design the owner-authorized, server-side legacy import/staging transaction after mapping actual legacy record schemas to cloud tables.
 
 ### 2026-12-21 — Continuity system created
 - Inspected repository tree, default branch, active integration branch, PR #13, README, source modules, migrations and current GitHub Actions state.
