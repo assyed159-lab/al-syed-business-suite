@@ -122,3 +122,16 @@ Migration `202612210048_secure_subscription_review.sql` and Edge Function `revie
 - Paid subscriptions now have explicit period start/end timestamps. Device activation rejects an expired paid period.
 
 This is **not ready for live use** until a trusted Al Syed Group platform operator is explicitly designated and receives `platform_admin=true` through a secure Auth Admin/service-role process. Never set this claim from browser metadata or business-owner membership. The operator must independently verify the actual JazzCash/Easypaisa/bank transaction before approving; this workflow does not connect to payment gateways or verify a reference automatically. Keep the function undeployed and migration unapplied until the operator identity, final plan prices, and payment verification procedure are approved.
+
+## Live migration-history reconciliation required (read-only audit, 2026-12-21)
+
+A read-only comparison of the connected Supabase migration ledger and this branch found a migration-history mismatch that must be resolved before using the Supabase CLI against the live project:
+
+- The live `supabase_migrations.schema_migrations` ledger contains 39 records; this branch currently contains 73 SQL migration files.
+- Live ledger versions are recorded as 14-digit execution timestamps, while the current repository uses a mixture of shorter sequence-style filename prefixes and longer prefixes. The local filename prefixes do not directly match the live version values.
+- The live ledger includes an applied record named `202612210041_capture_transaction_stock_movements` (version `20261221065015`), but that historical SQL file is not present in this branch. The live ledger also records `202612210041_capture_all_stock_movements` separately.
+- Several live records use historical names that differ from current local filenames. The migration ledger stores the applied SQL statements, so the historical source can be compared without changing production.
+
+**Safety rule:** do not run `supabase db push`, migration repair, or any production migration until every live record is mapped to its exact source SQL and the local/remote version strategy is reconciled. Do not mark migrations as applied or delete history just to make the lists look aligned. Use a disposable staging database and a verified restorable backup before any production rollout.
+
+This audit was read-only. It did not change the live schema, migration history, data, or deployment.
