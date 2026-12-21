@@ -159,7 +159,9 @@ export default function CashRegister({ user, branchId = "", permissions = null }
         note: closingNote
       });
       setClosingResult(result);
-      setMessage("Daily closing save ho gayi. Variance report neeche available hai.");
+      setMessage(result.replayed
+        ? "Daily closing pehle save ho chuki thi. Original closing report dobara load kar di gayi."
+        : "Daily closing save ho gayi. Variance report neeche available hai.");
       setClosingCounts({ cash: "", jazzcash: "", easypaisa: "", bank: "", card: "", other: "" });
       setClosingNote("");
       await load();
