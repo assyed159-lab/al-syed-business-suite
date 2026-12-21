@@ -49,6 +49,9 @@ begin
      or p_counted_balances is null or jsonb_typeof(p_counted_balances)<>'object' then
     raise exception 'Branch, closing date and counted balances are required';
   end if;
+  if p_closing_date > (pg_catalog.now() at time zone 'Asia/Karachi')::date then
+    raise exception 'Future date ki closing nahi ho sakti';
+  end if;
   if pg_catalog.length(coalesce(v_note,''))>1000 then raise exception 'Closing note is too long'; end if;
   if not public.is_business_admin(p_business_id) then raise exception 'Only a business admin can close the register'; end if;
   if not public.has_branch_access(p_business_id,p_branch_id,'view') then raise exception 'Branch view permission required'; end if;
@@ -65,9 +68,19 @@ begin
       round(coalesce(sum(case when direction='in' then amount else -amount end),0),2) balance
     from public.cash_ledger_entries
     where business_id=p_business_id and branch_id=p_branch_id
-      and occurred_at < (p_closing_date + 1)::timestamptz
+      and occurred_at < ((p_closing_date + 1)::timestamp at time zone 'Asia/Karachi')
     group by lower(pg_catalog.btrim(payment_method))
   ) x;
+
+  if not (p_counted_balances ? 'cash') then
+    raise exception 'Physical cash count is required for daily closing';
+  end if;
+
+  for v_method in select jsonb_object_keys(v_system) loop
+    if coalesce((v_system->>v_method)::numeric,0)<>0 and not (p_counted_balances ? v_method) then
+      raise exception 'Counted amount is required for active account: %',v_method;
+    end if;
+  end loop;
 
   for v_method in select jsonb_object_keys(p_counted_balances) loop
     if v_method not in ('cash','jazzcash','easypaisa','bank','card','other') then
@@ -75,14 +88,13 @@ begin
     end if;
     begin v_count:=(p_counted_balances->>v_method)::numeric;
     exception when others then raise exception 'Counted balance must be numeric for %',v_method; end;
-    if v_count<0 or v_count>999999999999 then raise exception 'Invalid counted balance for %',v_method; end if;
+    if v_count is null or v_count<0 or v_count>999999999999 then raise exception 'Invalid counted balance for %',v_method; end if;
     v_count:=round(v_count,2);
     v_system_amount:=coalesce((v_system->>v_method)::numeric,0);
     v_counts:=v_counts||jsonb_build_object(v_method,v_count);
     v_variances:=v_variances||jsonb_build_object(v_method,round(v_count-v_system_amount,2));
-    v_total:=v_total+round(v_count-v_system_amount,2);
+    v_total:=v_total+abs(round(v_count-v_system_amount,2));
   end loop;
-  if v_counts='{}'::jsonb then raise exception 'At least one payment method count is required'; end if;
 
   insert into public.cash_register_closings(
     business_id,branch_id,closing_date,system_balances,counted_balances,variances,total_variance,note,closed_by
