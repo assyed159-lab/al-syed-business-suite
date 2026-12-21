@@ -61,9 +61,11 @@ export default function Suppliers({ branchId = "" }) {
       setPurchases(cloudPurchases);
       setPayments(cloudPayments);
       setCloudStatus("ready");
+      return true;
     } catch (error) {
       setCloudStatus("error");
       setCloudError(error?.message || "Cloud supplier records load nahi ho sake.");
+      return false;
     }
   };
 
@@ -156,6 +158,7 @@ export default function Suppliers({ branchId = "" }) {
     const key = paymentIdempotencyKey || newIdempotencyKey();
     setPaymentIdempotencyKey(key);
     setPaymentSaving(true);
+    let committed = false;
     try {
       const session = JSON.parse(localStorage.getItem("alsyed_suite_supabase_session") || "null");
       const businessId = session?.business_id;
@@ -173,15 +176,24 @@ export default function Suppliers({ branchId = "" }) {
           note: paymentForm.note.trim()
         }
       });
+      committed = true;
+      const refreshed = await loadCloud();
+      if (!refreshed) {
+        alert("Payment successfully post ho gayi hai, lekin list refresh nahi hui. Dobara nayi payment submit na karein; Refresh Cloud Data use karein. Agar retry karna zaroori ho to isi form ko bilkul same rakhein.");
+        return;
+      }
       setPaymentForm({
         supplierId: "", amount: "", payment_method: "cash",
         payment_date: localDate(), reference: "", note: ""
       });
       setPaymentIdempotencyKey(null);
-      await loadCloud();
       alert("Supplier payment cloud ledger mein record ho gayi aur invoices par allocate ho gayi.");
     } catch (error) {
-      alert("Supplier payment record nahi ho saki. Retry karte waqt isi request ko reuse karein: " + (error?.message || "Unknown error"));
+      if (committed) {
+        alert("Payment post ho chuki hai, lekin refresh mein masla aya. Nayi payment submit na karein; Refresh Cloud Data use karein.");
+      } else {
+        alert("Payment ka result confirm nahi ho saka. Isi form ko same details ke saath retry karein; idempotency key duplicate posting se bachayegi. " + (error?.message || "Unknown error"));
+      }
     } finally { setPaymentSaving(false); }
   };
 
