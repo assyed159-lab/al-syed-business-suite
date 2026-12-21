@@ -688,7 +688,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, perm
       <section style={cardStyle}>
         <h3>Manage Categories ({categories.length})</h3>
 
-        <form onSubmit={addCategory} style={{
+        {isAdmin && (<form onSubmit={addCategory} style={{
           display: "flex",
           gap: 10,
           flexWrap: "wrap"
@@ -703,7 +703,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, perm
           <button type="submit" style={buttonStyle(colors.primary)}>
             + Add Category
           </button>
-        </form>}
+        </form>)}
 
         <div style={{
           display: "grid",
