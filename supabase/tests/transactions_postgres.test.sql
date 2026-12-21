@@ -508,6 +508,23 @@ begin
     raise exception 'Voucher POS retry created duplicate redemption';
   end if;
 
+  -- Reusing a completed voucher sale key with a changed payload must be rejected.
+  v_voucher_failed:=false;
+  begin
+    perform public.commit_pos_sale(
+      v_business,v_voucher_key,v_payload || jsonb_build_object('notes','changed voucher request')
+    );
+  exception when others then
+    if position('different request' in sqlerrm)=0 then raise; end if;
+    v_voucher_failed:=true;
+  end;
+  if not v_voucher_failed then raise exception 'Voucher sale idempotency key accepted a changed payload'; end if;
+  select used_count into v_count from public.vouchers
+  where business_id=v_business and branch_id=v_branch and code='WELCOME10';
+  if v_count<>1 or (select count(*) from public.voucher_redemptions where sale_id=v_voucher_sale_id)<>1 then
+    raise exception 'Changed voucher replay altered usage or redemption history';
+  end if;
+
   select quantity into v_voucher_stock_before from public.products
   where id='30000000-0000-4000-8000-000000000001';
   v_voucher_failed:=false;
@@ -624,5 +641,58 @@ begin
 end;
 $voucher_guard$;
 reset role;
+
+-- Voucher redemption must be denied before any transaction or voucher mutation
+-- when the caller has no create permission for the selected branch.
+do $voucher_authorization$
+declare
+  v_used_before integer;
+  v_sales_before integer;
+  v_redemptions_before integer;
+  v_denied boolean := false;
+begin
+  select used_count into v_used_before from public.vouchers
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000001'
+    and code='WELCOME10';
+  select count(*) into v_sales_before from public.sales
+  where business_id='10000000-0000-4000-8000-000000000001';
+  select count(*) into v_redemptions_before from public.voucher_redemptions
+  where business_id='10000000-0000-4000-8000-000000000001';
+
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  begin
+    perform public.commit_pos_sale(
+      '10000000-0000-4000-8000-000000000001',
+      '50000000-0000-4000-8000-000000000016',
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000001',
+        'invoice_number','UNAUTHORIZED-VOUCHER-REDEMPTION',
+        'voucher_code','WELCOME10',
+        'items',jsonb_build_array(
+          jsonb_build_object('product_id','30000000-0000-4000-8000-000000000001','quantity',1)
+        )
+      )
+    );
+    raise exception 'Unauthorized voucher redemption unexpectedly succeeded';
+  exception when others then
+    if sqlerrm='Unauthorized voucher redemption unexpectedly succeeded' then raise; end if;
+    if position('Branch create permission required' in sqlerrm)=0 then raise; end if;
+    v_denied:=true;
+  end;
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  if not v_denied then raise exception 'Unauthorized voucher redemption was not denied'; end if;
+  if (select count(*) from public.sales
+      where business_id='10000000-0000-4000-8000-000000000001')<>v_sales_before
+     or (select count(*) from public.voucher_redemptions
+      where business_id='10000000-0000-4000-8000-000000000001')<>v_redemptions_before
+     or (select used_count from public.vouchers
+      where business_id='10000000-0000-4000-8000-000000000001'
+        and branch_id='20000000-0000-4000-8000-000000000001'
+        and code='WELCOME10')<>v_used_before then
+    raise exception 'Unauthorized voucher redemption changed sales, redemption history or usage count';
+  end if;
+end;
+$voucher_authorization$;
 
 select 'POS and purchase PostgreSQL integration checks passed' as result;
