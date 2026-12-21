@@ -23,12 +23,13 @@ if missing:
     raise SystemExit("Migration is missing required safety sections: " + ", ".join(missing))
 
 
-# PostgreSQL standard-conforming SQL strings preserve backslashes. The regex
-# patterns therefore use one backslash for literal parentheses and capture
-# references; doubled backslashes break the ARE pattern or replacement.
-if r"has_branch_access\\\\(" in sql or r"\\\\1" in sql or r"\\\\2" in sql:
+# PostgreSQL standard-conforming SQL strings preserve backslashes. Reject
+# doubled regex escapes and require the single-backslash forms used by ARE.
+double_slash = chr(92) * 2
+single_slash = chr(92)
+if "has_branch_access" + double_slash + "(" in sql or double_slash + "1" in sql or double_slash + "2" in sql:
     raise SystemExit("Migration contains doubled PostgreSQL regex escapes.")
-if r"has_branch_access\\(" not in sql or r"\\1" not in sql or r"\\2" not in sql:
+if "has_branch_access" + single_slash + "(" not in sql or single_slash + "1" not in sql or single_slash + "2" not in sql:
     raise SystemExit("Migration is missing correctly escaped regex captures.")
 
 print(f"PostgreSQL parser accepted {len(statements)} top-level statements in {migration}.")
