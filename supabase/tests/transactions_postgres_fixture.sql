@@ -57,8 +57,13 @@ create table public.customers (
   phone text,
   address text,
   membership text default 'Basic',
-  notes text
+  notes text,
+  idempotency_key uuid
 );
+
+create unique index customers_business_idempotency_unique
+  on public.customers(business_id,idempotency_key)
+  where idempotency_key is not null;
 
 create table public.suppliers (
   id uuid primary key default gen_random_uuid(),
