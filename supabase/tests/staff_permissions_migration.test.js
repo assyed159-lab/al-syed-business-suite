@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const migrationPath = resolve(here, '../migrations/20261221080000_staff_module_permissions.sql');
+const sql = readFileSync(migrationPath, 'utf8');
+
+test('branch access requires explicit nested module.action grants', () => {
+  assert.match(sql, /position\('\.' in p_permission\)\s*>\s*0/);
+  assert.match(sql, /bm\.permissions\s*#>>\s*string_to_array\(p_permission, '\.'\)/);
+  assert.match(sql, /else\s+false\s+end/s);
+});
+
+test('staff permission assignment validates modules, actions and boolean values', () => {
+  assert.match(sql, /Unknown permission module or invalid module permissions/);
+  assert.match(sql, /Unknown permission action or non-boolean grant/);
+  assert.match(sql, /Branch view permission is required for staff access/);
+  assert.match(sql, /Active branch not found in this business/);
+});
+
+test('branch membership writes are restricted to validated RPCs', () => {
+  assert.match(sql, /drop policy if exists "Business admins can create branch assignments"/i);
+  assert.match(sql, /drop policy if exists "Business admins can update branch assignments"/i);
+  assert.match(sql, /revoke insert, update, delete on table public\.branch_memberships from public, anon, authenticated/i);
+  assert.match(sql, /Authenticated users still have direct branch membership write privileges/);
+  assert.match(sql, /update_branch_staff_membership/);
+});
+
+test('RLS migration maps business tables to module-specific grants', () => {
+  for (const table of [
+    'branches', 'cash_ledger_entries', 'cash_register_closings',
+    'cash_register_transactions', 'customer_store_credit_transactions',
+    'customer_store_credits', 'customers', 'expenses', 'products',
+    'stock_movements', 'purchase_items', 'purchases', 'sale_items',
+    'sale_payments', 'sales', 'sales_exchange_items', 'sales_exchanges',
+    'sales_return_items', 'sales_returns', 'supplier_payment_allocations',
+    'supplier_payment_events', 'suppliers', 'voucher_redemptions', 'vouchers'
+  ]) {
+    assert.match(sql, new RegExp(`when '${table}' then '`), `Missing RLS module mapping for ${table}`);
+  }
+});
+
+test('transaction RPC migration contains action-specific permission checks', () => {
+  for (const permission of [
+    'sales.create', 'sales.discount', 'sales.create_return',
+    'sales.create_exchange', 'sales.confirm_refund_payout',
+    'inventory.create', 'inventory.edit', 'inventory.delete',
+    'inventory.adjust_stock', 'purchases.create',
+    'customers.create', 'customers.edit', 'customers.collect_payment',
+    'customers.issue_store_credit', 'customers.redeem_store_credit',
+    'suppliers.record_supplier_payment', 'expenses.create',
+    'cash_register.view', 'cash_register.opening_balance',
+    'cash_register.close_day', 'cash_register.request_cash_in',
+    'cash_register.request_cash_out', 'vouchers.redeem'
+  ]) {
+    assert.ok(sql.includes(permission), `Missing expected permission ${permission}`);
+  }
+});
+
+test('migration has database-side assertions against generic legacy grants', () => {
+  assert.match(sql, /Generic branch permission remained in function/);
+  assert.match(sql, /Expected permission check .* was not installed in function/);
+  assert.match(sql, /No module permission mapping for RLS table/);
+});
