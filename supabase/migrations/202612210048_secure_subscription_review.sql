@@ -118,7 +118,7 @@ $function$;
 
 revoke all on function public.review_business_subscription_payment(uuid,text,uuid,text,numeric,integer,integer)
   from public, anon, authenticated;
-grant execute on function public.review_business_subscription_payment(uuid,text,uuid,text,integer,integer)
+grant execute on function public.review_business_subscription_payment(uuid,text,uuid,text,numeric,integer,integer)
   to service_role;
 
 -- Expired paid subscriptions must not activate additional devices.
