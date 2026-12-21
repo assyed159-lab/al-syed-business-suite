@@ -128,7 +128,7 @@ export function calculatePeriodSalesAndProfit({ sales = [], returns = [], exchan
   }, { revenue: 0, profit: 0 });
 
   const periodExchanges = exchangeRows.filter(isInRange).reduce((summary, record) => {
-    summary.revenue += positive(record?.replacementValue);
+    summary.revenue += positive(record?.replacementValue) - positive(record?.returnValue);
     summary.profit += getExchangeProfit(record) - getExchangeReturnedProfit(record);
     return summary;
   }, { revenue: 0, profit: 0 });
