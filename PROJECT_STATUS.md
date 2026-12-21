@@ -740,3 +740,12 @@ Work these in order, checking current code and evidence before implementation.
 - Latest test/code commits: `d04c7aa0e1dadd5119afbb03c210b82ec63cea3b`, `56668a8a4d21c88fcf0c884dcd42562e34867024`, `9d8cf3f16585c677631e38ed753daea140ea5d66`, `217cb85054586d4c054cb950768e654589e9a34e`, `ee66979500f90bb614548d3cb6cac16965cdc19c`; workflow commit: `cc8b8a6e894abf1864b89f38e17688af8435f8a7`.
 - CI for the latest voucher migration/test/workflow state is pending. Do not mark voucher hardening verified until the PostgreSQL job, migration syntax, application tests and build all pass.
 - No production SQL, migration, grant, policy, setting or business data changed. PR #13 remains draft/unmerged.
+
+
+### 2026-12-21 — Voucher CI run exposed shared-fixture duplication; corrected
+
+- The first CI run after adding voucher support failed in the cash-register fixture preparation because the shared transaction fixture had since gained `auth.users`, `branches_id_business_unique`, `test_business_admins` and `is_business_admin`; the cash fixture still recreated those same objects.
+- Removed the duplicate auth/admin/branch declarations from `cash_register_postgres_fixture.sql`; it now reuses the shared fixture and adds only cash-specific membership/schema.
+- Fix commit: `232e438827fe326f0fbc8094997ffebb56f1c902`.
+- The failure occurred only while preparing the disposable cash PostgreSQL schema; no cash migrations or business records were applied in that failed job, and production remains untouched.
+- CI for the corrected fixture and voucher suite is pending a fresh run.
