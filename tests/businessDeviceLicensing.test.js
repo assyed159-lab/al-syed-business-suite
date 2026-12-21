@@ -171,6 +171,7 @@ test("server-issued device sessions are required for authenticated business writ
   assert.match(deviceSessionMigration, /current_setting\('request\.headers', true\)/);
   assert.match(deviceSessionMigration, /v_headers ->> 'x-client-info'/);
   assert.match(deviceSessionMigration, /before insert or update or delete on public\.%I/);
+  assert.match(deviceSessionMigration, /'stock_transfers'/);
   assert.match(deviceSessionMigration, /ds\.user_id = auth\.uid\(\)/);
   assert.match(deviceSessionMigration, /da\.is_active = true/);
   assert.match(client, /headers\.set\([\s\S]*?"x-client-info"/);
