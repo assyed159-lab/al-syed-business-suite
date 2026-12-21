@@ -84,8 +84,9 @@ Both tables should have RLS enabled, no direct client writes, and no broad direc
 - Resolve sale lines to products only by unique, verified legacy product-code mapping. If product linkage cannot be proven, keep the sale blocked unless a separately designed owner-approved snapshot-only path is implemented.
 - Store historical item snapshots (name, code, quantity, unit price, purchase price, discount, line total/cost/profit) without invoking POS checkout or decrementing stock.
 - Validate line and header arithmetic within a documented currency rounding tolerance. Historical negative profit is valid.
-- Historical `received`, `remaining` and `change` need a documented conversion: where internally consistent, applied receipt can be derived from `total - remaining`; original tender and change should be retained in source audit/notes. Do not assume legacy `received` has the same meaning as cloud `sales.received`.
-- Do not create `sale_payments` or `cash_ledger_entries` until payment-method, historical receipt and receiver semantics are proven. The first safe release should import sales as historical invoices with no new cash movement and clearly label payment history as recovered snapshot data, not live cash ledger activity.
+- Cloud POS semantics were verified from the live `commit_pos_sale` definition: it stores `sales.received = min(tender, total)` (applied amount), stores `change_amount = max(tender - total, 0)`, and creates `sale_payments` plus a cash-ledger entry for the applied receipt. Legacy local sales can store tender received and require subtracting change. For import, derive applied amount as `total - remaining`; require it to agree with legacy `received - change` within the currency rounding tolerance, otherwise block for owner review. Preserve original tender/change in the immutable source archive and sale notes. Store the applied amount in cloud `sales.received` and preserve the historical change amount in `sales.change_amount` only if the import-specific report path treats cloud amounts as already applied.
+- The current cloud sales loader exposes `cloudSaleId` and payment history. Invoice UI explicitly supports an 'Earlier Received (no payment detail)' amount, while the Reports page separately labels the authoritative cloud cash ledger and says legacy reconstruction is not included. This supports a safe historical invoice snapshot with applied received amount but no synthetic payment/ledger rows.
+- Do not create `sale_payments` or `cash_ledger_entries` for imported historical invoices. Mark payment method as unverified (e.g. `other`) and record source payment-method text in recovery audit/notes. Do not create customer credits from `remaining` without a separately approved accounting mapping.
 - Do not create customer credits/store-credit transactions from `remaining` without a separately approved accounting mapping.
 
 ## 6. Idempotency, concurrency and rollback
@@ -119,3 +120,12 @@ Use a disposable PostgreSQL fixture with no production credentials or data. Cove
 - the staging retention and owner-only recovery access policy needs a tested migration.
 
 The existing feature must remain preview-only until all tests in section 7 pass. Production deployment requires separate explicit owner approval.
+
+
+## Verified current sales/read-model compatibility (2026-12-21)
+
+- Live `commit_pos_sale` uses `v_applied := least(v_received, v_total)` and `v_change := greatest(v_received - v_total, 0)`; it stores applied receipt in `sales.received`, stores `change_amount`, and writes `sale_payments` plus `cash_ledger_entries` for an actual new POS receipt.
+- Active `getCloudBranchSales` returns `cloudSaleId`, `paymentHistory`, applied `received`, `remaining` and `change`.
+- Active invoice UI has a separate "Earlier Received (no payment detail)" display for applied amounts not represented by payment-history rows. Reports separately identify the authoritative posted cash ledger and do not reconstruct that ledger from local history.
+- This means a future historical invoice import can preserve the applied amount in `sales.received` without manufacturing a receipt event or cash-ledger movement. Original tender/change and unknown payment-method labels must remain source-audit data; no payment event should be invented.
+- During this compatibility review, a report edge case was found: `calculateReceivedForPeriod` subtracts change from all sale records, although cloud POS has already stored the applied amount. When a cloud invoice has no payment-history rows, this can understate the historical applied receipt. Updated `src/paymentReportUtils.js` to deduct change only for legacy local records (cloud sales are identified by `cloudSaleId`), with regression tests for cloud invoices both with and without payment details. This code change is in CI verification; do not call it passed until the latest workflow results complete.
