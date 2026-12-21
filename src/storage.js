@@ -8,6 +8,17 @@ const PROTECTED_KEYS = new Set([
   "alsyed_suite_local_recovery_journal"
 ]);
 
+// Device identity and preferences must survive business-data cleanup.
+// These values belong to the browser/device, not the branch's records.
+const DEVICE_LOCAL_KEYS = new Set([
+  "alsyed_suite_selected_branch",
+  "alsyed_suite_invoice_settings"
+]);
+
+function isDeviceLocalKey(key) {
+  return DEVICE_LOCAL_KEYS.has(key) || key.startsWith("alsyed_suite_device_");
+}
+
 const JOURNAL_KEY = PREFIX + "local_recovery_journal";
 const MAX_JOURNAL_ENTRIES = 100;
 
@@ -81,7 +92,8 @@ export function deleteData(key) {
 export function clearBusinessData() {
   const keysToDelete = Object.keys(localStorage).filter(key =>
     key.startsWith(PREFIX) &&
-    !PROTECTED_KEYS.has(key)
+    !PROTECTED_KEYS.has(key) &&
+    !isDeviceLocalKey(key)
   );
 
   keysToDelete.forEach(key => {
