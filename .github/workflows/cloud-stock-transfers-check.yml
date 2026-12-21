@@ -55,6 +55,12 @@ jobs:
       - name: Execute cloud stock transfer migration on PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221100000_cloud_stock_transfers.sql
 
+      - name: Install stock movement audit trigger
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210041_capture_all_stock_movements.sql
+
+      - name: Harden stock movement audit suppression
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221110000_harden_stock_movement_audit_suppression.sql
+
       - name: Run PostgreSQL stock transfer integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/stock_transfers_postgres.test.sql
 
