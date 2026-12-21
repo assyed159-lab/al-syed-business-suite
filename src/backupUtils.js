@@ -4,6 +4,7 @@ export const BACKUP_VERSION = 1;
 export const MAX_FILE_SIZE = 20 * 1024 * 1024;
 export const MAX_BACKUP_KEYS = 5000;
 export const MAX_KEY_LENGTH = 240;
+export const TRANSIENT_CACHE_PREFIXES = ["alsyed_suite_business_settings_"];
 
 export const PROTECTED_KEYS = new Set([
   "alsyed_suite_users",
@@ -24,12 +25,17 @@ export function isDeviceLocalKey(key) {
     (DEVICE_LOCAL_KEYS.has(key) || key.startsWith("alsyed_suite_device_"));
 }
 
+export function isTransientCacheKey(key) {
+  return typeof key === "string" && TRANSIENT_CACHE_PREFIXES.some(prefix => key.startsWith(prefix));
+}
+
 export function isBackupKey(key) {
   return typeof key === "string" &&
     key.length <= MAX_KEY_LENGTH &&
     key.startsWith(PREFIX) &&
     !PROTECTED_KEYS.has(key) &&
-    !isDeviceLocalKey(key);
+    !isDeviceLocalKey(key) &&
+    !isTransientCacheKey(key);
 }
 
 export function isLegacyRecoveryKey(key) {
@@ -38,6 +44,7 @@ export function isLegacyRecoveryKey(key) {
     !key.startsWith(`${PREFIX}branch_`) &&
     !PROTECTED_KEYS.has(key) &&
     !isDeviceLocalKey(key) &&
+    !isTransientCacheKey(key) &&
     key.length <= MAX_KEY_LENGTH;
 }
 
