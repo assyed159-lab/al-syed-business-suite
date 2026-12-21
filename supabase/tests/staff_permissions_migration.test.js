@@ -118,7 +118,7 @@ test('frontend, invitation function and both SQL RPC validators share one permis
     const end = source.indexOf(endMarker, start);
     assert.notEqual(end, -1, `Missing catalogue end marker: ${endMarker}`);
     const block = source.slice(start, end);
-    const entries = [...block.matchAll(/^\\s*"?([a-z_]+)"?:\\s*\\[([^\\]]*)\\]/gm)];
+    const entries = [...block.matchAll(/^\s*"?([a-z_]+)"?:\s*\[([^\]]*)\]/gm)];
     assert.ok(entries.length > 0, 'Permission catalogue must contain module entries');
     return Object.fromEntries(entries.map(([, module, actions]) => [
       module,
@@ -132,10 +132,10 @@ test('frontend, invitation function and both SQL RPC validators share one permis
   const edgeCatalog = parseCatalog(
     edge,
     'const permissionCatalog: Record<string, string[]> = {',
-    '\\n  };'
+    '\n  };'
   );
 
-  const sqlCatalogs = [...sql.matchAll(/v_allowed jsonb := '([\\s\\S]*?)'::jsonb/g)];
+  const sqlCatalogs = [...sql.matchAll(/v_allowed jsonb := '([\s\S]*?)'::jsonb/g)];
   assert.equal(sqlCatalogs.length, 2, 'Both SQL RPC validators must define the allowlist');
   const parsedSqlCatalogs = sqlCatalogs.map(([, json]) => JSON.parse(json));
 
