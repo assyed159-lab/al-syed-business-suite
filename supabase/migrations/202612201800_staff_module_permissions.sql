@@ -35,7 +35,7 @@ as $function$
                   when position('.' in p_permission) > 0 then
                     coalesce(bm.permissions #>> string_to_array(p_permission, '.'), 'false') = 'true'
                   else
-                    coalesce(bm.permissions ->> p_permission, 'false') = 'true'
+                    false
                 end
               )
           )
@@ -328,6 +328,11 @@ begin
       v_check := replace(v_check, '''delete''::text', quote_literal(v_module||'.delete')||'::text');
     end if;
 
+    if (coalesce(v_using,'') || ' ' || coalesce(v_check,'')) ~
+       'has_branch_access\\([^,]+,[[:space:]]*[^,]+,[[:space:]]*''(view|create|edit|delete)''::text\\)' then
+      raise exception 'Generic branch permission remained in policy %.%', r.tablename, r.policyname;
+    end if;
+
     v_sql := format('alter policy %I on %I.%I', r.policyname, r.schemaname, r.tablename);
     if v_using is not null then v_sql := v_sql || format(' using (%s)', v_using); end if;
     if v_check is not null then v_sql := v_sql || format(' with check (%s)', v_check); end if;
@@ -344,6 +349,8 @@ declare
   v_module text;
   v_from text;
   v_to text;
+  v_expected_permissions text[];
+  v_expected text;
 begin
   for r in
     select p.oid, p.proname
@@ -482,6 +489,43 @@ begin
       v_definition := regexp_replace(v_definition,
         'has_branch_access\(([^,]+),[[:space:]]*([^,]+),[[:space:]]*''edit''\)',
         $replace$has_branch_access(\1,\2,'inventory.edit')$replace$, 'g');
+    end if;
+
+    v_expected_permissions := case r.proname
+      when 'adjust_inventory_stock' then array['inventory.adjust_stock']
+      when 'archive_inventory_product' then array['inventory.delete']
+      when 'close_cash_register_day' then array['cash_register.close_day']
+      when 'commit_customer_payment' then array['customers.collect_payment']
+      when 'commit_customer_profile' then array['customers.create','customers.edit']
+      when 'commit_expense' then array['expenses.create']
+      when 'commit_pos_sale' then array['sales.create','sales.discount','vouchers.view','vouchers.redeem']
+      when 'commit_purchase' then array['purchases.create']
+      when 'commit_sales_exchange' then array['sales.create_exchange']
+      when 'commit_sales_return' then array['sales.create_return']
+      when 'commit_supplier_payment' then array['suppliers.record_supplier_payment']
+      when 'confirm_sales_return_refund' then array['sales.confirm_refund_payout']
+      when 'create_cash_opening_balance' then array['cash_register.opening_balance']
+      when 'create_cash_register_request' then array['cash_register.request_cash_in','cash_register.request_cash_out']
+      when 'get_cash_ledger_summary' then array['cash_register.view']
+      when 'issue_customer_store_credit' then array['customers.issue_store_credit']
+      when 'redeem_customer_store_credit' then array['customers.redeem_store_credit']
+      when 'save_inventory_product' then array['inventory.create','inventory.edit']
+      else array[]::text[]
+    end;
+
+    foreach v_expected in array v_expected_permissions loop
+      if position(v_expected in v_definition)=0 then
+        raise exception 'Expected permission check % was not installed in function %', v_expected, r.proname;
+      end if;
+    end loop;
+
+    if v_definition ~ 'has_branch_access\\([^,]+,[[:space:]]*[^,]+,[[:space:]]*''(view|create|edit|delete)''\\)' then
+      raise exception 'Generic branch permission remained in function %', r.proname;
+    end if;
+
+    if r.proname='commit_pos_sale'
+       and position('Voucher redemption permission required' in v_definition)=0 then
+      raise exception 'Voucher redemption permission check was not installed in commit_pos_sale';
     end if;
 
     execute v_definition;
