@@ -430,3 +430,14 @@ Work these in order, checking current code and evidence before implementation.
 - Important distinction: production still has the pre-integration generic permission policies. PR #13 migration `20261221080000_staff_module_permissions.sql` is not applied to production; the action-specific permissions are not yet live. No production changes were made.
 - Re-checked PR #13 CI for head `e824dbf23826a2306fc3a8c3639ad9aedcc98410`: at audit time, Cloud Backup Export and Supabase Edge Function Type Check were completed/success; Build, Migration Syntax, Stock Transfer, POS/Purchase PostgreSQL, Subscription Review PostgreSQL and Business Settings RLS were still in progress. Do not call this head fully green until all eight finish.
 - Next: extend negative authorization tests for cross-business/cross-branch, inactive branch/membership and missing action grants; then continue secure legacy recovery staging design. Keep PR #13 draft and production untouched.
+
+
+### 2026-12-21 — Added cross-business and inactive-branch negative authorization tests
+
+- Extended `supabase/tests/staff_permissions_postgres.test.sql` with a second business/branch fixture and negative checks proving a staff member cannot use a valid membership to access a branch ID belonging to another business or a mismatched business/branch pair.
+- Added a negative check proving an otherwise active staff membership loses access immediately when its branch is inactive; fixture reactivates the branch afterward so later tests remain isolated.
+- Test change commit: `1ca5b1ed3e6e47784816e522c501bc7e2bd4c97a`.
+- Production read-only audit documentation is in `docs/production-definer-rls-audit.md` (commit `98738086a0b7e7224079d21fbf299b871ab36e1a`).
+- CI for the new test commit has not completed at the time of this update. Push workflow `Subscription Onboarding and Review PostgreSQL Check` is queued; PR event workflow runs were not yet listed. Mark verification pending until the relevant PostgreSQL integration workflow reports success.
+- No production changes, merge or deployment. PR #13 remains open/draft.
+- Next: verify the new PostgreSQL test in CI, then add coverage for invalid cross-business staff provisioning and continue the remaining end-to-end recovery/import design.
