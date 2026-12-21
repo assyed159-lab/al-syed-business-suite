@@ -252,6 +252,12 @@ Work these in order, checking current code and evidence before implementation.
 - Never silently import legacy records or assign them to a default business.
 - Ensure only authorized owner/admin can perform recovery.
 
+### Legacy source/schema audit findings (2026-12-21)
+- Confirmed active application entry is `src/main.jsx` importing `src/App.jsx`. Active Sales and Inventory components do not use the old unscoped `getData/saveData` browser-storage API in the inspected current files.
+- Found older, orphaned local-only code still present in the repository: root `Sales.jsx`, `src/src/App.jsx`, `src/src/src/src/src/Inventory.jsx` and `src/src/src/src/storage.js`. The nested app is not the active entry point and must not be reactivated or modified as part of recovery without a separate reason.
+- The old local-only Sales component reads/writes `products`, `customers` and `sales` using the `alsyed_suite_` prefix. The old Inventory component reads/writes `products`. This confirms some legacy key names and product fields (`name`, `code`, `category`, `purchase`, `sale`, `quantity`, `id`), but it does not establish the complete historical schema for every archive section.
+- Current branch storage is branch-ID scoped and fails closed without a verified branch ID. Current cloud reads are authenticated and scoped by session business ID plus branch ID.
+- No safe generic client-side legacy import API or verified mapping for every historical archive section has been established. Keep preview-only behavior until a server-side staging/import transaction and full field mappings are designed and tested.
 ### Priority 2 — Continue active local/cloud storage isolation audit
 - Review remaining active components and storage calls, especially any direct `localStorage` usage for business data.
 - Distinguish device-local preferences/session/licensing from branch/business records.
@@ -289,7 +295,7 @@ Work these in order, checking current code and evidence before implementation.
 1. First verify this is still the latest branch head and inspect its current PR/CI state.
 2. Do not redo backup/device-local hardening: it is committed and all 8 CI workflows passed for this exact SHA at the time this file was written.
 3. Read-only archive validation/preview is now implemented and tested. Do not repeat it.
-4. Next task: audit historical legacy section schemas and the corresponding cloud table schemas; design a secure server-side staging/import RPC that verifies the signed-in business admin, selected active branch, business/branch ownership, row validation, duplicates/idempotency and rollback. There is currently no verified generic legacy-import path; do not add direct client table writes or import data until the server-side authorization/transaction design is proven.
+4. Next task: finish mapping historical legacy section schemas to the corresponding cloud table schemas; design a secure server-side staging/import RPC that verifies the signed-in business admin, selected active branch, business/branch ownership, row validation, duplicates/idempotency and rollback. There is currently no verified generic legacy-import path; do not add direct client table writes or import data until the server-side authorization/transaction design is proven.
 5. Continue the local/cloud storage isolation audit after the import design.
 6. Keep all work on the integration branch and update this file after each meaningful milestone.
 
