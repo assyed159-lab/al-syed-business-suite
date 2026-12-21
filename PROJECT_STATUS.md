@@ -796,3 +796,13 @@ Work these in order, checking current code and evidence before implementation.
 - All 8 required PR workflows for this exact head completed successfully. The Migration Syntax Check executed the disposable PostgreSQL staff-permission fixture and reported `staff permission PostgreSQL integration checks passed`; Build, Stock Transfer, Business Settings RLS, Subscription Review PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL (all three jobs), and Cloud Backup Export also completed successfully.
 - No production permissions, RLS, SQL, business data, merge or deployment changed. PR #13 remains draft/unmerged.
 - Next: continue remaining business workflow acceptance and design trusted server-verifiable device-session revocation. Legacy recovery archive remains preview-only.
+
+
+### 2026-12-21 — Voucher permission test CI retry
+
+- Extended `supabase/tests/staff_permissions_postgres.test.sql` with a POS voucher authorization matrix: no voucher grants, `vouchers.view` only, `vouchers.redeem` only, and both grants. The first three cases must be denied by the server-side `commit_pos_sale` permission boundary; the final case exercises the allowed path.
+- Updated the disposable staff-permission fixture's POS RPC stub to read the branch ID from the submitted payload before checking branch permission, so the test exercises the intended branch-scoped authorization path.
+- Latest test commit: `750e9a9fd2e92c413fadbb0badc3fcf7ec1baca1`.
+- Retried and inspected the GitHub PR checks for that exact commit. All 8 configured required workflows completed successfully: Build, Migration Syntax, Cloud Stock Transfer, Business Settings PostgreSQL RLS, Subscription PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL (transaction, cash register and returns/exchanges/store credit jobs), and Cloud Backup Export (supplier-payment backup and export jobs).
+- Important verification boundary: none of the 8 workflows is named or configured as a dedicated staff-permissions PostgreSQL workflow. The voucher authorization matrix was added to that suite, but this run does not independently prove that the staff-permission SQL test file was executed. Add/enable a dedicated workflow invocation for `staff_permissions_postgres_fixture.sql` and `staff_permissions_postgres.test.sql` before marking this new matrix CI-verified.
+- No production database, merge or deployment was changed. Legacy recovery import remains preview-only.
