@@ -51,3 +51,90 @@ test("cloud backup rejects invalid table payloads and missing business identity"
     /invalid record/
   );
 });
+
+import {
+  collectBusinessData,
+  makeBackup,
+  restoreBusinessData
+} from "./backupUtils.js";
+
+function createStorage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, String(value)); },
+    removeItem(key) { values.delete(key); },
+    key(index) { return [...values.keys()][index] ?? null; },
+    get length() { return values.size; },
+    snapshot() { return Object.fromEntries(values); }
+  };
+}
+
+test("local backup collects business keys but excludes account and recovery secrets", () => {
+  const storage = createStorage({
+    "alsyed_suite_products": JSON.stringify([{ id: "p-1" }]),
+    "alsyed_suite_branch_b1_sales": JSON.stringify([{ id: "s-1" }]),
+    "alsyed_suite_users": JSON.stringify([{ password: "never-export" }]),
+    "alsyed_suite_session": JSON.stringify({ token: "legacy-secret" }),
+    "alsyed_suite_supabase_session": JSON.stringify({ access_token: "secret" }),
+    "alsyed_suite_local_recovery_journal": JSON.stringify([{ key: "products" }]),
+    "unrelated_app_data": JSON.stringify({ keep: true })
+  });
+
+  assert.deepEqual(collectBusinessData(storage), {
+    "alsyed_suite_products": JSON.stringify([{ id: "p-1" }]),
+    "alsyed_suite_branch_b1_sales": JSON.stringify([{ id: "s-1" }])
+  });
+});
+
+test("local restore replaces business sections while preserving protected account keys", () => {
+  const storage = createStorage({
+    "alsyed_suite_products": JSON.stringify([{ id: "old-product" }]),
+    "alsyed_suite_old_sales": JSON.stringify([{ id: "old-sale" }]),
+    "alsyed_suite_supabase_session": JSON.stringify({ access_token: "keep-session" }),
+    "alsyed_suite_local_recovery_journal": JSON.stringify([{ key: "products" }])
+  });
+  const backup = makeBackup({
+    "alsyed_suite_products": JSON.stringify([{ id: "new-product" }]),
+    "alsyed_suite_customers": JSON.stringify([{ id: "customer-1" }])
+  }, new Date("2026-12-21T00:00:00.000Z"));
+
+  const result = restoreBusinessData(backup, storage);
+
+  assert.equal(result.success, true);
+  assert.equal(result.restoredSections, 2);
+  assert.equal(storage.getItem("alsyed_suite_products"), JSON.stringify([{ id: "new-product" }]));
+  assert.equal(storage.getItem("alsyed_suite_customers"), JSON.stringify([{ id: "customer-1" }]));
+  assert.equal(storage.getItem("alsyed_suite_old_sales"), null);
+  assert.equal(storage.getItem("alsyed_suite_supabase_session"), JSON.stringify({ access_token: "keep-session" }));
+  assert.equal(storage.getItem("alsyed_suite_local_recovery_journal"), JSON.stringify([{ key: "products" }]));
+});
+
+test("local restore rolls back prior business data when a storage write fails", () => {
+  const storage = createStorage({
+    "alsyed_suite_products": JSON.stringify([{ id: "original-product" }]),
+    "alsyed_suite_sales": JSON.stringify([{ id: "original-sale" }])
+  });
+  const originalSetItem = storage.setItem.bind(storage);
+  let shouldFail = true;
+  storage.setItem = (key, value) => {
+    if (key === "alsyed_suite_customers" && shouldFail) {
+      shouldFail = false;
+      throw new Error("simulated storage quota failure");
+    }
+    originalSetItem(key, value);
+  };
+  const backup = makeBackup({
+    "alsyed_suite_products": JSON.stringify([{ id: "replacement-product" }]),
+    "alsyed_suite_customers": JSON.stringify([{ id: "customer-1" }])
+  });
+
+  const result = restoreBusinessData(backup, storage);
+
+  assert.equal(result.success, false);
+  assert.equal(result.rollbackSucceeded, true);
+  assert.match(result.error, /simulated storage quota failure/);
+  assert.equal(storage.getItem("alsyed_suite_products"), JSON.stringify([{ id: "original-product" }]));
+  assert.equal(storage.getItem("alsyed_suite_sales"), JSON.stringify([{ id: "original-sale" }]));
+  assert.equal(storage.getItem("alsyed_suite_customers"), null);
+});
