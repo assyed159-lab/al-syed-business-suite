@@ -97,13 +97,11 @@ const ROLE_DEFAULT_GRANTS = Object.freeze({
     "reports.view",
     "vouchers.view",
     "vouchers.redeem",
-    "stock_transfers.create"
   ]
 });
 
-// These are optional starting templates for a future permission editor, not
-// grants applied to current accounts. Branch admin intentionally has no
-// implicit all-access preset; sensitive powers must be explicitly reviewed.
+// These are starter grants for a new invitation form, not permissions silently
+// applied to existing accounts. Sensitive actions remain opt-in.
 export function createRolePermissionDefaults(role) {
   const result = createEmptyPermissions();
   const grants = ROLE_DEFAULT_GRANTS[String(role || "").toLowerCase()] || [];
