@@ -48,8 +48,8 @@ begin
   if p_business_id is null or p_device_id is null then
     raise exception 'Business and device identifiers are required';
   end if;
-  if not public.is_business_admin(p_business_id) then
-    raise exception 'Only a business owner/admin can activate a device';
+  if not public.is_business_member(p_business_id) then
+    raise exception 'Business membership required';
   end if;
 
   select * into v_subscription
@@ -80,6 +80,10 @@ begin
         device_name = left(coalesce(nullif(trim(p_device_name), ''), 'Web browser'), 80)
     where id = v_activation.id;
     return jsonb_build_object('success', true, 'licensed', true, 'device_id', p_device_id);
+  end if;
+
+  if not public.is_business_admin(p_business_id) then
+    raise exception 'Only a business owner/admin can activate a new device';
   end if;
 
   select count(*)::integer into v_active_count
