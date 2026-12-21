@@ -665,8 +665,11 @@ export async function saveBranchMembership({ branchId, userId, role = "staff", p
 
 export async function inviteBranchStaff({ email, branchId, role = "staff", permissions = {} }) {
   const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id) {
-    throw new Error("Login session ya business access nahi mila.");
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Staff invitation ke liye online admin session aur branch zaroori hai.");
+  }
+  if (session.role !== "admin") {
+    throw new Error("Sirf business admin staff invitation bhej sakta hai.");
   }
   const normalizedEmail = String(email || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
@@ -675,9 +678,9 @@ export async function inviteBranchStaff({ email, branchId, role = "staff", permi
   if (!branchId) throw new Error("Branch select karein.");
   if (!["staff", "manager", "admin"].includes(role)) throw new Error("Staff role durust nahi.");
   const normalizedPermissions = {};
-  for (const key of ["view", "create", "edit", "delete"]) normalizedPermissions[key] = permissions[key] === true;
+  for (const key of ["view", "create", "edit", "delete"]) normalizedPermissions[key] = permissions?.[key] === true;
 
-  return request("/functions/v1/invite-branch-staff", {
+  const result = await request("/functions/v1/invite-branch-staff", {
     method: "POST",
     body: JSON.stringify({
       email: normalizedEmail,
@@ -687,6 +690,10 @@ export async function inviteBranchStaff({ email, branchId, role = "staff", permi
       permissions: normalizedPermissions
     })
   }, session.access_token);
+  if (result?.invited !== true || !result?.userId) {
+    throw new Error("Staff invitation server se confirm nahi hui.");
+  }
+  return result;
 }
 
 export async function removeBranchMembership(branchId, userId) {
@@ -1688,37 +1695,5 @@ export async function deleteCloudInventoryCategory(name) {
   return true;
 }
 
-export async function inviteBranchStaff({ email, branchId, role = "staff", permissions = {} }) {
-  const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
-    throw new Error("Staff invitation ke liye online admin session aur branch zaroori hai.");
-  }
-  if (session.role !== "admin") {
-    throw new Error("Sirf business admin staff invitation bhej sakta hai.");
-  }
-  const cleanEmail = String(email || "").trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail)) {
-    throw new Error("Valid staff email enter karein.");
-  }
-  if (!["staff","manager","admin"].includes(role)) {
-    throw new Error("Branch role durust nahi.");
-  }
-  const safePermissions = Object.fromEntries(
-    ["view","create","edit","delete"].map(key => [key, permissions?.[key] === true])
-  );
-  const result = await request("/functions/v1/invite-branch-staff", {
-    method: "POST",
-    body: JSON.stringify({
-      email: cleanEmail,
-      businessId: session.business_id,
-      branchId,
-      role,
-      permissions: safePermissions
-    })
-  }, session.access_token);
-  if (result?.invited !== true || !result?.userId) {
-    throw new Error("Staff invitation server se confirm nahi hui.");
-  }
-  return result;
-}
+
 
