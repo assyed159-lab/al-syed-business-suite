@@ -221,6 +221,21 @@ begin
   -- Invalid permission matrices are rejected before staff membership creation.
   perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
   perform set_config('request.jwt.claim.role','service_role',false);
+  -- The provisioning RPC must reject a branch that belongs to another business.
+  begin
+    perform public.assign_branch_staff_membership(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000002',
+      '40000000-0000-4000-8000-000000000006',
+      'staff',
+      '{"branches":{"view":true},"sales":{"view":true}}'::jsonb
+    );
+    raise exception 'Cross-business branch provisioning unexpectedly succeeded';
+  exception when others then
+    if sqlerrm = 'Cross-business branch provisioning unexpectedly succeeded' then raise; end if;
+    if position('Active branch not found in this business' in sqlerrm)=0 then raise; end if;
+  end;
+
   begin
     perform public.assign_branch_staff_membership(
       '10000000-0000-4000-8000-000000000001',
