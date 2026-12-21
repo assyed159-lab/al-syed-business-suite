@@ -26,7 +26,8 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getMyBranchMembership } from "./supabase.js";
+import { hasModulePermission, normalizeModulePermissions } from "./permissionUtils.js";
 import { isInRange } from "./reportDateUtils.js";
 import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 
@@ -96,6 +97,7 @@ export default function App() {
   const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem("alsyed_suite_selected_branch") || "");
   const [branchLoadError, setBranchLoadError] = useState("");
   const [cloudProductCount, setCloudProductCount] = useState(null);
+  const [staffPermissions, setStaffPermissions] = useState(null);
   const [, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -191,6 +193,27 @@ export default function App() {
     };
   }, [user, selectedBranchId]);
 
+  useEffect(() => {
+    let active = true;
+    if (!user || user.role === "admin") {
+      setStaffPermissions(null);
+      return () => { active = false; };
+    }
+    if (user.offline || !selectedBranchId) {
+      setStaffPermissions({});
+      return () => { active = false; };
+    }
+    getMyBranchMembership(selectedBranchId)
+      .then(row => {
+        if (active) setStaffPermissions(row?.is_active ? normalizeModulePermissions(row.permissions) : {});
+      })
+      .catch(error => {
+        console.warn("Staff branch permissions could not be loaded.", error);
+        if (active) setStaffPermissions({});
+      });
+    return () => { active = false; };
+  }, [user, selectedBranchId]);
+
   function handleBranchChange(event) {
     const nextId = event.target.value;
     setSelectedBranchId(nextId);
@@ -199,17 +222,41 @@ export default function App() {
   }
 
   const isAdmin = user?.role === "admin";
+  const pagePermission = {
+    "Dashboard": ["dashboard", "view"],
+    "Sales & POS": ["sales", "view"],
+    "Inventory": ["inventory", "view"],
+    "Expenses": ["expenses", "view"],
+    "Purchases": ["purchases", "view"],
+    "Customers": ["customers", "view"],
+    "Vouchers & Coupons": ["vouchers", "view"],
+    "Suppliers": ["suppliers", "view"],
+    "Invoices": ["invoices", "view"],
+    "Sales Returns": ["sales", "view"],
+    "Accounts": ["cash_register", "view"],
+    "Cash Register": ["cash_register", "view"],
+    "Branches": ["branches", "view"],
+    "Stock Transfers": ["stock_transfers", "view"],
+    "Reports": ["reports", "view"],
+    "Backup & Restore": ["backup", "export"],
+    "User Management": ["staff", "view"],
+    "Settings": ["settings", "view"]
+  };
+  const canAccess = (module, action = "view") =>
+    isAdmin || hasModulePermission(staffPermissions, module, action);
+  const canOpenPage = name => {
+    if (isAdmin) return true;
+    const required = pagePermission[name];
+    return Boolean(required && canAccess(required[0], required[1]));
+  };
 
-  const allowedMenu = isAdmin
-    ? menu
-    : menu.filter(([, name]) => staffPages.includes(name));
+  const allowedMenu = menu.filter(([, name]) => canOpenPage(name));
 
   const selectPage = name => {
-    if (!isAdmin && !staffPages.includes(name)) {
+    if (!canOpenPage(name)) {
       setPage("Dashboard");
       return;
     }
-
     setPage(name);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -472,39 +519,39 @@ export default function App() {
           </div>
         )}
 
-        {page === "Branches" && isAdmin ? (
+        {page === "Branches" && canAccess("branches", "view") ? (
           <BranchManagement />
-        ) : page === "Stock Transfers" && isAdmin ? (
+        ) : page === "Stock Transfers" && canAccess("stock_transfers", "view") ? (
           <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
-        ) : page === "Inventory" ? (
+        ) : page === "Inventory" && canAccess("inventory", "view") ? (
           <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Sales & POS" ? (
+        ) : page === "Sales & POS" && canAccess("sales", "view") ? (
           <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Expenses" ? (
+        ) : page === "Expenses" && canAccess("expenses", "view") ? (
           <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Purchases" ? (
+        ) : page === "Purchases" && canAccess("purchases", "view") ? (
           <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Invoices" ? (
+        ) : page === "Invoices" && canAccess("invoices", "view") ? (
           <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Sales Returns" ? (
+        ) : page === "Sales Returns" && canAccess("sales", "view") ? (
           <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Customers" ? (
+        ) : page === "Customers" && canAccess("customers", "view") ? (
           <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Vouchers & Coupons" && isAdmin ? (
+        ) : page === "Vouchers & Coupons" && canAccess("vouchers", "view") ? (
           <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Suppliers" ? (
+        ) : page === "Suppliers" && canAccess("suppliers", "view") ? (
           <Suppliers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Cash Register" ? (
+        ) : page === "Cash Register" && canAccess("cash_register", "view") ? (
           <CashRegister user={user} branchId={selectedBranchId} />
         ) : page === "Accounts" && isAdmin ? (
           <Accounts branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Reports" && isAdmin ? (
+        ) : page === "Reports" && canAccess("reports", "view") ? (
           <Reports branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Backup & Restore" && isAdmin ? (
+        ) : page === "Backup & Restore" && canAccess("backup", "export") ? (
           <Backup user={user} />
-        ) : page === "User Management" && isAdmin ? (
+        ) : page === "User Management" && canAccess("staff", "view") ? (
           <UserManagement user={user} branches={branches} />
-        ) : page === "Settings" && isAdmin ? (
+        ) : page === "Settings" && canAccess("settings", "view") ? (
           <SettingsPage />
         ) : page === "Dashboard" ? (
           <>
