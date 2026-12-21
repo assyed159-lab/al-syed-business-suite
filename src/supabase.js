@@ -878,14 +878,34 @@ export async function getCloudBranchSales(branchId) {
     session.access_token
   );
   const saleIds = (Array.isArray(rows) ? rows : []).map(sale => sale.id);
-  const paymentRows = saleIds.length
-    ? await request(
-        `/rest/v1/sale_payments?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&sale_id=in.(${saleIds.map(encodeURIComponent).join(",")})&entry_type=eq.receipt&order=created_at.asc&limit=5000`,
-        {},
-        session.access_token
-      )
-    : [];
+  const [paymentRows, creditTransactionRows] = saleIds.length
+    ? await Promise.all([
+        request(
+          `/rest/v1/sale_payments?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&sale_id=in.(${saleIds.map(encodeURIComponent).join(",")})&entry_type=eq.receipt&order=created_at.asc&limit=5000`,
+          {},
+          session.access_token
+        ),
+        request(
+          `/rest/v1/customer_store_credit_transactions?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&sale_id=in.(${saleIds.map(encodeURIComponent).join(",")})&transaction_type=eq.redeem&order=created_at.asc&limit=5000`,
+          {},
+          session.access_token
+        )
+      ])
+    : [[], []];
   const paymentsBySale = new Map();
+  const storeCreditBySale = new Map();
+  for (const transaction of Array.isArray(creditTransactionRows) ? creditTransactionRows : []) {
+    const list = storeCreditBySale.get(String(transaction.sale_id)) || [];
+    list.push({
+      id: transaction.id,
+      creditId: transaction.credit_id,
+      amount: Number(transaction.amount || 0),
+      date: transaction.created_at,
+      note: transaction.note || "",
+      balanceAfter: Number(transaction.balance_after || 0)
+    });
+    storeCreditBySale.set(String(transaction.sale_id), list);
+  }
   for (const payment of Array.isArray(paymentRows) ? paymentRows : []) {
     const list = paymentsBySale.get(String(payment.sale_id)) || [];
     list.push({
@@ -902,6 +922,8 @@ export async function getCloudBranchSales(branchId) {
     id: sale.invoice_number,
     cloudSaleId: sale.id,
     paymentHistory: paymentsBySale.get(String(sale.id)) || [],
+    storeCreditHistory: storeCreditBySale.get(String(sale.id)) || [],
+    storeCreditApplied: (storeCreditBySale.get(String(sale.id)) || []).reduce((sum, entry) => sum + entry.amount, 0),
     customer: sale.customer_name || "",
     customerId: sale.customer_id,
     customerPhone: sale.customer_phone || "",
