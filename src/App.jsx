@@ -317,10 +317,20 @@ export default function App() {
   }
 
   const branchIsDefault = branches.some(branch => branch.id === selectedBranchId && branch.is_default);
-  const sales = getBranchData("sales", selectedBranchId, [], branchIsDefault);
-  const expenses = getBranchData("expenses", selectedBranchId, [], branchIsDefault);
-  const salesReturns = getBranchData("sales_returns", selectedBranchId, [], branchIsDefault);
-  const salesExchanges = getBranchData("sales_exchanges", selectedBranchId, [], branchIsDefault);
+  // Dashboard must not read legacy browser-stored financial records for a staff
+  // member who lacks the corresponding module read permission.
+  const sales = canAccess("sales", "view")
+    ? getBranchData("sales", selectedBranchId, [], branchIsDefault)
+    : [];
+  const expenses = canAccess("expenses", "view")
+    ? getBranchData("expenses", selectedBranchId, [], branchIsDefault)
+    : [];
+  const salesReturns = canAccess("sales", "view")
+    ? getBranchData("sales_returns", selectedBranchId, [], branchIsDefault)
+    : [];
+  const salesExchanges = canAccess("sales", "view")
+    ? getBranchData("sales_exchanges", selectedBranchId, [], branchIsDefault)
+    : [];
 
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
