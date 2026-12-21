@@ -467,6 +467,20 @@ function getCurrentSession() {
   }
 }
 
+export async function getBusinessSubscription() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    return null;
+  }
+
+  const rows = await request(
+    `/rest/v1/business_subscriptions?select=plan_code,status,trial_started_at,trial_ends_at,max_devices&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {},
+    session.access_token
+  );
+  return Array.isArray(rows) ? (rows[0] || null) : null;
+}
+
 export async function getCashRegisterTransactions(branchId = "") {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id) {
