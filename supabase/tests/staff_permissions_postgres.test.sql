@@ -178,6 +178,20 @@ begin
     raise exception 'Cash-in/cash-out action split was not installed';
   end if;
 
+  select pg_get_functiondef(p.oid) into v_definition
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.proname='create_cash_opening_balance';
+  if position('cash_register.opening_balance' in v_definition)=0 then
+    raise exception 'Cash opening balance permission check was not installed';
+  end if;
+
+  select pg_get_functiondef(p.oid) into v_definition
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.proname='close_cash_register_day';
+  if position('cash_register.close_day' in v_definition)=0 then
+    raise exception 'Cash register close-day permission check was not installed';
+  end if;
+
   -- Invalid permission matrices are rejected before staff membership creation.
   perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
   perform set_config('request.jwt.claim.role','service_role',false);
