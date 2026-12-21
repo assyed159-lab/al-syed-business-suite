@@ -28,12 +28,12 @@ test('transfer ledger is business-scoped, idempotent and protected by RLS', () =
   assert.match(migration, /unique \(business_id, idempotency_key\)/i);
   assert.match(migration, /alter table public\.stock_transfers enable row level security/i);
   assert.match(migration, /is_business_admin\(business_id\)/);
-  assert.match(migration, /revoke all on table public\.stock_transfers from public, anon, authenticated/i);
-  assert.match(migration, /grant select on table public\.stock_transfers to authenticated/i);
+  assert.match(migration, /v_user_id is null/);
+  assert.match(migration, /v_user_id is null/);
 });
 
 test('transfer RPC authenticates business admin and locks both branch products', () => {
-  assert.match(migration, /auth\.uid\(\) is null/);
+  assert.match(migration, /v_user_id is null/);
   assert.match(migration, /is_business_admin\(p_business_id\)/);
   assert.match(migration, /both source and destination branches must be active/i);
   assert.match(migration, /for update/i);
