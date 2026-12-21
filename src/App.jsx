@@ -214,12 +214,25 @@ export default function App() {
   }
 
   const isAdmin = user?.role === "admin";
+  const activationBlocked = user?.device_activation_status === "blocked";
+  const activationPages = ["Subscription & Payments", "Device Licensing"];
 
-  const allowedMenu = isAdmin
-    ? menu
-    : menu.filter(([, name]) => staffPages.includes(name));
+  useEffect(() => {
+    if (activationBlocked && isAdmin && !activationPages.includes(page)) {
+      setPage("Subscription & Payments");
+    }
+  }, [activationBlocked, isAdmin, page]);
+
+  const allowedMenu = activationBlocked
+    ? (isAdmin ? menu.filter(([, name]) => activationPages.includes(name)) : [])
+    : (isAdmin ? menu : menu.filter(([, name]) => staffPages.includes(name)));
 
   const selectPage = name => {
+    if (activationBlocked && !activationPages.includes(name)) {
+      setPage(isAdmin ? "Subscription & Payments" : "Dashboard");
+      setMobileMenuOpen(false);
+      return;
+    }
     if (!isAdmin && !staffPages.includes(name)) {
       setPage("Dashboard");
       return;
@@ -486,7 +499,14 @@ export default function App() {
             {new Date(businessSubscription.trial_ends_at).getTime() > Date.now()
               ? `Aapka trial ${new Date(businessSubscription.trial_ends_at).toLocaleDateString("en-PK")} ko khatam hoga.`
               : `Aapka trial ${new Date(businessSubscription.trial_ends_at).toLocaleDateString("en-PK")} ko khatam ho chuka hai.`}
-            {" "}Trial tracking active hai; paid subscription aur device activation public launch se pehle connect ki jayegi.
+            {" "}Subscription aur device licensing yahin se manage karein.
+          </div>
+        )}
+
+        {activationBlocked && isAdmin && (
+          <div role="alert" style={{ margin: "14px 20px 0", padding: "12px 15px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", fontSize: 13 }}>
+            <strong>Device activation required.</strong>{" "}
+            Aap payment submit kar sakte hain ya Device Licensing mein purana device deactivate kar sakte hain. Activation dobara check karne ke liye Device Licensing se Retry Activation dabayein.
           </div>
         )}
 
@@ -506,10 +526,16 @@ export default function App() {
           </div>
         )}
 
-        {page === "Subscription & Payments" && isAdmin ? (
+        {activationBlocked && !isAdmin ? (
+          <section role="alert" style={{ margin: 20, padding: 20, borderRadius: 12, border: "1px solid #fca5a5", background: "#fef2f2", color: "#991b1b" }}>
+            <h2>Device activation required</h2>
+            <p>This device is not licensed for this business. Please ask the business owner/admin to renew the subscription or free a device slot.</p>
+            <p>{user?.device_activation_error || "Device activation could not be completed."}</p>
+          </section>
+        ) : page === "Subscription & Payments" && isAdmin ? (
           <SubscriptionPayments />
         ) : page === "Device Licensing" && isAdmin ? (
-          <DeviceLicensing />
+          <DeviceLicensing onActivated={setUser} />
         ) : page === "Branches" && isAdmin ? (
           <BranchManagement />
         ) : page === "Stock Transfers" && isAdmin ? (
