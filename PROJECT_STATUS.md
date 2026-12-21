@@ -8,7 +8,7 @@
 **Active development branch:** `integration/subscription-licensing-review`  
 **Active pull request:** [#13 — Integration validation: complete Al Syed cloud business suite](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)  
 **PR state:** Open, draft, not merged  
-**Latest branch head after continuity documentation:** `3df780b062cf00a3e077cac878c76f7aa75942e3` (README-only documentation commit)  
+**Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
 **Latest application/code verification commit:** `bf9dcd44c47a859ccf09037340f14b08da855155`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
 
@@ -305,7 +305,7 @@ Work these in order, checking current code and evidence before implementation.
 - Confirmed no existing `PROJECT_STATUS.md` was present in the inspected branch tree.
 - Created this continuity document on the active integration branch in commit `bacddab570a96c612a70b32c290a47ad53dae252`.
 - Added a README pointer to this file in commit `3df780b062cf00a3e077cac878c76f7aa75942e3` so future contributors can find the handover easily.
-- Latest branch head after the README update: `3df780b062cf00a3e077cac878c76f7aa75942e3`; latest application/code verification commit remains `bf9dcd44c47a859ccf09037340f14b08da855155`.
+- README pointer commit: `3df780b062cf00a3e077cac878c76f7aa75942e3`; latest application/code verification commit remains `bf9dcd44c47a859ccf09037340f14b08da855155`.
 - PR #13 remains open/draft; no existing application source file was edited or deleted in this continuity setup.
 - CI for the application/code commit `bf9dcd44c47a859ccf09037340f14b08da855155`: all 8 workflows completed successfully. Documentation-only commits do not change application code; verify current branch/PR checks at the next session.
 - Production merge/deployment/live Supabase migration: none.
