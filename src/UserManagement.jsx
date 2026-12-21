@@ -73,6 +73,9 @@ export default function UserManagement({ user, branches = [] }) {
   const [cloudRole, setCloudRole] = useState("staff");
   const [cloudPermissions, setCloudPermissions] = useState(() => createRolePermissionDefaults("staff"));
   const [cloudAssignments, setCloudAssignments] = useState([]);
+  const [editingAssignment, setEditingAssignment] = useState(null);
+  const [assignmentRole, setAssignmentRole] = useState("staff");
+  const [assignmentPermissions, setAssignmentPermissions] = useState({});
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudMessage, setCloudMessage] = useState("");
   const [cloudError, setCloudError] = useState("");
@@ -137,6 +140,36 @@ export default function UserManagement({ user, branches = [] }) {
       await loadCloudAssignments(cloudBranchId);
     } catch (error) {
       setCloudError(error.message || "Assignment status update nahi hua.");
+    } finally {
+      setCloudLoading(false);
+    }
+  }
+
+  function startEditingAssignment(item) {
+    setEditingAssignment(item.user_id);
+    setAssignmentRole(item.role || "staff");
+    setAssignmentPermissions(normalizeModulePermissions(item.permissions));
+    setCloudMessage("");
+    setCloudError("");
+  }
+
+  async function saveEditedAssignment(item) {
+    setCloudLoading(true);
+    setCloudError("");
+    setCloudMessage("");
+    try {
+      await saveBranchMembership({
+        branchId: item.branch_id,
+        userId: item.user_id,
+        role: assignmentRole,
+        permissions: normalizeModulePermissions(assignmentPermissions),
+        isActive: item.is_active
+      });
+      setEditingAssignment(null);
+      setCloudMessage("Staff module permissions update ho gayi hain.");
+      await loadCloudAssignments(cloudBranchId);
+    } catch (error) {
+      setCloudError(error.message || "Staff permissions update nahi ho sakin.");
     } finally {
       setCloudLoading(false);
     }
@@ -227,25 +260,47 @@ export default function UserManagement({ user, branches = [] }) {
             Object.entries(actions).filter(([, allowed]) => allowed).map(([action]) => module + "." + action)
           );
           return (
-            <div key={item.user_id} style={{ padding: "14px 0", borderBottom: "1px solid #f1f5f9", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <strong style={{ fontSize: 13 }}>{item.user_id}</strong>
-                <div style={{ color: "#64748b", fontSize: 12, marginTop: 4 }}>
-                  {titleCase(item.role)} · {item.is_active ? "Active" : "Inactive"} · {granted.length} module actions
+            <div key={item.user_id} style={{ padding: "14px 0", borderBottom: "1px solid #f1f5f9" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <strong style={{ fontSize: 13 }}>{item.user_id}</strong>
+                  <div style={{ color: "#64748b", fontSize: 12, marginTop: 4 }}>
+                    {titleCase(item.role)} · {item.is_active ? "Active" : "Inactive"} · {granted.length} module actions
+                  </div>
+                  <div style={{ color: "#64748b", fontSize: 11, marginTop: 4, overflowWrap: "anywhere" }}>
+                    {granted.length ? granted.join(" · ") : "No module permissions"}
+                  </div>
                 </div>
-                <div style={{ color: "#64748b", fontSize: 11, marginTop: 4, overflowWrap: "anywhere" }}>
-                  {granted.length ? granted.join(" · ") : "No module permissions"}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" disabled={cloudLoading} onClick={() => startEditingAssignment(item)} style={{ ...primaryButton, background: "#334155" }}>Edit Permissions</button>
+                  <button
+                    type="button"
+                    disabled={cloudLoading}
+                    onClick={() => toggleCloudAssignment(item)}
+                    style={{ ...primaryButton, background: item.is_active ? "#b45309" : "#15803d" }}
+                  >
+                    {item.is_active ? <UserX size={15} /> : <UserCheck size={15} />}
+                    {item.is_active ? "Deactivate" : "Activate"}
+                  </button>
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={cloudLoading}
-                onClick={() => toggleCloudAssignment(item)}
-                style={{ ...primaryButton, background: item.is_active ? "#b45309" : "#15803d" }}
-              >
-                {item.is_active ? <UserX size={15} /> : <UserCheck size={15} />}
-                {item.is_active ? "Deactivate" : "Activate"}
-              </button>
+              {editingAssignment === item.user_id && (
+                <div style={{ marginTop: 14, padding: 14, borderRadius: 10, background: "#f8fafc", display: "grid", gap: 12 }}>
+                  <label>Branch Role
+                    <select value={assignmentRole} onChange={event => setAssignmentRole(event.target.value)} style={{ ...inputStyle, marginTop: 6 }}>
+                      <option value="staff">Staff</option>
+                      <option value="manager">Manager</option>
+                      <option value="admin">Branch Admin</option>
+                    </select>
+                  </label>
+                  <strong>Edit module permissions</strong>
+                  <PermissionEditor value={assignmentPermissions} onChange={setAssignmentPermissions} />
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button type="button" disabled={cloudLoading} onClick={() => saveEditedAssignment(item)} style={primaryButton}>Save Permissions</button>
+                    <button type="button" disabled={cloudLoading} onClick={() => setEditingAssignment(null)} style={{ ...primaryButton, background: "#64748b" }}>Cancel</button>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}
