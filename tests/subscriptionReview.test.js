@@ -12,7 +12,7 @@ test("only a trusted server-side platform operator can review a pending payment"
   assert.match(migration, /for update/);
   assert.match(migration, /v_payment\.status <> 'pending'/);
   assert.match(migration, /revoke all on function public\.review_business_subscription_payment[\s\S]*from public, anon, authenticated/);
-  assert.match(migration, /grant execute on function public\\.review_business_subscription_payment\\(uuid,text,uuid,text,numeric,integer,integer\\)[\\s\\S]*to service_role/);
+  assert.match(migration, /grant execute on function public\.review_business_subscription_payment\(uuid,text,uuid,text,numeric,integer,integer\)[\s\S]*to service_role/);
 });
 
 test("approved payments activate a dated plan and set the selected device allowance", () => {
