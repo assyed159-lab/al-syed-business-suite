@@ -31,6 +31,7 @@ import { getBranchData } from "./storage.js";
 import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getBusinessSubscription } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
 import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
+import { isBusinessSubscriptionExpired } from "./subscriptionAccessUtils.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
@@ -226,14 +227,16 @@ export default function App() {
 
   const isAdmin = user?.role === "admin";
   const activationBlocked = user?.device_activation_status === "blocked";
+  const subscriptionExpired = isBusinessSubscriptionExpired(businessSubscription);
+  const accessRestricted = activationBlocked || subscriptionExpired;
   const activationPages = ["Subscription & Payments", "Device Licensing"];
 
-  const allowedMenu = activationBlocked
+  const allowedMenu = accessRestricted
     ? (isAdmin ? menu.filter(([, name]) => activationPages.includes(name)) : [])
     : (isAdmin ? menu : menu.filter(([, name]) => staffPages.includes(name)));
 
   const selectPage = name => {
-    if (activationBlocked && !activationPages.includes(name)) {
+    if (accessRestricted && !activationPages.includes(name)) {
       setPage(isAdmin ? "Subscription & Payments" : "Dashboard");
       setMobileMenuOpen(false);
       return;
@@ -278,13 +281,13 @@ export default function App() {
 
   useEffect(() => {
     if (
-      user?.device_activation_status === "blocked" &&
-      user?.role === "admin" &&
+      accessRestricted &&
+      isAdmin &&
       !["Subscription & Payments", "Device Licensing"].includes(page)
     ) {
       setPage("Subscription & Payments");
     }
-  }, [user?.device_activation_status, user?.role, page]);
+  }, [accessRestricted, isAdmin, page]);
 
   if (authLoading) {
     return (
@@ -518,10 +521,19 @@ export default function App() {
           </div>
         )}
 
-        {activationBlocked && isAdmin && (
+        {accessRestricted && isAdmin && (
           <div role="alert" style={{ margin: "14px 20px 0", padding: "12px 15px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", fontSize: 13 }}>
-            <strong>Device activation required.</strong>{" "}
-            Aap payment submit kar sakte hain ya Device Licensing mein purana device deactivate kar sakte hain. Activation dobara check karne ke liye Device Licensing se Retry Activation dabayein.
+            {subscriptionExpired ? (
+              <>
+                <strong>Subscription expired or inactive.</strong>{" "}
+                Aap payment request submit kar sakte hain. Approval ke baad subscription dobara active ho jayegi.
+              </>
+            ) : (
+              <>
+                <strong>Device activation required.</strong>{" "}
+                Aap payment submit kar sakte hain ya Device Licensing mein purana device deactivate kar sakte hain. Activation dobara check karne ke liye Device Licensing se Retry Activation dabayein.
+              </>
+            )}
           </div>
         )}
 
@@ -541,11 +553,11 @@ export default function App() {
           </div>
         )}
 
-        {activationBlocked && !isAdmin ? (
+        {accessRestricted && !isAdmin ? (
           <section role="alert" style={{ margin: 20, padding: 20, borderRadius: 12, border: "1px solid #fca5a5", background: "#fef2f2", color: "#991b1b" }}>
-            <h2>Device activation required</h2>
-            <p>This device is not licensed for this business. Please ask the business owner/admin to renew the subscription or free a device slot.</p>
-            <p>{user?.device_activation_error || "Device activation could not be completed."}</p>
+            <h2>{subscriptionExpired ? "Business subscription expired" : "Device activation required"}</h2>
+            <p>Please ask the business owner/admin to renew the subscription or free a device slot.</p>
+            {activationBlocked && <p>{user?.device_activation_error || "Device activation could not be completed."}</p>}
           </section>
         ) : page === "Subscription & Payments" && isAdmin ? (
           <SubscriptionPayments />
