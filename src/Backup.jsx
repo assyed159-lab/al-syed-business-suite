@@ -3,11 +3,13 @@ import React, { useRef, useState } from "react";
 import {
   collectBusinessData,
   makeBackup,
+  makeCloudBackup,
   validateBackup,
   downloadJSON,
   restoreBusinessData,
   MAX_FILE_SIZE
 } from "./backupUtils.js";
+import { getCloudBusinessBackup } from "./supabase.js";
 import {
   Database,
   Download,
@@ -26,6 +28,7 @@ export default function Backup({ user }) {
   const fileRef = useRef(null);
 
   const [backupInfo, setBackupInfo] = useState(null);
+  const [cloudBackupInfo, setCloudBackupInfo] = useState(null);
   const [restoreData, setRestoreData] = useState(null);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("info");
@@ -64,6 +67,42 @@ export default function Backup({ user }) {
         error.message || "Backup nahi ban saki.",
         "error"
       );
+    }
+  }
+
+  async function createCloudBackup() {
+    if (busy) return;
+    setBusy(true);
+    showMessage("");
+    try {
+      const result = await getCloudBusinessBackup();
+      const backup = makeCloudBackup(
+        result.data,
+        result.business,
+        new Date(result.exportedAt)
+      );
+      const safeName = String(result.business.name || "Business")
+        .replace(/[^a-z0-9_-]+/gi, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 40) || "Business";
+      downloadJSON(
+        backup,
+        `Al-Syed-Cloud-Backup-${safeName}-${new Date().toISOString().slice(0, 10)}.json`
+      );
+      setCloudBackupInfo({
+        date: new Date(backup.exportedAt).toLocaleString(),
+        records: backup.totalRecords,
+        tables: Object.keys(backup.data).length
+      });
+      showMessage(
+        `Supabase cloud export download ke liye tayyar hai: ${backup.totalRecords} records, ${Object.keys(backup.data).length} tables. Ye archive local Restore button se restore nahi hota.`,
+        "success"
+      );
+    } catch (error) {
+      console.error("Cloud backup failed:", error);
+      showMessage(error.message || "Supabase cloud export complete nahi ho saka.", "error");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -257,7 +296,7 @@ export default function Backup({ user }) {
             <HardDrive size={25} />
           </div>
           <p style={{ color: "#64748b", fontSize: 13, margin: 0 }}>
-            Saved Data Sections
+            Local Data Sections
           </p>
           <h2 style={{ fontSize: 27, margin: "7px 0 0" }}>
             {backupInfo?.records ?? "—"}
@@ -269,7 +308,7 @@ export default function Backup({ user }) {
             <Clock3 size={25} />
           </div>
           <p style={{ color: "#64748b", fontSize: 13, margin: 0 }}>
-            Last Backup
+            Last Local Backup
           </p>
           <h2 style={{ fontSize: 17, margin: "10px 0 0" }}>
             {backupInfo?.date || "Not created yet"}
@@ -319,7 +358,7 @@ export default function Backup({ user }) {
             lineHeight: 1.7,
             margin: "12px 0 22px"
           }}>
-            Is browser mein saved business data ki JSON backup file download karein.
+            Is browser mein saved local business data ki JSON backup file download karein.
           </p>
 
           <button
@@ -332,6 +371,55 @@ export default function Backup({ user }) {
 
           <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 15 }}>
             Login accounts, passwords aur Supabase session tokens backup mein shamil nahi honge.
+          </p>
+        </section>
+
+        <section style={cardStyle}>
+          <div style={{
+            width: 48,
+            height: 48,
+            borderRadius: 14,
+            background: "#ecfdf5",
+            color: "#047857",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            marginBottom: 18
+          }}>
+            <Database size={25} />
+          </div>
+
+          <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>
+            Supabase Cloud Export
+          </h2>
+
+          <p style={{
+            color: "#64748b",
+            fontSize: 14,
+            lineHeight: 1.7,
+            margin: "12px 0 14px"
+          }}>
+            Online admin login ke zariye is business ka cloud data JSON archive mein download karein. Sales, purchases, inventory, customers, suppliers, branches, cash ledger aur related records shamil honge.
+          </p>
+
+          {cloudBackupInfo && (
+            <div style={{ background: "#f8fafc", borderRadius: 10, padding: 12, marginBottom: 14, fontSize: 13, color: "#475569" }}>
+              <strong>Last cloud export:</strong> {cloudBackupInfo.date}
+              <div>{cloudBackupInfo.records} records · {cloudBackupInfo.tables} tables</div>
+            </div>
+          )}
+
+          <button
+            onClick={createCloudBackup}
+            disabled={busy}
+            style={{ ...primaryButton, width: "100%", opacity: busy ? 0.6 : 1 }}
+          >
+            <Download size={19} />
+            {busy ? "Preparing Cloud Export..." : "Download Cloud Backup"}
+          </button>
+
+          <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 15, lineHeight: 1.6 }}>
+            Auth passwords, login sessions aur Storage files shamil nahi. Ye export archive hai, one-click cloud restore nahi. Export ke waqt sales/stock changes rok dein.
           </p>
         </section>
 
@@ -491,11 +579,7 @@ export default function Backup({ user }) {
             lineHeight: 1.7,
             margin: "6px 0 0"
           }}>
-            Ye backup isi browser ke local business data ki copy hai.
-            Supabase cloud database ka backup nahi hai.
-            Doosre mobile ya computer ka data is mein automatically nahi aata.
-            Restore current browser business data replace kar sakta hai.
-            Backup file ko safe jagah par rakhein.
+            Local Backup sirf isi browser ka data save karti hai. Supabase Cloud Export alag file hoti hai aur local Restore button se restore nahi hoti. Cloud export mein Auth passwords, sessions aur Storage files shamil nahi. Dono backup files ko secure jagah par rakhein; business data sensitive hota hai.
           </p>
         </div>
       </div>
