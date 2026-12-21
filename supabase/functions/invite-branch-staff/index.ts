@@ -81,7 +81,7 @@ Deno.serve(async (req: Request) => {
     customers: ["view", "create", "edit", "collect_payment", "issue_store_credit", "redeem_store_credit"],
     suppliers: ["view", "create", "edit", "delete", "record_supplier_payment"],
     expenses: ["view", "create"],
-    cash_register: ["view", "request_cash_in", "request_cash_out"],
+    cash_register: ["view", "opening_balance", "close_day", "request_cash_in", "request_cash_out"],
     invoices: ["view", "share"],
     vouchers: ["view", "create", "edit", "delete", "redeem"],
     reports: ["view", "export"],
