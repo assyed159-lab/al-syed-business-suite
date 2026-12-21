@@ -10,7 +10,7 @@
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
 **Latest application implementation commit:** `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`  
-**Latest verified branch head before this status update:** `c2ac96b1ef80b03e731b6009cb867ad7060ca2aa`  
+**Latest verified branch head before this status update:** `70650157e1deb0c64a096cbbf539e1aae2dfc0e5`  
 **Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
 
@@ -382,3 +382,14 @@ Work these in order, checking current code and evidence before implementation.
 - The Cloud Stock Transfer job also completed its disposable PostgreSQL migration/integration tests and stock-transfer regression tests successfully.
 - The legacy recovery quality analyzer and cache-exclusion changes are now CI-verified. Documentation-only updates after this application commit do not change application code; the current branch head remains on the draft integration PR.
 - No production merge, deployment, live Supabase migration, setting change or business data write was performed.
+
+
+### 2026-12-21 — Branch permission security review
+- Reviewed frontend route gating and the canonical permission catalogue, staff management UI, staff invitation Edge Function, staff-permission SQL migration, stock transfer UI/RPC and cash register UI/RPC boundaries.
+- Confirmed Stock Transfers is intentionally business-admin-only across the admin-only frontend route, business-admin RLS and `commit_stock_transfer` RPC.
+- Confirmed the staff permission migration rewrites cash request RPC checks to the exact `cash_register.request_cash_in` / `cash_register.request_cash_out` action based on request type. Opening balance, daily close and cash approval/rejection remain business-admin-only and are enforced in SQL as well as UI.
+- Confirmed the permission catalogue rejects unknown modules/actions and non-boolean grants; regression tests compare frontend, invitation Edge Function and SQL permission catalogues.
+- Added `docs/branch-permission-security-audit.md`. No new defect requiring a code change was identified in the reviewed boundaries.
+- All 8 CI workflows for application commit `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48` passed. The security audit was read-only; no production permissions, RLS policies, functions, grants, data, migration history or settings were changed.
+- Audit document commit: `8eb49f7f0e9a465cfc8dbe1d246a50ee7e722357`.
+- Next: continue end-to-end security review of remaining branch-scoped mutation flows and acceptance tests, then design the secure legacy staging/import transaction. Keep PR #13 draft and production untouched.
