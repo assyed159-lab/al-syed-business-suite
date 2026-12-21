@@ -1,6 +1,13 @@
 
 import React, { useEffect, useState } from "react";
-import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
+import {
+  getCloudBranchInventory,
+  saveCloudInventoryProduct,
+  adjustCloudInventoryStock,
+  archiveCloudInventoryProduct,
+  saveCloudInventoryCategory,
+  deleteCloudInventoryCategory
+} from "./supabase.js";
 import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
 
 const defaultCategories = [
@@ -59,11 +66,11 @@ const getSku = product => product.sku || "";
 const STOCK_MOVEMENTS_KEY = "stock_movements";
 
 export default function Inventory({ branchId = "", branchIsDefault = false }) {
-  const [products, setProducts] = useState(() => getBranchData("products", branchId, [], branchIsDefault));
-  const [stockMovements, setStockMovements] = useState(() => getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault));
-  const [categories, setCategories] = useState(
-    () => getBranchData("categories", branchId, defaultCategories, branchIsDefault) || defaultCategories
-  );
+  const [products, setProducts] = useState([]);
+  const [stockMovements, setStockMovements] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [inventoryLoading, setInventoryLoading] = useState(true);
+  const [inventoryError, setInventoryError] = useState("");
   const [movementTypeFilter, setMovementTypeFilter] = useState("all");
   const [movementFrom, setMovementFrom] = useState("");
   const [movementTo, setMovementTo] = useState("");
@@ -109,26 +116,44 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     URL.revokeObjectURL(url);
   }
 
-  useEffect(() => {
-    setProducts(getBranchData("products", branchId, [], branchIsDefault));
-    setStockMovements(getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault));
-    setCategories(getBranchData("categories", branchId, defaultCategories, branchIsDefault) || defaultCategories);
-  }, [branchId, branchIsDefault]);
+  async function refreshCloudInventory(showAlert = false) {
+    if (!branchId) {
+      setProducts([]);
+      setCategories([]);
+      setStockMovements([]);
+      setInventoryError("Inventory load karne ke liye active branch select karein.");
+      setInventoryLoading(false);
+      return false;
+    }
+    setInventoryLoading(true);
+    setInventoryError("");
+    try {
+      const result = await getCloudBranchInventory(branchId);
+      setProducts(result.products);
+      setCategories(result.categories);
+      setStockMovements(result.stockMovements);
+      setInventoryLoading(false);
+      if (showAlert) alert("Cloud inventory refreshed successfully!");
+      return true;
+    } catch (error) {
+      setInventoryError(error?.message || "Cloud inventory load nahi ho saki.");
+      setInventoryLoading(false);
+      return false;
+    }
+  }
 
   useEffect(() => {
-    const refreshStockRecords = () => {
-      setProducts(getBranchData("products", branchId, [], branchIsDefault));
-      setStockMovements(getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault));
-    };
-    window.addEventListener("salesUpdated", refreshStockRecords);
-    window.addEventListener("purchaseUpdated", refreshStockRecords);
-    window.addEventListener("returnsUpdated", refreshStockRecords);
+    refreshCloudInventory();
+    const refreshAfterTransaction = () => refreshCloudInventory();
+    window.addEventListener("salesUpdated", refreshAfterTransaction);
+    window.addEventListener("purchaseUpdated", refreshAfterTransaction);
+    window.addEventListener("returnsUpdated", refreshAfterTransaction);
     return () => {
-      window.removeEventListener("salesUpdated", refreshStockRecords);
-      window.removeEventListener("purchaseUpdated", refreshStockRecords);
-      window.removeEventListener("returnsUpdated", refreshStockRecords);
+      window.removeEventListener("salesUpdated", refreshAfterTransaction);
+      window.removeEventListener("purchaseUpdated", refreshAfterTransaction);
+      window.removeEventListener("returnsUpdated", refreshAfterTransaction);
     };
-  }, [branchId, branchIsDefault]);
+  }, [branchId]);
 
   const [search, setSearch] = useState("");
   const [newCategory, setNewCategory] = useState("");
@@ -151,71 +176,31 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   }
 
   function refreshProducts() {
-    setProducts(getBranchData("products", branchId, [], branchIsDefault));
-    alert("Inventory refreshed successfully!");
+    refreshCloudInventory(true);
   }
 
   function minimumOf(product) {
     return Number(product.minimumStock ?? 5);
   }
 
-  function saveProductChanges(updated) {
-    if (!saveBranchData("products", branchId, updated)) {
-      alert("Product/inventory save nahi ho saka. Purana record unchanged rakha gaya hai.");
+  async function recordManualStockChange(product, newQuantity, reason, movementType) {
+    try {
+      await adjustCloudInventoryStock({
+        branchId,
+        productId: product.id,
+        expectedQuantity: Number(product.quantity || 0),
+        newQuantity,
+        reason,
+        movementType,
+        idempotencyKey: crypto.randomUUID()
+      });
+      await refreshCloudInventory();
+      return true;
+    } catch (error) {
+      alert(error?.message || "Cloud stock adjustment save nahi ho saki. Inventory refresh karein.");
+      await refreshCloudInventory();
       return false;
     }
-    setProducts(updated);
-    return true;
-  }
-
-  function recordManualStockChange(product, newQuantity, reason, movementType) {
-    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
-    const latestMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
-    const liveProduct = latestProducts.find(item => String(item.id) === String(product.id));
-    if (!liveProduct) {
-      alert("Product inventory mein ab available nahi. Refresh karke dobara try karein.");
-      setProducts(latestProducts);
-      setStockMovements(latestMovements);
-      return false;
-    }
-    const previousQuantity = Number(liveProduct.quantity || 0);
-    if (previousQuantity !== Number(product.quantity || 0)) {
-      alert("Is product ka stock kisi doosri activity mein change ho chuka hai. Latest stock refresh kar diya hai; dobara adjustment karein.");
-      setProducts(latestProducts);
-      setStockMovements(latestMovements);
-      return false;
-    }
-    const updatedProducts = latestProducts.map(item =>
-      String(item.id) === String(product.id) ? { ...item, quantity: newQuantity } : item
-    );
-    const movement = {
-      id: `stock-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      productId: product.id || "",
-      productName: product.name || "Unnamed product",
-      productCode: getProductCode(product) || getBarcode(product) || getSku(product),
-      movementType,
-      quantityChange: newQuantity - previousQuantity,
-      previousQuantity,
-      newQuantity,
-      reason,
-      createdAt: new Date().toISOString()
-    };
-    const updatedMovements = [movement, ...(Array.isArray(latestMovements) ? latestMovements : [])].slice(0, 1000);
-
-    const transactionSave = saveBranchDataBatch([
-      { key: "products", data: updatedProducts },
-      { key: STOCK_MOVEMENTS_KEY, data: updatedMovements }
-    ], branchId);
-    if (!transactionSave.success) {
-      alert(transactionSave.rollbackSucceeded
-        ? "Stock update save nahi hui. Stock aur movement history purani halat mein hain."
-        : "Critical storage issue: stock rollback confirm nahi hua. Dobara adjustment na karein; inventory verify karein.");
-      return false;
-    }
-
-    setProducts(updatedProducts);
-    setStockMovements(updatedMovements);
-    return true;
   }
 
   function updateProductQty(product) {
@@ -243,9 +228,9 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       return;
     }
 
-    if (recordManualStockChange(product, quantity, reason.trim(), "adjustment")) {
-      alert(`${product.name} stock updated successfully!`);
-    }
+    recordManualStockChange(product, quantity, reason.trim(), "adjustment").then(saved => {
+      if (saved) alert(`${product.name} stock updated successfully!`);
+    });
   }
 
   function addStock(product) {
@@ -269,9 +254,9 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       return;
     }
 
-    if (recordManualStockChange(product, current + amount, reason.trim(), "addition")) {
-      alert(`${amount} units added successfully!`);
-    }
+    recordManualStockChange(product, current + amount, reason.trim(), "addition").then(saved => {
+      if (saved) alert(`${amount} units added successfully!`);
+    });
   }
 
   const lowStockProducts = products.filter(p => {
@@ -320,198 +305,108 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     0
   );
 
-  function addCategory(e) {
+  async function addCategory(e) {
     e.preventDefault();
     const name = newCategory.trim();
     if (!name) return;
-
-    const latestCategories = getBranchData("categories", branchId, [], branchIsDefault);
-    if (latestCategories.some(c => c.toLowerCase() === name.toLowerCase())) {
+    if (categories.some(category => category.toLowerCase() === name.toLowerCase())) {
       alert("Category already exists!");
-      setCategories(latestCategories);
       return;
     }
-
-    const updated = [...latestCategories, name];
-    if (!saveBranchData("categories", branchId, updated)) {
-      alert("Category save nahi hui. Purani category list unchanged hai.");
-      return;
+    try {
+      await saveCloudInventoryCategory({ name });
+      setNewCategory("");
+      await refreshCloudInventory();
+      alert("Cloud category added successfully!");
+    } catch (error) {
+      alert(error?.message || "Category cloud database mein save nahi hui.");
     }
-    setCategories(updated);
-    setNewCategory("");
-    alert("Category added successfully!");
   }
 
-  function editCategory(oldName) {
-    const name = prompt("Enter new category name:", oldName);
+  async function editCategory(oldName) {
+    const name = window.prompt("Enter new category name:", oldName);
     if (!name || !name.trim()) return;
-
-    const cleanName = name.trim();
-    const latestCategories = getBranchData("categories", branchId, [], branchIsDefault);
-    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
-
-    if (!latestCategories.includes(oldName)) {
-      setCategories(latestCategories);
-      setProducts(latestProducts);
-      alert("Category ab available nahi. Latest inventory refresh kar di gayi hai.");
-      return;
+    try {
+      await saveCloudInventoryCategory({ name: name.trim(), oldName });
+      await refreshCloudInventory();
+      alert("Cloud category renamed successfully!");
+    } catch (error) {
+      alert(error?.message || "Category rename nahi hui.");
     }
-    if (latestCategories.some(c =>
-      c !== oldName && c.toLowerCase() === cleanName.toLowerCase()
-    )) {
-      alert("Category already exists!");
-      return;
-    }
-
-    const updatedCategories = latestCategories.map(c =>
-      c === oldName ? cleanName : c
-    );
-
-    const updatedProducts = latestProducts.map(p =>
-      p.category === oldName ? { ...p, category: cleanName } : p
-    );
-
-    const categorySave = saveBranchDataBatch([
-      { key: "products", data: updatedProducts },
-      { key: "categories", data: updatedCategories }
-    ], branchId);
-    if (!categorySave.success) {
-      alert(categorySave.rollbackSucceeded
-        ? "Category rename save nahi hui. Category aur products purani halat mein hain."
-        : "Critical storage issue: category update rollback confirm nahi hua. Records verify karein.");
-      return;
-    }
-    setCategories(updatedCategories);
-    setProducts(updatedProducts);
   }
 
-  function deleteCategory(name) {
-    const latestCategories = getBranchData("categories", branchId, [], branchIsDefault);
-    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
-    if (latestProducts.some(p => p.category === name)) {
-      setProducts(latestProducts);
-      alert("Move products to another category before deleting this category.");
-      return;
-    }
-
+  async function deleteCategory(name) {
     if (!window.confirm(`Delete ${name}?`)) return;
-
-    const updated = latestCategories.filter(c => c !== name);
-    if (!saveBranchData("categories", branchId, updated)) {
-      alert("Category delete nahi hui. Purani category list unchanged hai.");
-      return;
+    try {
+      await deleteCloudInventoryCategory(name);
+      await refreshCloudInventory();
+      alert("Cloud category deleted successfully!");
+    } catch (error) {
+      alert(error?.message || "Category delete nahi hui.");
     }
-    setCategories(updated);
   }
 
-  function addProduct(e) {
+  async function addProduct(e) {
     e.preventDefault();
-
-    if (!form.category) {
-      alert("Please select a category!");
+    if (!form.category || !categories.includes(form.category)) {
+      alert("Please select a valid cloud category!");
       return;
     }
-    const latestCategories = getBranchData("categories", branchId, [], branchIsDefault);
-    if (!latestCategories.includes(form.category)) {
-      setCategories(latestCategories);
-      alert("Selected category ab available nahi. Latest category list se dobara select karein.");
-      return;
-    }
-
     const name = form.name.trim();
     const code = form.code.trim();
     const barcode = form.barcode.trim();
     const sku = form.sku.trim();
-
     if (!name || !code) {
       alert("Product name and Item Code are required.");
       return;
     }
-
-    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
-    const duplicateCode = latestProducts.some(p =>
-      cleanIdentifier(p.code) === cleanIdentifier(code)
-    );
-
-    const duplicateBarcode = barcode && latestProducts.some(p =>
-      cleanIdentifier(p.barcode) === cleanIdentifier(barcode)
-    );
-
-    const duplicateSku = sku && latestProducts.some(p =>
-      cleanIdentifier(p.sku) === cleanIdentifier(sku)
-    );
-
-    if (duplicateCode) {
+    if (products.some(p => cleanIdentifier(p.code) === cleanIdentifier(code))) {
       alert("This Item Code already exists!");
       return;
     }
-
-    if (duplicateBarcode) {
+    if (barcode && products.some(p => cleanIdentifier(p.barcode) === cleanIdentifier(barcode))) {
       alert("This Barcode already exists!");
       return;
     }
-
-    if (duplicateSku) {
+    if (sku && products.some(p => cleanIdentifier(p.sku) === cleanIdentifier(sku))) {
       alert("This SKU already exists!");
       return;
     }
-
     const purchase = Number(form.purchase);
     const sale = Number(form.sale);
     const quantity = Number(form.quantity);
     const minimumStock = Number(form.minimumStock);
-
-    if (
-      !Number.isFinite(purchase) || purchase < 0 ||
-      !Number.isFinite(sale) || sale < 0 ||
-      !Number.isInteger(quantity) || quantity < 0 ||
-      !Number.isInteger(minimumStock) || minimumStock < 0
-    ) {
+    if (!Number.isFinite(purchase) || purchase < 0 || !Number.isFinite(sale) || sale < 0 ||
+        !Number.isInteger(quantity) || quantity < 0 || !Number.isInteger(minimumStock) || minimumStock < 0) {
       alert("Please enter valid prices and stock quantities.");
       return;
     }
-
     const newProduct = {
-      ...form,
-      id: crypto.randomUUID(),
-      name,
-      code,
-      barcode,
-      sku,
-      purchase,
-      sale,
-      quantity,
-      minimumStock
+      id: crypto.randomUUID(), name, code, barcode, sku, category: form.category,
+      purchase, sale, quantity, minimumStock
     };
-
-    if (!saveProductChanges([...latestProducts, newProduct])) return;
-
-    setForm({
-      name: "",
-      code: "",
-      barcode: "",
-      sku: "",
-      category: "",
-      purchase: "",
-      sale: "",
-      quantity: "",
-      minimumStock: "5"
-    });
-
-    alert("Product added successfully!");
+    try {
+      await saveCloudInventoryProduct({ branchId, product: newProduct });
+      setForm({
+        name: "", code: "", barcode: "", sku: "", category: "",
+        purchase: "", sale: "", quantity: "", minimumStock: "5"
+      });
+      await refreshCloudInventory();
+      alert("Product cloud database mein successfully add ho gaya!");
+    } catch (error) {
+      alert(error?.message || "Product cloud database mein save nahi ho saka.");
+    }
   }
 
-  function deleteProduct(id) {
-    if (!window.confirm("Delete this product?")) return;
-
-    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
-    const updated = latestProducts.filter(p => String(p.id) !== String(id));
-    if (updated.length === latestProducts.length) {
-      setProducts(latestProducts);
-      alert("Product record pehle hi remove ho chuka hai.");
-      return;
+  async function deleteProduct(id) {
+    if (!window.confirm("Product ko inventory se archive karna hai? Purani sales history safe rahegi.")) return;
+    try {
+      await archiveCloudInventoryProduct({ branchId, productId: id });
+      await refreshCloudInventory();
+      alert("Product archive ho gaya. Purani sales history safe hai.");
+    } catch (error) {
+      alert(error?.message || "Product archive nahi ho saka.");
     }
-    saveProductChanges(updated);
   }
 
   function shareReorderWhatsApp() {
@@ -613,8 +508,15 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     }}>
       <h2 style={{ marginBottom: 5 }}>Inventory Management</h2>
       <p style={{ color: "#64748b", marginTop: 0 }}>
-        Manage products, categories, stock alerts and reorder records.
+        Cloud inventory: products, categories and audited stock changes are saved in Supabase and shared across authorized devices.
       </p>
+      {inventoryLoading && <p style={{ color: colors.primary }}>Cloud inventory load ho rahi hai...</p>}
+      {inventoryError && (
+        <div style={{ padding: 12, marginBottom: 14, borderRadius: 8, background: "#fef2f2", color: colors.red }}>
+          {inventoryError}
+          <button type="button" onClick={() => refreshCloudInventory()} style={{ ...buttonStyle(colors.primary), marginLeft: 10 }}>Retry</button>
+        </div>
+      )}
 
       <section style={cardStyle}>
         <h3>Stock Overview</h3>
@@ -889,8 +791,8 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           alignItems: "center"
         }}>
           <h3>Product Stock ({products.length})</h3>
-          <button type="button" onClick={refreshProducts} style={buttonStyle(colors.primary)}>
-            Refresh Stock
+          <button type="button" onClick={refreshProducts} style={buttonStyle(colors.primary)} disabled={inventoryLoading}>
+            {inventoryLoading ? "Refreshing..." : "Refresh Cloud Stock"}
           </button>
         </div>
 
