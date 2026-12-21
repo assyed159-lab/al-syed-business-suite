@@ -877,7 +877,9 @@ export async function createCashRegisterRequest({ transactionType, amount, reaso
     },
     session.access_token
   );
-  if (!result?.success || !result.request_id) {
+  if (!result?.success || !result.request_id
+      || !["pending", "approved", "rejected"].includes(result.status)
+      || typeof result.replayed !== "boolean") {
     throw new Error("Cash request save confirm nahi ho saki.");
   }
   return result;
