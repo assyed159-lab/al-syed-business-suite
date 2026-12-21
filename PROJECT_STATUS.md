@@ -679,3 +679,16 @@ Work these in order, checking current code and evidence before implementation.
 - Code/migration/test/workflow commits: `085dfd72047e4edc2befb89e432f7a1d2eb26a88`, `a1a0420ca90513f3d6680f076fce2c90acd79ea4`, `16c3581fe647c94aba1f44d40299055458030584`, `a4346eca83665e5b6ca1926756b8b6734f996942`, `19b8e5c1569ab3085a7b3a80558421884956d92c`, `c9d93a1313cd35e3bf888dbcd6dbda149d28f0ad`, `da9c6c29105b43bd23da2f10e74b6ba9f3087cfe`.
 - CI for the latest code/test/workflow state is pending. Do not mark cash register acceptance as verified until all required workflows and the new third PostgreSQL job pass.
 - No production SQL, migrations, grants, RLS, settings or business data changed. PR #13 remains draft/unmerged.
+
+
+### 2026-12-21 — Cash register idempotency and ledger acceptance fully passed
+
+- New cash request idempotency/replay migration `20261221130000_cash_request_idempotency_and_review_replay.sql` applied successfully in disposable PostgreSQL.
+- Cash register PostgreSQL job passed: stable request key create/replay, mismatched payload rejection, staff review denial, admin approval and exactly-one ledger event, approval replay with ledger verification, changed review note rejection, conflicting decision rejection, rejected request with no ledger, legacy approved request without ledger blocked for manual reconciliation, opening balance replay/duplicate-method guard, branch ledger summary totals, daily closing variance, duplicate close and future-date rejection.
+- Client tests passed for cash request idempotency payload, approved review requiring ledger ID, and opening-balance caller-supplied retry key. UI reuses stable request/opening keys for same-payload retries and reports the stored request status accurately.
+- GitHub Actions for code/test commit `da9c6c29105b43bd23da2f10e74b6ba9f3087cfe`: all eight required PR workflows completed successfully — Build, Migration Syntax, Cloud Stock Transfer, Business Settings RLS, Subscription Review PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL (all three jobs: transaction, returns/exchanges/store credit, cash register), and Cloud Backup Export.
+- Updated `docs/cash-register-security-audit.md` with CI verification; docs commit: `f9ce9d85c3dc317c291fd3c37946b1e9b7067ca0`.
+- Latest code/test commit: `da9c6c29105b43bd23da2f10e74b6ba9f3087cfe`. Latest branch head before this status update: `f9ce9d85c3dc317c291fd3c37946b1e9b7067ca0`.
+- PR #13 remains open/draft/unmerged. No production SQL, migrations, grants, RLS, settings or business data changed. No merge or deployment.
+- Remaining cash-register consideration: daily close is unique per branch/date and rejects a duplicate submission rather than replaying an already completed close after a lost response. It does not create duplicate closings; this is a usability/recovery limitation to address in a later pass.
+- Next: review voucher redemption/issue idempotency and subscription entitlement edge cases; keep production untouched until explicit approval.
