@@ -127,7 +127,7 @@ export default function BranchManagement() {
           ))}
         </div>
       )}
-      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Branch-wise POS, inventory, purchases, sales, expenses, reports and local stock transfers are separated in this browser. Cloud synchronization, database-enforced branch isolation, cross-device transfers and branch-specific staff permissions are not enabled yet. Apply the Supabase branch migration only as part of the coordinated cloud rollout.</p>
+      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>POS, inventory, purchases, sales, expenses and reports use the cloud database where supported. Stock transfers are still browser-local and do not sync across devices. Detailed staff module/action permissions are awaiting the reviewed security rollout; do not rely on staff access controls as production-ready until that rollout is completed.</p>
     </div>
   );
 }

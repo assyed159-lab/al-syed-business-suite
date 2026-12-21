@@ -1,5 +1,6 @@
 import { validateCloudTransactionInput } from "./cloudTransactionUtils.js";
 import { resolveAuthorizedMembership } from "./membershipUtils.js";
+import { normalizeModulePermissions } from "./permissionUtils.js";
 
 
 /**
@@ -622,45 +623,48 @@ export async function getBranchMemberships(branchId) {
   );
 }
 
+export async function getMyBranchMembership(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !session?.user?.id || !branchId || session.offline) {
+    return null;
+  }
+  const rows = await request(
+    `/rest/v1/branch_memberships?select=business_id,branch_id,user_id,role,permissions,is_active&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&user_id=eq.${encodeURIComponent(session.user.id)}&is_active=eq.true&limit=1`,
+    {},
+    session.access_token
+  );
+  return Array.isArray(rows) ? (rows[0] || null) : null;
+}
+
 export async function saveBranchMembership({ branchId, userId, role = "staff", permissions = {}, isActive = true }) {
   const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id) {
+  if (!session?.access_token || !session?.business_id || session.offline) {
     throw new Error("Login session ya business access nahi mila.");
   }
-  if (!branchId || !userId) throw new Error("Branch aur existing Auth user ID zaroori hain.");
+  if (session.role !== "admin") {
+    throw new Error("Sirf business admin staff permissions update kar sakta hai.");
+  }
+  if (!branchId || !userId) throw new Error("Branch aur existing staff user ID zaroori hain.");
   if (!["admin", "manager", "staff"].includes(role)) {
     throw new Error("Staff role durust nahi.");
   }
-  if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
-    throw new Error("Permissions object durust nahi.");
-  }
-  const allowedPermissions = ["view", "create", "edit", "delete"];
-  const normalizedPermissions = {};
-  for (const key of allowedPermissions) {
-    normalizedPermissions[key] = permissions[key] === true;
-  }
+  const normalizedPermissions = normalizeModulePermissions(permissions);
+  const result = await request("/rest/v1/rpc/update_branch_staff_membership", {
+    method: "POST",
+    body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_branch_id: branchId,
+      p_user_id: userId,
+      p_role: role,
+      p_permissions: normalizedPermissions,
+      p_is_active: Boolean(isActive)
+    })
+  }, session.access_token);
 
-  const rows = await request(
-    "/rest/v1/branch_memberships?on_conflict=branch_id,user_id",
-    {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-      body: JSON.stringify({
-        business_id: session.business_id,
-        branch_id: branchId,
-        user_id: userId,
-        role,
-        permissions: normalizedPermissions,
-        is_active: Boolean(isActive),
-        updated_at: new Date().toISOString()
-      })
-    },
-    session.access_token
-  );
-  if (!Array.isArray(rows) || rows.length !== 1) {
-    throw new Error("Branch staff assignment save nahi hui.");
+  if (!result?.success || result.user_id !== userId || result.branch_id !== branchId) {
+    throw new Error("Secure staff assignment update confirm nahi hui.");
   }
-  return rows[0];
+  return result;
 }
 
 export async function inviteBranchStaff({ email, branchId, role = "staff", permissions = {} }) {
@@ -677,8 +681,7 @@ export async function inviteBranchStaff({ email, branchId, role = "staff", permi
   }
   if (!branchId) throw new Error("Branch select karein.");
   if (!["staff", "manager", "admin"].includes(role)) throw new Error("Staff role durust nahi.");
-  const normalizedPermissions = {};
-  for (const key of ["view", "create", "edit", "delete"]) normalizedPermissions[key] = permissions?.[key] === true;
+  const normalizedPermissions = normalizeModulePermissions(permissions);
 
   const result = await request("/functions/v1/invite-branch-staff", {
     method: "POST",
@@ -698,16 +701,25 @@ export async function inviteBranchStaff({ email, branchId, role = "staff", permi
 
 export async function removeBranchMembership(branchId, userId) {
   const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id) {
+  if (!session?.access_token || !session?.business_id || session.offline) {
     throw new Error("Login session ya business access nahi mila.");
+  }
+  if (session.role !== "admin") {
+    throw new Error("Sirf business admin staff assignment deactivate kar sakta hai.");
   }
   if (!branchId || !userId) throw new Error("Branch aur user ID zaroori hain.");
 
-  await request(
-    `/rest/v1/branch_memberships?business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&user_id=eq.${encodeURIComponent(userId)}`,
-    { method: "DELETE" },
-    session.access_token
-  );
+  const rows = await getBranchMemberships(branchId);
+  const membership = (Array.isArray(rows) ? rows : []).find(row => row.user_id === userId);
+  if (!membership) return false;
+
+  await saveBranchMembership({
+    branchId,
+    userId,
+    role: membership.role,
+    permissions: membership.permissions,
+    isActive: false
+  });
   return true;
 }
 
@@ -860,7 +872,7 @@ export async function getCloudBranchVouchers(branchId) {
 export async function saveCloudVoucher({ branchId, id, code, type, value, minPurchase, maxUses, expiresOn, active }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
-    throw new Error("Online admin login aur branch select karna zaroori hai.");
+    throw new Error("Online login aur branch select karna zaroori hai.");
   }
   const cleanCode = String(code || "").trim().toUpperCase().replace(/\\s+/g, "");
   if (!/^[A-Z0-9_-]{3,24}$/.test(cleanCode)) throw new Error("Voucher code 3–24 valid characters ka hona chahiye.");
@@ -900,7 +912,7 @@ export async function saveCloudVoucher({ branchId, id, code, type, value, minPur
 export async function deleteCloudVoucher({ branchId, id }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline || !branchId || !id) {
-    throw new Error("Online admin login, branch aur voucher select karna zaroori hai.");
+    throw new Error("Online login, branch aur voucher select karna zaroori hai.");
   }
   const rows = await request(
     `/rest/v1/vouchers?id=eq.${encodeURIComponent(id)}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`,
