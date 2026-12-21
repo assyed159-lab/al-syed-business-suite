@@ -321,6 +321,90 @@ begin
     if position('cash ledger entry' in lower(sqlerrm))=0 then raise; end if;
   end;
 
+  -- Customer invoice collection: outstanding balance, cash receipt, exact retry and evidence guard.
+  v_payload := jsonb_build_object(
+    'branch_id',v_branch,
+    'invoice_number','TEST-CUSTOMER-DUE',
+    'discount',0,
+    'received',0,
+    'payment_method','cash',
+    'items',jsonb_build_array(
+      jsonb_build_object('product_id','30000000-0000-4000-8000-000000000001','quantity',1)
+    )
+  );
+  v_result := public.commit_pos_sale(
+    v_business,'50000000-0000-4000-8000-000000000011',v_payload
+  );
+  v_sale_id := (v_result->>'sale_id')::uuid;
+  if (v_result->>'total')::numeric<>100 or (v_result->>'remaining')::numeric<>100 then
+    raise exception 'Customer credit invoice was not created with expected balance: %',v_result;
+  end if;
+
+  v_payload := jsonb_build_object(
+    'branch_id',v_branch,
+    'sale_id',v_sale_id,
+    'amount',40,
+    'payment_method','jazzcash',
+    'reference','TEST-CUSTOMER-RECEIPT',
+    'note','Partial invoice collection'
+  );
+  v_result := public.commit_customer_payment(
+    v_business,'50000000-0000-4000-8000-000000000012',v_payload
+  );
+  if v_result->>'success'<>'true'
+     or (v_result->>'amount')::numeric<>40
+     or (v_result->>'received')::numeric<>40
+     or (v_result->>'remaining')::numeric<>60 then
+    raise exception 'Customer invoice payment result incorrect: %',v_result;
+  end if;
+  v_payment_event_id := (v_result->>'payment_id')::uuid;
+  if (select received from public.sales where id=v_sale_id)<>40
+     or (select remaining from public.sales where id=v_sale_id)<>60 then
+    raise exception 'Customer payment did not update invoice balance';
+  end if;
+  if (select count(*) from public.cash_ledger_entries
+      where source_table='sales' and source_id=v_sale_id
+        and source_event_id=v_payment_event_id
+        and entry_type='customer_collection' and direction='in'
+        and amount=40 and payment_method='jazzcash'
+        and idempotency_key='50000000-0000-4000-8000-000000000012')<>1 then
+    raise exception 'Customer payment cash ledger entry missing or mismatched';
+  end if;
+
+  v_result := public.commit_customer_payment(
+    v_business,'50000000-0000-4000-8000-000000000012',v_payload
+  );
+  if v_result->>'payment_id'<>v_payment_event_id::text or v_result->>'replayed'<>'true' then
+    raise exception 'Customer payment retry did not return original receipt';
+  end if;
+  if (select received from public.sales where id=v_sale_id)<>40 then
+    raise exception 'Customer payment retry increased received balance twice';
+  end if;
+
+  begin
+    perform public.commit_customer_payment(
+      v_business,'50000000-0000-4000-8000-000000000012',
+      v_payload || jsonb_build_object('amount',35)
+    );
+    raise exception 'Customer payment idempotency accepted changed amount';
+  exception when others then
+    if sqlerrm='Customer payment idempotency accepted changed amount' then raise; end if;
+    if position('different customer payment' in lower(sqlerrm))=0 then raise; end if;
+  end;
+
+  delete from public.cash_ledger_entries
+  where source_table='sales' and source_id=v_sale_id
+    and source_event_id=v_payment_event_id;
+  begin
+    perform public.commit_customer_payment(
+      v_business,'50000000-0000-4000-8000-000000000012',v_payload
+    );
+    raise exception 'Customer payment retry accepted missing ledger evidence';
+  exception when others then
+    if sqlerrm='Customer payment retry accepted missing ledger evidence' then raise; end if;
+    if position('missing its matching cash ledger entry' in lower(sqlerrm))=0 then raise; end if;
+  end;
+
   -- Purchase request with an invalid price must roll back without partial records.
   v_payload := jsonb_build_object(
     'branch_id',v_branch,
@@ -359,7 +443,7 @@ begin
     if sqlerrm = 'User without branch create permission was allowed to sell' then raise; end if;
     if position('Branch create permission required' in sqlerrm)=0 then raise; end if;
   end;
-  if (select count(*) from public.sales where business_id=v_business) <> 1 then
+  if (select count(*) from public.sales where business_id=v_business) <> 2 then
     raise exception 'Unauthorized POS request created a sale';
   end if;
 
