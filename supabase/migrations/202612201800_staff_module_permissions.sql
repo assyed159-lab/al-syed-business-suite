@@ -427,7 +427,7 @@ begin
         v_definition,
         $old$  v_voucher_code := nullif(upper(pg_catalog.regexp_replace(pg_catalog.btrim(coalesce(p_payload->>'voucher_code', '')), '[[:space:]]+', '', 'g')), '');$old$,
         $new$  v_voucher_code := nullif(upper(pg_catalog.regexp_replace(pg_catalog.btrim(coalesce(p_payload->>'voucher_code', '')), '[[:space:]]+', '', 'g')), '');
-  if v_voucher_code is not null and not public.has_branch_access(p_business_id,v_branch_id,'vouchers.redeem') then
+  if v_voucher_code is not null and (not public.has_branch_access(p_business_id,v_branch_id,'vouchers.view') or not public.has_branch_access(p_business_id,v_branch_id,'vouchers.redeem')) then
     raise exception 'Voucher redemption permission required';
   end if;$new$
       );
