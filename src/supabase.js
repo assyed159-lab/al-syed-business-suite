@@ -444,7 +444,7 @@ const CLOUD_BACKUP_TABLES = [
   { table: "stock_transfers", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "supplier_payment_allocations", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "supplier_payment_events", scope: "business", filter: "business_id", order: "id.asc" },
-  { table: "supplier_payments", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "supplier_payments", scope: "business", filter: "business_id", order: "id.asc", rpc: "export_legacy_supplier_payments_for_backup" },
   { table: "suppliers", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "voucher_redemptions", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "vouchers", scope: "business", filter: "business_id", order: "id.asc" }
@@ -470,9 +470,20 @@ export async function getCloudBusinessBackup() {
     const rows = [];
     for (let page = 0; page < maxPagesPerTable; page += 1) {
       const offset = page * pageSize;
-      const path =
-        `/rest/v1/${config.table}?select=*&${config.filter}=eq.${encodeURIComponent(filterValue)}&order=${config.order}&limit=${pageSize}&offset=${offset}`;
-      const result = await request(path, {}, session.access_token);
+      const path = config.rpc
+        ? `/rest/v1/rpc/${config.rpc}`
+        : `/rest/v1/${config.table}?select=*&${config.filter}=eq.${encodeURIComponent(filterValue)}&order=${config.order}&limit=${pageSize}&offset=${offset}`;
+      const options = config.rpc
+        ? {
+            method: "POST",
+            body: JSON.stringify({
+              p_business_id: filterValue,
+              p_limit: pageSize,
+              p_offset: offset
+            })
+          }
+        : {};
+      const result = await request(path, options, session.access_token);
       if (!Array.isArray(result)) {
         throw new Error(`Cloud backup table ${config.table} se valid records nahi mile.`);
       }
