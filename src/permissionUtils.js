@@ -5,9 +5,9 @@ export const PERMISSION_CATALOG = Object.freeze({
   sales: ["view", "create", "edit", "delete", "discount", "create_return", "confirm_refund_payout", "create_exchange"],
   inventory: ["view", "create", "edit", "delete", "adjust_stock"],
   purchases: ["view", "create"],
-  customers: ["view", "create", "view_financials", "edit", "collect_payment", "issue_store_credit", "redeem_store_credit"],
+  customers: ["view", "create", "edit", "collect_payment", "issue_store_credit", "redeem_store_credit"],
   suppliers: ["view", "create", "edit", "delete", "record_supplier_payment"],
-  expenses: ["view", "create", "edit", "delete"],
+  expenses: ["view", "create"],
   cash_register: ["view", "request_cash_in", "request_cash_out"],
   invoices: ["view", "share"],
   vouchers: ["view", "create", "edit", "delete", "redeem"],
@@ -97,7 +97,6 @@ const ROLE_DEFAULT_GRANTS = Object.freeze({
     "reports.view",
     "vouchers.view",
     "vouchers.redeem",
-    "stock_transfers.view",
     "stock_transfers.create"
   ]
 });
