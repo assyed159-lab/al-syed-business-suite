@@ -603,6 +603,7 @@ declare
     'sales_return_items',
     'sales_returns',
     'stock_movements',
+    'stock_transfers',
     'supplier_payment_allocations',
     'supplier_payment_events',
     'supplier_payments',
