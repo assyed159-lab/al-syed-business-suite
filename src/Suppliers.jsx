@@ -4,6 +4,7 @@ import {
   getCloudBranchSuppliers,
   getCloudBranchPurchases,
   getCloudBranchSupplierPayments,
+  getCloudSessionContext,
   commitSupplierPayment,
   saveCloudSupplier,
   deleteCloudSupplier
@@ -165,9 +166,9 @@ export default function Suppliers({ branchId = "", permissions = null, isAdmin =
     setPaymentSaving(true);
     let committed = false;
     try {
-      const session = JSON.parse(localStorage.getItem("alsyed_suite_supabase_session") || "null");
-      const businessId = session?.business_id;
-      if (!businessId) throw new Error("Active business session nahi mila.");
+      const session = getCloudSessionContext();
+      const businessId = session.businessId;
+      if (!session.online || !businessId) throw new Error("Active online Supabase business session nahi mila.");
       await commitSupplierPayment({
         businessId,
         idempotencyKey: key,
