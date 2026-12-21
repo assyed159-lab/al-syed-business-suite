@@ -1,0 +1,309 @@
+# Al Syed Business Suite — Project Status & Continuity
+
+> **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
+
+**Last updated:** 2026-12-21  
+**Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
+**Default branch:** `main`  
+**Active development branch:** `integration/subscription-licensing-review`  
+**Active pull request:** [#13 — Integration validation: complete Al Syed cloud business suite](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)  
+**PR state:** Open, draft, not merged  
+**Working commit at this status snapshot:** `bf9dcd44c47a859ccf09037340f14b08da855155`  
+**Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
+
+---
+
+## 1. Mandatory continuity instructions
+
+At the beginning of every new ChatGPT session:
+
+1. Read this entire `PROJECT_STATUS.md` from the GitHub repository.
+2. Read the current branch ref and latest commit; do not assume the SHA above is still the newest.
+3. Inspect the open PR #13, its changed files, latest commit, and GitHub Actions runs for that exact commit.
+4. Check the repository tree and read the relevant current source/tests/migrations before editing. The status file is a handover, not a substitute for inspecting code.
+5. Identify the exact last completed step and the next unfinished task in this file. Continue there; do not repeat completed audits, tests, or code changes unless new evidence requires it.
+6. Work on the active feature branch unless the project owner explicitly changes direction. Do not silently switch to `main`.
+7. Preserve existing code and data. Make the smallest safe change; do not rewrite, delete, rename, reset, or revert unrelated files.
+8. Never commit secrets, API keys, passwords, access tokens, service-role keys, or customer data.
+9. Never merge PRs, deploy production, apply live Supabase migrations, alter production settings, or modify production business data without the owner's explicit approval.
+10. After each meaningful coding session: run the relevant tests/checks, commit and push changes to GitHub, update this file with the new SHA/results/remaining work, then verify that both the code and this status file are present on GitHub.
+11. If a check is still queued/running, mark it **pending**. Never call it passed until GitHub reports success. Record failures and fixes honestly.
+12. At the end of every session, give the owner a short Roman Urdu handover: what changed, file(s), branch/commit, verification, what is next, and whether the owner needs to do anything.
+
+**Important:** A new chat must fetch the latest version of this file from GitHub and fetch the latest code from the recorded active branch. Do not rely only on old ChatGPT conversation memory.
+
+---
+
+## 2. Product identity and goals
+
+- Parent/company brand: **Al Syed Group**.
+- Software product: **Al Syed Business Suite**. These names are locked.
+- Currency: **PKR**.
+- Product direction: multi-business / multi-shop business management suite with connected Web + Android/PWA experience and POS.
+- Visual direction: modern, professional, futuristic app/dashboard experience.
+- Business strategy: complete the usable product using free tools first; target first 5–10 shops, then reinvest early revenue. Do not introduce paid hosting/server costs before necessary and before the owner agrees.
+- User workflow: owner is not a programmer. Explain only actions that genuinely require the owner's input. Give simple, exact instructions; prefer complete file replacements over patch instructions when owner-side editing is unavoidable.
+
+### Business/product requirements to preserve
+
+- POS and inventory linked to one central business database with branch-aware real-time cloud synchronization.
+- Sales, purchases, products, categories/subcategories, stock adjustments, returns/exchanges, suppliers, customers, expenses, cash register, invoices, reports and backups.
+- Barcode scanning, discounts/tax, cash and supported digital payment recording, change calculation, invoice printing and WhatsApp invoice sharing.
+- Multiple businesses/shops and branches, branch switching, consolidated reports, stock transfers and auditable cash-in/cash-out approval.
+- Staff roles and server-enforced permissions; owner/admin control; audit history.
+- Customer membership/loyalty, store credit, vouchers/coupons and redemption.
+- Online registration, 14-day trial, subscription/payment review, device/shop licensing and owner recovery access.
+- WhatsApp owner reports, manual WhatsApp campaigns and stock alerts; social content support for Facebook/Instagram, with other channels subject to platform capability.
+- AI-assisted reports, business questions and promotion suggestions as future product work.
+- Future SaaS onboarding and paid subscriptions must have secure server-side authorization; frontend-only gating is not sufficient.
+
+---
+
+## 3. Repository and deployment context
+
+- GitHub repository: https://github.com/assyed159-lab/al-syed-business-suite
+- Default branch: `main`
+- Active integration branch: `integration/subscription-licensing-review`
+- Active PR: [#13](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)
+- Previously reported GitHub Pages URL: https://assyed159-lab.github.io/al-syed-business-suite/
+- Vite base path has been configured as `/al-syed-business-suite/`; PWA branding uses Al Syed Business Suite.
+- Build and Deploy workflows were previously reported green on the deployed main line. The active PR is still draft and has **not** been merged or deployed.
+- Do not infer that the latest integration branch is live merely because its CI passes.
+
+### Stack (verify current package/config before changing)
+
+- React + Vite frontend.
+- Supabase Auth, PostgreSQL, RLS and Edge Functions for cloud/business services.
+- GitHub Actions for build, migration validation and PostgreSQL integration checks.
+- PWA setup for installable web experience.
+
+---
+
+## 4. Current working point — exact snapshot
+
+**Branch:** `integration/subscription-licensing-review`  
+**Commit:** `bf9dcd44c47a859ccf09037340f14b08da855155`  
+**PR #13:** open / draft / unmerged.
+
+### Latest completed work in this session
+
+Device-local data was excluded from business backups and legacy recovery archives.
+
+Files changed:
+- `src/backupUtils.js`
+- `src/backupUtils.test.js`
+
+Behavior:
+- Business backup export excludes selected-branch preference, invoice/printer settings and per-business device IDs.
+- Legacy recovery archive excludes these device-local values too.
+- Restore preserves the current device's selected branch, invoice settings and device ID.
+- Backup validation rejects attempts to import device identity/preferences as business data.
+- Regression tests cover export filtering, restore preservation and invalid imported keys.
+
+Commit history for this specific step:
+- `9844e3aa7c0053bb2def22feb4edcffbee614188` — backup utility hardening.
+- `cf722c318aee22f2d0551055d0825f727ace0f69` — backup regression tests.
+- `bf9dcd44c47a859ccf09037340f14b08da855155` — imported-backup device identity rejection test; current head.
+
+### CI verification for current head
+
+GitHub Actions for `bf9dcd44c47a859ccf09037340f14b08da855155` were checked and all reported **completed / success**:
+
+1. Al Syed Business Suite Build
+2. Supabase Migration Syntax Check
+3. Cloud Stock Transfer Check
+4. Business Settings PostgreSQL RLS Check
+5. Subscription Onboarding and Review PostgreSQL Check
+6. Supabase Edge Function Type Check
+7. POS and Purchase PostgreSQL Integration Check
+8. Cloud Backup Export Check (includes cloud backup and supplier-payment backup jobs)
+
+The Cloud Backup Export workflow's cloud-backup-export job was confirmed successful; the final workflow run for the exact current head also reported success. Re-check the live GitHub status before relying on this snapshot.
+
+### Earlier immediately preceding completed work
+
+- Added Legacy Data Recovery Archive section to `src/Backup.jsx`. It exports unassigned legacy local records into a separate owner-review archive; it does not assign a business/branch, import records, or delete the originals.
+- Commit: `e9f2dc209de16059f6bc0ead536e82c0c54ddc49`.
+- All 8 CI workflows for that commit passed.
+- The archive uses separate format and is rejected by normal local restore.
+- Existing backup/restore safety tests already covered protected account/session data and rollback on write failure.
+
+---
+
+## 5. Completed project work and existing capabilities
+
+This section records work already present in the active integration branch. It is not a claim that every item has been accepted for production. Verify current source/tests and PR #13 before making changes.
+
+### Core app and business modules
+The repository currently includes modules/components for:
+- App shell and login
+- Sales/POS
+- Inventory and product categories
+- Purchases
+- Customers and customer credits
+- Suppliers and supplier payments
+- Expenses
+- Returns/exchanges
+- Invoices
+- Cash Register
+- Reports
+- Branch Management and Stock Transfers
+- User/Staff Management and permissions
+- Vouchers
+- Device Licensing
+- Subscription Payments
+- Settings and Backup/Restore
+
+Supporting utilities include loyalty, membership, voucher validation, customer credit/payment, supplier payment allocation, stock movement, cash movement/ledger, reporting, subscription access, branch-aware storage and cloud transaction helpers.
+
+### Cloud, security and integration work in PR #13
+The integration PR includes:
+- Owner self-registration and 14-day trial onboarding.
+- Business device licensing and activation/deactivation.
+- Subscription payment requests and restricted review flow.
+- Server-side active-business entitlement enforcement with owner recovery access.
+- Staff module permissions and branch-scoped access.
+- Cash register permissions including `view`, `request_cash_in`, `request_cash_out`, `opening_balance`, and `close_day`.
+- Cloud business settings and business-ID-scoped settings cache.
+- Cloud dashboard/report metrics and return/exchange accounting.
+- Atomic cloud stock transfers.
+- POS, purchase, customer and supplier-payment transaction RPC validation.
+- Cloud backup export and restricted supplier-payment backup RPC.
+- Hardened stock movement audit suppression behavior.
+- GitHub Actions workflows for build, migration syntax, Edge Function types and PostgreSQL fixtures.
+
+### Storage and backup safety already completed
+- Branch-scoped local storage no longer silently adopts unscoped legacy data into whichever branch is first opened.
+- Branch storage fails closed when branch identity is missing; legacy unscoped data remains untouched.
+- Business settings cache is scoped by business ID; missing/corrupt cache falls back safely; no automatic migration/deletion of old shared cache.
+- Local backup excludes account/session secrets and recovery journal.
+- Restore preserves protected account/session data and rolls back business-data writes if a storage write fails.
+- Cloud backup and local browser backup are distinct formats; cloud export is rejected by local browser restore.
+- Legacy recovery archive is separate, unassigned, owner-review-only and not accepted by normal restore.
+- Device-local selected branch, invoice preferences and per-business device IDs are excluded from backup/recovery export and preserved on restore.
+
+### Specific fixes that must not be repeated without new evidence
+- Customer cloud credit refresh no longer overwrites cloud customer credits with old local legacy credit data. Commit `45235b29ca2d60ed1897fedbe6499a8f8b0dbd34`.
+- Business settings cache is isolated per business ID. Commit `4253db016ff029d6b447a4f5573d3467f079f8da`.
+- Local backup/restore protection and rollback tests. Commit `e77753cac6c1c8c0ffb5150a29d945f445394ccf` (later import cleanup `92bdd54af9b5532a61219bf14c83587acf22e019`).
+- Legacy unscoped local data no longer auto-adopts a branch; missing branch identity fails closed. Commits `adc7b313ab5fcb4129f7267d91df9a9104df53d4`, `a40094c27c42028bcfeba65b1675634cd000a754`, `085048ece5356a4fd6ff42ad3df94676ac8e4a64`, `ec9cce0b0978713b67362c2812238148c1f70cbb`.
+- Cash register staff permission catalogue and PostgreSQL regression assertions. Commits `ab8b2ffe437fc98df9a943692b6057790a816619`, `aa22887d28a763a39d62ad5b52173391d2163dd8`, `8c935506da40befaa638e72ead01de8f32d965ff`.
+- Legacy recovery archive UI/export. Commit `e9f2dc209de16059f6bc0ead536e82c0c54ddc49`.
+- Device-local backup exclusion. Current commit `bf9dcd44c47a859ccf09037340f14b08da855155`.
+
+---
+
+## 6. Supabase production safety and migration status
+
+**Production Supabase must not be modified without explicit owner approval.**
+
+Last known read-only production audit:
+- Production project was active/healthy.
+- 33/33 public tables had RLS enabled.
+- Production migration history was recorded through migration `044`.
+- Migrations added in PR #13 are not applied to production.
+- No production data was modified during the recorded work.
+
+New/draft migrations in the active branch include:
+- `202612210045_owner_self_registration.sql`
+- `202612210046_business_device_licensing.sql`
+- `202612210047_subscription_payment_requests.sql`
+- `202612210048_secure_subscription_review.sql`
+- `202612210049_enforce_active_business_entitlements.sql`
+- `202612210050_supplier_payments_admin_backup_rpc.sql`
+- `20261221080000_staff_module_permissions.sql`
+- `20261221100000_cloud_stock_transfers.sql`
+- `20261221110000_harden_stock_movement_audit_suppression.sql`
+
+These are **not production-applied** according to the last known audit. Re-check migration history read-only before any future deployment proposal. Do not apply them automatically.
+
+Important prerequisites/risks:
+- Migrations are incremental, not a fresh-database bootstrap; existing project base tables and helper functions are required.
+- Subscription payment review is not production-ready until trusted platform admin designation and independent payment verification controls are approved.
+- Supabase security review previously identified leaked-password protection disabled and SECURITY DEFINER grant warnings. Do not blanket revoke grants; review each function and intended caller. No production security setting was changed.
+- A legacy `adjust_inventory_stock` RPC overload existed in production at last audit; branch migration is intended to harden legacy stock-movement audit suppression. Reassess only with a careful, read-only function/grant review.
+
+---
+
+## 7. Pending work / next tasks
+
+Work these in order, checking current code and evidence before implementation.
+
+### Priority 1 — Safe legacy data recovery workflow
+- Design owner-reviewed recovery/import from the legacy archive.
+- Require verified business and branch identity before import.
+- Show preview, record counts, data validation errors and duplicate/conflict warnings.
+- Require explicit owner confirmation for the selected target business/branch.
+- Keep source archive and original browser records untouched until a verified successful import.
+- Add idempotency/duplicate prevention and rollback on partial failure.
+- Never silently import legacy records or assign them to a default business.
+- Ensure only authorized owner/admin can perform recovery.
+
+### Priority 2 — Continue active local/cloud storage isolation audit
+- Review remaining active components and storage calls, especially any direct `localStorage` usage for business data.
+- Distinguish device-local preferences/session/licensing from branch/business records.
+- Confirm all business records have validated business/branch identity before cloud writes and offline cache writes.
+- Do not change unused/orphaned components blindly. `src/SalesHistory.jsx` was previously found unreferenced by active `src/App.jsx`; verify imports before deciding whether it remains unused.
+- `src/Invoices.jsx` printer preferences and `src/App.jsx` selected branch are device-local preferences, not business data.
+
+### Priority 3 — Security and production-readiness review
+- Review SECURITY DEFINER functions one by one with intended roles and authorization checks; no blanket grant revocation.
+- Revisit leaked-password protection as a dashboard setting only with owner approval.
+- Review branch permission enforcement end-to-end (UI route + cloud RPC/RLS/Edge Function).
+- Verify cash register opening/closing and cash movement approval flows.
+- Review subscription/device entitlement recovery and payment verification before production use.
+
+### Priority 4 — Integration/acceptance testing
+- Continue end-to-end tests for POS, purchase, stock movement/transfer, returns/exchanges, customer credits/payments, supplier payments, reports and backup/restore.
+- Add focused tests when new issues are found; avoid redundant tests.
+- Verify build and all relevant GitHub Actions for the exact final commit.
+- Keep PR #13 draft until integration review and owner approval are complete.
+
+### Priority 5 — Product completion and release planning
+- Test actual Web/PWA user journeys on desktop and Android.
+- Verify branch/shop onboarding, staff invites and permission restrictions.
+- Verify subscription trial, payment review, device binding and owner recovery.
+- Verify invoice print/share, WhatsApp workflows, customer membership/loyalty, vouchers and cash register.
+- Prepare safe staging/demo flow and release checklist.
+- Production merge, live migrations and deployment require explicit approval.
+
+---
+
+## 8. Current next action / exact resume point
+
+**Resume from commit `bf9dcd44c47a859ccf09037340f14b08da855155` on `integration/subscription-licensing-review`.**
+
+1. First verify this is still the latest branch head and inspect its current PR/CI state.
+2. Do not redo backup/device-local hardening: it is committed and all 8 CI workflows passed for this exact SHA at the time this file was written.
+3. Next implementation task is to design/test a safe, owner-confirmed legacy archive recovery/import workflow. Start with a read-only audit of current archive format, active storage APIs, branch authorization helpers and existing import RPCs. Do not implement a live write until authorization and rollback are proven.
+4. Continue the local/cloud storage isolation audit after that.
+5. Keep all work on the integration branch and update this file after each meaningful milestone.
+
+---
+
+## 9. How to work with the owner
+
+- Owner says “carry on” to authorize routine development and testing on the active development branch.
+- Do not ask the owner to explain technical details they do not work with.
+- Ask only when an actual owner decision, credential, production approval, business rule, or irreversible action is required.
+- Do not ask for production approval for ordinary branch-local coding/tests; do not treat “carry on” as permission to merge/deploy or alter live Supabase.
+- Communicate in simple Roman Urdu when reporting progress.
+- At each session end report:
+  - completed change and file(s),
+  - branch and exact commit SHA,
+  - CI/test results (success / failed / pending),
+  - production impact (normally none),
+  - next task and whether owner action is needed.
+
+---
+
+## 10. Session update log
+
+### 2026-12-21 — Continuity system created
+- Inspected repository tree, default branch, active integration branch, PR #13, README, source modules, migrations and current GitHub Actions state.
+- Confirmed no existing `PROJECT_STATUS.md` was present in the inspected branch tree.
+- Created this continuity document on the active integration branch; no existing source file was edited or deleted.
+- At creation time, working branch head was `bf9dcd44c47a859ccf09037340f14b08da855155`; PR #13 remained open/draft.
+- CI for that head: all 8 workflows completed successfully.
+- Production merge/deployment/live Supabase migration: none.
+- Next task: owner-reviewed legacy archive recovery design, then continue storage isolation audit.
