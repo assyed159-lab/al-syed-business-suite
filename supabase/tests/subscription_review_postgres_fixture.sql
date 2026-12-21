@@ -24,6 +24,12 @@ as $function$
   select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb);
 $function$;
 
+create function auth.role()
+returns text language sql stable
+as $function$
+  select coalesce(auth.jwt() ->> 'role', '');
+$function$;
+
 create table public.business_groups (
   id uuid primary key default gen_random_uuid(),
   name text not null
