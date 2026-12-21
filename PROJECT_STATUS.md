@@ -539,3 +539,13 @@ Work these in order, checking current code and evidence before implementation.
 - Test commit: `c2d7a81b661eb425a7c36738d54504994cb36423`.
 - CI for this latest test commit has started; the first four workflow runs were queued at status capture. Full verification remains pending.
 - No production changes. PR #13 remains draft/unmerged; no deployment.
+
+
+### 2026-12-21 — Branch creation response verification
+
+- Active Branch Management awaited `createBusinessBranch()` but did not inspect its return value; the helper returned `null` when a REST insert returned no representation, allowing the UI to display a success message without a confirmed row.
+- Updated `createBusinessBranch()` to require exactly one returned branch row and throw if RLS/filtering yields no inserted row.
+- Added mocked REST tests for successful branch creation and zero-row/RLS denial.
+- Implementation commit: `5aa88b19826892c1a94a52360d3404f5aa0ea709`; test commit: `750e7e340c9e9268f2e827d91ad1096e77845264`; security audit doc commit: `5ba2ece566e1fad5ed1d6f2b4d7192921142a387`.
+- CI for latest test commit is pending; do not report passed until all eight required PR workflows finish.
+- No production changes, merge or deployment. PR #13 remains draft/unmerged.
