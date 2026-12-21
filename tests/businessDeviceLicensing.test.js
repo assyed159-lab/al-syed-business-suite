@@ -34,3 +34,10 @@ test("admins can view and deactivate registered business devices", () => {
   assert.match(screen, /deactivateBusinessDevice/);
   assert.match(screen, /subscription\.max_devices/);
 });
+
+test("staff can reuse the already licensed device but cannot register a new one", () => {
+  const memberCheck = migration.indexOf("public.is_business_member(p_business_id)");
+  const activeDeviceCheck = migration.indexOf("if found and v_activation.is_active then");
+  const adminCheck = migration.indexOf("Only a business owner/admin can activate a new device");
+  assert.ok(memberCheck >= 0 && activeDeviceCheck > memberCheck && adminCheck > activeDeviceCheck);
+});
