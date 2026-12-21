@@ -10,7 +10,8 @@
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
 **Latest application implementation commit:** `80cc00fc43537a4ffb79ce7862b4bd5011b73e09`  
-**Latest verified branch head before this status update:** `ecc12a780ec2dc8893eeab7bfa784b10266a8b9f`  
+**Latest verified branch head before this status update:** `05e87889895d27b3f8824ee1bf9d39189aa5c03a`  
+**Latest recovery audit commit:** `62c2fdbdc490839ee73f2edf603bbbbea3abc08b`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
 
 ---
