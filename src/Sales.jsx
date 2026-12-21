@@ -510,6 +510,7 @@ export default function Sales({ branchId = "", branchIsDefault = false, permissi
   }
 
   function applyVoucher() {
+    if (!canRedeemVoucher) return;
     const code = voucherCode.trim().toUpperCase().replace(/\s+/g, "");
     if (!code) { setVoucherMessage("Voucher code enter karein."); return; }
     const list = cloudVouchers;
