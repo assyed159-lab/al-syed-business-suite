@@ -9,7 +9,9 @@ import {
   restoreBusinessData,
   makeLegacyRecoveryBackup,
   validateLegacyRecoveryArchive,
-  LEGACY_RECOVERY_FORMAT
+  LEGACY_RECOVERY_FORMAT,
+  isBackupKey,
+  isLegacyRecoveryKey
 } from "./backupUtils.js";
 
 test("cloud backup uses a separate archive format and records table counts", () => {
@@ -274,4 +276,19 @@ test("legacy archive preview rejects a false owner-review marker", () => {
     () => validateLegacyRecoveryArchive({ ...valid, requiresOwnerReview: false }),
     /format valid nahi/
   );
+});
+
+
+test("business-scoped settings cache is excluded from local and legacy backup archives", () => {
+  const cacheKey = "alsyed_suite_business_settings_business-123";
+  const storage = createStorage({
+    "alsyed_suite_products": JSON.stringify([{ id: "p-1" }]),
+    [cacheKey]: JSON.stringify({ shopName: "Cached Shop" })
+  });
+
+  assert.equal(isBackupKey(cacheKey), false);
+  assert.equal(isLegacyRecoveryKey(cacheKey), false);
+  assert.deepEqual(collectBusinessData(storage), {
+    "alsyed_suite_products": JSON.stringify([{ id: "p-1" }])
+  });
 });
