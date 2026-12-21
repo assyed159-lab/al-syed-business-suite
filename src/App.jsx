@@ -157,7 +157,12 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    if (!user || user.offline || !selectedBranchId) {
+    if (
+      !user ||
+      user.offline ||
+      !selectedBranchId ||
+      (user.role !== "admin" && !hasModulePermission(staffPermissions, "inventory", "view"))
+    ) {
       setCloudProductCount(null);
       return () => { active = false; };
     }
@@ -179,7 +184,7 @@ export default function App() {
       window.removeEventListener("salesUpdated", loadProductCount);
       window.removeEventListener("purchaseUpdated", loadProductCount);
     };
-  }, [user, selectedBranchId]);
+  }, [user, selectedBranchId, staffPermissions]);
 
   useEffect(() => {
     let active = true;
