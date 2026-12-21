@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const migration = await readFile(new URL("../supabase/migrations/202612210046_business_device_licensing.sql", import.meta.url), "utf8");
+const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
+const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+const screen = await readFile(new URL("../src/DeviceLicensing.jsx", import.meta.url), "utf8");
+
+test("device activation is business-admin-only and enforces the subscription device limit", () => {
+  assert.match(migration, /public\.is_business_admin\(p_business_id\)/);
+  assert.match(migration, /for update/);
+  assert.match(migration, /v_active_count >= v_subscription\.max_devices/);
+  assert.match(migration, /v_subscription\.trial_ends_at <= now\(\)/);
+  assert.match(migration, /revoke all on function public\.activate_business_device\(uuid,uuid,text\) from public, anon/);
+  assert.match(migration, /grant execute on function public\.activate_business_device\(uuid,uuid,text\) to authenticated/);
+});
+
+test("browser installation gets a random per-business ID and activation is checked at login", () => {
+  assert.match(client, /getOrCreateBusinessDeviceId/);
+  assert.match(client, /window\.crypto\?\.randomUUID/);
+  assert.match(client, /rpc\/activate_business_device/);
+  assert.match(client, /await activateBusinessDevice\(\)/);
+  assert.match(client, /rpc\/deactivate_business_device/);
+});
+
+test("admins can view and deactivate registered business devices", () => {
+  assert.match(app, /Device Licensing/);
+  assert.match(app, /<DeviceLicensing \/>/);
+  assert.match(screen, /getBusinessDevices/);
+  assert.match(screen, /deactivateBusinessDevice/);
+  assert.match(screen, /subscription\.max_devices/);
+});
