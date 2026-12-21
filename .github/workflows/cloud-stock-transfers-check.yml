@@ -15,6 +15,25 @@ permissions:
 jobs:
   cloud-stock-transfers:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: suite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d suite_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: suite_test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,6 +48,15 @@ jobs:
 
       - name: Parse cloud stock transfer migration
         run: python supabase/tests/validate_cloud_stock_transfers.py
+
+      - name: Prepare disposable PostgreSQL schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/stock_transfers_postgres_fixture.sql
+
+      - name: Execute cloud stock transfer migration on PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221100000_cloud_stock_transfers.sql
+
+      - name: Run PostgreSQL stock transfer integration tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/stock_transfers_postgres.test.sql
 
       - name: Setup Node
         uses: actions/setup-node@v4
