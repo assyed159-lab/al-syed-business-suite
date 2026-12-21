@@ -96,6 +96,51 @@ begin
     'sales.view'
   ) then raise exception 'Deactivated branch staff retained access'; end if;
 
+  -- A staff user cannot edit their own or another staff member's permissions.
+  begin
+    perform public.update_branch_staff_membership(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000002',
+      'manager',
+      '{"branches":{"view":true},"sales":{"view":true,"create":true}}'::jsonb,
+      true
+    );
+    raise exception 'Non-admin staff permission update unexpectedly succeeded';
+  exception when others then
+    if sqlerrm = 'Non-admin staff permission update unexpectedly succeeded' then raise; end if;
+    if position('Only a business admin can update staff permissions' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- Staff provisioning must never downgrade an existing business administrator.
+  insert into public.business_members(business_id,user_id,role)
+  values (
+    '10000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000003',
+    'admin'
+  );
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claim.role','service_role',false);
+  begin
+    perform public.assign_branch_staff_membership(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000003',
+      'staff',
+      '{"branches":{"view":true},"sales":{"view":true}}'::jsonb
+    );
+    raise exception 'Existing business administrator was downgraded to staff';
+  exception when others then
+    if sqlerrm = 'Existing business administrator was downgraded to staff' then raise; end if;
+    if position('administrator membership' in sqlerrm)=0 then raise; end if;
+  end;
+  if (select role from public.business_members
+      where business_id='10000000-0000-4000-8000-000000000001'
+        and user_id='40000000-0000-4000-8000-000000000003') <> 'admin' then
+    raise exception 'Existing business administrator role changed after rejected provisioning';
+  end if;
+  perform set_config('request.jwt.claim.role','authenticated',false);
+
   -- Direct writes to branch_memberships must be revoked from authenticated.
   if has_table_privilege('authenticated','public.branch_memberships','INSERT')
      or has_table_privilege('authenticated','public.branch_memberships','UPDATE')
