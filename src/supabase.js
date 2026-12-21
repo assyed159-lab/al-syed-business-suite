@@ -485,6 +485,11 @@ function getOrCreateBusinessDeviceId(businessId) {
   return deviceId;
 }
 
+export function getCurrentBusinessDeviceId() {
+  const session = getCurrentSession();
+  return session?.business_id ? getOrCreateBusinessDeviceId(session.business_id) : "";
+}
+
 function getBusinessDeviceName() {
   const agent = String(navigator.userAgent || "").toLowerCase();
   if (agent.includes("android")) return "Android device";
