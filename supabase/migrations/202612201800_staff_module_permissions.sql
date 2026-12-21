@@ -65,9 +65,9 @@ declare
   v_action record;
   v_allowed jsonb := '{
     "dashboard":["view"],
-    "sales":["view","create","edit","delete","collect_payment","discount","create_return","confirm_refund_payout","create_exchange"],
+    "sales":["view","create","edit","delete","discount","create_return","confirm_refund_payout","create_exchange"],
     "inventory":["view","create","edit","delete","adjust_stock"],
-    "purchases":["view","create","record_supplier_payment"],
+    "purchases":["view","create"],
     "customers":["view","create","view_financials","edit","collect_payment","issue_store_credit","redeem_store_credit"],
     "suppliers":["view","create","edit","delete","record_supplier_payment"],
     "expenses":["view","create","edit","delete"],
