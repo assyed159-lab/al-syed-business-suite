@@ -40,11 +40,12 @@ test("cloud backup reads only the current business and group with the session to
     assert.equal(result.business.groupId, "group-123");
     assert.ok(Object.keys(result.data).includes("sales"));
     assert.ok(Object.keys(result.data).includes("products"));
-    assert.ok(Object.keys(result.data).includes("business_group_members"));
+    assert.ok(Object.keys(result.data).includes("business_members"));
+    assert.equal(Object.keys(result.data).includes("business_group_members"), false);
     assert.equal(result.totalRecords, 0);
     assert.ok(calls.length >= 30);
     assert.ok(calls.every(call => call.authorization === "Bearer test-access-token"));
-    assert.ok(calls.some(call => call.url.includes("/business_groups?select=*&id=eq.group-123")));
+    assert.ok(calls.some(call => call.url.includes("/businesses?select=*&id=eq.business-123")));
     assert.ok(calls.some(call => call.url.includes("/sales?select=*&business_id=eq.business-123")));
   } finally {
     globalThis.fetch = oldFetch;
