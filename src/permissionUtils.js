@@ -3,11 +3,11 @@
 // those still use the legacy flat view/create/edit/delete contract.
 export const PERMISSION_CATALOG = Object.freeze({
   dashboard: ["view"],
-  sales: ["view", "create", "collect_payment", "discount", "create_return", "confirm_refund_payout", "create_exchange"],
+  sales: ["view", "create", "edit", "delete", "collect_payment", "discount", "create_return", "confirm_refund_payout", "create_exchange"],
   inventory: ["view", "create", "edit", "delete", "adjust_stock"],
   purchases: ["view", "create", "record_supplier_payment"],
   customers: ["view", "create", "view_financials", "edit", "issue_store_credit", "redeem_store_credit"],
-  suppliers: ["view", "create", "edit", "record_supplier_payment"],
+  suppliers: ["view", "create", "edit", "delete", "record_supplier_payment"],
   expenses: ["view", "create", "edit", "delete"],
   cash_register: ["view", "request_cash_in", "request_cash_out", "approve", "reject", "opening_balance", "close_day"],
   invoices: ["view", "share"],
@@ -66,6 +66,7 @@ export function listGrantedPermissions(permissions) {
 const ROLE_DEFAULT_GRANTS = Object.freeze({
   staff: [
     "dashboard.view",
+    "branches.view",
     "sales.view",
     "sales.create",
     "inventory.view",
