@@ -158,6 +158,111 @@ $function$;
 revoke all on function public.assign_branch_staff_membership(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
 grant execute on function public.assign_branch_staff_membership(uuid,uuid,uuid,text,jsonb) to service_role;
 
+
+-- Update an existing staff assignment through an admin-checked RPC rather than
+-- allowing the browser to upsert arbitrary business/branch/user combinations.
+create or replace function public.update_branch_staff_membership(
+  p_business_id uuid,
+  p_branch_id uuid,
+  p_user_id uuid,
+  p_role text,
+  p_permissions jsonb,
+  p_is_active boolean
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_allowed jsonb := '{
+    "dashboard":["view"],
+    "sales":["view","create","edit","delete","collect_payment","discount","create_return","confirm_refund_payout","create_exchange"],
+    "inventory":["view","create","edit","delete","adjust_stock"],
+    "purchases":["view","create","record_supplier_payment"],
+    "customers":["view","create","view_financials","edit","collect_payment","issue_store_credit","redeem_store_credit"],
+    "suppliers":["view","create","edit","delete","record_supplier_payment"],
+    "expenses":["view","create","edit","delete"],
+    "cash_register":["view","request_cash_in","request_cash_out"],
+    "invoices":["view","share"],
+    "vouchers":["view","create","edit","delete","redeem"],
+    "stock_transfers":["view","create","approve"],
+    "reports":["view","export"],
+    "branches":["view","create","edit"],
+    "staff":["view","invite","edit_permissions","deactivate"],
+    "settings":["view","edit"],
+    "backup":["export","restore"]
+  }'::jsonb;
+  v_module record;
+  v_action record;
+  v_rows integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if not public.is_business_admin(p_business_id) then
+    raise exception 'Only a business admin can update staff permissions';
+  end if;
+  if p_business_id is null or p_branch_id is null or p_user_id is null
+     or p_is_active is null then
+    raise exception 'Business, branch, user and active status are required';
+  end if;
+  if p_role not in ('admin','manager','staff') then
+    raise exception 'Invalid branch role';
+  end if;
+  if coalesce(jsonb_typeof(p_permissions),'') <> 'object' then
+    raise exception 'Permissions must be a JSON object';
+  end if;
+
+  for v_module in select key, value from jsonb_each(p_permissions)
+  loop
+    if not (v_allowed ? v_module.key) or jsonb_typeof(v_module.value) <> 'object' then
+      raise exception 'Unknown permission module or invalid module permissions: %', v_module.key;
+    end if;
+    for v_action in select key, value from jsonb_each(v_module.value)
+    loop
+      if not ((v_allowed -> v_module.key) ? v_action.key)
+         or jsonb_typeof(v_action.value) <> 'boolean' then
+        raise exception 'Unknown permission action or non-boolean grant: %.%', v_module.key, v_action.key;
+      end if;
+    end loop;
+  end loop;
+
+  if not exists (
+    select 1 from public.branches b
+    where b.id=p_branch_id and b.business_id=p_business_id
+  ) then
+    raise exception 'Branch does not belong to this business';
+  end if;
+  if not exists (
+    select 1 from public.business_members bm
+    where bm.business_id=p_business_id and bm.user_id=p_user_id and bm.role='staff'
+  ) then
+    raise exception 'Only an existing staff account can be updated here';
+  end if;
+
+  update public.branch_memberships
+  set role=p_role,
+      permissions=p_permissions,
+      is_active=p_is_active,
+      updated_at=pg_catalog.now()
+  where business_id=p_business_id
+    and branch_id=p_branch_id
+    and user_id=p_user_id;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 1 then
+    raise exception 'Existing branch staff assignment was not found';
+  end if;
+
+  return jsonb_build_object(
+    'success',true,'business_id',p_business_id,'branch_id',p_branch_id,
+    'user_id',p_user_id,'role',p_role,'permissions',p_permissions,
+    'is_active',p_is_active
+  );
+end;
+$function$;
+
+revoke all on function public.update_branch_staff_membership(uuid,uuid,uuid,text,jsonb,boolean) from public,anon;
+grant execute on function public.update_branch_staff_membership(uuid,uuid,uuid,text,jsonb,boolean) to authenticated;
+
 -- Re-scope existing table RLS policies from generic verbs to module-specific grants.
 do $policy_migration$
 declare
