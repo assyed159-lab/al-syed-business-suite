@@ -3,7 +3,8 @@ import {
   createCashRegisterRequest,
   getCashRegisterTransactions,
   reviewCashRegisterRequest,
-  getBusinessBranches
+  getBusinessBranches,
+  getCashLedgerSummary
 } from "./supabase.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -19,6 +20,7 @@ const buttonStyle = {
 export default function CashRegister({ user, branchId = "" }) {
   const isAdmin = user?.role === "admin";
   const [rows, setRows] = useState([]);
+  const [ledgerSummary, setLedgerSummary] = useState(null);
   const [branches, setBranches] = useState([]);
   const [type, setType] = useState("cash_out");
   const [amount, setAmount] = useState("");
@@ -36,9 +38,13 @@ export default function CashRegister({ user, branchId = "" }) {
     setLoading(true);
     setError("");
     try {
-      const result = await getCashRegisterTransactions(branchId);
+      const [result, summary] = await Promise.all([
+        getCashRegisterTransactions(branchId),
+        branchId ? getCashLedgerSummary(branchId) : Promise.resolve(null)
+      ]);
       if (requestId !== loadSequence.current) return;
       setRows(Array.isArray(result) ? result : []);
+      setLedgerSummary(summary);
     } catch (e) {
       if (requestId === loadSequence.current) {
         setError(e.message || "Cash register data load nahi ho saka.");
@@ -103,6 +109,27 @@ export default function CashRegister({ user, branchId = "" }) {
 
       {(error || message) && <div role="status" style={{ padding: 12, borderRadius: 9, marginBottom: 16, background: error ? "#fef2f2" : "#ecfdf5", color: error ? "#b91c1c" : "#047857" }}>{error || message}</div>}
 
+      <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 20 }}>
+        <h3 style={{ margin: "0 0 6px" }}>Actual Ledger Balances</h3>
+        <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Balances approved aur recorded ledger movements se calculate hotay hain. Cash physical drawer hai; JazzCash, Easypaisa aur Bank alag rehte hain.</p>
+        {!branchId ? <p style={{ color: "#b45309" }}>Ledger balance dekhne ke liye branch select karein.</p> : !ledgerSummary ? <p style={{ color: "#64748b" }}>Ledger summary available nahi.</p> : <>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
+            {["cash", "jazzcash", "easypaisa", "bank"].map(method => {
+              const item = ledgerSummary.methods.find(entry => String(entry.payment_method).toLowerCase() === method);
+              return <div key={method} style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: 14 }}>
+                <small style={{ textTransform: "capitalize", color: "#475569" }}>{method === "cash" ? "Physical Cash" : method}</small>
+                <h3 style={{ margin: "8px 0 4px" }}>{money(item?.balance || 0)}</h3>
+                <small style={{ color: "#64748b" }}>In {money(item?.money_in || 0)} · Out {money(item?.money_out || 0)}</small>
+              </div>;
+            })}
+          </div>
+          <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+            <strong>All ledger methods total</strong><strong>{money(ledgerSummary.totals.balance)}</strong>
+          </div>
+          <small style={{ display: "block", color: "#64748b", marginTop: 8 }}>Opening balance tab tak zero rahega jab tak approved opening-balance entry record na ho. Card/Other methods separate ledger totals mein aa sakte hain.</small>
+        </>}
+      </section>
+
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12, marginBottom: 20 }}>
         <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}><small>Approved Cash In</small><h3>{money(totals.cashIn)}</h3></div>
         <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}><small>Approved Cash Out</small><h3>{money(totals.cashOut)}</h3></div>
@@ -147,7 +174,7 @@ export default function CashRegister({ user, branchId = "" }) {
           ))}
         </div>
       )}
-      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Cash In / Cash Out totals sirf approved requests se calculate hote hain. Ye opening balance ya POS sales ka complete cash balance abhi nahi hai.</p>
+      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Request totals approval history hain. Actual available balance upar unified ledger se calculate hota hai; purani unlinked payments aur opening balances automatically add nahi kiye gaye.</p>
     </div>
   );
 }
