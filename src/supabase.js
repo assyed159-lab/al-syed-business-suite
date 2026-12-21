@@ -1142,6 +1142,45 @@ export async function commitSupplierPayment({ businessId, idempotencyKey, payloa
 }
 
 
+export async function closeCashRegisterDay({ branchId, closingDate, countedBalances, note = "" }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(closingDate || ""))) {
+    throw new Error("Closing date durust nahi.");
+  }
+  const allowed = ["cash", "jazzcash", "easypaisa", "bank", "card", "other"];
+  const cleanCounts = {};
+  for (const method of allowed) {
+    const raw = countedBalances?.[method];
+    if (raw === "" || raw === null || raw === undefined) continue;
+    const amount = Number(raw);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 999999999999) {
+      throw new Error("Counted amount durust nahi: " + method);
+    }
+    cleanCounts[method] = Math.round(amount * 100) / 100;
+  }
+  if (!Object.keys(cleanCounts).length) throw new Error("Kam az kam aik account ka counted balance enter karein.");
+  const cleanNote = String(note || "").trim();
+  if (cleanNote.length > 1000) throw new Error("Closing note 1000 characters se zyada nahi ho sakta.");
+  const result = await request(
+    "/rest/v1/rpc/close_cash_register_day",
+    { method: "POST", body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_branch_id: branchId,
+      p_closing_date: closingDate,
+      p_counted_balances: cleanCounts,
+      p_note: cleanNote || null
+    }) },
+    session.access_token
+  );
+  if (!result?.success || !result.closing_id || !result.variances) {
+    throw new Error("Daily closing save confirm nahi ho saka.");
+  }
+  return result;
+}
+
 export async function createCashOpeningBalance({ branchId, paymentMethod, amount, reference = "" }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
