@@ -112,7 +112,9 @@ export default function DeviceLicensing({ onActivated }) {
           <>
             <p><strong>Plan:</strong> {subscription.plan_code} · <strong>Status:</strong> {subscription.status}</p>
             <p><strong>Active devices:</strong> {activeCount} / {subscription.max_devices}</p>
-            {subscription.plan_code === "trial" && <p><strong>Free trial ends:</strong> {date(subscription.trial_ends_at)}</p>}
+            {subscription.status === "active"
+              ? <p><strong>Paid subscription ends:</strong> {date(subscription.current_period_ends_at)}</p>
+              : subscription.plan_code === "trial" && <p><strong>Free trial ends:</strong> {date(subscription.trial_ends_at)}</p>}
           </>
         ) : (
           <p style={{ color: "#64748b" }}>Is business ke liye subscription record abhi available nahi.</p>
