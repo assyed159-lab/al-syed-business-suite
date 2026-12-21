@@ -187,8 +187,9 @@ export default function App() {
       setStaffPermissions(null);
       return () => { active = false; };
     }
+    // Fail closed immediately while the newly selected branch grant is loading.
+    setStaffPermissions({});
     if (user.offline || !selectedBranchId) {
-      setStaffPermissions({});
       return () => { active = false; };
     }
     getMyBranchMembership(selectedBranchId)
