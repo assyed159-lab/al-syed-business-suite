@@ -212,6 +212,8 @@ declare
   v_device_id uuid;
   v_activation_id uuid;
   v_session_id uuid;
+  v_admin_membership_id uuid;
+  v_group_admin_membership_id uuid;
   v_result jsonb;
 begin
   if coalesce(auth.role(), '') <> 'service_role' then
@@ -221,22 +223,24 @@ begin
     raise exception 'Business, branch, staff user and acting admin are required';
   end if;
 
-  if not (
-    exists (
-      select 1 from public.business_members bm
-      where bm.business_id = p_business_id
-        and bm.user_id = p_actor_user_id
-        and bm.role = 'admin'
-    )
-    or exists (
-      select 1
-      from public.businesses b
-      join public.business_group_members gm on gm.group_id = b.group_id
-      where b.id = p_business_id
-        and gm.user_id = p_actor_user_id
-        and gm.role in ('owner', 'admin')
-    )
-  ) then
+  select bm.id into v_admin_membership_id
+  from public.business_members bm
+  where bm.business_id = p_business_id
+    and bm.user_id = p_actor_user_id
+    and bm.role = 'admin'
+  for share;
+
+  if v_admin_membership_id is null then
+    select gm.id into v_group_admin_membership_id
+    from public.businesses b
+    join public.business_group_members gm on gm.group_id = b.group_id
+    where b.id = p_business_id
+      and gm.user_id = p_actor_user_id
+      and gm.role in ('owner', 'admin')
+    for share of gm;
+  end if;
+
+  if v_admin_membership_id is null and v_group_admin_membership_id is null then
     raise exception 'Only a business owner/admin can provision branch staff';
   end if;
 
