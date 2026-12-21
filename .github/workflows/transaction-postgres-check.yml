@@ -1,0 +1,83 @@
+name: POS and Purchase PostgreSQL Integration Check
+
+on:
+  push:
+    branches:
+      - test/cloud-transaction-rpc-client
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  transaction-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: suite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d suite_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: suite_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable PostgreSQL schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/transactions_postgres_fixture.sql
+
+      - name: Apply atomic POS and purchase RPC migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200001_atomic_pos_purchase_rpcs.sql
+
+      - name: Apply POS payment ledger linkage
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210007_pos_sale_ledger_payment_link.sql
+
+      - name: Apply purchase initial payment idempotency linkage
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210016_purchase_initial_payment_idempotency_link.sql
+
+      - name: Apply POS duplicate-cart stock guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210026_pos_duplicate_cart_product_stock_guard.sql
+
+      - name: Apply POS retry ledger evidence guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210027_pos_retry_ledger_evidence_guard.sql
+
+      - name: Apply purchase retry ledger evidence guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210028_purchase_retry_ledger_evidence_guard.sql
+
+      - name: Apply POS retry branch evidence guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210029_pos_retry_branch_evidence_guard.sql
+
+      - name: Run PostgreSQL transaction integration tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/transactions_postgres.test.sql
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run application tests
+        run: npm test
+
+      - name: Build application
+        run: npm run build
+
+      - name: Verify build output
+        run: test -f dist/index.html
