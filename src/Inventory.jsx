@@ -227,6 +227,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, perm
   }
 
   function updateProductQty(product) {
+    if (!canAdjustStock) return;
     const current = Number(product.quantity || 0);
     const answer = window.prompt(
       `Product: ${product.name}\nCurrent Stock: ${current}\n\nEnter new stock quantity:`,
@@ -257,6 +258,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, perm
   }
 
   function addStock(product) {
+    if (!canAdjustStock) return;
     const current = Number(product.quantity || 0);
     const answer = window.prompt(
       `Product: ${product.name}\nCurrent Stock: ${current}\n\nHow many units are you adding?`,
@@ -330,6 +332,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, perm
 
   async function addCategory(e) {
     e.preventDefault();
+    if (!isAdmin) return;
     const name = newCategory.trim();
     if (!name) return;
     if (categories.some(category => category.toLowerCase() === name.toLowerCase())) {
@@ -347,6 +350,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, perm
   }
 
   async function editCategory(oldName) {
+    if (!isAdmin) return;
     const name = window.prompt("Enter new category name:", oldName);
     if (!name || !name.trim()) return;
     try {
@@ -359,6 +363,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, perm
   }
 
   async function deleteCategory(name) {
+    if (!isAdmin) return;
     if (!window.confirm(`Delete ${name}?`)) return;
     try {
       await deleteCloudInventoryCategory(name);
@@ -371,6 +376,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, perm
 
   async function addProduct(e) {
     e.preventDefault();
+    if (editingProductId ? !canEditProduct : !canCreateProduct) return;
     if (!form.category || !categories.includes(form.category)) {
       alert("Please select a valid cloud category!");
       return;
@@ -421,6 +427,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, perm
   }
 
   async function deleteProduct(id) {
+    if (!canDeleteProduct) return;
     if (!window.confirm("Product ko inventory se archive karna hai? Purani sales history safe rahegi.")) return;
     try {
       await archiveCloudInventoryProduct({ branchId, productId: id });
