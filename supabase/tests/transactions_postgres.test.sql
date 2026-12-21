@@ -2,11 +2,20 @@
 -- This file only inserts synthetic data into a disposable PostgreSQL service.
 
 insert into public.businesses(id)
-values ('10000000-0000-4000-8000-000000000001');
+values
+ ('10000000-0000-4000-8000-000000000001'),
+ ('10000000-0000-4000-8000-000000000002');
+
+insert into auth.users(id)
+values ('40000000-0000-4000-8000-000000000001');
+
+insert into public.test_business_admins(business_id,user_id)
+values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001');
 
 insert into public.branches(id,business_id,name,is_active)
-values ('20000000-0000-4000-8000-000000000001',
-        '10000000-0000-4000-8000-000000000001','Test branch',true);
+values
+ ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Test branch',true),
+ ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','Other business branch',true);
 
 insert into public.test_branch_permissions(business_id,branch_id,user_id,can_create)
 values ('10000000-0000-4000-8000-000000000001',
@@ -48,6 +57,15 @@ declare
   v_payment_event_id uuid;
   v_quantity numeric;
   v_count integer;
+  v_voucher_key uuid := '50000000-0000-4000-8000-000000000013';
+  v_voucher_second_key uuid := '50000000-0000-4000-8000-000000000014';
+  v_voucher_expired_key uuid := '50000000-0000-4000-8000-000000000015';
+  v_voucher_result jsonb;
+  v_voucher_replay jsonb;
+  v_voucher_sale_id uuid;
+  v_voucher_stock_before numeric;
+  v_points_before integer;
+  v_voucher_failed boolean;
 begin
   -- POS: totals, discount, change, profit, stock, payment and cash ledger.
   v_payload := jsonb_build_object(
@@ -428,6 +446,132 @@ begin
   select quantity into v_quantity from public.products
   where id='30000000-0000-4000-8000-000000000003';
   if v_quantity <> 0 then raise exception 'Rejected purchase changed stock'; end if;
+
+  -- Voucher code constraints, normalized uniqueness and POS redemption are server-enforced.
+  insert into public.vouchers(
+    business_id,branch_id,code,discount_type,discount_value,min_purchase,max_uses,used_count,expires_on,is_active
+  ) values (
+    v_business,v_branch,'WELCOME10','percent',10,0,1,0,
+    (pg_catalog.now() at time zone 'Asia/Karachi')::date,true
+  );
+  select loyalty_points into v_points_before from public.customers
+  where id='60000000-0000-4000-8000-000000000001';
+  v_payload := jsonb_build_object(
+    'branch_id',v_branch,
+    'customer_id','60000000-0000-4000-8000-000000000001',
+    'invoice_number','TEST-POS-VOUCHER-001',
+    'voucher_code','welcome10',
+    'discount',0,'received',135,'payment_method','cash',
+    'items',jsonb_build_array(
+      jsonb_build_object('product_id','30000000-0000-4000-8000-000000000001','quantity',1),
+      jsonb_build_object('product_id','30000000-0000-4000-8000-000000000002','quantity',1)
+    )
+  );
+  v_voucher_result := public.commit_pos_sale(v_business,v_voucher_key,v_payload);
+  v_voucher_sale_id := (v_voucher_result->>'sale_id')::uuid;
+  if (v_voucher_result->>'subtotal')::numeric<>150
+     or (v_voucher_result->>'voucher_discount')::numeric<>15
+     or (v_voucher_result->>'total')::numeric<>135
+     or v_voucher_result->>'voucher_code'<>'WELCOME10'
+     or (v_voucher_result->>'loyalty_points_earned')::integer<>1 then
+    raise exception 'Voucher POS discount/loyalty calculation incorrect: %',v_voucher_result;
+  end if;
+  select used_count into v_count from public.vouchers
+  where business_id=v_business and branch_id=v_branch and code='WELCOME10';
+  if v_count<>1 then raise exception 'Voucher use count was not incremented exactly once'; end if;
+  if (select count(*) from public.voucher_redemptions where voucher_id=(
+      select id from public.vouchers where business_id=v_business and branch_id=v_branch and code='WELCOME10'
+    ) and sale_id=v_voucher_sale_id and discount_amount=15)<>1 then
+    raise exception 'Voucher redemption audit row missing';
+  end if;
+  if (select loyalty_points from public.customers where id='60000000-0000-4000-8000-000000000001')<>v_points_before+1 then
+    raise exception 'Voucher POS did not award expected customer loyalty point';
+  end if;
+
+  v_voucher_replay := public.commit_pos_sale(v_business,v_voucher_key,v_payload);
+  if v_voucher_replay->>'sale_id'<>v_voucher_sale_id::text then
+    raise exception 'Voucher POS retry did not return original sale';
+  end if;
+  select used_count into v_count from public.vouchers
+  where business_id=v_business and branch_id=v_branch and code='WELCOME10';
+  if v_count<>1 then raise exception 'Voucher POS retry incremented use count twice'; end if;
+  if (select count(*) from public.voucher_redemptions where sale_id=v_voucher_sale_id)<>1 then
+    raise exception 'Voucher POS retry created duplicate redemption';
+  end if;
+
+  select quantity into v_voucher_stock_before from public.products
+  where id='30000000-0000-4000-8000-000000000001';
+  v_voucher_failed:=false;
+  begin
+    perform public.commit_pos_sale(
+      v_business,v_voucher_second_key,
+      jsonb_build_object(
+        'branch_id',v_branch,'invoice_number','TEST-POS-VOUCHER-OVERUSE',
+        'voucher_code','WELCOME10','discount',0,'received',90,'payment_method','cash',
+        'items',jsonb_build_array(jsonb_build_object('product_id','30000000-0000-4000-8000-000000000001','quantity',1))
+      )
+    );
+  exception when others then
+    if position('Voucher usage limit reached' in sqlerrm)=0 then raise; end if;
+    v_voucher_failed:=true;
+  end;
+  if not v_voucher_failed then raise exception 'Voucher max_uses limit was bypassed'; end if;
+  select quantity into v_quantity from public.products
+  where id='30000000-0000-4000-8000-000000000001';
+  if v_quantity<>v_voucher_stock_before then raise exception 'Rejected voucher overuse changed stock'; end if;
+  if exists(select 1 from public.sales where invoice_number='TEST-POS-VOUCHER-OVERUSE') then
+    raise exception 'Rejected voucher overuse left a sale';
+  end if;
+
+  insert into public.vouchers(
+    business_id,branch_id,code,discount_type,discount_value,expires_on,is_active
+  ) values (
+    v_business,v_branch,'EXPIRED1','fixed',5,
+    (pg_catalog.now() at time zone 'Asia/Karachi')::date-1,true
+  );
+  v_voucher_failed:=false;
+  begin
+    perform public.commit_pos_sale(
+      v_business,v_voucher_expired_key,
+      jsonb_build_object(
+        'branch_id',v_branch,'invoice_number','TEST-POS-VOUCHER-EXPIRED',
+        'voucher_code','EXPIRED1','discount',0,'received',95,'payment_method','cash',
+        'items',jsonb_build_array(jsonb_build_object('product_id','30000000-0000-4000-8000-000000000001','quantity',1))
+      )
+    );
+  exception when others then
+    if position('Voucher has expired' in sqlerrm)=0 then raise; end if;
+    v_voucher_failed:=true;
+  end;
+  if not v_voucher_failed then raise exception 'Expired voucher was accepted'; end if;
+
+  v_voucher_failed:=false;
+  begin
+    insert into public.vouchers(business_id,branch_id,code,discount_type,discount_value)
+    values(v_business,v_branch,'bad code','fixed',5);
+  exception when check_violation then v_voucher_failed:=true;
+  end;
+  if not v_voucher_failed then raise exception 'Non-normalized voucher code was accepted'; end if;
+
+  v_voucher_failed:=false;
+  begin
+    insert into public.vouchers(business_id,branch_id,code,discount_type,discount_value)
+    values(v_business,'20000000-0000-4000-8000-000000000002','CROSSBRANCH','fixed',5);
+  exception when foreign_key_violation then v_voucher_failed:=true;
+  end;
+  if not v_voucher_failed then raise exception 'Voucher with mismatched branch/business was accepted'; end if;
+
+  -- A user cannot directly change the server-managed usage counter; POS SECURITY DEFINER can.
+  v_voucher_failed:=false;
+  begin
+    update public.vouchers set used_count=0
+    where business_id=v_business and branch_id=v_branch and code='WELCOME10';
+    raise exception 'Direct voucher usage-count update unexpectedly succeeded';
+  exception when others then
+    if position('Voucher used_count is managed by POS checkout' in sqlerrm)=0 then raise; end if;
+    v_voucher_failed:=true;
+  end;
+  if not v_voucher_failed then raise exception 'Voucher usage counter was directly changed'; end if;
 
   -- A user without branch create access must be denied before transaction writes.
   perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
