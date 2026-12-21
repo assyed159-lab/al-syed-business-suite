@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import {
   makeCloudBackup,
   validateBackup,
-  CLOUD_BACKUP_FORMAT
+  CLOUD_BACKUP_FORMAT,
+  collectBusinessData,
+  makeBackup,
+  restoreBusinessData
 } from "./backupUtils.js";
 
 test("cloud backup uses a separate archive format and records table counts", () => {
@@ -52,11 +55,6 @@ test("cloud backup rejects invalid table payloads and missing business identity"
   );
 });
 
-import {
-  collectBusinessData,
-  makeBackup,
-  restoreBusinessData
-} from "./backupUtils.js";
 
 function createStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
