@@ -34,6 +34,14 @@ test("Edge Function verifies the caller with Auth and checks immutable app metad
   assert.doesNotMatch(edge, /Deno\.env\.get\(["']SUPABASE_SERVICE_ROLE_KEY["']\)[\s\S]*console\.log/);
 });
 
+test("the privileged Edge Function rejects unknown browser origins and malformed JSON shapes", () => {
+  assert.match(edge, /APP_ALLOWED_ORIGINS/);
+  assert.match(edge, /allowedOrigins\.includes\(origin\)/);
+  assert.doesNotMatch(edge, /Access-Control-Allow-Origin": "\*"/);
+  assert.match(edge, /typeof parsedBody !== "object" \|\| Array\.isArray\(parsedBody\)/);
+  assert.match(edge, /Vary": "Origin"/);
+});
+
 test("expired paid subscriptions cannot activate or renew a device slot", () => {
   assert.match(migration, /current_period_ends_at is null or v_subscription\.current_period_ends_at <= now\(\)/);
   assert.match(migration, /revoke all on function public\.activate_business_device/);
