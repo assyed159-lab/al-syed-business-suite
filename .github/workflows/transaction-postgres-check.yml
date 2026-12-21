@@ -84,6 +84,12 @@ jobs:
       - name: Apply POS retry branch evidence guard
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210029_pos_retry_branch_evidence_guard.sql
 
+      - name: Apply atomic expense and cash ledger transaction
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200006_atomic_expense_ledger.sql
+
+      - name: Harden expense retry ledger evidence
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210013_expense_retry_ledger_match_guard.sql
+
       - name: Harden voucher code, branch and usage integrity
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221140000_harden_voucher_integrity.sql
 
