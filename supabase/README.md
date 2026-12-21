@@ -58,7 +58,7 @@ Before applying these migrations to production:
 
 ## Legacy supplier payment export access
 
-The legacy `public.supplier_payments` table has no branch column and is not the current supplier-payment ledger. Its historical rows must still be preserved in cloud exports. Migration `202612210050_supplier_payments_admin_backup_rpc.sql` exposes a paginated, business-scoped SECURITY DEFINER RPC that verifies the authenticated caller is a business administrator. Direct table SELECT remains revoked; the RPC grants no anonymous access and no client write privileges. Version `050` is intentionally unique and follows the owner registration, device licensing, payment request, secure review and entitlement migrations used by the subscription PR. Apply this migration only after reviewing the production migration plan; do not run it automatically as part of GitHub Pages deployment.
+The legacy `public.supplier_payments` table has no branch column and is not the current supplier-payment ledger. Its historical rows must still be preserved in cloud exports. Migration `202612210050_supplier_payments_admin_backup_rpc.sql` exposes a paginated, business-scoped SECURITY DEFINER RPC that verifies the authenticated caller is a business administrator. Direct table SELECT remains revoked; the RPC grants no anonymous access and no client write privileges. Version `050` is intentionally unique and does not depend on the subscription migrations `045`–`049`; this avoids the duplicate `045` version previously shared by the two feature branches. Apply this migration only after reviewing the production migration plan; do not run it automatically as part of GitHub Pages deployment.
 
 ## Supabase cloud backup export (draft)
 
