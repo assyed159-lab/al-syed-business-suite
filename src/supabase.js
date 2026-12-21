@@ -391,45 +391,43 @@ export async function getCashRegisterTransactions(branchId = "") {
 
 export async function createCashRegisterRequest({ transactionType, amount, reason, notes, branchId }) {
   const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id || !session?.user?.id) {
-    throw new Error("Login session ya business access nahi mila.");
+  if (!session?.access_token || !session?.business_id || !session?.user?.id || session.offline) {
+    throw new Error("Online login aur business access zaroori hai.");
   }
 
   const value = Number(amount);
   const cleanReason = String(reason || "").trim();
   const cleanNotes = String(notes || "").trim();
-  if (!["cash_in", "cash_out"].includes(transactionType) || !Number.isFinite(value) || value <= 0 || !Number.isFinite(Math.round(value * 100) / 100)) {
+  if (!["cash_in", "cash_out"].includes(transactionType) || !Number.isFinite(value) || value <= 0) {
     throw new Error("Cash type aur valid amount enter karein.");
   }
-  if (!cleanReason) {
-    throw new Error("Cash movement ki wajah zaroor likhein.");
-  }
+  if (!cleanReason) throw new Error("Cash movement ki wajah zaroor likhein.");
   if (value > 999999999999 || cleanReason.length > 200 || cleanNotes.length > 1000) {
     throw new Error("Amount, reason ya notes allowed limit se zyada hain.");
   }
-  if (branchId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(branchId))) {
-    throw new Error("Selected branch ID durust nahi.");
+  if (!branchId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(branchId))) {
+    throw new Error("Cash request ke liye valid branch select karein.");
   }
 
-  const rows = await request(
-    "/rest/v1/cash_register_transactions",
+  const result = await request(
+    "/rest/v1/rpc/create_cash_register_request",
     {
       method: "POST",
-      headers: { Prefer: "return=representation" },
       body: JSON.stringify({
-        business_id: session.business_id,
-        branch_id: branchId || null,
-        transaction_type: transactionType,
-        amount: value,
-        reason: cleanReason,
-        notes: cleanNotes || null,
-        created_by: session.user.id,
-        status: "pending"
+        p_business_id: session.business_id,
+        p_branch_id: branchId,
+        p_transaction_type: transactionType,
+        p_amount: Math.round(value * 100) / 100,
+        p_reason: cleanReason,
+        p_notes: cleanNotes || null
       })
     },
     session.access_token
   );
-  return rows?.[0] || null;
+  if (!result?.success || !result.request_id) {
+    throw new Error("Cash request save confirm nahi ho saki.");
+  }
+  return result;
 }
 
 export async function reviewCashRegisterRequest(id, status, reviewNote = "") {
