@@ -82,6 +82,13 @@ create table public.products (
   name text not null
 );
 
+-- Mirrors the business ownership column on the real cloud stock_transfers table.
+-- This lets the device-session migration attach and exercise its row trigger.
+create table public.stock_transfers (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id)
+);
+
 create or replace function public.test_commit_sale(p_business_id uuid)
 returns void
 language plpgsql
