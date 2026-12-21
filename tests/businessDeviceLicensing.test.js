@@ -140,8 +140,12 @@ test("database enforces subscription expiry on all business-owned writes", () =>
   assert.doesNotMatch(entitlementMigration, /'business_device_activations'/);
 });
 
-test("open app sessions periodically recheck subscription and route expired owners to recovery", () => {
-  assert.match(app, /window\.setInterval\(refreshSubscription, 60_000\)/);
+test("open app sessions periodically recheck subscription and device activation and route restricted owners to recovery", () => {
+  assert.match(app, /window\.setInterval\(refreshEntitlements, 60_000\)/);
+  assert.match(app, /refreshBusinessDeviceActivation/);
+  assert.match(client, /export async function refreshBusinessDeviceActivation/);
+  assert.match(client, /device_activation_status: isActive \? "active" : "blocked"/);
+  assert.match(client, /session\.device_activation_status === "legacy"/);
   assert.match(app, /isBusinessSubscriptionExpired\(businessSubscription\)/);
   assert.match(app, /const accessRestricted = activationBlocked \|\| subscriptionExpired/);
   assert.match(app, /accessRestricted && isAdmin/);
