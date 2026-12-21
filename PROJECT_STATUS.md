@@ -2,7 +2,7 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (production catalog security audit)  
+**Last updated:** 2026-12-21 (legacy recovery staging design and authorization regression verification)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
@@ -86,7 +86,7 @@ At the beginning of every new ChatGPT session:
 ## 4. Current working point — exact snapshot
 
 **Branch:** `integration/subscription-licensing-review`  
-**Latest branch commit before this status update:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
+**Latest branch commit before this status update:** `80e0fc8ad167b1b586d5b9b1b616dc8a6c4ae40a`  
 **Latest application implementation commit:** `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`  
 **PR #13:** open / draft / unmerged.
 
@@ -455,3 +455,16 @@ Work these in order, checking current code and evidence before implementation.
 - Separate PR workflows for this test commit: Build success, Subscription PostgreSQL success, Edge Function type check success; POS/Purchase, Cloud Stock Transfer, Cloud Backup, Business Settings RLS and Migration Syntax were still running at last check. Verify the latest exact statuses before claiming all eight are green.
 - Latest application/test commit: `ea0ca37168254506ff09e26a2608ee92e11d8fec`; latest branch head at this note was the documentation update `03634b86f53f5b07075de021b1be7841c332cc36`.
 - No production changes, merge or deployment. PR #13 remains draft.
+
+
+### 2026-12-21 — Legacy recovery staging/import design completed (design-only)
+
+- Re-fetched current PR #13 and branch before work. PR #13 remains open, draft and unmerged. Active branch: `integration/subscription-licensing-review`.
+- Added `docs/legacy-recovery-staging-design.md`, commit `73ccd47c47bd7b282cf3fefd7345414b54f8e313`. It specifies an owner-only stage/analyze/resolve/commit lifecycle; server-side archive validation; explicit business and active branch; parent-group owner authorization; private staging/audit records; source and decision digests; preview invalidation; idempotency; concurrency locks; transaction rollback; source retention; and a required negative/concurrency/rollback test matrix.
+- Updated `docs/legacy-recovery-schema-audit.md`, commit `80e0fc8ad167b1b586d5b9b1b616dc8a6c4ae40a`, with additional read-only live schema evidence for sales, sale items, sale payments and product stock trigger behavior.
+- Important recovery blocker retained: legacy aggregate received/remaining/change values do not prove historical payment method or receiver. Do not fabricate `sale_payments`, cash-ledger events or customer credits. First import release must keep historical sale snapshots separate from current cash and stock movements.
+- Confirmed the new cross-business branch mismatch, inactive branch, and cross-business staff-provisioning denial cases in `supabase/tests/staff_permissions_postgres.test.sql`. The PostgreSQL workflow successfully parsed all migrations, prepared the disposable fixture, applied the staff-permission migration, ran the PostgreSQL regression tests and ran the permission migration Node tests.
+- Re-checked all eight required PR workflows for test commit `ea0ca37168254506ff09e26a2608ee92e11d8fec`: all eight completed/success — Build, Migration Syntax, Cloud Stock Transfer, Business Settings RLS, Subscription Review PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL and Cloud Backup Export.
+- Latest test commit: `ea0ca37168254506ff09e26a2608ee92e11d8fec`. Latest documentation commit before this status update: `80e0fc8ad167b1b586d5b9b1b616dc8a6c4ae40a`.
+- No operational legacy import/staging code was enabled. No production SQL/DDL, data, grants, RLS, settings, merge or deployment was changed. The archive remains preview-only.
+- Next: inspect the remaining legacy archive producers and cloud read/report expectations, then build a disposable-only staging schema and test harness. Do not implement or deploy the operational import until historical payment policy and the full mapping/test matrix are resolved.
