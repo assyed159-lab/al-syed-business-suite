@@ -533,29 +533,29 @@ export default function App() {
         ) : page === "Stock Transfers" && canAccess("stock_transfers", "view") ? (
           <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
         ) : page === "Inventory" && canAccess("inventory", "view") ? (
-          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
         ) : page === "Sales & POS" && canAccess("sales", "view") ? (
-          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
         ) : page === "Expenses" && canAccess("expenses", "view") ? (
-          <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
         ) : page === "Purchases" && canAccess("purchases", "view") ? (
-          <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
         ) : page === "Invoices" && canAccess("invoices", "view") ? (
           <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Sales Returns" && canAccess("sales", "view") ? (
           <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Customers" && canAccess("customers", "view") ? (
-          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
         ) : page === "Vouchers & Coupons" && canAccess("vouchers", "view") ? (
           <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Suppliers" && canAccess("suppliers", "view") ? (
-          <Suppliers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Suppliers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
         ) : page === "Cash Register" && canAccess("cash_register", "view") ? (
           <CashRegister user={user} branchId={selectedBranchId} permissions={staffPermissions} />
         ) : page === "Accounts" && isAdmin ? (
           <Accounts branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Reports" && canAccess("reports", "view") ? (
-          <Reports branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Reports branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canExport={canAccess("reports", "export")} />
         ) : page === "Backup & Restore" && isAdmin ? (
           <Backup user={user} />
         ) : page === "User Management" && isAdmin ? (
