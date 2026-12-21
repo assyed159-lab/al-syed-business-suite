@@ -26,10 +26,18 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses } from "./supabase.js";
-import { prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
+import {
+  restoreSession,
+  signOut,
+  getBusinessBranches,
+  getCloudBranchProducts,
+  getCloudBranchSales,
+  getCloudBranchSalesReturns,
+  getCloudBranchSalesExchanges,
+  getCloudBranchExpenses
+} from "./supabase.js";
+import { prepareCloudDashboardRecords, calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 import { isInRange } from "./reportDateUtils.js";
-import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
