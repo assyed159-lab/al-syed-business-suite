@@ -223,3 +223,31 @@ create table public.business_transaction_requests (
   completed_at timestamptz,
   unique (business_id, operation, idempotency_key)
 );
+
+
+-- Auth and admin helpers required by the voucher/loyalty POS migration.
+create table auth.users (
+  id uuid primary key
+);
+
+alter table public.branches
+  add constraint branches_id_business_unique unique (id,business_id);
+
+create table public.test_business_admins (
+  business_id uuid not null references public.businesses(id),
+  user_id uuid not null references auth.users(id),
+  primary key (business_id,user_id)
+);
+
+create or replace function public.is_business_admin(p_business_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select auth.uid() is not null and exists (
+    select 1 from public.test_business_admins a
+    where a.business_id=p_business_id and a.user_id=auth.uid()
+  );
+$function$;
