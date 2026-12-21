@@ -38,6 +38,19 @@ The following files are present in GitHub but are not proof that their tables ex
 - The current browser-local staff PIN screen is not a secure authentication or authorization mechanism. Do not use it as production access control.
 - The cash register UI requires migration 001, and branch filtering/policies require the later branch migrations.
 
+
+## Owner registration, trials, devices and subscription payment requests
+
+The following newer migrations are staged in the owner-onboarding/licensing feature branch and are **not applied to production**:
+
+1. `202612210045_owner_self_registration.sql` — provisions a new owner's group, business, memberships, Main Branch, PKR settings and a 14-day trial when an Auth signup explicitly uses the business-owner onboarding flow.
+2. `202612210046_business_device_licensing.sql` — records per-business browser/PWA device activations and enforces the subscription device limit through admin-controlled activation/deactivation RPCs.
+3. `202612210047_subscription_payment_requests.sql` — accepts PKR payment-reference submissions for Basic/Pro plan requests using JazzCash, Easypaisa or bank transfer.
+
+Apply these only after reviewing the existing migration chain and validating the exact schema/functions in a disposable staging project. The owner-registration migration depends on the existing group/business/branch/settings tables and membership helpers. Device licensing depends on the `business_subscriptions` table from migration 045. Payment requests depend on the business-admin helper and are intentionally read-only to business clients except for the validated submission RPC.
+
+**Important payment limitation:** payment-reference submission is not a payment gateway integration. Merchant credentials, verified payment instructions, plan prices and a trusted platform-side approval workflow are not configured. A payment request stays `pending`; never manually trust a customer-entered reference or allow a browser client to activate a paid subscription. Payment approval and subscription activation must be implemented in a trusted server-side operator workflow and verified against the actual JazzCash/Easypaisa/bank transaction before use.
+
 ## Safe activation checklist
 
 Before applying these migrations to production:
