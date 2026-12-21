@@ -2,7 +2,7 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (voucher, subscription/device and expense ledger acceptance CI-verified)  
+**Last updated:** 2026-12-21 (voucher authorization, subscription/device and expense acceptance CI-verified)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
@@ -10,9 +10,9 @@
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
 **Latest application implementation commit:** `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`  
-**Latest verified code/test commit:** `a74adac2d45300abbc7cc8a34e31abbb979c9091`  
+**Latest verified code/test commit:** `750e9a9fd2e92c413fadbb0badc3fcf7ec1baca1`  
 **Latest device licensing review documentation commit:** `cfba9715836b8bb0716c21d5e85e1812e69ab7a0`  
-**Latest branch head before this status update:** `a74adac2d45300abbc7cc8a34e31abbb979c9091`  
+**Latest branch head before this status update:** `750e9a9fd2e92c413fadbb0badc3fcf7ec1baca1`  
 **Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
 **Latest branch permission security audit commit:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
@@ -88,7 +88,7 @@ At the beginning of every new ChatGPT session:
 ## 4. Current working point — exact snapshot
 
 **Branch:** `integration/subscription-licensing-review`  
-**Latest branch commit before this status update:** `a74adac2d45300abbc7cc8a34e31abbb979c9091`  
+**Latest branch commit before this status update:** `750e9a9fd2e92c413fadbb0badc3fcf7ec1baca1`  
 **Latest application implementation commit:** `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`  
 **PR #13:** open / draft / unmerged.
 
@@ -786,3 +786,13 @@ Work these in order, checking current code and evidence before implementation.
 - Exact latest PR head `a74adac2d45300abbc7cc8a34e31abbb979c9091`: all 8 required PR workflows completed successfully — Build, Migration Syntax, Cloud Stock Transfer, Business Settings RLS, Subscription Onboarding/Review PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL (transaction including expense, returns/exchanges/store credit and cash register jobs), and Cloud Backup Export. The separate push transaction workflow also passed all three PostgreSQL jobs.
 - Expense tests use disposable PostgreSQL only. No production SQL/data, merge or deployment was performed.
 - Remaining work: continue acceptance coverage for remaining active workflows and address the documented trusted device-session revocation limitation. Legacy recovery import remains disabled and preview-only; do not implement it until the real archive/schema mapping, historical payment policy and owner-authorized rollback/idempotency design are complete.
+
+
+### 2026-12-21 — Voucher action-specific authorization verified
+
+- Strengthened the disposable staff-permission PostgreSQL fixture so its `commit_pos_sale` stub reads the selected branch from the POS payload before evaluating action grants.
+- Extended `supabase/tests/staff_permissions_postgres.test.sql` to execute the rewritten POS RPC and prove voucher redemption is rejected when both voucher grants are missing, when only `vouchers.view` is granted, and when only `vouchers.redeem` is granted. The call succeeds through the permission boundary only when both grants are present alongside `sales.create`.
+- Exact test commit: `750e9a9fd2e92c413fadbb0badc3fcf7ec1baca1`.
+- All 8 required PR workflows for this exact head completed successfully. The Migration Syntax Check executed the disposable PostgreSQL staff-permission fixture and reported `staff permission PostgreSQL integration checks passed`; Build, Stock Transfer, Business Settings RLS, Subscription Review PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL (all three jobs), and Cloud Backup Export also completed successfully.
+- No production permissions, RLS, SQL, business data, merge or deployment changed. PR #13 remains draft/unmerged.
+- Next: continue remaining business workflow acceptance and design trusted server-verifiable device-session revocation. Legacy recovery archive remains preview-only.
