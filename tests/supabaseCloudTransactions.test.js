@@ -6,7 +6,8 @@ import {
   commitCustomerProfile,
   commitCustomerPayment,
   commitSupplierPayment,
-  deleteCloudSupplier
+  deleteCloudSupplier,
+  deleteCloudInventoryCategory
 } from "../src/supabase.js";
 
 const BUSINESS_ID = "123e4567-e89b-42d3-a456-426614174002";
@@ -28,6 +29,39 @@ function installCloudMocks({ session = {}, responseBody = { success: true }, sta
     calls.push({ url: String(url), options });
     return new Response(JSON.stringify(responseBody), {
       status,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
+  return {
+    calls,
+    restore() {
+      globalThis.fetch = previousFetch;
+      if (previousStorage === undefined) delete globalThis.localStorage;
+      else globalThis.localStorage = previousStorage;
+    }
+  };
+}
+
+
+
+function installSequencedCloudMocks({ session = {}, responses = [] } = {}) {
+  const previousStorage = globalThis.localStorage;
+  const previousFetch = globalThis.fetch;
+  const values = new Map([[SESSION_KEY, JSON.stringify(session)]]);
+  const calls = [];
+  let index = 0;
+
+  globalThis.localStorage = {
+    getItem(key) { return values.get(key) ?? null; },
+    setItem(key, value) { values.set(key, String(value)); },
+    removeItem(key) { values.delete(key); }
+  };
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    const response = responses[index++] || { body: [], status: 200 };
+    return new Response(JSON.stringify(response.body), {
+      status: response.status || 200,
       headers: { "Content-Type": "application/json" }
     });
   };
@@ -201,6 +235,48 @@ test("supplier deletion does not claim success when RLS or filters return no row
       /Supplier delete confirm nahi hua/
     );
     assert.equal(mocks.calls.length, 1);
+  } finally {
+    mocks.restore();
+  }
+});
+
+
+test("category deletion requires a returned row before confirming success", async () => {
+  const mocks = installSequencedCloudMocks({
+    session: onlineSession,
+    responses: [
+      { body: [{ id: "category-1" }] },
+      { body: [] },
+      { body: [{ id: "category-1" }] }
+    ]
+  });
+  try {
+    const result = await deleteCloudInventoryCategory("Cosmetics");
+    assert.equal(result, true);
+    assert.equal(mocks.calls.length, 3);
+    const deletion = mocks.calls[2];
+    assert.equal(deletion.options.method, "DELETE");
+    assert.equal(deletion.options.headers.get("Prefer"), "return=representation");
+  } finally {
+    mocks.restore();
+  }
+});
+
+test("category deletion does not claim success when RLS or filters return no row", async () => {
+  const mocks = installSequencedCloudMocks({
+    session: onlineSession,
+    responses: [
+      { body: [{ id: "category-1" }] },
+      { body: [] },
+      { body: [] }
+    ]
+  });
+  try {
+    await assert.rejects(
+      deleteCloudInventoryCategory("Cosmetics"),
+      /Category delete confirm nahi hui/
+    );
+    assert.equal(mocks.calls.length, 3);
   } finally {
     mocks.restore();
   }
