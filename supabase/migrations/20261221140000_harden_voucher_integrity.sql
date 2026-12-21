@@ -73,7 +73,8 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.guard_voucher_mutations() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.guard_voucher_mutations() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.guard_voucher_mutations() TO authenticated,service_role;
 
 DROP TRIGGER IF EXISTS vouchers_guard_mutations ON public.vouchers;
 CREATE TRIGGER vouchers_guard_mutations
