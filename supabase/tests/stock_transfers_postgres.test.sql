@@ -32,6 +32,14 @@ declare
   v_before integer;
   v_after integer;
 begin
+  -- The hardening migration must remove the stale seven-argument stock RPC.
+  if to_regprocedure('public.adjust_inventory_stock(uuid,uuid,uuid,numeric,text,text,uuid)') is not null then
+    raise exception 'Legacy stock adjustment overload remains callable';
+  end if;
+  if to_regprocedure('public.adjust_inventory_stock(uuid,uuid,uuid,numeric,numeric,text,text,uuid)') is null then
+    raise exception 'Guarded stock adjustment RPC is missing';
+  end if;
+
   -- First transfer creates a branch-specific destination product row.
   v_result := public.commit_stock_transfer(
     '10000000-0000-4000-8000-000000000001',
