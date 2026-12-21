@@ -150,6 +150,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
 
   const [search, setSearch] = useState("");
   const [newCategory, setNewCategory] = useState("");
+  const [editingProductId, setEditingProductId] = useState("");
   const [activeTab, setActiveTab] = useState("all");
 
   const [form, setForm] = useState({
@@ -166,6 +167,30 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
 
   function update(field, value) {
     setForm(old => ({ ...old, [field]: value }));
+  }
+
+  function startEditProduct(product) {
+    setEditingProductId(product.id);
+    setForm({
+      name: product.name || "",
+      code: product.code || "",
+      barcode: product.barcode || "",
+      sku: product.sku || "",
+      category: product.category || "",
+      purchase: String(product.purchase ?? 0),
+      sale: String(product.sale ?? 0),
+      quantity: String(product.quantity ?? 0),
+      minimumStock: String(product.minimumStock ?? 5)
+    });
+    document.getElementById("inventory-product-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function cancelEditProduct() {
+    setEditingProductId("");
+    setForm({
+      name: "", code: "", barcode: "", sku: "", category: "",
+      purchase: "", sale: "", quantity: "", minimumStock: "5"
+    });
   }
 
   function refreshProducts() {
@@ -353,15 +378,15 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       alert("Product name and Item Code are required.");
       return;
     }
-    if (products.some(p => cleanIdentifier(p.code) === cleanIdentifier(code))) {
+    if (products.some(p => p.id !== editingProductId && cleanIdentifier(p.code) === cleanIdentifier(code))) {
       alert("This Item Code already exists!");
       return;
     }
-    if (barcode && products.some(p => cleanIdentifier(p.barcode) === cleanIdentifier(barcode))) {
+    if (barcode && products.some(p => p.id !== editingProductId && cleanIdentifier(p.barcode) === cleanIdentifier(barcode))) {
       alert("This Barcode already exists!");
       return;
     }
-    if (sku && products.some(p => cleanIdentifier(p.sku) === cleanIdentifier(sku))) {
+    if (sku && products.some(p => p.id !== editingProductId && cleanIdentifier(p.sku) === cleanIdentifier(sku))) {
       alert("This SKU already exists!");
       return;
     }
@@ -375,18 +400,16 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       return;
     }
     const newProduct = {
-      id: crypto.randomUUID(), name, code, barcode, sku, category: form.category,
+      id: editingProductId || crypto.randomUUID(), name, code, barcode, sku, category: form.category,
       purchase, sale, quantity, minimumStock
     };
     try {
       await saveCloudInventoryProduct({ branchId, product: newProduct });
       window.dispatchEvent(new Event("inventoryUpdated"));
-      setForm({
-        name: "", code: "", barcode: "", sku: "", category: "",
-        purchase: "", sale: "", quantity: "", minimumStock: "5"
-      });
+      const wasEditing = Boolean(editingProductId);
+      cancelEditProduct();
       await refreshCloudInventory();
-      alert("Product cloud database mein successfully add ho gaya!");
+      alert(wasEditing ? "Product details cloud database mein update ho gayi hain!" : "Product cloud database mein successfully add ho gaya!");
     } catch (error) {
       alert(error?.message || "Product cloud database mein save nahi ho saka.");
     }
@@ -704,8 +727,8 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
         </div>
       </section>
 
-      <section style={cardStyle}>
-        <h3>Add New Product</h3>
+      <section id="inventory-product-form" style={cardStyle}>
+        <h3>{editingProductId ? "Edit Product Details" : "Add New Product"}</h3>
 
         <form onSubmit={addProduct}>
           <div style={{
@@ -759,9 +782,10 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
             </label>
 
             <label>
-              Opening Stock
+              {editingProductId ? "Current Stock (managed separately)" : "Opening Stock"}
               <input required type="number" min="0" step="1" value={form.quantity}
-                onChange={e => update("quantity", e.target.value)} placeholder="0" style={inputStyle} />
+                onChange={e => update("quantity", e.target.value)} placeholder="0" style={inputStyle}
+                disabled={Boolean(editingProductId)} />
             </label>
 
             <label>
@@ -771,9 +795,16 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
             </label>
           </div>
 
-          <button type="submit" style={{ ...buttonStyle(colors.green), marginTop: 20 }}>
-            + Save Product
-          </button>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 20 }}>
+            <button type="submit" style={buttonStyle(colors.green)}>
+              {editingProductId ? "Save Product Changes" : "+ Save Product"}
+            </button>
+            {editingProductId && (
+              <button type="button" onClick={cancelEditProduct} style={buttonStyle("#64748b")}>
+                Cancel Edit
+              </button>
+            )}
+          </div>
         </form>
       </section>
 
@@ -862,6 +893,14 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
                     </td>
                     <td style={cellStyle}>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          onClick={() => startEditProduct(p)}
+                          style={buttonStyle("#475569")}
+                        >
+                          Edit Details
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => updateProductQty(p)}
