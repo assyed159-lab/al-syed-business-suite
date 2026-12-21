@@ -154,3 +154,55 @@ jobs:
 
       - name: Run PostgreSQL returns, refunds and exchanges integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/sales_returns_exchanges_postgres.test.sql
+
+  cash-register-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cash_register_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cash_register_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: cash_register_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable cash register schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/cash_register_postgres_fixture.sql
+
+      - name: Apply base cash request policies and review guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612180001_cash_register_requests.sql
+
+      - name: Apply atomic cash request approval and ledger posting
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210008_cash_register_atomic_approval.sql
+
+      - name: Apply branch cash ledger summary RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210009_cash_ledger_summary.sql
+
+      - name: Apply one-time opening balance RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210010_cash_opening_balance.sql
+
+      - name: Apply daily closing RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210011_cash_register_daily_closing.sql
+
+      - name: Secure cash request RPC writes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210012_secure_cash_register_request_rpc.sql
+
+      - name: Harden cash request idempotency and approval replay
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221130000_cash_request_idempotency_and_review_replay.sql
+
+      - name: Run PostgreSQL cash register integration tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/cash_register_postgres.test.sql
