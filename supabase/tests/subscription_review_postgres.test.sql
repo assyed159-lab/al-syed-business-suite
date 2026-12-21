@@ -8,7 +8,10 @@ values
   '{}'::jsonb),
  ('40000000-0000-4000-8000-000000000002',
   '{"full_name":"Test Platform Reviewer"}'::jsonb,
-  '{"platform_admin":true}'::jsonb);
+  '{"platform_admin":true}'::jsonb),
+ ('40000000-0000-4000-8000-000000000003',
+  '{"full_name":"Test Staff"}'::jsonb,
+  '{}'::jsonb);
 
 do $onboarding$
 declare
@@ -57,6 +60,11 @@ declare
   v_period_end timestamptz;
   v_device uuid := '50000000-0000-4000-8000-000000000001';
   v_second_device uuid := '50000000-0000-4000-8000-000000000002';
+  v_device_session jsonb;
+  v_device_token text;
+  v_next_device_token text;
+  v_staff_token text;
+  v_token_hash text;
 begin
   select id into v_business_id from public.businesses where name='Test Shop';
 
@@ -263,6 +271,107 @@ begin
       where business_id=v_business_id and device_id=v_device and is_active) then
     raise exception 'Renewed subscription did not allow an existing device slot to reactivate';
   end if;
+
+  -- An active installation receives an opaque, short-lived server-issued session token.
+  v_device_session := public.create_business_device_session(v_business_id,v_device);
+  v_device_token := v_device_session->>'session_token';
+  if v_device_session->>'success'<>'true'
+     or length(v_device_token)<>64
+     or (v_device_session->>'expires_at')::timestamptz <= now() then
+    raise exception 'Active device did not receive a valid short-lived session: %',v_device_session;
+  end if;
+
+  perform set_config('request.headers',
+    jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||v_device_token)::text,false);
+  insert into public.sales(business_id,total) values(v_business_id,901);
+
+  -- Direct REST writes without the session token are rejected.
+  perform set_config('request.headers','{}',false);
+  begin
+    insert into public.sales(business_id,total) values(v_business_id,902);
+    raise exception 'Business write succeeded without a device session';
+  exception when others then
+    if sqlerrm='Business write succeeded without a device session' then raise; end if;
+    if position('Active device session required' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- A guessed or mismatched token is rejected.
+  perform set_config('request.headers',
+    jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||repeat('a',64))::text,false);
+  begin
+    insert into public.sales(business_id,total) values(v_business_id,903);
+    raise exception 'Business write succeeded with an invalid device session';
+  exception when others then
+    if sqlerrm='Business write succeeded with an invalid device session' then raise; end if;
+    if position('Device session is invalid' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- Device deactivation revokes all previously issued tokens immediately.
+  perform set_config('request.headers',
+    jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||v_device_token)::text,false);
+  perform public.deactivate_business_device(v_business_id,v_device);
+  begin
+    perform public.test_commit_sale(v_business_id);
+    raise exception 'Revoked device session allowed a SECURITY DEFINER business write';
+  exception when others then
+    if sqlerrm='Revoked device session allowed a SECURITY DEFINER business write' then raise; end if;
+    if position('Device session is invalid' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- Reactivation creates a new session; the old token remains revoked.
+  perform public.activate_business_device(v_business_id,v_device,'Reactivated device');
+  v_device_session := public.create_business_device_session(v_business_id,v_device);
+  v_next_device_token := v_device_session->>'session_token';
+  if v_next_device_token is null or v_next_device_token=v_device_token then
+    raise exception 'Reactivated device did not receive a fresh session token';
+  end if;
+
+  perform set_config('request.headers',
+    jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||v_device_token)::text,false);
+  begin
+    insert into public.sales(business_id,total) values(v_business_id,904);
+    raise exception 'Old device token worked after reactivation';
+  exception when others then
+    if sqlerrm='Old device token worked after reactivation' then raise; end if;
+    if position('Device session is invalid' in sqlerrm)=0 then raise; end if;
+  end;
+
+  perform set_config('request.headers',
+    jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||v_next_device_token)::text,false);
+  insert into public.sales(business_id,total) values(v_business_id,905);
+
+  -- Expired tokens are denied even while the underlying installation remains active.
+  v_token_hash := encode(sha256(convert_to(v_next_device_token,'UTF8')),'hex');
+  update public.business_device_sessions
+  set expires_at=now()-interval '1 second'
+  where token_hash=v_token_hash;
+  begin
+    insert into public.sales(business_id,total) values(v_business_id,906);
+    raise exception 'Expired device session allowed a business write';
+  exception when others then
+    if sqlerrm='Expired device session allowed a business write' then raise; end if;
+    if position('Device session is invalid' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- Staff may create a session only for an installation that is already licensed.
+  insert into public.business_members(business_id,user_id,role)
+  values(v_business_id,'40000000-0000-4000-8000-000000000003','staff');
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000003',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  v_device_session := public.create_business_device_session(v_business_id,v_device);
+  v_staff_token := v_device_session->>'session_token';
+  perform set_config('request.headers',
+    jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||v_staff_token)::text,false);
+  insert into public.sales(business_id,total) values(v_business_id,907);
+
+  -- Trusted service-role jobs remain able to write without a browser device token.
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+  perform set_config('request.headers','{}',false);
+  insert into public.sales(business_id,total) values(v_business_id,908);
+
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  perform set_config('request.headers','{}',false);
 
   -- An expired trial must block activation just like an expired paid period.
   update public.business_subscriptions
