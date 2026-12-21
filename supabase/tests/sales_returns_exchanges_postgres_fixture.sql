@@ -23,3 +23,26 @@ alter table public.sales
 -- Sales return/exchange migrations reference a real authenticated user.
 insert into auth.users(id)
 values ('40000000-0000-4000-8000-000000000001');
+
+-- Match production helper behavior: branch must belong to the requested business,
+-- remain active, and have an authenticated branch permission.
+create or replace function public.has_branch_access(p_business_id uuid,p_branch_id uuid,p_action text)
+returns boolean
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select auth.uid() is not null
+    and exists (
+      select 1
+      from public.branches b
+      join public.test_branch_permissions p
+        on p.business_id=b.business_id and p.branch_id=b.id
+      where b.id=p_branch_id
+        and b.business_id=p_business_id
+        and b.is_active=true
+        and p.user_id=auth.uid()
+        and (p_action<>'create' or p.can_create)
+    );
+$function$;
