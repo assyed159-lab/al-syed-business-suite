@@ -65,7 +65,8 @@ declare
   v_count integer;
   v_failed boolean;
   v_before_stock numeric;
-  v_credit numeric;
+  v_credit_id uuid;
+  v_credit_status text;
 begin
   -- Partial return first applies against the unpaid invoice due; it does not create a refund.
   v_result := public.commit_sales_return(
@@ -384,8 +385,8 @@ begin
       'amount',30,'note','Goodwill credit'
     )
   );
-  v_credit := (v_result->>'credit_id')::uuid;
-  if v_result->>'success'<>'true' or v_credit is null then
+  v_credit_id := (v_result->>'credit_id')::uuid;
+  if v_result->>'success'<>'true' or v_credit_id is null then
     raise exception 'Store credit issue failed: %',v_result;
   end if;
   v_replay := public.issue_customer_store_credit(
@@ -401,7 +402,7 @@ begin
     raise exception 'Optional-reference credit issue retry did not replay: %',v_replay;
   end if;
   select count(*) into v_count from public.customer_store_credits
-  where id=v_credit and reference='SC-'||upper(substr(replace('80000000-0000-4000-8000-000000000013','-',''),1,10));
+  where id=v_credit_id and reference='SC-'||upper(substr(replace('80000000-0000-4000-8000-000000000013','-',''),1,10));
   if v_count<>1 then raise exception 'Generated store-credit reference is not deterministic'; end if;
 
   v_failed:=false;
@@ -429,7 +430,7 @@ begin
     jsonb_build_object(
       'branch_id','20000000-0000-4000-8000-000000000001',
       'customer_id','30000000-0000-4000-8000-000000000001',
-      'credit_id',v_credit,
+      'credit_id',v_credit_id,
       'sale_id','60000000-0000-4000-8000-000000000006',
       'amount',20,'note','Apply to invoice'
     )
@@ -446,7 +447,7 @@ begin
     jsonb_build_object(
       'branch_id','20000000-0000-4000-8000-000000000001',
       'customer_id','30000000-0000-4000-8000-000000000001',
-      'credit_id',v_credit,
+      'credit_id',v_credit_id,
       'sale_id','60000000-0000-4000-8000-000000000006',
       'amount',20,'note','Apply to invoice'
     )
@@ -461,7 +462,7 @@ begin
       jsonb_build_object(
         'branch_id','20000000-0000-4000-8000-000000000001',
         'customer_id','30000000-0000-4000-8000-000000000001',
-        'credit_id',v_credit,
+        'credit_id',v_credit_id,
         'sale_id','60000000-0000-4000-8000-000000000006',
         'amount',20,'note','Changed note'
       )
@@ -480,7 +481,7 @@ begin
       jsonb_build_object(
         'branch_id','20000000-0000-4000-8000-000000000001',
         'customer_id','30000000-0000-4000-8000-000000000001',
-        'credit_id',v_credit,
+        'credit_id',v_credit_id,
         'sale_id','60000000-0000-4000-8000-000000000006',
         'amount',20,'note','Over redeem'
       )
@@ -491,10 +492,10 @@ begin
   end;
   if not v_failed then raise exception 'Store credit over-redemption was accepted'; end if;
   select count(*) into v_count from public.customer_store_credit_transactions
-  where credit_id=v_credit and transaction_type='redeem';
+  where credit_id=v_credit_id and transaction_type='redeem';
   if v_count<>1 then raise exception 'Store credit replay/over-redemption changed transaction count'; end if;
-  select remaining,status into v_stock, v_returned from public.customer_store_credits where id=v_credit;
-  if v_stock<>10 or v_returned<>'partially_used' then raise exception 'Store credit balance/status is incorrect'; end if;
+  select remaining,status into v_stock, v_credit_status from public.customer_store_credits where id=v_credit_id;
+  if v_stock<>10 or v_credit_status<>'partially_used' then raise exception 'Store credit balance/status is incorrect'; end if;
   select received,remaining into v_received,v_remaining from public.sales where id='60000000-0000-4000-8000-000000000006';
   if v_received<>50 or v_remaining<>50 then raise exception 'Store credit redemption did not update invoice balance'; end if;
   select count(*) into v_count from public.cash_ledger_entries
