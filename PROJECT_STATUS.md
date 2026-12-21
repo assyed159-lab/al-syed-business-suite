@@ -2,17 +2,17 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (device activation revalidation and combined integration CI verified)  
+**Last updated:** 2026-12-21 (server-enforced device-session implementation added to draft branch; CI pending)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
 **Active pull request:** [#13 — Integration validation: complete Al Syed cloud business suite](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)  
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
-**Latest application implementation commit:** `59ded6bf83aaefe6f32fe47c1f32fc50746d102a` (periodic device activation revalidation)  
+**Latest application implementation commit:** `0d75dc34ad578fd906d95cbc68d3189135414716` (device-session revocation on sign-out)  
 **Latest verified code/test commit:** `bd8253e3f4d47939bfba651421c39fae8ca7dd73` (device revalidation regression test correction; all 8 PR workflows passed)  
-**Latest device licensing review documentation commit:** `d0cfbb0815cdb9e5c3aaec94f80f205464f05d4b`  
-**Latest branch head before this status update:** `f295f5f9021ac6e800459bf4ddd655d8dfbe6b86`  
+**Latest device licensing review documentation commit:** `52d1d69aa8442a59fb667fa6b5adc7e558af5f1e`  
+**Latest branch head before this status update:** `52d1d69aa8442a59fb667fa6b5adc7e558af5f1e`  
 **Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
 **Latest branch permission security audit commit:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
@@ -497,7 +497,6 @@ Work these in order, checking current code and evidence before implementation.
 - No production database changes, merge or deployment. Legacy archive import remains disabled/preview-only.
 - Next: continue complete legacy producer inventory and acceptance review, then implement only a disposable PostgreSQL staging/import test harness. Do not deploy operational recovery without resolved payment policy, complete mapping, owner authorization tests, rollback/idempotency tests and separate owner approval.
 ### 2026-12-21 — Legacy producer provenance review
-
 - Inspected the complete recursive integration-branch Git tree (231 files) and the remaining legacy-looking source modules.
 - Confirmed active operational entry remains `src/main.jsx` → `src/App.jsx`; active Sales, Inventory, Customers, Reports and invoice reads use authenticated cloud loaders/RPCs.
 - Identified a provenance limitation in the earlier recovery schema audit: root `Sales.jsx` and deeply nested `src/src/src/src/src/Inventory.jsx` are orphaned code remnants and each references a relative `./storage.js` file that is missing at the expected path. `src/src/App.jsx` and `src/src/src/src/storage.js` are also orphaned. The remnants show candidate legacy field names but do not prove an executable historical producer or every actual archive's schema.
@@ -749,7 +748,6 @@ Work these in order, checking current code and evidence before implementation.
 - The failure occurred only while preparing the disposable cash PostgreSQL schema; no cash migrations or business records were applied in that failed job, and production remains untouched.
 - CI for the corrected fixture and voucher suite is pending a fresh run.
 
-
 ### 2026-12-21 — Shared PostgreSQL fixture reuse corrected for all integration jobs
 
 - After adding auth/admin helpers and branch composite key to the shared `transactions_postgres_fixture.sql` for voucher tests, found that the returns/exchanges fixture still recreated `auth.users` and `branches_id_business_unique`.
@@ -851,3 +849,18 @@ Work these in order, checking current code and evidence before implementation.
 - Status recorded on branch head `f295f5f9021ac6e800459bf4ddd655d8dfbe6b86`; this status-only update will create a new commit. PR #13 remains open/draft/unmerged.
 - No production database, live migration, business data, merge or deployment changed.
 - Next: design and test a server-verifiable device session with authorization enforced on business writes/RPCs/Edge Functions, preserving owner renewal/recovery access. Continue acceptance coverage for remaining business workflows. Legacy recovery import remains preview-only.
+
+### 2026-12-21 — Server-enforced device sessions implemented on draft branch; CI pending
+
+- Added migration `20261221150000_server_device_session_enforcement.sql` (migration implementation commit `21368fbe137928a0105d26131bf7bb16cc3d5893`; later guard-lock and signup-context fixes are included in branch head).
+- Added private `business_device_sessions` storage with SHA-256 token hashes, 256-bit random session tokens, 10-minute expiry, authenticated issuance, validation and sign-out revocation.
+- Added database write triggers to the same 31 business-owned tables as the subscription entitlement guard. The guard validates the authenticated user, business membership, active subscription, token expiry/revocation and active device activation. It locks activation then session rows to serialize writes against device deactivation/sign-out.
+- Updated the central API request helper to send the short-lived token through the existing `x-client-info` header for REST and Edge Function requests. All audited active business modules route cloud requests through this helper; no separate raw fetch paths were found in those modules.
+- Updated the staff-invitation Edge Function: it checks the caller's session before invitation and revalidates the original admin, subscription and device session under database locks in the same transaction as the service-role membership write. The subscription-review Edge Function remains a billing/recovery path.
+- Added foreground/focus refresh, 60-second token validation/refresh, and best-effort server revocation on sign-out. Legacy businesses without subscription rows retain their compatibility path.
+- Added disposable PostgreSQL coverage for valid/missing/wrong/expired/revoked tokens, deactivation/reactivation, staff reuse, service-role staff assignment, anonymous REST writes and sign-out revocation; source-level assertions cover app and Edge Function wiring.
+- Latest relevant implementation commits: app sign-out `0d75dc34ad578fd906d95cbc68d3189135414716`; staff Edge Function `dc7c2471d45f354aaf54af4f1dfec1763ade1305`; PostgreSQL test `663b9e684ed2946fad4c5bd6e4938119ae9078a1`; source test `44b60cd32ea354a66c798426a2ccd6150a9a057d`; security review doc `52d1d69aa8442a59fb667fa6b5adc7e558af5f1e`.
+- CI for current branch head `52d1d69aa8442a59fb667fa6b5adc7e558af5f1e` is queued, not yet verified: PR runs `50862785853`, `50862785960`, `50862785934`, `50862785945`, `50862786079`, `50862785901`, `50862786289`, `50862786216`; push runs `50862770906`, `50862770934`.
+- Production Supabase was queried read-only only: PostgreSQL 17.12 and built-in SHA-256 plus `auth.role()`/`auth.jwt()` are available. No production SQL, migration, settings, data, deployment or Edge Function was changed.
+- PR #13 remains draft/open/unmerged. Do not merge, deploy or apply the migration until all CI passes and the owner explicitly approves the production release sequence.
+- Remaining: complete CI, fix any failures, verify all required PR checks green, then continue remaining business-workflow acceptance tests. Device IDs remain browser/PWA installation identifiers, not hardware attestation.
