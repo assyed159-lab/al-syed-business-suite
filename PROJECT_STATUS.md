@@ -815,3 +815,11 @@ Work these in order, checking current code and evidence before implementation.
 - Therefore the voucher authorization matrix (no voucher grants, `vouchers.view` only, `vouchers.redeem` only, and both grants) **was executed and passed** on disposable PostgreSQL. No separate workflow is required for this test suite; the existing Migration Syntax workflow already invokes it for PRs targeting `main`.
 - This corrects the immediately preceding “Voucher permission test CI retry” entry, whose claim that the test file was not independently executed was incorrect. Retain the earlier entry as historical context, but this correction is authoritative.
 - No production database, permissions, RLS, settings, business data, merge or deployment changed. PR #13 remains draft/unmerged.
+
+
+### 2026-12-21 — Integration CI milestone verified
+
+- Rechecked all 8 GitHub Actions PR workflows for integration commit `512fc92cec411cf2d7e9f1ef938558413e22db5d` after they finished.
+- All 8 workflows completed successfully: Supabase Migration Syntax; POS and Purchase PostgreSQL Integration (transaction, returns/exchanges/store-credit, and cash-register jobs); application Build; Cloud Stock Transfer; Cloud Backup Export (including supplier-payment backup PostgreSQL); Subscription Onboarding/Review PostgreSQL; Business Settings PostgreSQL RLS; and Supabase Edge Function Type Check.
+- This confirms the integration branch's current combined CI checks are green at that commit, including the staff-permission/voucher test invocation in Migration Syntax, expense/transaction tests, subscription/device licensing tests, and the listed integration workflows.
+- No production database, live Supabase migration, business data, merge or deployment was changed. PR #13 remains draft/unmerged and the subscription review Edge Function remains undeployed.
