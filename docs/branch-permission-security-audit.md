@@ -81,3 +81,11 @@ A response-verification defect was found in direct deletes: `deleteCloudSupplier
 - Supplier deletion test commit: `39a0021c9a12196e88870e6bb94418fe94a89521`.
 - Full CI for the latest test commit is queued/in progress; do not treat this fix as verified until the Build and all required workflows complete.
 - Production policies were inspected read-only. No production grants, policies, rows, settings or migrations changed. The draft permission migration is not applied to production.
+
+
+A related branch-management confirmation gap was also closed:
+- `createBusinessBranch` previously returned `null` when the REST insert response contained no row, while the UI handler displayed success without checking the returned value.
+- It now requires exactly one returned branch row and throws a clear error if the RLS-filtered insert returns no representation.
+- Mocked authenticated REST tests cover both a successful branch creation and a zero-row/RLS denial response.
+- Implementation commit: `5aa88b19826892c1a94a52360d3404f5aa0ea709`; test commit: `750e7e340c9e9268f2e827d91ad1096e77845264`.
+- CI for the latest test commit is pending.
