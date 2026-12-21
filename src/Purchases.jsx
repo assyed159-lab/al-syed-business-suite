@@ -558,7 +558,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
           <div className="purchase-note"><Field label="Payment Note (Optional)" value={paymentNote} onChange={setPaymentNote} placeholder="Cash, bank transfer or payment details" /></div>
         </div>
         {selectedSupplier && <div className="purchase-balance"><span>Supplier Outstanding</span><span>{money(selectedSupplier.outstanding)}</span></div>}
-        <button className="purchase-btn purchase-btn-primary" style={{marginTop:16}} type="button" onClick={saveSupplierPayment} disabled={cloudStatus !== "ready" || savingPayment} style={{opacity:cloudStatus === "ready" && !savingPayment ? 1 : .55}}>✓ {savingPayment ? "Saving..." : "Record Cloud Supplier Payment"}</button>
+        <button className="purchase-btn purchase-btn-primary" style={{marginTop:16,opacity:cloudStatus === "ready" && !savingPayment ? 1 : .55}} type="button" onClick={saveSupplierPayment} disabled={cloudStatus !== "ready" || savingPayment}>✓ {savingPayment ? "Saving..." : "Record Cloud Supplier Payment"}</button>
 
         <div className="purchase-payment-history">
           <div className="purchase-history-heading"><h2>Supplier Payment History</h2><span className="purchase-count">{payments.length} Payments</span></div>
