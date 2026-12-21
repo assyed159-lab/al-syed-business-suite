@@ -4,7 +4,8 @@ import {
   getCashRegisterTransactions,
   reviewCashRegisterRequest,
   getBusinessBranches,
-  getCashLedgerSummary
+  getCashLedgerSummary,
+  createCashOpeningBalance
 } from "./supabase.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -26,6 +27,9 @@ export default function CashRegister({ user, branchId = "" }) {
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [notes, setNotes] = useState("");
+  const [openingMethod, setOpeningMethod] = useState("cash");
+  const [openingAmount, setOpeningAmount] = useState("");
+  const [openingReference, setOpeningReference] = useState("");
   const [reviewNotes, setReviewNotes] = useState({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -100,6 +104,25 @@ export default function CashRegister({ user, branchId = "" }) {
     } finally { setBusy(false); }
   }
 
+  async function submitOpeningBalance(event) {
+    event.preventDefault();
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await createCashOpeningBalance({
+        branchId,
+        paymentMethod: openingMethod,
+        amount: openingAmount,
+        reference: openingReference
+      });
+      setOpeningAmount("");
+      setOpeningReference("");
+      setMessage("Opening balance ledger mein record ho gaya.");
+      await load();
+    } catch (e) {
+      setError(e.message || "Opening balance save nahi hui.");
+    } finally { setBusy(false); }
+  }
+
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: 22, color: "#0f172a" }}>
       <div style={{ marginBottom: 22 }}>
@@ -135,6 +158,21 @@ export default function CashRegister({ user, branchId = "" }) {
         <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}><small>Approved Cash Out</small><h3>{money(totals.cashOut)}</h3></div>
         <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}><small>Pending Requests</small><h3>{totals.pending}</h3></div>
       </div>
+
+      {isAdmin && (
+        <form onSubmit={submitOpeningBalance} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
+          <h3 style={{ margin: "0 0 6px" }}>Opening Balance (Admin Only)</h3>
+          <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Sirf verified starting amount enter karein. Har branch aur payment method ka opening balance aik martaba record ho sakta hai.</p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
+            <label>Account / Method<select value={openingMethod} onChange={e => setOpeningMethod(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}><option value="cash">Physical Cash</option><option value="jazzcash">JazzCash</option><option value="easypaisa">Easypaisa</option><option value="bank">Bank</option><option value="card">Card</option><option value="other">Other</option></select></label>
+            <label>Verified Opening Amount (PKR)<input type="number" min="0.01" step="0.01" required value={openingAmount} onChange={e => setOpeningAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter counted amount" /></label>
+            <label>Reference / Note (optional)<input value={openingReference} onChange={e => setOpeningReference(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. counted drawer / bank statement" /></label>
+          </div>
+          <button disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Record Opening Balance"}</button>
+          {!branchId && <p style={{ color: "#b45309", marginBottom: 0 }}>Pehle branch select karein.</p>}
+          {user?.offline && <p style={{ color: "#b45309", marginBottom: 0 }}>Opening balance record karne ke liye online hona zaroori hai.</p>}
+        </form>
+      )}
 
       <form onSubmit={submitRequest} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
         <h3 style={{ marginTop: 0 }}>New Cash Request</h3>
