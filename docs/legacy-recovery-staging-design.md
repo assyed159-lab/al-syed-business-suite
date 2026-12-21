@@ -114,7 +114,7 @@ Use a disposable PostgreSQL fixture with no production credentials or data. Cove
 ## 8. Implementation gate / current decision
 
 **Do not implement the operational import RPC yet.** The current evidence supports the architecture above, but the complete legacy producer inventory and full transaction semantics are not yet proven. In particular:
-- only products, customers and sales source modules have been confirmed;
+- only code remnants for products, customers and sales have been identified; their relative storage imports are missing in the current tree, so the actual historical producer/runtime schema is not verified and a real archive has not yet been reconciled;
 - historical payment/tender and customer-balance accounting policy is unresolved;
 - the complete cloud constraints and triggers for every proposed import field must be rechecked in a disposable schema;
 - the staging retention and owner-only recovery access policy needs a tested migration.
@@ -129,3 +129,10 @@ The existing feature must remain preview-only until all tests in section 7 pass.
 - Active invoice UI has a separate "Earlier Received (no payment detail)" display for applied amounts not represented by payment-history rows. Reports separately identify the authoritative posted cash ledger and do not reconstruct that ledger from local history.
 - This means a future historical invoice import can preserve the applied amount in `sales.received` without manufacturing a receipt event or cash-ledger movement. Original tender/change and unknown payment-method labels must remain source-audit data; no payment event should be invented.
 - During this compatibility review, a report edge case was found: `calculateReceivedForPeriod` subtracts change from all sale records, although cloud POS has already stored the applied amount. When a cloud invoice has no payment-history rows, this can understate the historical applied receipt. Updated `src/paymentReportUtils.js` to deduct change only for legacy local records (cloud sales are identified by `cloudSaleId`), with regression tests for cloud invoices both with and without payment details. All eight required PR workflows for test commit `a6c5b0001354d97f21660c0abe7f52cfdc73cc97` completed successfully, including the Build workflow's full `npm test` and `npm run build`.
+
+
+## Additional implementation blocker — legacy producer provenance
+
+The current recursive repository tree contains 231 files. Only the active `src/main.jsx` → `src/App.jsx` app is operational. Root `Sales.jsx`, deeply nested `Inventory.jsx`, nested `src/src/App.jsx` and nested `storage.js` are orphaned. Both old component files refer to a relative `storage.js` import that is absent at the expected path. They provide clues about legacy field names but do not prove how an actual customer's archive was produced or that every archived section follows those shapes.
+
+Therefore, the client-side three-section analyzer is provisional only. A real owner-provided archive must be reconciled against its actual key names and record shapes before server validation/mapping can be finalized. Unknown sections must remain unmapped and block import. No import path should infer that the three code-evidenced keys are exhaustive.
