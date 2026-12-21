@@ -141,7 +141,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const remainingQty = (sale, lineIndex) => getReturnableQuantity(sale.items?.[lineIndex]);
 
   const returnTotal = selected ? (selected.items || []).reduce((sum, item, index) => {
-    const qty = Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0))));
+    const qty = Math.max(0, Math.min(remainingQty(selected, index), Math.round(Number(quantities[index] || 0) * 1000) / 1000));
     const lineQty = Number(item.quantity || 0);
     const unitNet = lineQty > 0
       ? Number(item.total ?? Number(item.price || 0) * lineQty) / lineQty
@@ -150,7 +150,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   }, 0) : 0;
 
   const returnedQtyTotal = (selected?.items || []).reduce((sum, item, index) =>
-    sum + Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0)))), 0);
+    sum + Math.max(0, Math.min(remainingQty(selected, index), Math.round(Number(quantities[index] || 0) * 1000) / 1000)), 0);
   const exchangeDue = selected
     ? round(Math.max(0, Number(selected.remaining || 0) + replacementTotal - returnTotal))
     : 0;
@@ -170,7 +170,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       productId: item.productId || null,
       name: item.name || "Product",
       code: item.code || "",
-      quantity: Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0)))),
+      quantity: Math.max(0, Math.min(remainingQty(selected, index), Math.round(Number(quantities[index] || 0) * 1000) / 1000)),
       amount: getReturnLineAmounts(item, quantities[index]).amount
     })).filter(item => item.quantity > 0);
 
@@ -257,13 +257,13 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     if (!selected || cloudStatus !== "ready" || saving) return;
     const returned = (selected.items || []).map((item, index) => ({
       sale_item_id: item.cloudSaleItemId,
-      quantity: Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0))))
+      quantity: Math.max(0, Math.min(remainingQty(selected, index), Math.round(Number(quantities[index] || 0) * 1000) / 1000))
     })).filter(item => item.quantity > 0);
     if (!returned.length || returned.some(item => !item.sale_item_id)) {
       setMessage("Exchange ke liye original invoice ki returned item quantity select karein.");
       return;
     }
-    if (!replacementProduct || Number(replacementQuantity) <= 0 || !Number.isInteger(Number(replacementQuantity))) {
+    if (!replacementProduct || Number(replacementQuantity) <= 0 || Math.round(Number(replacementQuantity) * 1000) / 1000 !== Number(replacementQuantity)) {
       setMessage("Replacement product aur valid whole quantity select karein.");
       return;
     }
@@ -409,7 +409,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
                 </select>
               </label>
               <label style={{ display: "grid", gap: 6, maxWidth: 180 }}>Replacement quantity
-                <input style={styles.input} type="number" min="1" step="1" value={replacementQuantity} onChange={event => setReplacementQuantity(event.target.value)} />
+                <input style={styles.input} type="number" min="1" step="0.001" value={replacementQuantity} onChange={event => setReplacementQuantity(event.target.value)} />
               </label>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10 }}>
                 <div><span style={styles.muted}>Return value</span><strong style={{ display: "block" }}>{money(returnTotal)}</strong></div>
@@ -437,14 +437,14 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
               <tbody>
                 {(selected.items || []).map((item, index) => {
                   const available = remainingQty(selected, index);
-                  const qty = Math.max(0, Math.min(available, Math.floor(Number(quantities[index] || 0))));
+                  const qty = Math.max(0, Math.min(available, Math.round(Number(quantities[index] || 0) * 1000) / 1000));
                   const unit = Number(item.quantity || 0) > 0 ? Number(item.total ?? Number(item.price || 0) * Number(item.quantity || 0)) / Number(item.quantity) : 0;
                   return <tr key={index}>
                     <td style={{ padding: 9, borderBottom: "1px solid #e2e8f0" }}>{item.name}<div style={styles.muted}>{item.code}</div></td>
                     <td style={{ padding: 9 }}>{item.quantity}</td>
                     <td style={{ padding: 9 }}>{item.returnedQuantity || 0}</td>
                     <td style={{ padding: 9 }}>{available}</td>
-                    <td style={{ padding: 9 }}><input aria-label={"Return quantity " + item.name} type="number" min="0" max={available} step="1" disabled={!available} value={quantities[index] || ""} onChange={event => setQuantities(old => ({ ...old, [index]: event.target.value }))} style={{ ...styles.input, width: 82, padding: 7 }} /></td>
+                    <td style={{ padding: 9 }}><input aria-label={"Return quantity " + item.name} type="number" min="0" max={available} step="0.001" disabled={!available} value={quantities[index] || ""} onChange={event => setQuantities(old => ({ ...old, [index]: event.target.value }))} style={{ ...styles.input, width: 82, padding: 7 }} /></td>
                     <td style={{ padding: 9 }}>{money(unit * qty)}</td>
                   </tr>;
                 })}
