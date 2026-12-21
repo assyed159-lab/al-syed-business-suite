@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { hasModulePermission } from "./permissionUtils.js";
 import {
   createCashRegisterRequest,
   getCashRegisterTransactions,
@@ -20,8 +21,11 @@ const buttonStyle = {
   background: "#0f172a", color: "#fff", fontWeight: 700, cursor: "pointer"
 };
 
-export default function CashRegister({ user, branchId = "" }) {
+export default function CashRegister({ user, branchId = "", permissions = null }) {
   const isAdmin = user?.role === "admin";
+  const canRequestCashIn = isAdmin || hasModulePermission(permissions, "cash_register", "request_cash_in");
+  const canRequestCashOut = isAdmin || hasModulePermission(permissions, "cash_register", "request_cash_out");
+  const canRequestCash = canRequestCashIn || canRequestCashOut;
   const [rows, setRows] = useState([]);
   const [ledgerSummary, setLedgerSummary] = useState(null);
   const [closingHistory, setClosingHistory] = useState([]);
@@ -92,6 +96,11 @@ export default function CashRegister({ user, branchId = "" }) {
       pending: rows.filter(row => row.status === "pending").length
     };
   }, [rows]);
+
+  useEffect(() => {
+    if (!canRequestCashOut && canRequestCashIn) setType("cash_in");
+    else if (canRequestCashOut && !canRequestCashIn) setType("cash_out");
+  }, [canRequestCashIn, canRequestCashOut]);
 
   async function submitRequest(event) {
     event.preventDefault();
@@ -277,11 +286,12 @@ export default function CashRegister({ user, branchId = "" }) {
         )}
       </section>
 
+      {canRequestCash && (
       <form onSubmit={submitRequest} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
         <h3 style={{ marginTop: 0 }}>New Cash Request</h3>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           
-          <label>Type<select value={type} onChange={e => setType(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}><option value="cash_out">Cash Out</option><option value="cash_in">Cash In</option></select></label>
+          <label>Type<select value={type} onChange={e => setType(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}>{canRequestCashOut && <option value="cash_out">Cash Out</option>}{canRequestCashIn && <option value="cash_in">Cash In</option>}</select></label>
           <label>Amount (PKR)<input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter amount" /></label>
           <label>Reason<input required value={reason} onChange={e => setReason(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. Shop expense / opening cash" /></label>
           <label>Notes (optional)<input value={notes} onChange={e => setNotes(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Additional details" /></label>
@@ -289,6 +299,7 @@ export default function CashRegister({ user, branchId = "" }) {
         <button disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Submit Request"}</button>
         {user?.offline && <p style={{ color: "#b45309", marginBottom: 0 }}>Offline mode mein cash request submit nahi ho sakti. Internet reconnect karein.</p>}
       </form>
+      )}
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
         <h3 style={{ margin: 0 }}>Transaction Requests</h3>
