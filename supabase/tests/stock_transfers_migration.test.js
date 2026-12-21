@@ -24,17 +24,17 @@ test('product identifiers are unique per branch, not globally across the busines
 });
 
 test('transfer ledger is business-scoped, idempotent and protected by RLS', () => {
-  assert.match(migration, /create table public\\.stock_transfers/i);
-  assert.match(migration, /unique \\(business_id, idempotency_key\\)/i);
-  assert.match(migration, /alter table public\\.stock_transfers enable row level security/i);
-  assert.match(migration, /is_business_admin\\(business_id\\)/);
-  assert.match(migration, /revoke all on table public\\.stock_transfers from public, anon, authenticated/i);
-  assert.match(migration, /grant select on table public\\.stock_transfers to authenticated/i);
+  assert.match(migration, /create table public\.stock_transfers/i);
+  assert.match(migration, /unique \(business_id, idempotency_key\)/i);
+  assert.match(migration, /alter table public\.stock_transfers enable row level security/i);
+  assert.match(migration, /is_business_admin\(business_id\)/);
+  assert.match(migration, /revoke all on table public\.stock_transfers from public, anon, authenticated/i);
+  assert.match(migration, /grant select on table public\.stock_transfers to authenticated/i);
 });
 
 test('transfer RPC authenticates business admin and locks both branch products', () => {
-  assert.match(migration, /auth\\.uid\\(\\) is null/);
-  assert.match(migration, /is_business_admin\\(p_business_id\\)/);
+  assert.match(migration, /auth\.uid\(\) is null/);
+  assert.match(migration, /is_business_admin\(p_business_id\)/);
   assert.match(migration, /both source and destination branches must be active/i);
   assert.match(migration, /for update/gi);
   assert.match(migration, /source branch does not have enough stock/i);
@@ -44,16 +44,16 @@ test('transfer RPC authenticates business admin and locks both branch products',
 test('source stock, destination stock and both stock movement entries are one transaction', () => {
   assert.match(migration, /set quantity = v_source_new/i);
   assert.match(migration, /set quantity = v_destination_new/i);
-  assert.equal((migration.match(/insert into public\\.stock_movements/gi) || []).length, 2);
+  assert.equal((migration.match(/insert into public\.stock_movements/gi) || []).length, 2);
   assert.match(migration, /'system', v_source_previous, -p_quantity, v_source_new/i);
   assert.match(migration, /'system', v_destination_previous, p_quantity, v_destination_new/i);
-  assert.match(migration, /insert into public\\.stock_transfers/i);
+  assert.match(migration, /insert into public\.stock_transfers/i);
 });
 
 test('cloud UI uses the server transfer RPC and no longer mutates browser-local stock', () => {
   assert.match(ui, /commitCloudStockTransfer/);
   assert.match(ui, /getCloudStockTransfers/);
   assert.doesNotMatch(ui, /getBranchData|saveBranchData|localStorage/);
-  assert.match(api, /rpc\\("commit_stock_transfer"/);
+  assert.match(api, /rpc\("commit_stock_transfer"/);
   assert.match(api, /p_idempotency_key: idempotencyKey/);
 });
