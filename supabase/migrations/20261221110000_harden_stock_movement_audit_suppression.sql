@@ -186,6 +186,11 @@ begin
     raise exception 'Only a business admin can transfer stock between branches';
   end if;
 
+  -- Serialize concurrent requests that reuse the same idempotency key.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_business_id::text || ':' || p_idempotency_key::text, 0)
+  );
+
   select * into v_existing
   from public.stock_transfers
   where business_id = p_business_id
@@ -246,6 +251,14 @@ begin
   if v_product_code = '' then
     raise exception 'Product item code is required for a safe branch transfer';
   end if;
+
+  -- Serialize creation/lookup of the same destination item code across transfers.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(
+      p_business_id::text || ':' || p_destination_branch_id::text || ':' || v_product_code,
+      1
+    )
+  );
 
   select * into v_destination
   from public.products p
