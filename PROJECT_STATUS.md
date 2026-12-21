@@ -597,3 +597,13 @@ Work these in order, checking current code and evidence before implementation.
 - Latest workflow change commit: `86166a7b69fdef64717eb9b4ee24abad853788e1`. Latest branch head before this status update: `a0374f43f9d15840e088b00ca50ef5bc0af081b7`.
 - PR #13 remains open/draft/unmerged. No production migration, SQL, grant, policy, setting or business data changed. No merge or deployment.
 - Next: extend return/exchange tests with permission-denial and cross-business cases, then continue end-to-end acceptance of cash register, vouchers, customer credit and subscription access. Keep production untouched until explicit approval.
+
+
+### 2026-12-21 — Returns/exchanges authorization negative cases added
+
+- Strengthened the disposable returns/exchanges fixture's `has_branch_access` helper to require the exact branch/business pair, an active branch and the current authenticated user's action permission, matching the production authorization boundary.
+- Added synthetic second-business/branch fixtures and negative tests for inactive-branch return, cross-business branch ID on both return and exchange RPCs (including a deliberately mismatched permission fixture row), and missing create permission on both RPCs.
+- These cases prove authorization is checked before any return/exchange transaction is recorded. All use synthetic data only.
+- Fixture update commit: `dc431b77c238d593a8cab8a143eea4794f08f98e`; regression test commit: `b8bc06e1ddd62685bd8a16ba884ebf8793e85ee9`.
+- CI for the latest negative-case test commit is pending. The previous baseline suite passed; do not claim the expanded matrix is verified until the new workflow finishes.
+- Production remains untouched; PR #13 remains draft/unmerged.
