@@ -3,7 +3,13 @@
 
 create role anon nologin;
 create role authenticated nologin;
-create role service_role nologin;
+do $roles$
+begin
+  if not exists (select 1 from pg_catalog.pg_roles where rolname = 'service_role') then
+    create role service_role nologin;
+  end if;
+end;
+$roles$;
 
 create schema auth;
 create function auth.uid()
