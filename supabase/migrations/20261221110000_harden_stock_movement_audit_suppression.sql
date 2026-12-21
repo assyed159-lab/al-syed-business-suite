@@ -1,5 +1,9 @@
 -- Harden stock movement audit suppression.
 -- A user-settable custom GUC must never let a browser client bypass the audit trigger.
+-- Retire the legacy overload that lacks an expected-quantity concurrency check.
+-- The browser client uses only the guarded eight-argument signature.
+drop function if exists public.adjust_inventory_stock(uuid,uuid,uuid,numeric,text,text,uuid);
+
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 
