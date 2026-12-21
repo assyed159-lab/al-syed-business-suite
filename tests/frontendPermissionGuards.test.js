@@ -7,6 +7,7 @@ const inventory = read("../src/Inventory.jsx");
 const customers = read("../src/Customers.jsx");
 const suppliers = read("../src/Suppliers.jsx");
 const cashRegister = read("../src/CashRegister.jsx");
+const sales = read("../src/Sales.jsx");
 
 test("inventory mutation handlers enforce their module actions before cloud calls", () => {
   assert.match(inventory, /function updateProductQty\(product\)\s*\{\s*if \(!canAdjustStock\) return;/);
@@ -40,4 +41,9 @@ test("cash register handlers enforce request-specific and admin-only permissions
   assert.match(cashRegister, /async function review\(row, status\)\s*\{\s*if \(!isAdmin\) return;/);
   assert.match(cashRegister, /async function submitDailyClosing\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(!isAdmin\) return;/);
   assert.match(cashRegister, /async function submitOpeningBalance\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(!isAdmin\) return;/);
+});
+
+
+test("POS voucher redemption handler checks the explicit voucher permission", () => {
+  assert.match(sales, /function applyVoucher\(\)\s*\{\s*if \(!canRedeemVoucher\) return;/);
 });
