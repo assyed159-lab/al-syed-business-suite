@@ -190,6 +190,57 @@ async function completeSession(auth) {
   return session;
 }
 
+
+/**
+ * Register a new owner and atomically provision the owner's first business.
+ * Workspace records are created by the database Auth trigger in the same
+ * transaction as auth.users; the browser never receives privileged credentials.
+ */
+export async function signUpBusinessOwner({ name, businessName, email, password }) {
+  const cleanName = String(name || "").trim();
+  const cleanBusinessName = String(businessName || "").trim();
+  const cleanEmail = String(email || "").trim().toLowerCase();
+
+  if (cleanName.length < 2) throw new Error("Owner name kam az kam 2 characters ka hona chahiye.");
+  if (cleanBusinessName.length < 2 || cleanBusinessName.length > 120) {
+    throw new Error("Business name 2 se 120 characters ke darmiyan hona chahiye.");
+  }
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail)) {
+    throw new Error("Email address durust enter karein.");
+  }
+  if (String(password || "").length < 8) {
+    throw new Error("Password kam az kam 8 characters ka hona chahiye.");
+  }
+
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const auth = await request(
+    `/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        email: cleanEmail,
+        password,
+        data: {
+          full_name: cleanName,
+          business_name: cleanBusinessName,
+          group_name: "Al Syed Group",
+          onboarding_type: "business_owner"
+        }
+      })
+    }
+  );
+
+  if (auth?.access_token && auth?.user?.id) {
+    const session = await completeSession(auth);
+    return { session, message: "Account aur business setup ho gaya." };
+  }
+
+  return {
+    session: null,
+    message: "Registration request receive ho gayi. Apne email ka confirmation link open karein, phir isi email aur password se login karein. Aapka business setup account confirmation ke saath tayyar ho jayega."
+  };
+}
+
 export async function signInWithEmail(email, password) {
   if (!email?.trim() || !password) {
     throw new Error("Email aur password dono zaroori hain.");
