@@ -40,7 +40,6 @@ import {
 import { hasModulePermission, normalizeModulePermissions } from "./permissionUtils.js";
 import { prepareCloudDashboardRecords, calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 import { isInRange } from "./reportDateUtils.js";
-import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
