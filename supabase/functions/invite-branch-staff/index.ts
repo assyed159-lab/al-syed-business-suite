@@ -149,9 +149,17 @@ Deno.serve(async (req: Request) => {
   );
 
   if (assignmentError || assignment?.success !== true) {
+    // Auth invitations are created before the database assignment. If the
+    // assignment fails, remove the unassigned Auth user so a failed invite
+    // does not leave an orphan account or a still-valid invitation link.
+    const { error: cleanupError } = await adminClient.auth.admin.deleteUser(invited.user.id);
     return json(500, {
-      error: "Invitation was created, but secure business/branch assignment failed. Ask an administrator to reconcile the pending invitation.",
-      invitedUserId: invited.user.id,
+      error: cleanupError
+        ? "Staff assignment failed and the pending Auth invitation could not be removed. An administrator must reconcile this account."
+        : "Staff assignment failed. The pending Auth invitation was cancelled.",
+      invitedUserId: cleanupError ? invited.user.id : undefined,
+      assignmentError: assignmentError?.message || "Assignment was not confirmed.",
+      cleanupError: cleanupError?.message,
     }, origin);
   }
 
