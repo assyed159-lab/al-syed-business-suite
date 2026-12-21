@@ -2005,11 +2005,14 @@ export async function deleteCloudSupplier({ branchId, supplierId }) {
   if (!session?.access_token || !session?.business_id || !branchId || !supplierId || session.offline) {
     throw new Error("Supplier remove karne ke liye online cloud session aur active branch zaroori hai.");
   }
-  await request(
+  const rows = await request(
     `/rest/v1/suppliers?id=eq.${encodeURIComponent(supplierId)}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`,
-    { method: "DELETE", headers: { Prefer: "return=minimal" } },
+    { method: "DELETE", headers: { Prefer: "return=representation" } },
     session.access_token
   );
+  if (!Array.isArray(rows) || rows.length !== 1) {
+    throw new Error("Supplier delete confirm nahi hua. Permission aur branch access check karein.");
+  }
   return true;
 }
 
@@ -2187,11 +2190,14 @@ export async function deleteCloudInventoryCategory(name) {
     {}, session.access_token
   );
   if (Array.isArray(products) && products.length) throw new Error("Is category mein products hain. Pehle products ki category change karein.");
-  await request(
+  const deleted = await request(
     `/rest/v1/product_categories?id=eq.${encodeURIComponent(rows[0].id)}&business_id=eq.${business}`,
-    { method: "DELETE", headers: { Prefer: "return=minimal" } },
+    { method: "DELETE", headers: { Prefer: "return=representation" } },
     session.access_token
   );
+  if (!Array.isArray(deleted) || deleted.length !== 1) {
+    throw new Error("Category delete confirm nahi hui. Permission ya linked records check karein.");
+  }
   return true;
 }
 
