@@ -98,3 +98,22 @@ A further backup-safety issue was identified during the active storage audit: th
 - Implementation commits: `f2da270a12b2f2cf51e35be6371a1a05ef0e2d0b`, `ce2f9064e7adcd70b8d413016977e69e0de3be7e`, `3748da2d99691069a16ea4002908e7148ec0eba6`, `35fba658abb924e03eb3796f0c6f4f9bece987e9`, `e0a88cac849ca7716ca5b7d8872da5d9c0775417`, `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48`.
 - GitHub Actions for the current implementation head are still running/queued at the time of this audit update. Two checks have completed successfully (Edge Function type check and Business Settings PostgreSQL RLS); remaining checks are pending/in progress. Do not report the entire suite passed until all eight complete successfully.
 - No production SQL, data, settings, deployment or merge was performed.
+
+
+## Secure staging/import architecture design (2026-12-21)
+
+A separate design document now records the proposed owner-authorized staging and transactional import architecture:
+
+- `docs/legacy-recovery-staging-design.md`
+- Stage/analyze/resolve/commit lifecycle; server-side revalidation; explicit business + active branch; parent-group owner authorization; private staging and audit tables; digest/revision-bound previews; idempotency and row locks; transaction rollback.
+- Product/category/customer/sale mappings and conflicts are specified. Historical sale import is kept separate from POS, stock decrements, sale-payment and cash-ledger activity.
+- The first release must not fabricate historical cash receipts or customer credits. Payment semantics remain a blocker pending explicit accounting policy.
+- Required disposable PostgreSQL negative, concurrency, duplicate, rollback and cross-tenant tests are listed.
+- **No operational import code is enabled.** Existing local archive preview remains the only recovery feature until the full test matrix passes and production deployment is separately approved.
+
+Additional production catalog evidence (SELECT-only):
+- `sales` contains invoice number, customer snapshots, sale date, subtotal, discount, total, received, remaining, change amount, cost, profit, payment method, branch and voucher/loyalty fields.
+- `sale_items` stores product snapshots and optional product UUID, quantity, unit price, purchase price, discount, line total/cost/profit and returned quantity.
+- `sale_payments` requires entry type, amount, payment method, idempotency key and receiver. It is therefore not safe to manufacture historical payment events from the legacy aggregate `received` value without proving method/receiver semantics.
+- The only non-internal trigger found on the inspected inventory/sales/customer tables was `products_capture_stock_movement`, an AFTER UPDATE OF quantity trigger. New product inserts do not fire it; any update-existing-product path would need special handling and must be tested to avoid false stock movement.
+- These observations came from read-only production catalog queries; no production schema or data changed.
