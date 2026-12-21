@@ -76,6 +76,9 @@ test("local backup collects business keys but excludes account and recovery secr
     "alsyed_suite_session": JSON.stringify({ token: "legacy-secret" }),
     "alsyed_suite_supabase_session": JSON.stringify({ access_token: "secret" }),
     "alsyed_suite_local_recovery_journal": JSON.stringify([{ key: "products" }]),
+    "alsyed_suite_selected_branch": "branch-a",
+    "alsyed_suite_invoice_settings": JSON.stringify({ paper: "A4" }),
+    "alsyed_suite_device_business-a": "device-id",
     "unrelated_app_data": JSON.stringify({ keep: true })
   });
 
@@ -90,7 +93,10 @@ test("local restore replaces business sections while preserving protected accoun
     "alsyed_suite_products": JSON.stringify([{ id: "old-product" }]),
     "alsyed_suite_old_sales": JSON.stringify([{ id: "old-sale" }]),
     "alsyed_suite_supabase_session": JSON.stringify({ access_token: "keep-session" }),
-    "alsyed_suite_local_recovery_journal": JSON.stringify([{ key: "products" }])
+    "alsyed_suite_local_recovery_journal": JSON.stringify([{ key: "products" }]),
+    "alsyed_suite_selected_branch": "branch-a",
+    "alsyed_suite_invoice_settings": JSON.stringify({ paper: "A4" }),
+    "alsyed_suite_device_business-a": "device-id"
   });
   const backup = makeBackup({
     "alsyed_suite_products": JSON.stringify([{ id: "new-product" }]),
@@ -106,6 +112,9 @@ test("local restore replaces business sections while preserving protected accoun
   assert.equal(storage.getItem("alsyed_suite_old_sales"), null);
   assert.equal(storage.getItem("alsyed_suite_supabase_session"), JSON.stringify({ access_token: "keep-session" }));
   assert.equal(storage.getItem("alsyed_suite_local_recovery_journal"), JSON.stringify([{ key: "products" }]));
+  assert.equal(storage.getItem("alsyed_suite_selected_branch"), "branch-a");
+  assert.equal(storage.getItem("alsyed_suite_invoice_settings"), JSON.stringify({ paper: "A4" }));
+  assert.equal(storage.getItem("alsyed_suite_device_business-a"), "device-id");
 });
 
 test("local restore rolls back prior business data when a storage write fails", () => {
@@ -151,6 +160,9 @@ test("legacy recovery export includes only unscoped non-secret records and never
     "alsyed_suite_branch_branch-a_products": JSON.stringify([{ id: "branch-product" }]),
     "alsyed_suite_users": JSON.stringify([{ password: "secret" }]),
     "alsyed_suite_supabase_session": JSON.stringify({ access_token: "secret" }),
+    "alsyed_suite_selected_branch": "branch-a",
+    "alsyed_suite_invoice_settings": JSON.stringify({ paper: "A4" }),
+    "alsyed_suite_device_business-a": "device-id",
     "unrelated_key": "leave-alone"
   });
 
@@ -182,6 +194,12 @@ test("legacy recovery archive rejects branch-scoped and protected keys", async (
   assert.throws(
     () => makeLegacyRecoveryBackup({
       "alsyed_suite_supabase_session": "{}"
+    }),
+    /invalid ya protected/
+  );
+  assert.throws(
+    () => makeLegacyRecoveryBackup({
+      "alsyed_suite_device_business-a": "device-id"
     }),
     /invalid ya protected/
   );
