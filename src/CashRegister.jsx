@@ -5,7 +5,8 @@ import {
   reviewCashRegisterRequest,
   getBusinessBranches,
   getCashLedgerSummary,
-  createCashOpeningBalance
+  createCashOpeningBalance,
+  closeCashRegisterDay
 } from "./supabase.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -30,6 +31,14 @@ export default function CashRegister({ user, branchId = "" }) {
   const [openingMethod, setOpeningMethod] = useState("cash");
   const [openingAmount, setOpeningAmount] = useState("");
   const [openingReference, setOpeningReference] = useState("");
+  const [closingDate, setClosingDate] = useState(() => {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+    const part = type => parts.find(item => item.type === type)?.value || "";
+    return part("year") + "-" + part("month") + "-" + part("day");
+  });
+  const [closingCounts, setClosingCounts] = useState({ cash: "", jazzcash: "", easypaisa: "", bank: "", card: "", other: "" });
+  const [closingNote, setClosingNote] = useState("");
+  const [closingResult, setClosingResult] = useState(null);
   const [reviewNotes, setReviewNotes] = useState({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -104,6 +113,26 @@ export default function CashRegister({ user, branchId = "" }) {
     } finally { setBusy(false); }
   }
 
+  async function submitDailyClosing(event) {
+    event.preventDefault();
+    setBusy(true); setError(""); setMessage(""); setClosingResult(null);
+    try {
+      const result = await closeCashRegisterDay({
+        branchId,
+        closingDate,
+        countedBalances: closingCounts,
+        note: closingNote
+      });
+      setClosingResult(result);
+      setMessage("Daily closing save ho gayi. Variance report neeche available hai.");
+      setClosingCounts({ cash: "", jazzcash: "", easypaisa: "", bank: "", card: "", other: "" });
+      setClosingNote("");
+      await load();
+    } catch (e) {
+      setError(e.message || "Daily closing save nahi hui.");
+    } finally { setBusy(false); }
+  }
+
   async function submitOpeningBalance(event) {
     event.preventDefault();
     setBusy(true); setError(""); setMessage("");
@@ -172,6 +201,41 @@ export default function CashRegister({ user, branchId = "" }) {
           {!branchId && <p style={{ color: "#b45309", marginBottom: 0 }}>Pehle branch select karein.</p>}
           {user?.offline && <p style={{ color: "#b45309", marginBottom: 0 }}>Opening balance record karne ke liye online hona zaroori hai.</p>}
         </form>
+      )}
+
+      {isAdmin && (
+        <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
+          <h3 style={{ margin: "0 0 6px" }}>Daily Closing & Variance</h3>
+          <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Har account ka actual counted balance enter karein. System balance ledger se compare hoga; closing report ledger mein koi cash movement add nahi karti.</p>
+          <form onSubmit={submitDailyClosing}>
+            <label>Closing Date<input type="date" required value={closingDate} onChange={e => setClosingDate(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6, maxWidth: 240 }} /></label>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12, marginTop: 12 }}>
+              {["cash", "jazzcash", "easypaisa", "bank", "card", "other"].map(method => (
+                <label key={method} style={{ textTransform: "capitalize" }}>{method === "cash" ? "Physical Cash Count" : method + " Count"}
+                  <input type="number" min="0" step="0.01" value={closingCounts[method]} onChange={e => setClosingCounts(old => ({ ...old, [method]: e.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Actual counted amount" />
+                </label>
+              ))}
+            </div>
+            <label style={{ display: "block", marginTop: 12 }}>Closing Note (optional)
+              <input value={closingNote} onChange={e => setClosingNote(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Short closing note / explanation" />
+            </label>
+            <button type="submit" disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Save Daily Closing"}</button>
+            {!branchId && <p style={{ color: "#b45309", marginBottom: 0 }}>Pehle branch select karein.</p>}
+          </form>
+          {closingResult && <div style={{ marginTop: 16, borderTop: "1px solid #e2e8f0", paddingTop: 14 }}>
+            <strong>Closing saved · {closingResult.closing_date}</strong>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 10 }}>
+              {Object.keys(closingResult.variances).map(method => (
+                <div key={method} style={{ background: "#f8fafc", borderRadius: 8, padding: 10 }}>
+                  <small style={{ textTransform: "capitalize" }}>{method} variance</small>
+                  <strong style={{ display: "block", marginTop: 5, color: Number(closingResult.variances[method]) === 0 ? "#047857" : "#b45309" }}>{money(closingResult.variances[method])}</strong>
+                  <small style={{ color: "#64748b" }}>System {money(closingResult.system_balances[method] || 0)} · Counted {money(closingResult.counted_balances[method])}</small>
+                </div>
+              ))}
+            </div>
+            <p style={{ marginBottom: 0, fontWeight: 700 }}>Net variance: {money(closingResult.total_variance)}</p>
+          </div>}
+        </section>
       )}
 
       <form onSubmit={submitRequest} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
