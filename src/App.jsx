@@ -52,18 +52,6 @@ const menu = [
   [SettingsIcon, "Settings"]
 ];
 
-const staffPages = [
-  "Dashboard",
-  "Sales & POS",
-  "Inventory",
-  "Expenses",
-  "Purchases",
-  "Customers",
-  "Suppliers",
-  "Invoices",
-  "Sales Returns"
-];
-
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
     maximumFractionDigits: 2
@@ -244,8 +232,12 @@ export default function App() {
   };
   const canAccess = (module, action = "view") =>
     isAdmin || hasModulePermission(staffPermissions, module, action);
+  const adminOnlyPages = new Set([
+    "Accounts", "Branches", "Backup & Restore", "User Management", "Settings"
+  ]);
   const canOpenPage = name => {
     if (isAdmin) return true;
+    if (adminOnlyPages.has(name)) return false;
     const required = pagePermission[name];
     return Boolean(required && canAccess(required[0], required[1]));
   };
@@ -519,7 +511,7 @@ export default function App() {
           </div>
         )}
 
-        {page === "Branches" && canAccess("branches", "view") ? (
+        {page === "Branches" && isAdmin ? (
           <BranchManagement />
         ) : page === "Stock Transfers" && canAccess("stock_transfers", "view") ? (
           <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
@@ -547,11 +539,11 @@ export default function App() {
           <Accounts branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Reports" && canAccess("reports", "view") ? (
           <Reports branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Backup & Restore" && canAccess("backup", "export") ? (
+        ) : page === "Backup & Restore" && isAdmin ? (
           <Backup user={user} />
-        ) : page === "User Management" && canAccess("staff", "view") ? (
+        ) : page === "User Management" && isAdmin ? (
           <UserManagement user={user} branches={branches} />
-        ) : page === "Settings" && canAccess("settings", "view") ? (
+        ) : page === "Settings" && isAdmin ? (
           <SettingsPage />
         ) : page === "Dashboard" ? (
           <>
