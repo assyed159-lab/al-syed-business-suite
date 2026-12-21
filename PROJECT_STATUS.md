@@ -650,3 +650,16 @@ Work these in order, checking current code and evidence before implementation.
 - Fix commit: `4d0f527fdff6e5de7738c77b9ce9dd35a99b8f23`.
 - The failed run did not reach the new integration test. The corrected migration is queued for a fresh PostgreSQL run; verification remains pending.
 - No production SQL or data was touched. The failure occurred only in the disposable CI database.
+
+
+### 2026-12-21 — Store-credit idempotency migration and tests passed
+
+- Fixed the first CI-only SQL quoting failure in migration `20261221120000_harden_store_credit_idempotency_replay.sql`; the failed attempt was isolated to disposable PostgreSQL and made no production changes.
+- Corrected migration now applies after existing store-credit retry guard migration 030 and uses deterministic reference assignment before idempotency comparison.
+- The expanded returns/exchanges PostgreSQL integration suite successfully applied migrations 009, 010, 011, 001, 002, 022, 030 and 1200 in version order.
+- Verified optional-reference issue replay, deterministic reference, changed issue payload rejection, redemption atomic invoice/credit update, idempotent redemption replay, changed-note rejection, over-redemption rejection, and no cash-ledger events for store-credit issue/redemption.
+- Exact workflow/test commit: `4d0f527fdff6e5de7738c77b9ce9dd35a99b8f23`. All eight required PR workflows completed successfully: Build, Migration Syntax, Cloud Stock Transfer, Business Settings RLS, Subscription Review PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL (including returns/exchanges/store credit job), and Cloud Backup Export.
+- Updated `docs/branch-permission-security-audit.md` with the passing evidence; documentation commit: `5aaceb7bc6a5930adad33f6bbe4f2f5c38eba365`.
+- PR #13 remains open/draft/unmerged. Latest branch head before this status update: `5aaceb7bc6a5930adad33f6bbe4f2f5c38eba365`.
+- No production SQL, migration, grants, RLS, settings or business data changed. No merge or deployment.
+- Next: continue the cash register end-to-end authorization and ledger idempotency acceptance tests, then review voucher lifecycle and subscription entitlement edges.
