@@ -88,7 +88,6 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   });
 
   const movementNetChange = filteredStockMovements.reduce((sum, item) => sum + Number(item.quantityChange || 0), 0);
-  const damagedReturnQuantity = filteredStockMovements.filter(item => item.movementType === "damaged_return").reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
   function exportStockMovements() {
     const columns = ["Date & Time", "Product", "Product Code", "Movement Type", "Previous Stock", "Quantity Change", "New Stock", "Damaged Quantity", "Reference", "Reason"];
@@ -920,8 +919,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           <label style={{ minWidth: 160, flex: 1 }}>Movement Type
             <select value={movementTypeFilter} onChange={event => setMovementTypeFilter(event.target.value)} style={inputStyle}>
               <option value="all">All movements</option><option value="addition">Manual addition</option><option value="adjustment">Manual adjustment</option>
-              <option value="sale">POS sale</option><option value="purchase">Purchase</option><option value="return">Customer return</option>
-              <option value="exchange">Exchange</option><option value="damaged_return">Damaged return</option><option value="system">Business transaction</option>
+              <option value="system">Business transaction</option>
             </select>
           </label>
           <label style={{ minWidth: 145, flex: 1 }}>From
@@ -936,7 +934,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginBottom: 14 }}>
           <div style={{ background: colors.light, padding: 12, borderRadius: 8 }}><span style={{ color: "#64748b", fontSize: 12 }}>Filtered Movements</span><h3 style={{ margin: "5px 0 0" }}>{filteredStockMovements.length}</h3></div>
           <div style={{ background: "#ecfdf5", padding: 12, borderRadius: 8 }}><span style={{ color: "#64748b", fontSize: 12 }}>Net Stock Change</span><h3 style={{ margin: "5px 0 0", color: movementNetChange >= 0 ? colors.green : colors.red }}>{movementNetChange > 0 ? "+" : ""}{movementNetChange}</h3></div>
-          <div style={{ background: "#fff7ed", padding: 12, borderRadius: 8 }}><span style={{ color: "#64748b", fontSize: 12 }}>Damaged / Unsellable Qty</span><h3 style={{ margin: "5px 0 0" }}>{damagedReturnQuantity}</h3></div>
+          <div style={{ background: "#eff6ff", padding: 12, borderRadius: 8 }}><span style={{ color: "#64748b", fontSize: 12 }}>Business Transaction Movements</span><h3 style={{ margin: "5px 0 0" }}>{filteredStockMovements.filter(item => item.movementType === "system").length}</h3></div>
         </div>
         {filteredStockMovements.length === 0 ? (
           <p style={{ color: "#64748b" }}>Selected filters ke mutabiq koi stock movement nahi mili.</p>
