@@ -25,8 +25,6 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const [reason, setReason] = useState("Customer return");
   const [restockReturnedItems, setRestockReturnedItems] = useState(true);
   const [message, setMessage] = useState("");
-  const [operation, setOperation] = useState("return");
-  const [replacementQuantities, setReplacementQuantities] = useState({});
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [saving, setSaving] = useState(false);
   const pendingKeys = useRef(new Map());
@@ -142,159 +140,6 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     button: { padding: "10px 14px", border: 0, borderRadius: 8, background: "#172554", color: "#fff", fontWeight: 700, cursor: "pointer" },
     muted: { color: "var(--text-secondary, #64748b)", fontSize: 13 }
   };
-
-  function processExchange() {
-    if (!selected) return;
-    const returnedItems = (selected.items || []).map((line, index) => ({
-      lineIndex: index,
-      name: line.name || "Product",
-      productId: line.productId || null,
-      code: line.code || "",
-      restock: restockReturnedItems,
-      ...getReturnLineAmounts(line, quantities[index])
-    })).filter(item => item.quantity > 0);
-
-    const replacementItems = products
-      .filter(product => Number(replacementQuantities[product.id] || 0) > 0)
-      .map(product => buildReplacementLine(product, Number(replacementQuantities[product.id])))
-      .map(result => result.ok ? result.item : null);
-
-    if (!returnedItems.length) { setMessage("Exchange ke liye returned item ki quantity select karein."); return; }
-    if (!replacementItems.length || replacementItems.some(item => !item)) { setMessage("Replacement product aur valid quantity select karein."); return; }
-
-    const latestSales = getBranchData("sales", branchId, [], branchIsDefault);
-    const liveSale = latestSales.find(item => String(item.id) === selectedId);
-    if (!liveSale) { setMessage("Original invoice nahi mili. Exchange save nahi hua."); return; }
-    for (const item of returnedItems) {
-      const line = liveSale.items?.[item.lineIndex];
-      const available = Number(line?.quantity || 0) - Number(line?.returnedQuantity || 0);
-      if (!line || item.quantity > available) {
-        setMessage("Returned quantity invoice ki available quantity se zyada hai. Refresh karein.");
-        load();
-        return;
-      }
-    }
-
-    const returnValue = round(returnedItems.reduce((sum, item) => sum + item.amount, 0));
-    const replacementValue = round(replacementItems.reduce((sum, item) => sum + item.total, 0));
-    const oldDue = Math.max(0, Number(liveSale.remaining || 0));
-    const customerPays = round(Math.max(0, replacementValue - returnValue));
-    let paymentReceived = 0;
-    let paymentMethod = "Cash";
-    if (customerPays > 0) {
-      const answer = window.prompt("Customer se kitni payment receive hui? Maximum " + money(customerPays), String(customerPays));
-      if (answer === null) return;
-      paymentReceived = Number(answer);
-      if (!Number.isFinite(paymentReceived) || paymentReceived < 0 || paymentReceived > customerPays) {
-        setMessage("Received amount valid nahi. Exchange save nahi hua.");
-        return;
-      }
-      if (paymentReceived > 0) {
-        const method = window.prompt("Payment method: Cash / JazzCash / Easypaisa / Bank", "Cash");
-        if (method === null) return;
-        paymentMethod = method.trim() || "Cash";
-      }
-    }
-
-    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
-    const prepared = prepareExchange({
-      sale: liveSale,
-      products: latestProducts,
-      returnedItems,
-      replacementItems,
-      paymentReceived,
-      paymentMethod
-    });
-    if (!prepared.ok) {
-      const messages = {
-        insufficient_stock: "Replacement product ka stock available nahi.",
-        duplicate: "Kisi product ka code duplicate hai; exchange safely process nahi ho sakta.",
-        missing: "Product inventory mein nahi mili; exchange cancel kar diya.",
-        invalid_quantity: "Product quantity invalid hai."
-      };
-      setMessage(messages[prepared.error] || "Exchange validation fail hui: " + prepared.error);
-      return;
-    }
-
-    const now = new Date().toISOString();
-    const exchangeReturn = {
-      id: "RET-" + Date.now(),
-      saleId: selectedId,
-      customer: liveSale.customer || "Walk-in Customer",
-      customerId: liveSale.customerId || null,
-      items: returnedItems,
-      restocked: restockReturnedItems,
-      amount: returnValue,
-      appliedToDue: round(Math.min(oldDue, returnValue)),
-      refundAmount: 0,
-      refundMethod: "",
-      refundStatus: "not_required",
-      reason: "Exchange",
-      date: now,
-      createdAt: now,
-      exchangeId: prepared.exchange.id
-    };
-    const previous = {
-      products: latestProducts,
-      sales: latestSales,
-      returns: getBranchData("sales_returns", branchId, [], branchIsDefault),
-      exchanges: getBranchData("sales_exchanges", branchId, [], branchIsDefault),
-      credits: getBranchData("customer_credits", branchId, [], branchIsDefault),
-      movements: getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault)
-    };
-    const next = {
-      products: prepared.products,
-      sales: latestSales.map(item => String(item.id) === selectedId ? prepared.updatedSale : item),
-      returns: [...previous.returns, exchangeReturn],
-      exchanges: [...previous.exchanges, prepared.exchange],
-      credits: prepared.customerCredit > 0 ? [...previous.credits, {
-        id: "CR-" + Date.now(), saleId: selectedId, exchangeId: prepared.exchange.id,
-        customerId: liveSale.customerId || null, customer: liveSale.customer || "Walk-in Customer",
-        amount: prepared.customerCredit, remaining: prepared.customerCredit,
-        type: "exchange_credit", date: now, status: "open"
-      }] : previous.credits,
-      movements: appendStockMovements(previous.movements, [
-        ...buildStockMovementEntries(latestProducts, prepared.products, {
-          movementType: "exchange",
-          referenceId: prepared.exchange.id,
-          referenceLabel: prepared.exchange.id,
-          createdAt: now
-        }),
-        ...buildDamagedReturnEntries(returnedItems, {
-          referenceId: prepared.exchange.id,
-          referenceLabel: prepared.exchange.id,
-          createdAt: now
-        })
-      ])
-    };
-
-    const transactionSave = saveBranchDataBatch([
-      { key: "products", data: next.products },
-      { key: "sales", data: next.sales },
-      { key: "sales_returns", data: next.returns },
-      { key: "sales_exchanges", data: next.exchanges },
-      { key: "customer_credits", data: next.credits },
-      { key: STOCK_MOVEMENTS_KEY, data: next.movements }
-    ], branchId);
-    if (!transactionSave.success) {
-      setMessage(transactionSave.rollbackSucceeded
-        ? "Exchange save nahi hua. Invoice, stock aur movement history purani halat mein hain."
-        : "Critical storage issue: rollback confirm nahi hua. Dobara exchange enter na karein; invoice aur stock verify karein.");
-      load();
-      return;
-    }
-
-    setQuantities({});
-    setReplacementQuantities({});
-    setMessage("Exchange " + prepared.exchange.id + " save ho gaya. " +
-      (paymentReceived > 0 ? money(paymentReceived) + " " + paymentMethod + " receive record hua. " : "") +
-      (prepared.customerCredit > 0 ? "Customer credit " + money(prepared.customerCredit) + " create hua. " : "") +
-      "Stock aur invoice update ho gaye. Yeh browser-local record hai.");
-    setOperation("return");
-    load();
-    window.dispatchEvent(new Event("salesUpdated"));
-    window.dispatchEvent(new Event("returnsUpdated"));
-  }
 
   async function processReturn() {
     if (!selected || cloudStatus !== "ready" || saving) return;
@@ -481,30 +326,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
           <div style={{ marginTop: 16, padding: 14, borderRadius: 9, background: "var(--surface-secondary, #f8fafc)" }}>
             <div style={styles.muted}>Return value</div><strong style={{ fontSize: 24 }}>{money(returnTotal)}</strong>
             <p style={styles.muted}>Return value pehle invoice outstanding se adjust hoga. Agar return value due se zyada ho, baqi paid amount customer ko refund record hoga.</p>
-            {operation === "exchange" && (
-              <div style={{ marginTop: 16, display: "grid", gap: 10 }}>
-                <h4 style={{ margin: 0 }}>Replacement products</h4>
-                <p style={styles.muted}>Available inventory se replacement item aur quantity select karein. Current sale price use hogi.</p>
-                {products.filter(product => Number(product.quantity || 0) > 0).map(product => (
-                  <div key={product.id || product.code} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 100px", gap: 10, alignItems: "center", borderTop: "1px solid #e2e8f0", paddingTop: 9 }}>
-                    <div><strong>{product.name}</strong><div style={styles.muted}>{product.code || "No code"} · {money(product.sale ?? product.salePrice ?? product.price)} each · Stock {product.quantity}</div></div>
-                    <input aria-label={"Replacement quantity " + product.name} type="number" min="0" max={product.quantity} step="1" value={replacementQuantities[product.id] || ""} onChange={event => setReplacementQuantities(old => ({ ...old, [product.id]: event.target.value }))} style={{ ...styles.input, padding: 8 }} />
-                  </div>
-                ))}
-                <div style={{ padding: 10, borderRadius: 8, background: "var(--surface-secondary, #f8fafc)" }}>
-                  <strong>Replacement total: {money(products.reduce((sum, product) => {
-                    const qty = Math.max(0, Math.floor(Number(replacementQuantities[product.id] || 0)));
-                    return sum + qty * Number(product.sale ?? product.salePrice ?? product.price ?? 0);
-                  }, 0))}</strong>
-                  <p style={styles.muted}>Returned value pehle purane invoice ke due ko adjust karegi. Baqi replacement difference receive hoga; extra value customer credit banegi.</p>
-                </div>
-              </div>
-            )}
-            {operation === "return" ? (
-              <button style={styles.button} onClick={processReturn} disabled={returnTotal <= 0 || cloudStatus !== "ready" || saving}><RotateCcw size={16} style={{ verticalAlign: "middle", marginRight: 6 }}/>Confirm Return</button>
-            ) : (
-              <button style={{ ...styles.button, background: "#0f766e" }} onClick={processExchange} disabled={returnTotal <= 0}><RefreshCw size={16} style={{ verticalAlign: "middle", marginRight: 6 }}/>Confirm Exchange</button>
-            )}
+            <button style={styles.button} onClick={processReturn} disabled={returnTotal <= 0 || cloudStatus !== "ready" || saving}><RotateCcw size={16} style={{ verticalAlign: "middle", marginRight: 6 }}/>{saving ? "Saving..." : "Confirm Cloud Return"}</button>
           </div>
           {selectedReturns.length > 0 && <div style={{ marginTop: 18 }}>
             <h4>Previous returns for this invoice</h4>
