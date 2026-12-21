@@ -31,7 +31,7 @@ test("browser installation gets a random per-business ID and activation is check
 
 test("admins can view and deactivate registered business devices", () => {
   assert.match(app, /Device Licensing/);
-  assert.match(app, /<DeviceLicensing \/>/);
+  assert.match(app, /<DeviceLicensing onActivated=\\{setUser\\} \/>/);
   assert.match(screen, /getBusinessDevices/);
   assert.match(screen, /deactivateBusinessDevice/);
   assert.match(screen, /subscription\.max_devices/);
