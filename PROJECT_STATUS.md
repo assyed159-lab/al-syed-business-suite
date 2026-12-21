@@ -663,3 +663,19 @@ Work these in order, checking current code and evidence before implementation.
 - PR #13 remains open/draft/unmerged. Latest branch head before this status update: `5aaceb7bc6a5930adad33f6bbe4f2f5c38eba365`.
 - No production SQL, migration, grants, RLS, settings or business data changed. No merge or deployment.
 - Next: continue the cash register end-to-end authorization and ledger idempotency acceptance tests, then review voucher lifecycle and subscription entitlement edges.
+
+
+### 2026-12-21 — Cash register idempotency and PostgreSQL acceptance suite added
+
+- Added `supabase/migrations/20261221130000_cash_request_idempotency_and_review_replay.sql`:
+  - Cash request RPC now requires a stable idempotency UUID, takes a transaction lock, compares branch/type/amount/reason/notes/caller, and returns the original pending/approved/rejected request on exact replay.
+  - Approval replay now verifies the expected cash-ledger entry type, unchanged review note and ledger existence. Historical approved requests without a ledger raise a manual-reconciliation error rather than being reported as posted.
+- Updated `src/supabase.js` to pass/validate request idempotency keys and require a ledger entry ID for approved review responses.
+- Updated `src/CashRegister.jsx` to retain request and opening-balance keys for same-payload retries and show the persisted status on replay.
+- Added client regression tests in `tests/supabaseCloudTransactions.test.js`.
+- Added disposable fixture/test `supabase/tests/cash_register_postgres_fixture.sql` and `supabase/tests/cash_register_postgres.test.sql`, covering request idempotency, payload mismatch, staff/admin review boundaries, approval ledger exactly once, rejected requests with no ledger, historical approved-without-ledger guard, opening balance replay/duplicate method, summary totals and daily closing variance/duplicate/future-date checks.
+- Added third `cash-register-postgres` job to `.github/workflows/transaction-postgres-check.yml`.
+- Added `docs/cash-register-security-audit.md` with findings and remaining closing replay consideration.
+- Code/migration/test/workflow commits: `085dfd72047e4edc2befb89e432f7a1d2eb26a88`, `a1a0420ca90513f3d6680f076fce2c90acd79ea4`, `16c3581fe647c94aba1f44d40299055458030584`, `a4346eca83665e5b6ca1926756b8b6734f996942`, `19b8e5c1569ab3085a7b3a80558421884956d92c`, `c9d93a1313cd35e3bf888dbcd6dbda149d28f0ad`, `da9c6c29105b43bd23da2f10e74b6ba9f3087cfe`.
+- CI for the latest code/test/workflow state is pending. Do not mark cash register acceptance as verified until all required workflows and the new third PostgreSQL job pass.
+- No production SQL, migrations, grants, RLS, settings or business data changed. PR #13 remains draft/unmerged.
