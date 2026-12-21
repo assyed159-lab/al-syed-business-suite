@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateVoucher, getLocalDateKey, isValidDateKey } from "../src/voucherValidationUtils.js";
+import { evaluateVoucher, getLocalDateKey, isValidDateKey, isVoucherUnusedForDeletion } from "../src/voucherValidationUtils.js";
 
 const today = "2026-12-19";
 
@@ -38,4 +38,13 @@ test("date keys are strict calendar dates", () => {
   assert.equal(isValidDateKey("19-12-2026"), false);
   const local = new Date(2026, 11, 19, 0, 5);
   assert.equal(getLocalDateKey(local), "2026-12-19");
+});
+
+
+test("redeemed vouchers are retained for audit history and can only be deactivated", () => {
+  assert.equal(isVoucherUnusedForDeletion({ usedCount: 0 }), true);
+  assert.equal(isVoucherUnusedForDeletion({ usedCount: 1 }), false);
+  assert.equal(isVoucherUnusedForDeletion({ usedCount: 7 }), false);
+  assert.equal(isVoucherUnusedForDeletion({ usedCount: -1 }), false);
+  assert.equal(isVoucherUnusedForDeletion({ usedCount: "unknown" }), false);
 });
