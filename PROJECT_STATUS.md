@@ -12,7 +12,7 @@
 **Latest application implementation commit:** `0d75dc34ad578fd906d95cbc68d3189135414716` (device-session revocation on sign-out)  
 **Latest verified code/test commit:** `bd8253e3f4d47939bfba651421c39fae8ca7dd73` (device revalidation regression test correction; all 8 PR workflows passed)  
 **Latest device licensing review documentation commit:** `52d1d69aa8442a59fb667fa6b5adc7e558af5f1e`  
-**Latest branch head before this status update:** `52d1d69aa8442a59fb667fa6b5adc7e558af5f1e`  
+**Latest branch head before this status update:** `8d5698110506479913c55709d19fd230b5fa7d92`  
 **Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
 **Latest branch permission security audit commit:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
@@ -747,7 +747,6 @@ Work these in order, checking current code and evidence before implementation.
 - Fix commit: `232e438827fe326f0fbc8094997ffebb56f1c902`.
 - The failure occurred only while preparing the disposable cash PostgreSQL schema; no cash migrations or business records were applied in that failed job, and production remains untouched.
 - CI for the corrected fixture and voucher suite is pending a fresh run.
-
 ### 2026-12-21 — Shared PostgreSQL fixture reuse corrected for all integration jobs
 
 - After adding auth/admin helpers and branch composite key to the shared `transactions_postgres_fixture.sql` for voucher tests, found that the returns/exchanges fixture still recreated `auth.users` and `branches_id_business_unique`.
@@ -845,7 +844,7 @@ Work these in order, checking current code and evidence before implementation.
 - The Migration Syntax workflow explicitly executed the staff-permission PostgreSQL integration suite and application tests. The POS/Purchase workflow passed all three jobs: transaction (including expenses, POS/purchases and voucher integrity), cash register, and returns/refunds/exchanges/store credit. Cloud Backup Export passed both export and supplier-payment backup PostgreSQL jobs.
 - The separate push-triggered POS/Purchase PostgreSQL run `50859738364` also passed all three jobs. Subscription push run `50859738290` passed.
 - The earlier failing application assertion was stale: it expected the old timer callback name. The corrected test now verifies the combined 60-second entitlement/device refresh and activation-blocking behavior.
-- Device revalidation is now CI-verified as a **client-side, bounded-delay check**. It is not immediate server-enforced revocation: direct REST/RPC writes are not yet cryptographically bound to a trusted active-device session. Do not overstate the security guarantee.
+- At that checkpoint, device revalidation was only a **client-side, bounded-delay check**; production had no server-enforced device-session binding. This historical limitation is superseded by the draft implementation in the next section. Production remains on the earlier behavior until the new migration and app are approved and released.
 - Status recorded on branch head `f295f5f9021ac6e800459bf4ddd655d8dfbe6b86`; this status-only update will create a new commit. PR #13 remains open/draft/unmerged.
 - No production database, live migration, business data, merge or deployment changed.
 - Next: design and test a server-verifiable device session with authorization enforced on business writes/RPCs/Edge Functions, preserving owner renewal/recovery access. Continue acceptance coverage for remaining business workflows. Legacy recovery import remains preview-only.
