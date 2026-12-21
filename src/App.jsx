@@ -545,7 +545,7 @@ export default function App() {
           <UserManagement user={user} branches={branches} />
         ) : page === "Settings" && isAdmin ? (
           <SettingsPage />
-        ) : page === "Dashboard" ? (
+        ) : page === "Dashboard" && canAccess("dashboard", "view") ? (
           <>
             <section className="welcome">
               <div>
