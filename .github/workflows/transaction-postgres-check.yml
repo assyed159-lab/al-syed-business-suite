@@ -99,3 +99,52 @@ jobs:
 
       - name: Verify build output
         run: test -f dist/index.html
+
+  sales-returns-exchanges-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: returns_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d returns_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: returns_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable returns and exchanges schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/sales_returns_exchanges_postgres_fixture.sql
+
+      - name: Apply atomic customer store credit migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200009_atomic_store_credit.sql
+
+      - name: Apply atomic sales returns migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200010_atomic_sales_returns.sql
+
+      - name: Apply sales return idempotency migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200011_allow_sales_return_idempotency.sql
+
+      - name: Apply atomic sales exchange migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210001_atomic_sales_exchange.sql
+
+      - name: Harden exchange balance and duplicate-line validation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210002_harden_exchange_balance.sql
+
+      - name: Harden refund ledger replay integrity
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210022_refund_ledger_replay_integrity_guard.sql
+
+      - name: Run PostgreSQL returns, refunds and exchanges integration tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/sales_returns_exchanges_postgres.test.sql
