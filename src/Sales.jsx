@@ -8,6 +8,7 @@ import {
 import { Html5Qrcode } from "html5-qrcode";
 import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
+import { hasModulePermission } from "./permissionUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
@@ -41,7 +42,9 @@ const buttonStyle = {
   fontSize: 13
 };
 
-export default function Sales({ branchId = "", branchIsDefault = false }) {
+export default function Sales({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
+  const canApplyDiscount = isAdmin || hasModulePermission(permissions, "sales", "discount");
+  const canRedeemVoucher = isAdmin || hasModulePermission(permissions, "vouchers", "redeem");
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
@@ -73,6 +76,15 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const scannerElementId = "alsyed-pos-camera-reader";
   const searchTimerRef = useRef(null);
   const lastScanRef = useRef({ value: "", time: 0 });
+
+  useEffect(() => {
+    if (!canApplyDiscount) setDiscount(0);
+    if (!canRedeemVoucher) {
+      setVoucherCode("");
+      setAppliedVoucher(null);
+      setVoucherMessage("");
+    }
+  }, [canApplyDiscount, canRedeemVoucher]);
 
   useEffect(() => {
     let active = true;
@@ -1371,28 +1383,36 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
               </div>
             </div>
 
-            <label style={{
-              display: "block",
-              marginTop: 15,
-              fontSize: 13,
-              fontWeight: 650
-            }}>
-              Discount (Rs.)
-            </label>
-            <input
-              type="number"
-              min="0"
-              value={discount}
-              onChange={e => setDiscount(e.target.value)}
-              style={{ ...inputStyle, marginTop: 6 }}
-            />
+            {canApplyDiscount && (
+              <>
+                <label style={{
+                  display: "block",
+                  marginTop: 15,
+                  fontSize: 13,
+                  fontWeight: 650
+                }}>
+                  Discount (Rs.)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={discount}
+                  onChange={e => setDiscount(e.target.value)}
+                  style={{ ...inputStyle, marginTop: 6 }}
+                />
+              </>
+            )}
 
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
-              <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
-              <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
-            </div>
-            {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
-            {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
+            {canRedeemVoucher && (
+              <>
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
+                  <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
+                  <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
+                </div>
+                {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
+                {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
+              </>
+            )}
 
             <div style={{
               display: "flex",
