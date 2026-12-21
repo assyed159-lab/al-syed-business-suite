@@ -5,7 +5,8 @@ import {
   commitPurchase,
   commitCustomerProfile,
   commitCustomerPayment,
-  commitSupplierPayment
+  commitSupplierPayment,
+  deleteCloudSupplier
 } from "../src/supabase.js";
 
 const BUSINESS_ID = "123e4567-e89b-42d3-a456-426614174002";
@@ -164,5 +165,43 @@ test("cloud transaction RPCs reject malformed database confirmations and surface
     await assert.rejects(commitPurchase(transaction), /Branch create permission required/);
   } finally {
     failed.restore();
+  }
+});
+
+
+test("supplier deletion requires a returned row before confirming success", async () => {
+  const mocks = installCloudMocks({
+    session: onlineSession,
+    responseBody: [{ id: "supplier-1" }]
+  });
+  try {
+    const result = await deleteCloudSupplier({
+      branchId: "123e4567-e89b-42d3-a456-426614174003",
+      supplierId: "supplier-1"
+    });
+    assert.equal(result, true);
+    assert.equal(mocks.calls.length, 1);
+    const [{ url, options }] = mocks.calls;
+    assert.match(url, /\/rest\/v1\/suppliers\?/);
+    assert.equal(options.method, "DELETE");
+    assert.equal(options.headers.get("Prefer"), "return=representation");
+  } finally {
+    mocks.restore();
+  }
+});
+
+test("supplier deletion does not claim success when RLS or filters return no row", async () => {
+  const mocks = installCloudMocks({ session: onlineSession, responseBody: [] });
+  try {
+    await assert.rejects(
+      deleteCloudSupplier({
+        branchId: "123e4567-e89b-42d3-a456-426614174003",
+        supplierId: "supplier-missing"
+      }),
+      /Supplier delete confirm nahi hua/
+    );
+    assert.equal(mocks.calls.length, 1);
+  } finally {
+    mocks.restore();
   }
 });
