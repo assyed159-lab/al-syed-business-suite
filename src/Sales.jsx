@@ -99,7 +99,12 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
         const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
           getCloudBranchProducts(branchId),
           getCloudBranchCustomers(branchId),
-          getCloudBranchVouchers(branchId)
+          getCloudBranchVouchers(branchId).catch(error => {
+            // Voucher browsing is optional for staff; the database still
+            // validates any voucher code submitted during checkout.
+            console.warn("Optional voucher list is unavailable for this account.", error);
+            return [];
+          })
         ]);
         if (!active) return;
         setProducts(cloudProducts);
