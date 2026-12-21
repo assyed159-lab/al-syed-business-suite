@@ -21,6 +21,7 @@ import Accounts from "./Accounts.jsx";
 import CashRegister from "./CashRegister.jsx";
 import BranchManagement from "./BranchManagement.jsx";
 import DeviceLicensing from "./DeviceLicensing.jsx";
+import SubscriptionPayments from "./SubscriptionPayments.jsx";
 import StockTransfers from "./StockTransfers.jsx";
 import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
@@ -46,6 +47,7 @@ const menu = [
   [Wallet, "Cash Register"],
   [Store, "Branches"],
   [Monitor, "Device Licensing"],
+  [Wallet, "Subscription & Payments"],
   [Truck, "Stock Transfers"],
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
@@ -504,7 +506,9 @@ export default function App() {
           </div>
         )}
 
-        {page === "Device Licensing" && isAdmin ? (
+        {page === "Subscription & Payments" && isAdmin ? (
+          <SubscriptionPayments />
+        ) : page === "Device Licensing" && isAdmin ? (
           <DeviceLicensing />
         ) : page === "Branches" && isAdmin ? (
           <BranchManagement />

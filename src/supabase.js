@@ -542,6 +542,52 @@ export async function deactivateBusinessDevice(deviceId) {
   return result;
 }
 
+export async function getBusinessSubscriptionPayments() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Payment history ke liye online login zaroori hai.");
+  }
+  return request(
+    "/rest/v1/business_subscription_payments?select=id,requested_plan,amount,currency,payment_method,payment_reference,payer_note,status,admin_note,created_at,reviewed_at&business_id=eq." +
+      encodeURIComponent(session.business_id) + "&order=created_at.desc&limit=50",
+    {},
+    session.access_token
+  );
+}
+
+export async function submitBusinessSubscriptionPayment({
+  requestedPlan, amount, paymentMethod, paymentReference, payerNote = ""
+}) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Payment request ke liye online login zaroori hai.");
+  }
+  const value = Number(amount);
+  const reference = String(paymentReference || "").trim();
+  const note = String(payerNote || "").trim();
+  if (!["basic", "pro"].includes(requestedPlan)) throw new Error("Valid subscription plan select karein.");
+  if (!Number.isFinite(value) || value <= 0 || value > 999999999999) throw new Error("Valid payment amount enter karein.");
+  if (!["jazzcash", "easypaisa", "bank"].includes(paymentMethod)) throw new Error("JazzCash, Easypaisa ya Bank select karein.");
+  if (reference.length < 4 || reference.length > 120) throw new Error("Transaction/reference number 4 se 120 characters ka hona chahiye.");
+  if (note.length > 500) throw new Error("Payment note 500 characters se chhota rakhein.");
+
+  const result = await request("/rest/v1/rpc/submit_business_subscription_payment", {
+    method: "POST",
+    body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_requested_plan: requestedPlan,
+      p_amount: value,
+      p_payment_method: paymentMethod,
+      p_payment_reference: reference,
+      p_payer_note: note || null
+    })
+  }, session.access_token);
+  if (!result?.success || !result?.payment_id || result.status !== "pending") {
+    throw new Error("Payment request submit confirm nahi hui.");
+  }
+  return result;
+}
+
 export async function getBusinessSubscription() {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline) {
