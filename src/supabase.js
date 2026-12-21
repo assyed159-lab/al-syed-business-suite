@@ -954,7 +954,10 @@ export async function createBusinessBranch({ name, code }) {
     session.access_token
   );
 
-  return rows?.[0] || null;
+  if (!Array.isArray(rows) || rows.length !== 1 || !rows[0]?.id) {
+    throw new Error("Branch create confirm nahi hui. Business admin permission check karein.");
+  }
+  return rows[0];
 }
 
 export async function updateBusinessBranch(branchId, { name, code }) {
