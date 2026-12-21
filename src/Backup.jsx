@@ -9,6 +9,7 @@ import {
   restoreBusinessData,
   collectLegacyRecoveryData,
   makeLegacyRecoveryBackup,
+  validateLegacyRecoveryArchive,
   MAX_FILE_SIZE
 } from "./backupUtils.js";
 import { getCloudBusinessBackup } from "./supabase.js";
@@ -32,6 +33,7 @@ export default function Backup({ user }) {
   const [backupInfo, setBackupInfo] = useState(null);
   const [cloudBackupInfo, setCloudBackupInfo] = useState(null);
   const [legacyRecoveryInfo, setLegacyRecoveryInfo] = useState(null);
+  const [legacyReview, setLegacyReview] = useState(null);
   const [restoreData, setRestoreData] = useState(null);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("info");
@@ -100,6 +102,40 @@ export default function Backup({ user }) {
       console.error("Legacy recovery export failed:", error);
       showMessage(error.message || "Legacy recovery archive nahi ban saka.", "error");
     }
+  }
+
+
+  function handleLegacyArchiveSelect(event) {
+    setLegacyReview(null);
+    showMessage("");
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_SIZE) {
+      showMessage("Legacy archive 20 MB se bari hai.", "error");
+      event.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        const preview = validateLegacyRecoveryArchive(parsed);
+        setLegacyReview({
+          fileName: file.name,
+          ...preview
+        });
+        showMessage(
+          "Legacy archive verify ho gayi. Ye sirf preview hai; abhi koi data import ya change nahi hua.",
+          "success"
+        );
+      } catch (error) {
+        console.error("Legacy archive review failed:", error);
+        showMessage(error.message || "Legacy archive verify nahi ho saki.", "error");
+      }
+    };
+    reader.onerror = () => showMessage("Legacy archive file read nahi ho saki.", "error");
+    reader.readAsText(file);
   }
 
   async function createCloudBackup() {
@@ -452,6 +488,43 @@ export default function Backup({ user }) {
           <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 15, lineHeight: 1.6 }}>
             Original browser data untouched rahega. Archive ko normal Restore button se import nahi kiya ja sakta.
           </p>
+
+          <div style={{ marginTop: 18, paddingTop: 18, borderTop: "1px solid #fed7aa" }}>
+            <h3 style={{ fontSize: 15, fontWeight: 800, margin: "0 0 8px" }}>
+              Review Existing Archive
+            </h3>
+            <p style={{ color: "#9a3412", fontSize: 12, lineHeight: 1.6, margin: "0 0 12px" }}>
+              Pehle se download ki hui Legacy Recovery JSON file yahan select karein. System sirf file verify aur preview karega; import abhi available nahi.
+            </p>
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={handleLegacyArchiveSelect}
+              style={{ width: "100%", fontSize: 12 }}
+            />
+            {legacyReview && (
+              <div style={{ marginTop: 14, padding: 13, borderRadius: 10, background: "#fff7ed", color: "#7c2d12" }}>
+                <strong style={{ fontSize: 13 }}>Archive Preview</strong>
+                <div style={{ fontSize: 12, marginTop: 6, overflowWrap: "anywhere" }}>{legacyReview.fileName}</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 12, margin: "10px 0", fontSize: 12 }}>
+                  <span>{legacyReview.sectionCount} sections</span>
+                  <span>{legacyReview.validSections} valid</span>
+                  <span>{legacyReview.invalidSections} invalid JSON</span>
+                </div>
+                <div style={{ maxHeight: 220, overflowY: "auto", display: "grid", gap: 7 }}>
+                  {legacyReview.preview.map(item => (
+                    <div key={item.key} style={{ padding: 9, borderRadius: 8, background: "#ffffff", border: "1px solid #fed7aa", fontSize: 12 }}>
+                      <div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{item.key}</div>
+                      <div>{item.validJson ? `${item.recordCount} records · ${item.dataType}` : "Invalid JSON · manual review required"}</div>
+                    </div>
+                  ))}
+                </div>
+                <p style={{ fontSize: 11, lineHeight: 1.5, margin: "10px 0 0" }}>
+                  Ye archive unassigned hai. Preview kisi business ya branch ko ownership assign nahi karta aur koi record save, delete ya upload nahi karta.
+                </p>
+              </div>
+            )}
+          </div>
         </section>
 
         <section style={cardStyle}>
