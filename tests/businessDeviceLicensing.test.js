@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { signInWithEmail } from "../src/supabase.js";
 
 const migration = await readFile(new URL("../supabase/migrations/202612210046_business_device_licensing.sql", import.meta.url), "utf8");
+const entitlementMigration = await readFile(new URL("../supabase/migrations/202612210049_enforce_active_business_entitlements.sql", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const screen = await readFile(new URL("../src/DeviceLicensing.jsx", import.meta.url), "utf8");
@@ -124,4 +125,24 @@ test("expired trial keeps the owner signed in with restricted recovery access", 
     if (previousNavigator) Object.defineProperty(globalThis, "navigator", previousNavigator);
     else delete globalThis.navigator;
   }
+});
+
+
+test("database enforces subscription expiry on all business-owned writes", () => {
+  assert.match(entitlementMigration, /before insert or update or delete on public\.%I/);
+  assert.match(entitlementMigration, /Business subscription is not active/);
+  for (const table of ["sales", "products", "expenses", "customers", "business_settings", "branch_memberships"]) {
+    assert.match(entitlementMigration, new RegExp("'" + table + "'"));
+  }
+  assert.match(entitlementMigration, /if not found then[\s\S]*Existing pre-subscription businesses remain grandfathered/);
+  assert.doesNotMatch(entitlementMigration, /'business_subscription_payments'/);
+  assert.doesNotMatch(entitlementMigration, /'business_device_activations'/);
+});
+
+test("open app sessions periodically recheck subscription and route expired owners to recovery", () => {
+  assert.match(app, /window\.setInterval\(refreshSubscription, 60_000\)/);
+  assert.match(app, /isBusinessSubscriptionExpired\(businessSubscription\)/);
+  assert.match(app, /const accessRestricted = activationBlocked \|\| subscriptionExpired/);
+  assert.match(app, /accessRestricted && isAdmin/);
+  assert.match(app, /accessRestricted && !isAdmin/);
 });
