@@ -29,3 +29,11 @@ jobs:
 
       - name: Parse staff permission migration
         run: python supabase/tests/validate_migration_syntax.py
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run staff permission regression tests
+        run: node --test supabase/tests/staff_permissions_migration.test.js src/permissionUtils.test.js
