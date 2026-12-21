@@ -36,7 +36,7 @@ test('transfer RPC authenticates business admin and locks both branch products',
   assert.match(migration, /auth\.uid\(\) is null/);
   assert.match(migration, /is_business_admin\(p_business_id\)/);
   assert.match(migration, /both source and destination branches must be active/i);
-  assert.match(migration, /for update/gi);
+  assert.match(migration, /for update/i);
   assert.match(migration, /source branch does not have enough stock/i);
   assert.match(migration, /archived product with this item code/i);
 });
