@@ -40,6 +40,7 @@ test("the privileged Edge Function rejects unknown browser origins and malformed
   assert.doesNotMatch(edge, /Access-Control-Allow-Origin": "\*"/);
   assert.match(edge, /typeof parsedBody !== "object" \|\| Array\.isArray\(parsedBody\)/);
   assert.match(edge, /Vary": "Origin"/);
+  assert.match(edge, /Access-Control-Allow-Headers.*x-client-info/);
 });
 
 test("expired paid subscriptions cannot activate or renew a device slot", () => {
