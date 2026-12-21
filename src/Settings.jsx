@@ -6,7 +6,7 @@ import {
   Mail, ShieldCheck
 } from "lucide-react";
 
-import { requestEmailChange } from "./supabase.js";
+import { getCloudBusinessSettings, saveCloudBusinessSettings, getCloudSessionContext, requestEmailChange } from "./supabase.js";
 
 const STORAGE_KEY = "alsyed_suite_business_settings";
 const SESSION_KEY = "alsyed_suite_supabase_session";
@@ -44,8 +44,10 @@ function getCurrentAccountEmail() {
 }
 
 export default function Settings() {
-  const [form, setForm] = useState(loadSettings);
+  const [form, setForm] = useState({ ...defaultSettings });
   const [message, setMessage] = useState("");
+  const [cloudStatus, setCloudStatus] = useState("loading");
+  const [saving, setSaving] = useState(false);
 
   const [currentEmail, setCurrentEmail] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -53,8 +55,33 @@ export default function Settings() {
   const [emailLoading, setEmailLoading] = useState(false);
 
   useEffect(() => {
-    setForm(loadSettings());
+    let active = true;
     setCurrentEmail(getCurrentAccountEmail());
+    const session = getCloudSessionContext();
+
+    if (!session.online) {
+      setForm(loadSettings());
+      setCloudStatus("offline");
+      return () => { active = false; };
+    }
+
+    setCloudStatus("loading");
+    getCloudBusinessSettings()
+      .then(settings => {
+        if (!active) return;
+        const next = { ...defaultSettings, ...(settings || {}) };
+        setForm(next);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        setCloudStatus("ready");
+      })
+      .catch(error => {
+        if (!active) return;
+        setForm(loadSettings());
+        setCloudStatus("error");
+        setMessage(error?.message || "Cloud business settings load nahi ho sakin.");
+      });
+
+    return () => { active = false; };
   }, []);
 
   const updateField = (field, value) => {
@@ -65,35 +92,65 @@ export default function Settings() {
     setMessage("");
   };
 
-  const saveSettings = event => {
+  const saveSettings = async event => {
     event.preventDefault();
+    if (saving) return;
+    if (cloudStatus !== "ready" && cloudStatus !== "offline") {
+      setMessage("Cloud settings load hone ke baad dobara save karein.");
+      return;
+    }
 
+    setSaving(true);
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(form)
-      );
-      setMessage("Settings saved successfully.");
+      if (cloudStatus === "ready") {
+        const saved = await saveCloudBusinessSettings(form);
+        const next = { ...defaultSettings, ...saved };
+        setForm(next);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        setMessage("Business settings Supabase mein save ho gayi hain aur authorized devices par sync hongi.");
+      } else {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+        setMessage("Offline settings sirf is browser mein save hui hain. Internet aane par cloud mein save karein.");
+      }
+      window.dispatchEvent(new Event("businessSettingsUpdated"));
     } catch (error) {
       console.error("Settings save failed:", error);
-      setMessage("Unable to save settings. Please try again.");
+      setMessage(error?.message || "Unable to save settings. Please try again.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const resetSettings = () => {
+  const resetSettings = async () => {
     const confirmed = window.confirm(
-      "Reset business settings to their default values?"
+      "Reset business preferences to their default values? Business name will stay unchanged."
     );
+    if (!confirmed || saving) return;
 
-    if (!confirmed) return;
+    const next = { ...defaultSettings, businessName: form.businessName || defaultSettings.businessName };
+    if (cloudStatus !== "ready" && cloudStatus !== "offline") {
+      setMessage("Cloud settings load hone ke baad reset karein.");
+      return;
+    }
 
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(defaultSettings)
-    );
-
-    setForm(defaultSettings);
-    setMessage("Default settings restored.");
+    setSaving(true);
+    try {
+      if (cloudStatus === "ready") {
+        const saved = await saveCloudBusinessSettings(next);
+        const normalized = { ...defaultSettings, ...saved };
+        setForm(normalized);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+      } else {
+        setForm(next);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      }
+      setMessage(cloudStatus === "ready" ? "Business settings cloud mein reset ho gayi hain." : "Offline defaults sirf is browser mein restore hue hain.");
+      window.dispatchEvent(new Event("businessSettingsUpdated"));
+    } catch (error) {
+      setMessage(error?.message || "Settings reset nahi ho sakin.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleEmailChange = async event => {
@@ -398,6 +455,7 @@ export default function Settings() {
         }}>
           <button
             type="submit"
+            disabled={saving || cloudStatus === "loading" || cloudStatus === "error"}
             style={{
               display: "flex",
               alignItems: "center",
@@ -413,12 +471,13 @@ export default function Settings() {
             }}
           >
             <Save size={18} />
-            Save Settings
+            {saving ? "Saving..." : "Save Settings"}
           </button>
 
           <button
             type="button"
             onClick={resetSettings}
+            disabled={saving || cloudStatus === "loading" || cloudStatus === "error"}
             style={{
               display: "flex",
               alignItems: "center",
@@ -569,10 +628,13 @@ export default function Settings() {
         fontSize: 12,
         lineHeight: 1.6
       }}>
-        Note: Business settings are currently saved in this browser only.
-        They do not automatically sync to other devices. Invoice and
-        receipt modules will need a separate connection to use these
-        saved details.
+        {cloudStatus === "ready"
+          ? "Business profile, currency, date format, invoice footer and receipt message Supabase mein save hotay hain aur authorized devices par sync hotay hain."
+          : cloudStatus === "offline"
+            ? "Offline mode: settings sirf is browser mein save hongi. Cloud sync ke liye internet reconnect karein."
+            : cloudStatus === "loading"
+              ? "Cloud business settings load ho rahi hain..."
+              : "Cloud settings load nahi ho sakin. Connection theek hone tak saving disabled hai taake purani settings overwrite na hon."}
       </p>
     </div>
   );
