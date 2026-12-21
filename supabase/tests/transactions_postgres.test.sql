@@ -208,6 +208,119 @@ begin
     raise exception 'Purchase retry created duplicate purchase';
   end if;
 
+  -- Customer profile create, exact retry, changed-payload rejection and duplicate-phone protection.
+  v_payload := jsonb_build_object(
+    'branch_id',v_branch,
+    'name','Cloud Test Customer',
+    'phone','03000000999',
+    'address','Test customer address',
+    'membership','Gold',
+    'notes','Created by disposable PostgreSQL test'
+  );
+  v_result := public.commit_customer_profile(
+    v_business,'50000000-0000-4000-8000-000000000007',v_payload
+  );
+  if v_result->>'success'<>'true' or v_result->>'replayed'<>'false' then
+    raise exception 'Customer profile create failed: %',v_result;
+  end if;
+  v_sale_id := (v_result->>'customer_id')::uuid;
+  v_result := public.commit_customer_profile(
+    v_business,'50000000-0000-4000-8000-000000000007',v_payload
+  );
+  if v_result->>'customer_id'<>v_sale_id::text or v_result->>'replayed'<>'true' then
+    raise exception 'Customer profile retry did not return original customer';
+  end if;
+  if (select count(*) from public.customers where business_id=v_business and phone='03000000999')<>1 then
+    raise exception 'Customer profile retry created a duplicate customer';
+  end if;
+
+  begin
+    perform public.commit_customer_profile(
+      v_business,'50000000-0000-4000-8000-000000000007',
+      v_payload || jsonb_build_object('name','Different Customer')
+    );
+    raise exception 'Customer profile idempotency accepted a changed payload';
+  exception when others then
+    if sqlerrm='Customer profile idempotency accepted a changed payload' then raise; end if;
+    if position('different customer profile' in lower(sqlerrm))=0 then raise; end if;
+  end;
+
+  begin
+    perform public.commit_customer_profile(
+      v_business,'50000000-0000-4000-8000-000000000008',
+      v_payload || jsonb_build_object('name','Duplicate Phone Customer')
+    );
+    raise exception 'Customer profile accepted duplicate phone number';
+  exception when others then
+    if sqlerrm='Customer profile accepted duplicate phone number' then raise; end if;
+    if position('already registered' in lower(sqlerrm))=0 then raise; end if;
+  end;
+
+  -- Supplier payment: FIFO allocation, purchase balance update, ledger link and retry evidence.
+  v_payload := jsonb_build_object(
+    'branch_id',v_branch,
+    'supplier_id','70000000-0000-4000-8000-000000000001',
+    'amount',40,
+    'payment_method','cash',
+    'payment_date','2026-12-21',
+    'reference','TEST-SUPPLIER-PAYMENT'
+  );
+  v_result := public.commit_supplier_payment(
+    v_business,'50000000-0000-4000-8000-000000000009',v_payload
+  );
+  if v_result->>'success'<>'true' or (v_result->>'amount')::numeric<>40 then
+    raise exception 'Supplier payment posting failed: %',v_result;
+  end if;
+  v_payment_event_id := (v_result->>'payment_event_id')::uuid;
+  if (select count(*) from public.supplier_payment_allocations
+      where payment_event_id=v_payment_event_id and purchase_id=v_purchase_id and amount=40)<>1 then
+    raise exception 'Supplier payment FIFO allocation missing';
+  end if;
+  if (select paid from public.purchases where id=v_purchase_id)<>70
+     or (select remaining from public.purchases where id=v_purchase_id)<>10 then
+    raise exception 'Supplier payment did not update purchase paid/remaining amounts';
+  end if;
+  if (select count(*) from public.cash_ledger_entries
+      where source_table='supplier_payment_events' and source_id=v_payment_event_id
+        and source_event_id=v_payment_event_id and entry_type='supplier_payment'
+        and direction='out' and amount=40 and idempotency_key='50000000-0000-4000-8000-000000000009')<>1 then
+    raise exception 'Supplier payment cash ledger evidence missing';
+  end if;
+
+  v_result := public.commit_supplier_payment(
+    v_business,'50000000-0000-4000-8000-000000000009',v_payload
+  );
+  if v_result->>'payment_event_id'<>v_payment_event_id::text or v_result->>'replayed'<>'true' then
+    raise exception 'Supplier payment retry did not return original payment';
+  end if;
+  if (select paid from public.purchases where id=v_purchase_id)<>70 then
+    raise exception 'Supplier payment retry allocated the same amount twice';
+  end if;
+
+  begin
+    perform public.commit_supplier_payment(
+      v_business,'50000000-0000-4000-8000-000000000009',
+      v_payload || jsonb_build_object('amount',35)
+    );
+    raise exception 'Supplier payment idempotency accepted a changed amount';
+  exception when others then
+    if sqlerrm='Supplier payment idempotency accepted a changed amount' then raise; end if;
+    if position('different payment' in lower(sqlerrm))=0
+       and position('cash ledger entry' in lower(sqlerrm))=0 then raise; end if;
+  end;
+
+  delete from public.cash_ledger_entries
+  where source_table='supplier_payment_events' and source_id=v_payment_event_id;
+  begin
+    perform public.commit_supplier_payment(
+      v_business,'50000000-0000-4000-8000-000000000009',v_payload
+    );
+    raise exception 'Supplier payment retry accepted missing ledger evidence';
+  exception when others then
+    if sqlerrm='Supplier payment retry accepted missing ledger evidence' then raise; end if;
+    if position('cash ledger entry' in lower(sqlerrm))=0 then raise; end if;
+  end;
+
   -- Purchase request with an invalid price must roll back without partial records.
   v_payload := jsonb_build_object(
     'branch_id',v_branch,
