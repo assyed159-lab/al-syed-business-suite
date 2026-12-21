@@ -701,16 +701,25 @@ export async function inviteBranchStaff({ email, branchId, role = "staff", permi
 
 export async function removeBranchMembership(branchId, userId) {
   const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id) {
+  if (!session?.access_token || !session?.business_id || session.offline) {
     throw new Error("Login session ya business access nahi mila.");
+  }
+  if (session.role !== "admin") {
+    throw new Error("Sirf business admin staff assignment deactivate kar sakta hai.");
   }
   if (!branchId || !userId) throw new Error("Branch aur user ID zaroori hain.");
 
-  await request(
-    `/rest/v1/branch_memberships?business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&user_id=eq.${encodeURIComponent(userId)}`,
-    { method: "DELETE" },
-    session.access_token
-  );
+  const rows = await getBranchMemberships(branchId);
+  const membership = (Array.isArray(rows) ? rows : []).find(row => row.user_id === userId);
+  if (!membership) return false;
+
+  await saveBranchMembership({
+    branchId,
+    userId,
+    role: membership.role,
+    permissions: membership.permissions,
+    isActive: false
+  });
   return true;
 }
 
