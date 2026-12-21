@@ -4,7 +4,9 @@ import {
   getCloudBranchSales,
   getCloudBranchSalesReturns,
   getCloudBranchProducts,
+  getCloudBranchSalesExchanges,
   getCloudSessionContext,
+  commitSalesExchange,
   commitSalesReturn,
   confirmSalesReturnRefund,
   createCloudIdempotencyKey
@@ -19,6 +21,12 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const [sales, setSales] = useState([]);
   const [products, setProducts] = useState([]);
   const [returns, setReturns] = useState([]);
+  const [exchanges, setExchanges] = useState([]);
+  const [mode, setMode] = useState("return");
+  const [replacementProductId, setReplacementProductId] = useState("");
+  const [replacementQuantity, setReplacementQuantity] = useState("1");
+  const [exchangePayment, setExchangePayment] = useState("");
+  const [exchangePaymentMethod, setExchangePaymentMethod] = useState("cash");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [quantities, setQuantities] = useState({});
@@ -37,16 +45,19 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       const [cloudSales, cloudReturns, cloudProducts] = await Promise.all([
         getCloudBranchSales(branchId),
         getCloudBranchSalesReturns(branchId),
-        getCloudBranchProducts(branchId)
+        getCloudBranchProducts(branchId),
+        getCloudBranchSalesExchanges(branchId)
       ]);
       setSales(cloudSales);
       setReturns(cloudReturns);
       setProducts(cloudProducts);
+      setExchanges(cloudExchanges);
       setCloudStatus("ready");
     } catch (error) {
       setSales([]);
       setReturns([]);
       setProducts([]);
+      setExchanges([]);
       setCloudStatus("error");
       setMessage(error?.message || "Cloud return records load nahi ho sake.");
     }
@@ -76,6 +87,16 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
 
   const selected = sales.find(sale => String(sale.id) === selectedId);
   const selectedReturns = returns.filter(item => String(item.saleId) === selectedId);
+  const selectedExchanges = exchanges.filter(item => String(item.saleId) === selectedId);
+  const replacementProduct = products.find(item => String(item.id) === String(replacementProductId));
+  const replacementTotal = replacementProduct
+    ? round(Number(replacementProduct.sale || replacementProduct.sale_price || 0) * Math.max(0, Number(replacementQuantity || 0)))
+    : 0;
+  const returnedQtyTotal = (selected?.items || []).reduce((sum, item, index) =>
+    sum + Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0)))), 0);
+  const exchangeDue = selected
+    ? round(Math.max(0, Number(selected.remaining || 0) + replacementTotal - returnTotal))
+    : 0;
 
   const confirmRefundPaid = async returnId => {
     if (cloudStatus !== "ready" || saving) return;
@@ -232,6 +253,90 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     }
   }
 
+  async function processExchange() {
+    if (!selected || cloudStatus !== "ready" || saving) return;
+    const returned = (selected.items || []).map((item, index) => ({
+      sale_item_id: item.cloudSaleItemId,
+      quantity: Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0))))
+    })).filter(item => item.quantity > 0);
+    if (!returned.length || returned.some(item => !item.sale_item_id)) {
+      setMessage("Exchange ke liye original invoice ki returned item quantity select karein.");
+      return;
+    }
+    if (!replacementProduct || Number(replacementQuantity) <= 0 || !Number.isInteger(Number(replacementQuantity))) {
+      setMessage("Replacement product aur valid whole quantity select karein.");
+      return;
+    }
+    if (Number(replacementProduct.quantity || 0) < Number(replacementQuantity)) {
+      setMessage("Replacement item ka stock available nahi.");
+      return;
+    }
+    if (replacementTotal <= 0) {
+      setMessage("Replacement item value valid nahi.");
+      return;
+    }
+    const payment = Number(exchangePayment || 0);
+    if (!Number.isFinite(payment) || payment < 0 || payment > exchangeDue) {
+      setMessage("Received amount exchange due se zyada nahi ho sakta.");
+      return;
+    }
+    if (round(payment) !== payment) {
+      setMessage("Payment amount maximum 2 decimal places tak enter karein.");
+      return;
+    }
+    const session = getCloudSessionContext();
+    if (!session.online || !session.businessId || !selected.cloudSaleId) {
+      setMessage("Cloud invoice session ya original invoice ID missing hai.");
+      return;
+    }
+    const payload = {
+      branch_id: branchId,
+      sale_id: selected.cloudSaleId,
+      reason: "Customer exchange",
+      payment_received: payment,
+      payment_method: exchangePaymentMethod,
+      returned_items: returned,
+      replacement_items: [{ product_id: replacementProduct.id, quantity: Number(replacementQuantity) }]
+    };
+    const fingerprint = JSON.stringify(payload);
+    let key = pendingKeys.current.get("exchange:" + fingerprint);
+    if (!key) {
+      try { key = createCloudIdempotencyKey(); }
+      catch (error) { setMessage(error?.message || "Secure exchange key generate nahi hui."); return; }
+      pendingKeys.current.set("exchange:" + fingerprint, key);
+    }
+    setSaving(true);
+    try {
+      const result = await commitSalesExchange({
+        businessId: session.businessId,
+        idempotencyKey: key,
+        payload
+      });
+      if (!result?.success || !result?.exchange_id) {
+        throw new Error("Database ne exchange confirmation return nahi ki.");
+      }
+      pendingKeys.current.delete("exchange:" + fingerprint);
+      setQuantities({});
+      setReplacementProductId("");
+      setReplacementQuantity("1");
+      setExchangePayment("");
+      setSelectedId("");
+      await load();
+      setMessage("Exchange " + result.exchange_number + " cloud mein save ho gaya. " +
+        "Customer payment: " + money(result.payment_received) + ". " +
+        (Number(result.customer_credit || 0) > 0
+          ? "Store credit issue: " + money(result.customer_credit) + "."
+          : "Store credit issue nahi hua.") +
+        " Invoice due: " + money(result.remaining) + ". Returned/replacement stock aur invoice ek transaction mein update hue.");
+      window.dispatchEvent(new Event("salesUpdated"));
+      window.dispatchEvent(new Event("returnsUpdated"));
+    } catch (error) {
+      setMessage("Cloud exchange confirmation nahi mili: " + (error?.message || "Unknown error") + ". Retry same request idempotently karega.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div style={{ display: "grid", gap: 18 }}>
       <header>
@@ -288,11 +393,45 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
         <section style={styles.panel}>
           <h3 style={{ marginTop: 0 }}>2. Select Items — {selected.id}</h3>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "10px 0 16px" }}>
-            <span style={{ ...styles.button, display: "inline-block" }}>Cloud Return</span>
-            <button type="button" disabled title="Cloud exchange workflow is being prepared; local exchange is disabled to prevent stock mismatch." style={{ ...styles.button, background: "#64748b", opacity: 0.55, cursor: "not-allowed" }}>Exchange (Cloud pending)</button>
+            <button type="button" onClick={() => setMode("return")} style={{ ...styles.button, background: mode === "return" ? "#172554" : "#64748b" }}>Cloud Return</button>
+            <button type="button" onClick={() => setMode("exchange")} style={{ ...styles.button, background: mode === "exchange" ? "#0f766e" : "#64748b" }}>Cloud Exchange</button>
           </div>
-          <p style={styles.muted}>Returned quantity pehle deduct hoti hai. Sirf remaining sold quantity return ho sakti hai.</p>
-          <div style={{ overflowX: "auto" }}>
+          <p style={styles.muted}>Returned quantity pehle deduct hoti hai. Sirf remaining sold quantity return/exchange ho sakti hai.</p>
+          {mode === "exchange" && (
+            <div style={{ display: "grid", gap: 12, marginBottom: 16, padding: 14, border: "1px solid #99f6e4", borderRadius: 10 }}>
+              <strong>Replacement item</strong>
+              <label style={{ display: "grid", gap: 6 }}>Product
+                <select style={styles.input} value={replacementProductId} onChange={event => setReplacementProductId(event.target.value)}>
+                  <option value="">Select replacement product</option>
+                  {products.filter(item => Number(item.quantity || 0) > 0).map(item => (
+                    <option key={item.id} value={item.id}>{item.name} · Stock {item.quantity} · {money(item.sale || item.sale_price)}</option>
+                  ))}
+                </select>
+              </label>
+              <label style={{ display: "grid", gap: 6, maxWidth: 180 }}>Replacement quantity
+                <input style={styles.input} type="number" min="1" step="1" value={replacementQuantity} onChange={event => setReplacementQuantity(event.target.value)} />
+              </label>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10 }}>
+                <div><span style={styles.muted}>Return value</span><strong style={{ display: "block" }}>{money(returnTotal)}</strong></div>
+                <div><span style={styles.muted}>Replacement value</span><strong style={{ display: "block" }}>{money(replacementTotal)}</strong></div>
+                <div><span style={styles.muted}>Amount customer owes</span><strong style={{ display: "block" }}>{money(exchangeDue)}</strong></div>
+              </div>
+              <label style={{ display: "grid", gap: 6, maxWidth: 240 }}>Payment received now
+                <input style={styles.input} type="number" min="0" max={exchangeDue} step="0.01" value={exchangePayment} onChange={event => setExchangePayment(event.target.value)} placeholder="0.00" />
+              </label>
+              <label style={{ display: "grid", gap: 6, maxWidth: 240 }}>Payment method
+                <select style={styles.input} value={exchangePaymentMethod} onChange={event => setExchangePaymentMethod(event.target.value)}>
+                  <option value="cash">Cash</option><option value="jazzcash">JazzCash</option><option value="easypaisa">Easypaisa</option><option value="bank">Bank</option><option value="card">Card</option><option value="other">Other</option>
+                </select>
+              </label>
+              <p style={styles.muted}>Excess return value, agar ho, customer ke cloud Store Credit mein issue hogi. Extra payment Cash Ledger mein record hogi. Dono stock updates aur invoice adjustment ek transaction mein honge.</p>
+              <button type="button" style={{ ...styles.button, background: "#0f766e" }} onClick={processExchange} disabled={!returnedQtyTotal || !replacementProduct || exchangeDue < 0 || cloudStatus !== "ready" || saving}>
+                {saving ? "Saving..." : "Confirm Cloud Exchange"}
+              </button>
+            </div>
+          )}
+          {mode === "return" && <p style={styles.muted}>Return mode: refund/due adjustment is handled separately.</p>}
+          {mode === "return" && <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
               <thead><tr>{["Product","Sold","Already Returned","Available","Return Qty","Return Value"].map(label => <th key={label} style={{ textAlign: "left", padding: 9, borderBottom: "1px solid #e2e8f0" }}>{label}</th>)}</tr></thead>
               <tbody>
@@ -311,26 +450,33 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
                 })}
               </tbody>
             </table>
-          </div>
+          </div>}
 
-          <label style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 14, fontWeight: 600 }}>
+          {mode === "return" && <label style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 14, fontWeight: 600 }}>
             <input type="checkbox" checked={restockReturnedItems} onChange={event => setRestockReturnedItems(event.target.checked)} />
             Returned items resalable hain — stock mein wapas add karein
-          </label>
-          <p style={styles.muted}>Damaged ya unsellable items ke liye checkbox off karein. Aisi items stock mein add nahi hongi.</p>
-          <label style={{ display: "grid", gap: 6, marginTop: 14, maxWidth: 420 }}>Return reason
+          </label>}
+          {mode === "return" && <p style={styles.muted}>Damaged ya unsellable items ke liye checkbox off karein. Aisi items stock mein add nahi hongi.</p>}
+          {mode === "return" && <label style={{ display: "grid", gap: 6, marginTop: 14, maxWidth: 420 }}>Return reason
             <select style={styles.input} value={reason} onChange={event => { const nextReason = event.target.value; setReason(nextReason); if (nextReason === "Damaged item") setRestockReturnedItems(false); }}>
               <option>Customer return</option><option>Damaged item</option><option>Wrong item supplied</option><option>Exchange</option><option>Other</option>
             </select>
-          </label>
-          <div style={{ marginTop: 16, padding: 14, borderRadius: 9, background: "var(--surface-secondary, #f8fafc)" }}>
+          </label>}
+          {mode === "return" && <div style={{ marginTop: 16, padding: 14, borderRadius: 9, background: "var(--surface-secondary, #f8fafc)" }}>
             <div style={styles.muted}>Return value</div><strong style={{ fontSize: 24 }}>{money(returnTotal)}</strong>
             <p style={styles.muted}>Return value pehle invoice outstanding se adjust hoga. Agar return value due se zyada ho, baqi paid amount customer ko refund record hoga.</p>
             <button style={styles.button} onClick={processReturn} disabled={returnTotal <= 0 || cloudStatus !== "ready" || saving}><RotateCcw size={16} style={{ verticalAlign: "middle", marginRight: 6 }}/>{saving ? "Saving..." : "Confirm Cloud Return"}</button>
-          </div>
+          </div>}
           {selectedReturns.length > 0 && <div style={{ marginTop: 18 }}>
             <h4>Previous returns for this invoice</h4>
             {selectedReturns.map(item => <div key={item.id} style={{ padding: 9, borderTop: "1px solid #e2e8f0" }}><strong>{item.id}</strong> · {money(item.amount)} · {new Date(item.date).toLocaleString()}<div style={styles.muted}>{item.reason} · Refund {money(item.refundAmount)} · {item.refundMethod || "—"} · {item.refundStatus === "pending_manual_refund" ? "Pending manual payout" : "No refund"} · Due adjustment {money(item.appliedToDue)}</div></div>)}
+          </div>}
+          {selectedExchanges.length > 0 && <div style={{ marginTop: 18 }}>
+            <h4>Previous exchanges for this invoice</h4>
+            {selectedExchanges.map(item => <div key={item.id} style={{ padding: 9, borderTop: "1px solid #e2e8f0" }}>
+              <strong>{item.exchangeNumber}</strong> · {money(item.returnValue)} returned / {money(item.replacementValue)} replacement
+              <div style={styles.muted}>Paid {money(item.paymentReceived)} · Store credit {money(item.customerCredit)} · New due {money(item.newDue)} · {new Date(item.date).toLocaleString()}</div>
+            </div>)}
           </div>}
         </section>
       )}
@@ -338,7 +484,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       {message && <div role="status" style={{ ...styles.panel, color: message.includes("save nahi") || message.includes("fail") || message.includes("valid nahi") ? "#b91c1c" : "#166534" }}>{message}</div>}
       <div style={{ ...styles.panel, display: "flex", alignItems: "center", gap: 10 }}>
         <AlertTriangle size={19} color={cloudStatus === "ready" ? "#0f766e" : "#b45309"}/>
-        <span style={styles.muted}>{cloudStatus === "ready" ? "Supabase connected • Return history, invoice adjustments and stock restoration are cloud transactions. Refund ledger posts only after actual payout confirmation. Cloud exchange workflow remains disabled." : cloudStatus === "loading" ? "Cloud invoice and return history loading..." : "Cloud return records unavailable. Return/refund actions disabled. " + (message || "")}</span>
+        <span style={styles.muted}>{cloudStatus === "ready" ? "Supabase connected • Return history, invoice adjustments and stock restoration are cloud transactions. Refund ledger posts only after actual payout confirmation. Cloud returns and exchanges are atomic database transactions." : cloudStatus === "loading" ? "Cloud invoice and return history loading..." : "Cloud return records unavailable. Return/refund actions disabled. " + (message || "")}</span>
         <button style={{ ...styles.button, marginLeft: "auto" }} onClick={load} disabled={saving}><RefreshCw size={15}/> Refresh</button>
       </div>
     </div>
