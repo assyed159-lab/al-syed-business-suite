@@ -315,7 +315,7 @@ begin
 
     if r.tablename='sale_payments' then
       if v_check is not null then
-        v_check := replace(v_check, '''create''::text', '''sales.collect_payment''::text');
+        v_check := replace(v_check, '''create''::text', '''customers.collect_payment''::text');
       end if;
     elsif r.tablename in ('supplier_payment_allocations','supplier_payment_events') then
       if v_check is not null then
