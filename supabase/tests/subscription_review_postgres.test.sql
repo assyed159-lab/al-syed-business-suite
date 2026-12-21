@@ -304,6 +304,7 @@ begin
   -- Anonymous requests cannot use the trusted SQL/auth-trigger compatibility path.
   perform set_config('request.jwt.claim.sub','',false);
   perform set_config('request.jwt.claims','{"role":"anon"}',false);
+  perform set_config('request.path','/rest/v1/sales',false);
   begin
     insert into public.sales(business_id,total) values(v_business_id,909);
     raise exception 'Anonymous business write unexpectedly succeeded';
