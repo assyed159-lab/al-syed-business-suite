@@ -154,10 +154,21 @@ export default function App() {
     let active = true;
     setBusinessSubscription(null);
     if (!user || user.offline) return () => { active = false; };
-    getBusinessSubscription()
-      .then(subscription => { if (active) setBusinessSubscription(subscription); })
-      .catch(error => console.warn("Business trial status unavailable:", error));
-    return () => { active = false; };
+    const refreshSubscription = async () => {
+      if (!navigator.onLine) return;
+      try {
+        const subscription = await getBusinessSubscription();
+        if (active) setBusinessSubscription(subscription);
+      } catch (error) {
+        console.warn("Business subscription status unavailable:", error);
+      }
+    };
+    refreshSubscription();
+    const intervalId = window.setInterval(refreshSubscription, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
   }, [user]);
 
   useEffect(() => {
