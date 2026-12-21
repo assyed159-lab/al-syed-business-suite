@@ -2,7 +2,7 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (voucher redemption and subscription/device acceptance tests CI-verified)  
+**Last updated:** 2026-12-21 (voucher, subscription/device and expense ledger acceptance CI-verified)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
@@ -10,9 +10,9 @@
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
 **Latest application implementation commit:** `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`  
-**Latest verified code/test commit:** `794d21d83977e5c1c201deea9f958fd84397ae89`  
+**Latest verified code/test commit:** `a74adac2d45300abbc7cc8a34e31abbb979c9091`  
 **Latest device licensing review documentation commit:** `cfba9715836b8bb0716c21d5e85e1812e69ab7a0`  
-**Latest branch head before this status update:** `cfba9715836b8bb0716c21d5e85e1812e69ab7a0`  
+**Latest branch head before this status update:** `a74adac2d45300abbc7cc8a34e31abbb979c9091`  
 **Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
 **Latest branch permission security audit commit:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
@@ -88,7 +88,7 @@ At the beginning of every new ChatGPT session:
 ## 4. Current working point — exact snapshot
 
 **Branch:** `integration/subscription-licensing-review`  
-**Latest branch commit before this status update:** `cfba9715836b8bb0716c21d5e85e1812e69ab7a0`  
+**Latest branch commit before this status update:** `a74adac2d45300abbc7cc8a34e31abbb979c9091`  
 **Latest application implementation commit:** `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`  
 **PR #13:** open / draft / unmerged.
 
@@ -775,3 +775,14 @@ Work these in order, checking current code and evidence before implementation.
 - Device licensing limitation documented in `docs/device-licensing-security-review.md`, commit `cfba9715836b8bb0716c21d5e85e1812e69ab7a0`: current device activation is checked at login, but periodic app refresh checks subscription only; an already-authenticated device is not immediately revoked after admin deactivation, and business writes are not cryptographically bound to a trusted device claim. Do not describe current licensing as immediate session revocation or tamper-resistant hardware binding.
 - Legacy recovery archive remains strictly preview-only. No import/staging operation was enabled. No production migration, SQL write, grant, RLS, setting, business data, merge or deployment was performed.
 - Remaining work: build a dedicated disposable PostgreSQL acceptance test for the expense RPC/ledger workflow; finish remaining operational end-to-end acceptance; design trusted device-session revocation before production licensing claims. Keep PR #13 draft/unmerged and production untouched.
+
+
+### 2026-12-21 — Expense and cash ledger acceptance tests added and passed
+
+- Reviewed `src/Expenses.jsx`, `commitExpense` in `src/supabase.js`, and migrations `202612200006_atomic_expense_ledger.sql` and `202612210013_expense_retry_ledger_match_guard.sql`.
+- Added an `expenses` table to the disposable transaction PostgreSQL fixture and applied both expense migrations in `.github/workflows/transaction-postgres-check.yml`.
+- Extended `supabase/tests/transactions_postgres.test.sql` to verify atomic expense creation plus Money Out ledger evidence; exact idempotent replay with the same expense/ledger IDs and no duplicates; changed payment method rejection against original ledger evidence; changed amount rejection; retry rejection when the original ledger event is missing; denial for a staff user without branch create permission with no expense/ledger side effects; and no direct authenticated INSERT/UPDATE/DELETE privileges on immutable expense records.
+- Latest code/test commit: `a74adac2d45300abbc7cc8a34e31abbb979c9091`.
+- Exact latest PR head `a74adac2d45300abbc7cc8a34e31abbb979c9091`: all 8 required PR workflows completed successfully — Build, Migration Syntax, Cloud Stock Transfer, Business Settings RLS, Subscription Onboarding/Review PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL (transaction including expense, returns/exchanges/store credit and cash register jobs), and Cloud Backup Export. The separate push transaction workflow also passed all three PostgreSQL jobs.
+- Expense tests use disposable PostgreSQL only. No production SQL/data, merge or deployment was performed.
+- Remaining work: continue acceptance coverage for remaining active workflows and address the documented trusted device-session revocation limitation. Legacy recovery import remains disabled and preview-only; do not implement it until the real archive/schema mapping, historical payment policy and owner-authorized rollback/idempotency design are complete.
