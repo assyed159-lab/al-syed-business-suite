@@ -725,6 +725,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                       {cloudSalesStatus === "ready" && (
                         <div style={{ fontSize: 11, color: "#64748b" }}>
                           Cash / gateway {money((sale.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0))} · Store credit {money(sale.storeCreditApplied || 0)}
+                          {Number(sale.received || 0) - (sale.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(sale.storeCreditApplied || 0) > 0.01 && <div style={{ color: "#b45309" }}>Earlier received without detailed payment record: {money(Math.max(0, Number(sale.received || 0) - (sale.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(sale.storeCreditApplied || 0)))}. Not added to cash ledger.</div>}
                         </div>
                       )}
                       {Number(sale.remaining || 0) > 0 && sale.cloudSaleId && cloudSalesStatus === "ready" && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Cloud Payment</button>}
