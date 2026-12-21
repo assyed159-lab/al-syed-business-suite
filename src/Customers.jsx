@@ -720,13 +720,19 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                     <td style={styles.td}>
                       <div>{money(sale.total)}</div>
                       <div style={{ fontSize: 11, color: Number(sale.remaining || 0) > 0 ? "#b91c1c" : "#15803d" }}>
-                        Received {money(sale.received ?? sale.payment ?? 0)} · Due {money(sale.remaining || 0)}
+                        Total paid / applied {money(sale.received ?? sale.payment ?? 0)} · Due {money(sale.remaining || 0)}
                       </div>
+                      {cloudSalesStatus === "ready" && (
+                        <div style={{ fontSize: 11, color: "#64748b" }}>
+                          Cash / gateway {money((sale.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0))} · Store credit {money(sale.storeCreditApplied || 0)}
+                        </div>
+                      )}
                       {Number(sale.remaining || 0) > 0 && sale.cloudSaleId && cloudSalesStatus === "ready" && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Cloud Payment</button>}
                       {cloudSalesStatus === "ready" && cloudCreditsStatus === "ready" && Number(sale.remaining || 0) > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
                         <button key={credit.id} style={{ ...styles.button, marginTop: 6, marginLeft: 6, padding: "6px 9px", background: "#0f766e" }} onClick={() => applyCreditToInvoice(sale, credit)}>Apply Cloud Credit ({money(Math.min(Number(credit.remaining ?? credit.amount), Number(sale.remaining || 0)))})</button>
                       ))}
                       {(sale.paymentHistory || []).map(payment => <div key={payment.id} style={{ fontSize: 11, color: "#64748b" }}>{money(payment.amount)} · {payment.method || "Payment"} · {payment.date ? new Date(payment.date).toLocaleString() : ""}</div>)}
+                      {(sale.storeCreditHistory || []).map(transaction => <div key={transaction.id} style={{ fontSize: 11, color: "#0f766e" }}>Store credit applied {money(transaction.amount)} · Balance {money(transaction.balanceAfter)} · {transaction.date ? new Date(transaction.date).toLocaleString() : ""}</div>)}
                     </td>
                   </tr>
                 ))}
