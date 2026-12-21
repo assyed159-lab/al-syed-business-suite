@@ -1,5 +1,6 @@
 import { validateCloudTransactionInput } from "./cloudTransactionUtils.js";
 import { resolveAuthorizedMembership } from "./membershipUtils.js";
+import { normalizeModulePermissions } from "./permissionUtils.js";
 
 
 /**
@@ -416,6 +417,103 @@ function getCurrentSession() {
   }
 }
 
+const CLOUD_BACKUP_TABLES = [
+  { table: "businesses", scope: "business", filter: "id", order: "id.asc" },
+  { table: "business_members", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "branch_memberships", scope: "business", filter: "business_id", order: "branch_id.asc,user_id.asc" },
+  { table: "branches", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "business_settings", scope: "business", filter: "business_id", order: "business_id.asc" },
+  { table: "cash_ledger_entries", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "cash_register_closings", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "cash_register_transactions", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "customer_store_credit_transactions", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "customer_store_credits", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "customers", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "expenses", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "product_categories", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "products", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "purchase_items", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "purchases", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sale_items", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sale_payments", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sales", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sales_exchange_items", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sales_exchanges", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sales_return_items", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sales_returns", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "stock_movements", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "stock_transfers", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "supplier_payment_allocations", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "supplier_payment_events", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "supplier_payments", scope: "business", filter: "business_id", order: "id.asc", rpc: "export_legacy_supplier_payments_for_backup" },
+  { table: "suppliers", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "voucher_redemptions", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "vouchers", scope: "business", filter: "business_id", order: "id.asc" }
+];
+
+export async function getCloudBusinessBackup() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Cloud backup ke liye online Supabase login zaroori hai.");
+  }
+  if (session.role !== "admin") {
+    throw new Error("Cloud backup sirf business admin download kar sakta hai.");
+  }
+
+  const data = {};
+  let totalRecords = 0;
+  const pageSize = 500;
+  const maxPagesPerTable = 100;
+  const maxTotalRecords = 100000;
+
+  for (const config of CLOUD_BACKUP_TABLES) {
+    const filterValue = session.business_id;
+    const rows = [];
+    for (let page = 0; page < maxPagesPerTable; page += 1) {
+      const offset = page * pageSize;
+      const path = config.rpc
+        ? `/rest/v1/rpc/${config.rpc}`
+        : `/rest/v1/${config.table}?select=*&${config.filter}=eq.${encodeURIComponent(filterValue)}&order=${config.order}&limit=${pageSize}&offset=${offset}`;
+      const options = config.rpc
+        ? {
+            method: "POST",
+            body: JSON.stringify({
+              p_business_id: filterValue,
+              p_limit: pageSize,
+              p_offset: offset
+            })
+          }
+        : {};
+      const result = await request(path, options, session.access_token);
+      if (!Array.isArray(result)) {
+        throw new Error(`Cloud backup table ${config.table} se valid records nahi mile.`);
+      }
+      rows.push(...result);
+      totalRecords += result.length;
+      if (totalRecords > maxTotalRecords) {
+        throw new Error("Cloud backup mein 100,000 se zyada records hain. Isay chhote business exports mein divide karna hoga.");
+      }
+      if (result.length < pageSize) break;
+      if (page === maxPagesPerTable - 1) {
+        throw new Error(`Cloud backup table ${config.table} 50,000 records se bari hai; export safely complete nahi ho saka.`);
+      }
+    }
+    data[config.table] = rows;
+  }
+
+  return {
+    business: {
+      id: session.business_id,
+      name: session.business_name || "Al Syed Business",
+      groupId: session.group_id || null
+    },
+    data,
+    exportedAt: new Date().toISOString(),
+    totalRecords
+  };
+}
+
+
 export async function getCashRegisterTransactions(branchId = "") {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id) {
@@ -622,45 +720,48 @@ export async function getBranchMemberships(branchId) {
   );
 }
 
+export async function getMyBranchMembership(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !session?.user?.id || !branchId || session.offline) {
+    return null;
+  }
+  const rows = await request(
+    `/rest/v1/branch_memberships?select=business_id,branch_id,user_id,role,permissions,is_active&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&user_id=eq.${encodeURIComponent(session.user.id)}&is_active=eq.true&limit=1`,
+    {},
+    session.access_token
+  );
+  return Array.isArray(rows) ? (rows[0] || null) : null;
+}
+
 export async function saveBranchMembership({ branchId, userId, role = "staff", permissions = {}, isActive = true }) {
   const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id) {
+  if (!session?.access_token || !session?.business_id || session.offline) {
     throw new Error("Login session ya business access nahi mila.");
   }
-  if (!branchId || !userId) throw new Error("Branch aur existing Auth user ID zaroori hain.");
+  if (session.role !== "admin") {
+    throw new Error("Sirf business admin staff permissions update kar sakta hai.");
+  }
+  if (!branchId || !userId) throw new Error("Branch aur existing staff user ID zaroori hain.");
   if (!["admin", "manager", "staff"].includes(role)) {
     throw new Error("Staff role durust nahi.");
   }
-  if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
-    throw new Error("Permissions object durust nahi.");
-  }
-  const allowedPermissions = ["view", "create", "edit", "delete"];
-  const normalizedPermissions = {};
-  for (const key of allowedPermissions) {
-    normalizedPermissions[key] = permissions[key] === true;
-  }
+  const normalizedPermissions = normalizeModulePermissions(permissions);
+  const result = await request("/rest/v1/rpc/update_branch_staff_membership", {
+    method: "POST",
+    body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_branch_id: branchId,
+      p_user_id: userId,
+      p_role: role,
+      p_permissions: normalizedPermissions,
+      p_is_active: Boolean(isActive)
+    })
+  }, session.access_token);
 
-  const rows = await request(
-    "/rest/v1/branch_memberships?on_conflict=branch_id,user_id",
-    {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-      body: JSON.stringify({
-        business_id: session.business_id,
-        branch_id: branchId,
-        user_id: userId,
-        role,
-        permissions: normalizedPermissions,
-        is_active: Boolean(isActive),
-        updated_at: new Date().toISOString()
-      })
-    },
-    session.access_token
-  );
-  if (!Array.isArray(rows) || rows.length !== 1) {
-    throw new Error("Branch staff assignment save nahi hui.");
+  if (!result?.success || result.user_id !== userId || result.branch_id !== branchId) {
+    throw new Error("Secure staff assignment update confirm nahi hui.");
   }
-  return rows[0];
+  return result;
 }
 
 export async function inviteBranchStaff({ email, branchId, role = "staff", permissions = {} }) {
@@ -677,8 +778,7 @@ export async function inviteBranchStaff({ email, branchId, role = "staff", permi
   }
   if (!branchId) throw new Error("Branch select karein.");
   if (!["staff", "manager", "admin"].includes(role)) throw new Error("Staff role durust nahi.");
-  const normalizedPermissions = {};
-  for (const key of ["view", "create", "edit", "delete"]) normalizedPermissions[key] = permissions?.[key] === true;
+  const normalizedPermissions = normalizeModulePermissions(permissions);
 
   const result = await request("/functions/v1/invite-branch-staff", {
     method: "POST",
@@ -698,16 +798,25 @@ export async function inviteBranchStaff({ email, branchId, role = "staff", permi
 
 export async function removeBranchMembership(branchId, userId) {
   const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id) {
+  if (!session?.access_token || !session?.business_id || session.offline) {
     throw new Error("Login session ya business access nahi mila.");
+  }
+  if (session.role !== "admin") {
+    throw new Error("Sirf business admin staff assignment deactivate kar sakta hai.");
   }
   if (!branchId || !userId) throw new Error("Branch aur user ID zaroori hain.");
 
-  await request(
-    `/rest/v1/branch_memberships?business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&user_id=eq.${encodeURIComponent(userId)}`,
-    { method: "DELETE" },
-    session.access_token
-  );
+  const rows = await getBranchMemberships(branchId);
+  const membership = (Array.isArray(rows) ? rows : []).find(row => row.user_id === userId);
+  if (!membership) return false;
+
+  await saveBranchMembership({
+    branchId,
+    userId,
+    role: membership.role,
+    permissions: membership.permissions,
+    isActive: false
+  });
   return true;
 }
 
@@ -860,7 +969,7 @@ export async function getCloudBranchVouchers(branchId) {
 export async function saveCloudVoucher({ branchId, id, code, type, value, minPurchase, maxUses, expiresOn, active }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
-    throw new Error("Online admin login aur branch select karna zaroori hai.");
+    throw new Error("Online login aur branch select karna zaroori hai.");
   }
   const cleanCode = String(code || "").trim().toUpperCase().replace(/\\s+/g, "");
   if (!/^[A-Z0-9_-]{3,24}$/.test(cleanCode)) throw new Error("Voucher code 3–24 valid characters ka hona chahiye.");
@@ -900,7 +1009,7 @@ export async function saveCloudVoucher({ branchId, id, code, type, value, minPur
 export async function deleteCloudVoucher({ branchId, id }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline || !branchId || !id) {
-    throw new Error("Online admin login, branch aur voucher select karna zaroori hai.");
+    throw new Error("Online login, branch aur voucher select karna zaroori hai.");
   }
   const rows = await request(
     `/rest/v1/vouchers?id=eq.${encodeURIComponent(id)}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`,
@@ -1077,7 +1186,8 @@ export async function getCloudBranchSalesExchanges(branchId) {
       name: item.product_name,
       code: item.product_code || "",
       quantity: Number(item.quantity || 0),
-      amount: Number(item.line_total || 0)
+      amount: Number(item.line_total || 0),
+      cost: Number(item.line_cost || 0)
     }))
   }));
 }

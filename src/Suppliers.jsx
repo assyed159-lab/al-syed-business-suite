@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { hasModulePermission } from "./permissionUtils.js";
 import {
   getCloudBranchSuppliers,
   getCloudBranchPurchases,
@@ -26,7 +27,11 @@ const newIdempotencyKey = () => {
   });
 };
 
-export default function Suppliers({ branchId = "" }) {
+export default function Suppliers({ branchId = "", permissions = null, isAdmin = false }) {
+  const canCreateSupplier = isAdmin || hasModulePermission(permissions, "suppliers", "create");
+  const canEditSupplier = isAdmin || hasModulePermission(permissions, "suppliers", "edit");
+  const canDeleteSupplier = isAdmin || hasModulePermission(permissions, "suppliers", "delete");
+  const canRecordSupplierPayment = isAdmin || hasModulePermission(permissions, "suppliers", "record_supplier_payment");
   const [suppliers, setSuppliers] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -291,7 +296,7 @@ export default function Suppliers({ branchId = "" }) {
           </div>
         </div>
         <div className="supplier-actions">
-          <button className="supplier-btn supplier-primary" type="button" disabled={cloudStatus!=="ready"||saving} onClick={saveSupplier}>{saving?"Saving...":editingId?"Save Changes":"+ Add Supplier"}</button>
+          {(editingId ? canEditSupplier : canCreateSupplier) && <button className="supplier-btn supplier-primary" type="button" disabled={cloudStatus!=="ready"||saving} onClick={saveSupplier}>{saving?"Saving...":editingId?"Save Changes":"+ Add Supplier"}</button>}
           {editingId&&<button className="supplier-btn supplier-secondary" type="button" onClick={resetForm}>Cancel Edit</button>}
           <button className="supplier-btn supplier-secondary" type="button" disabled={cloudStatus==="loading"||saving} onClick={loadCloud}>Refresh Cloud Data</button>
         </div>
@@ -325,7 +330,7 @@ export default function Suppliers({ branchId = "" }) {
         </div>
         {selectedPaymentSupplier&&<p style={{fontSize:12,color:"#9a6a25",fontWeight:800,margin:"13px 0 0"}}>Current outstanding: {money(selectedPaymentSupplier.outstanding)}</p>}
         <div className="supplier-actions">
-          <button className="supplier-btn supplier-primary" type="button" disabled={cloudStatus!=="ready"||paymentSaving||!selectedPaymentSupplier} onClick={recordSupplierPayment}>{paymentSaving?"Posting Payment...":"Record Supplier Payment"}</button>
+          {canRecordSupplierPayment && <button className="supplier-btn supplier-primary" type="button" disabled={cloudStatus!=="ready"||paymentSaving||!selectedPaymentSupplier} onClick={recordSupplierPayment}>{paymentSaving?"Posting Payment...":"Record Supplier Payment"}</button>}
         </div>
       </section>
       <section className="supplier-kpis">
@@ -345,8 +350,8 @@ export default function Suppliers({ branchId = "" }) {
                 <td>{s.phone||"-"}</td><td>{s.profile?.company||"-"}</td><td>{money(s.purchases)}</td><td>{s.purchaseCount}</td>
                 <td className="supplier-positive">{money(s.paid)}</td><td className={s.outstanding>0?"supplier-due":"supplier-positive"}>{money(s.outstanding)}</td>
                 <td><div className="supplier-row-actions">
-                  {s.profile&&<><button className="supplier-btn supplier-secondary" type="button" onClick={()=>editSupplier(s.profile)}>Edit</button>
-                  <button className="supplier-btn supplier-danger" type="button" disabled={saving||s.purchaseCount>0||s.paymentCount>0} title={s.purchaseCount>0||s.paymentCount>0?"Existing financial history must be retained":"Remove supplier"} onClick={()=>removeSupplier(s)}>{s.purchaseCount>0||s.paymentCount>0?"History Linked":"Remove"}</button></>}
+                  {s.profile&&<>{canEditSupplier && <button className="supplier-btn supplier-secondary" type="button" onClick={()=>editSupplier(s.profile)}>Edit</button>}
+                  {canDeleteSupplier && <button className="supplier-btn supplier-danger" type="button" disabled={saving||s.purchaseCount>0||s.paymentCount>0} title={s.purchaseCount>0||s.paymentCount>0?"Existing financial history must be retained":"Remove supplier"} onClick={()=>removeSupplier(s)}>{s.purchaseCount>0||s.paymentCount>0?"History Linked":"Remove"}</button>}</>}
                   {!s.profile&&<span style={{fontSize:10,color:"#8994a6"}}>From purchase history</span>}
                 </div></td>
               </tr>)}

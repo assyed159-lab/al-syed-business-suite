@@ -305,7 +305,7 @@ td small { display: block; color: #818a99; margin-top: 3px; }
 </html>`;
 }
 
-export default function Invoices({ branchId = "", branchIsDefault = false }) {
+export default function Invoices({ branchId = "", branchIsDefault = false, canShare = true }) {
   const [sales, setSales] = useState([]);
   const [returns, setReturns] = useState([]);
   const [exchanges, setExchanges] = useState([]);
@@ -568,7 +568,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
                     <div style={ui.actions}>
                       <button title="Preview" style={ui.viewButton} onClick={() => setSelected(sale)}><Eye size={18}/></button>
                       <button title="Print / PDF" style={ui.printIconButton} onClick={() => printInvoice(sale)}><Printer size={18}/></button>
-                      <button title="WhatsApp" style={ui.whatsappIconButton} onClick={() => shareWhatsApp(sale)}><MessageCircle size={18}/></button>
+                      {canShare && <button title="WhatsApp" style={ui.whatsappIconButton} onClick={() => shareWhatsApp(sale)}><MessageCircle size={18}/></button>}
                     </div>
                   </td>
                 </tr>

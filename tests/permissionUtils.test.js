@@ -50,12 +50,13 @@ test("unknown actions and missing actions are denied", () => {
 
 test("granted permission listing is stable and contains only explicit grants", () => {
   const grants = listGrantedPermissions({
-    sales: { view: true, collect_payment: true, discount: false },
+    sales: { view: true, discount: false },
+    customers: { collect_payment: true },
     reports: { view: true, export: "true" }
   });
   assert.deepEqual(grants, [
     { module: "sales", action: "view" },
-    { module: "sales", action: "collect_payment" },
+    { module: "customers", action: "collect_payment" },
     { module: "reports", action: "view" }
   ]);
 });
@@ -74,7 +75,7 @@ test("staff role template grants only basic operational access", () => {
 
 test("manager template allows routine work but denies sensitive approvals", () => {
   const permissions = createRolePermissionDefaults("manager");
-  assert.equal(hasModulePermission(permissions, "sales", "collect_payment"), true);
+  assert.equal(hasModulePermission(permissions, "customers", "collect_payment"), true);
   assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), true);
   assert.equal(hasModulePermission(permissions, "cash_register", "request_cash_out"), true);
   assert.equal(hasModulePermission(permissions, "cash_register", "approve"), false);
