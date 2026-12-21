@@ -39,4 +39,4 @@ Workflow:
 - Opening balance RPC itself supports idempotency; the UI now reuses the same key for a same-payload retry.
 - The action-specific cash staff permissions from migration `20261221080000_staff_module_permissions.sql` are covered by the separate staff-permission migration tests; this cash fixture exercises the underlying branch create/view and business-admin boundaries.
 
-**Verification gate:** all new cash register migration, PostgreSQL, application and build workflows must pass before this milestone is marked complete. No production migration, grant, policy, setting or business data was changed.
+**Verification:** all eight required PR workflows completed successfully for test commit `da9c6c29105b43bd23da2f10e74b6ba9f3087cfe`. The POS/Purchase workflow's three PostgreSQL jobs all passed: transaction, sales-returns/exchanges/store-credit, and cash-register. Build, migration syntax, Edge Function type check, cloud stock transfer, cloud backup, business settings RLS and subscription checks also passed. No production migration, grant, policy, setting or business data was changed.
