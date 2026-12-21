@@ -9,6 +9,7 @@ const deviceSessionMigration = await readFile(new URL("../supabase/migrations/20
 const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const screen = await readFile(new URL("../src/DeviceLicensing.jsx", import.meta.url), "utf8");
+const inviteFunction = await readFile(new URL("../supabase/functions/invite-branch-staff/index.ts", import.meta.url), "utf8");
 
 test("device activation is business-admin-only and enforces the subscription device limit", () => {
   assert.match(migration, /public\.is_business_admin\(p_business_id\)/);
@@ -157,6 +158,7 @@ test("open app sessions periodically recheck subscription and device activation 
 test("server-issued device sessions are required for authenticated business writes and revoked on deactivation", () => {
   assert.match(deviceSessionMigration, /create table if not exists public\.business_device_sessions/);
   assert.match(deviceSessionMigration, /create or replace function public\.create_business_device_session/);
+  assert.match(deviceSessionMigration, /create or replace function public\.validate_business_device_session/);
   assert.match(deviceSessionMigration, /token_hash text not null unique/);
   assert.match(deviceSessionMigration, /expires_at > now\(\)/);
   assert.match(deviceSessionMigration, /set revoked_at = coalesce\(revoked_at, now\(\)\)/);
@@ -169,4 +171,6 @@ test("server-issued device sessions are required for authenticated business writ
   assert.match(client, /AlSyedBusinessSuite;device-session=/);
   assert.match(client, /rpc\/create_business_device_session/);
   assert.match(client, /device_session_expires_at/);
+  assert.match(inviteFunction, /validate_business_device_session/);
+  assert.match(inviteFunction, /"x-client-info": req\.headers\.get\("x-client-info"\)/);
 });
