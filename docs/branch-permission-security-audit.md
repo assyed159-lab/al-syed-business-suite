@@ -89,3 +89,15 @@ A related branch-management confirmation gap was also closed:
 - Mocked authenticated REST tests cover both a successful branch creation and a zero-row/RLS denial response.
 - Implementation commit: `5aa88b19826892c1a94a52360d3404f5aa0ea709`; test commit: `750e7e340c9e9268f2e827d91ad1096e77845264`.
 - CI for the latest test commit is pending.
+
+
+## Returns/exchanges PostgreSQL authorization verification (2026-12-21)
+
+The disposable PostgreSQL returns/exchanges suite now applies the real store-credit, sales-return, sales-exchange, exchange-hardening and refund-replay migrations. It verifies:
+- Inactive branches cannot create returns.
+- A branch ID belonging to a different business is rejected for both returns and exchanges, even with a deliberately mismatched permission fixture row.
+- Missing action-level create permission blocks both RPCs.
+- Denied operations leave no transaction request or operational records.
+- Return/exchange transaction integrity, refund ledger replay, customer-credit creation and insufficient-stock rollback are also exercised.
+
+The full suite passed in the `sales-returns-exchanges-postgres` job of GitHub Actions run `50850804676` for test commit `b8bc06e1ddd62685bd8a16ba884ebf8793e85ee9`. All eight required PR workflows for that commit completed successfully. These are disposable fixture results, not production migration results; production remains unchanged.
