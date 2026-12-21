@@ -453,6 +453,22 @@ export async function signOut() {
     saved = null;
   }
 
+  if (saved?.access_token && saved?.business_id && saved?.device_session_token) {
+    try {
+      await request(
+        "/rest/v1/rpc/revoke_business_device_session",
+        {
+          method: "POST",
+          body: JSON.stringify({ p_business_id: saved.business_id })
+        },
+        saved.access_token
+      );
+    } catch (error) {
+      // Local sign-out must still complete if the network is unavailable.
+      console.warn("Device session revocation failed; server expiry remains the fallback.", error);
+    }
+  }
+
   saveSession(null);
   localStorage.removeItem(LEGACY_SESSION_KEY);
 
