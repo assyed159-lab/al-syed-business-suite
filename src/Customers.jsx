@@ -1,13 +1,16 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
-import { getCustomerCreditBalance, summarizeCustomerCredits, applyStoreCreditToInvoice } from "./customerCreditUtils.js";
+import { getCustomerCreditBalance, summarizeCustomerCredits } from "./customerCreditUtils.js";
 import {
   getCloudBranchCustomers,
   getCloudBranchSales,
+  getCloudBranchStoreCredits,
   getCloudSessionContext,
   commitCustomerProfile,
   commitCustomerPayment,
+  issueCustomerStoreCredit,
+  redeemCustomerStoreCredit,
   createCloudIdempotencyKey
 } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
@@ -63,7 +66,9 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   const [cloudSales, setCloudSales] = useState([]);
   const [cloudSalesStatus, setCloudSalesStatus] = useState("loading");
   const paymentKeysRef = useRef({});
-  const [customerCredits, setCustomerCredits] = useState(() => getBranchData("customer_credits", branchId, [], branchIsDefault));
+  const [customerCredits, setCustomerCredits] = useState([]);
+  const [cloudCreditsStatus, setCloudCreditsStatus] = useState("loading");
+  const creditKeysRef = useRef({});
   const [exchanges, setExchanges] = useState(() => getBranchData("sales_exchanges", branchId, [], branchIsDefault));
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
@@ -74,7 +79,8 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
 
   useEffect(() => {
     setSales(getBranchData(SALES_KEY, branchId, [], branchIsDefault));
-    setCustomerCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
+    setCustomerCredits([]);
+    setCloudCreditsStatus("loading");
     setExchanges(getBranchData("sales_exchanges", branchId, [], branchIsDefault));
     setSelectedCustomer(null);
     setEditingId(null);
@@ -91,15 +97,22 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
         const session = getCloudSessionContext();
         if (!session.online) throw new Error("Customer records ke liye online Supabase login zaroori hai.");
         if (!branchId) throw new Error("Pehle active branch select karein.");
-        const rows = await getCloudBranchCustomers(branchId);
+        const [rows, credits] = await Promise.all([
+          getCloudBranchCustomers(branchId),
+          getCloudBranchStoreCredits(branchId)
+        ]);
         if (!active) return;
         setCustomers(rows);
+        setCustomerCredits(credits);
+        setCloudCreditsStatus("ready");
         setCloudCustomersStatus("ready");
       } catch (error) {
         if (!active) return;
         setCustomers([]);
+        setCustomerCredits([]);
+        setCloudCreditsStatus("error");
         setCloudCustomersStatus("error");
-        setMessage(error?.message || "Cloud customers load nahi ho sake.");
+        setMessage(error?.message || "Cloud customer/credit records load nahi ho sake.");
       }
     })();
     return () => { active = false; };
@@ -368,47 +381,110 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     }
   };
 
-  const applyCreditToInvoice = (sale, credit) => {
+  const refreshCloudCreditsAndSales = async () => {
+    const [credits, invoices] = await Promise.all([
+      getCloudBranchStoreCredits(branchId),
+      getCloudBranchSales(branchId)
+    ]);
+    setCustomerCredits(credits);
+    setCloudCreditsStatus("ready");
+    setCloudSales(invoices);
+    setCloudSalesStatus("ready");
+  };
+
+  const issueCustomerCredit = async () => {
+    if (!selectedCustomer || cloudCustomersStatus !== "ready" || cloudCreditsStatus !== "ready") return;
+    const amountText = window.prompt("Customer ko kitna store credit issue karna hai? Rs.");
+    if (amountText === null) return;
+    const amount = Number(amountText);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 999999999999) {
+      window.alert("Valid positive amount enter karein.");
+      return;
+    }
+    const reference = window.prompt("Credit reference (optional):", "Customer goodwill credit");
+    if (reference === null) return;
+    const note = window.prompt("Reason / note (optional):", "");
+    if (note === null) return;
+    const session = getCloudSessionContext();
+    if (!session.online || !session.businessId || !branchId) {
+      window.alert("Store credit issue karne ke liye online login aur branch zaroori hai.");
+      return;
+    }
+    const payload = {
+      branch_id: branchId,
+      customer_id: selectedCustomer.id,
+      amount: Number(amount.toFixed(2)),
+      reference: reference.trim(),
+      note: note.trim()
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (!creditKeysRef.current["issue:" + fingerprint]) {
+      try { creditKeysRef.current["issue:" + fingerprint] = createCloudIdempotencyKey(); }
+      catch (error) { window.alert(error?.message || "Secure credit key generate nahi hui."); return; }
+    }
+    try {
+      const result = await issueCustomerStoreCredit({
+        businessId: session.businessId,
+        idempotencyKey: creditKeysRef.current["issue:" + fingerprint],
+        payload
+      });
+      if (!result?.success || !result?.credit_id || !result?.transaction_id) {
+        throw new Error("Database ne store credit issue confirm nahi kiya.");
+      }
+      delete creditKeysRef.current["issue:" + fingerprint];
+      await refreshCloudCreditsAndSales();
+      setMessage(money(amount) + " store credit successfully issue ho gaya.");
+    } catch (error) {
+      window.alert("Credit issue confirmation nahi mili: " + (error?.message || "Unknown error") + ". Retry duplicate credit create nahi karega.");
+    }
+  };
+
+  const applyCreditToInvoice = async (sale, credit) => {
     const maxApply = Math.min(
       getCustomerCreditBalance([credit], selectedCustomer?.id),
       Math.max(0, Number(sale.remaining || 0))
     );
-    if (!selectedCustomer || !sale.id || maxApply <= 0) return;
+    if (!selectedCustomer || !sale.cloudSaleId || !credit.cloudCreditId || maxApply <= 0) return;
     const entered = window.prompt("Invoice " + sale.id + " par kitna store credit apply karna hai? Maximum: " + money(maxApply), String(maxApply));
     if (entered === null) return;
     const amount = Number(entered);
-    const latestCredits = getBranchData("customer_credits", branchId, [], branchIsDefault);
-    const latestSales = getBranchData(SALES_KEY, branchId, [], branchIsDefault);
-    const result = applyStoreCreditToInvoice({
-      credits: latestCredits,
-      sales: latestSales,
-      creditId: credit.id,
-      saleId: sale.id,
-      customerId: selectedCustomer.id,
-      amount
-    });
-    if (!result.ok) {
-      window.alert(result.error === "customer_mismatch"
-        ? "Customer match nahi hua. Credit apply nahi kiya gaya."
-        : "Credit amount ya invoice balance change ho gaya hai. Latest records refresh karein.");
-      setCustomerCredits(latestCredits);
-      setSales(latestSales);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > maxApply) {
+      window.alert("Credit amount available balance ya invoice due se zyada nahi ho sakta.");
       return;
     }
-    const transactionSave = saveBranchDataBatch([
-      { key: "customer_credits", data: result.credits },
-      { key: SALES_KEY, data: result.sales }
-    ], branchId);
-    if (!transactionSave.success) {
-      window.alert(transactionSave.rollbackSucceeded
-        ? "Store credit apply nahi hua. Credit balance aur invoice purani halat mein hain."
-        : "Critical storage issue: rollback confirm nahi hua. Records verify karein aur dobara credit apply na karein.");
+    const session = getCloudSessionContext();
+    if (!session.online || !session.businessId) {
+      window.alert("Store credit redeem karne ke liye online login zaroori hai.");
       return;
     }
-    setCustomerCredits(result.credits);
-    setSales(result.sales);
-    window.dispatchEvent(new Event("salesUpdated"));
-    setMessage(money(result.applied) + " store credit invoice " + sale.id + " par apply ho gaya.");
+    const payload = {
+      branch_id: branchId,
+      customer_id: selectedCustomer.id,
+      credit_id: credit.cloudCreditId,
+      sale_id: sale.cloudSaleId,
+      amount: Number(amount.toFixed(2))
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (!creditKeysRef.current["redeem:" + fingerprint]) {
+      try { creditKeysRef.current["redeem:" + fingerprint] = createCloudIdempotencyKey(); }
+      catch (error) { window.alert(error?.message || "Secure redemption key generate nahi hui."); return; }
+    }
+    try {
+      const result = await redeemCustomerStoreCredit({
+        businessId: session.businessId,
+        idempotencyKey: creditKeysRef.current["redeem:" + fingerprint],
+        payload
+      });
+      if (!result?.success || !result?.transaction_id) {
+        throw new Error("Database ne credit redemption confirm nahi ki.");
+      }
+      delete creditKeysRef.current["redeem:" + fingerprint];
+      await refreshCloudCreditsAndSales();
+      window.dispatchEvent(new Event("salesUpdated"));
+      setMessage(money(amount) + " store credit invoice " + sale.id + " par apply ho gaya.");
+    } catch (error) {
+      window.alert("Credit redemption confirmation nahi mili: " + (error?.message || "Unknown error") + ". Retry duplicate redemption nahi karega.");
+    }
   };
 
   // Starter loyalty rule: 1 point for every Rs. 100 of completed customer sales.
@@ -596,7 +672,12 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
           <p><strong>Total Received:</strong> {money(totalReceived(selectedCustomer))}</p>
           <p><strong>Outstanding Due:</strong> <span style={{ color: totalDue(selectedCustomer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 800 }}>{money(totalDue(selectedCustomer))}</span></p>
           <p><strong>Available Store Credit:</strong> <span style={{ color: selectedCreditBalance > 0 ? "#0f766e" : "#64748b", fontWeight: 800 }}>{money(selectedCreditBalance)}</span></p>
-          {selectedCreditBalance > 0 && <p style={{ color: "#64748b", fontSize: 12 }}>Exchange credit balance is shown here. POS redemption and cash refund are not enabled yet.</p>}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <button style={{ ...styles.button, opacity: cloudCreditsStatus === "ready" ? 1 : 0.5 }} onClick={issueCustomerCredit} disabled={cloudCreditsStatus !== "ready"}>Issue Store Credit</button>
+            {cloudCreditsStatus === "loading" && <span style={{ color: "#64748b", fontSize: 12 }}>Cloud credit balance loading...</span>}
+            {cloudCreditsStatus === "error" && <span style={{ color: "#b91c1c", fontSize: 12 }}>Cloud store credit unavailable; issue/redemption disabled.</span>}
+          </div>
+          {selectedCreditBalance > 0 && <p style={{ color: "#0f766e", fontSize: 12 }}>Cloud store credit available for invoice redemption.</p>}
           {selectedExchanges.length > 0 && <>
             <h4>Exchange & Store Credit History</h4>
             <div style={styles.tableWrap}>
@@ -639,8 +720,8 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                         Received {money(sale.received ?? sale.payment ?? 0)} · Due {money(sale.remaining || 0)}
                       </div>
                       {Number(sale.remaining || 0) > 0 && sale.cloudSaleId && cloudSalesStatus === "ready" && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Cloud Payment</button>}
-                      {cloudSalesStatus !== "ready" && Number(sale.remaining || 0) > 0 && selectedCreditBalance > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
-                        <button key={credit.id} style={{ ...styles.button, marginTop: 6, marginLeft: 6, padding: "6px 9px", background: "#0f766e" }} onClick={() => applyCreditToInvoice(sale, credit)}>Apply Credit ({money(Math.min(Number(credit.remaining ?? credit.amount), Number(sale.remaining || 0)))})</button>
+                      {cloudSalesStatus === "ready" && cloudCreditsStatus === "ready" && Number(sale.remaining || 0) > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
+                        <button key={credit.id} style={{ ...styles.button, marginTop: 6, marginLeft: 6, padding: "6px 9px", background: "#0f766e" }} onClick={() => applyCreditToInvoice(sale, credit)}>Apply Cloud Credit ({money(Math.min(Number(credit.remaining ?? credit.amount), Number(sale.remaining || 0)))})</button>
                       ))}
                       {(sale.paymentHistory || []).map(payment => <div key={payment.id} style={{ fontSize: 11, color: "#64748b" }}>{money(payment.amount)} · {payment.method || "Payment"} · {payment.date ? new Date(payment.date).toLocaleString() : ""}</div>)}
                     </td>
@@ -654,7 +735,16 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
           </div>
           {cloudSalesStatus === "loading" && <p style={{ color: "#64748b", fontSize: 12 }}>Cloud invoice balances loading...</p>}
           {cloudSalesStatus === "error" && <p role="status" style={{ color: "#b91c1c", fontSize: 12 }}>Cloud invoice history unavailable. Payment collection is disabled until connection returns.</p>}
-          {cloudSalesStatus === "ready" && <p style={{ color: "#64748b", fontSize: 12 }}>Invoice balances and received payments are read from Supabase. Store-credit redemption is temporarily disabled on cloud invoices until its matching atomic cloud workflow is ready.</p>}
+          {cloudSalesStatus === "ready" && cloudCreditsStatus === "ready" && <p style={{ color: "#64748b", fontSize: 12 }}>Invoice balances, payment history, store-credit balances and credit transactions are read from Supabase. Store-credit redemption updates invoice due and credit balance atomically.</p>}
+          {customerCredits.some(credit => String(credit.customerId) === String(selectedCustomer.id)) && <>
+            <h4>Store Credit Transaction History</h4>
+            <div style={styles.tableWrap}><table style={styles.table}>
+              <thead><tr><th style={styles.th}>Reference</th><th style={styles.th}>Type</th><th style={styles.th}>Amount</th><th style={styles.th}>Balance After</th><th style={styles.th}>Date</th></tr></thead>
+              <tbody>{customerCredits.filter(credit => String(credit.customerId) === String(selectedCustomer.id)).flatMap(credit => (credit.history || []).map(tx => ({ ...tx, reference: credit.reference }))).map(tx => <tr key={tx.id}>
+                <td style={styles.td}>{tx.reference}</td><td style={styles.td}>{tx.type}</td><td style={styles.td}>{money(tx.amount)}</td><td style={styles.td}>{money(tx.balanceAfter)}</td><td style={styles.td}>{tx.date ? new Date(tx.date).toLocaleString() : "—"}</td>
+              </tr>)}</tbody>
+            </table></div>
+          </>}
           <p style={{ color: "#64748b", fontSize: 12 }}>
             New POS sales are linked by customer ID where available. Older sales may be matched by phone number or customer name, so review matched records if customer names are shared.
           </p>
