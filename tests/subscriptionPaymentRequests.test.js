@@ -19,7 +19,9 @@ test("subscription payment records are business-scoped and clients cannot approv
 });
 
 test("only business admins can submit payment requests through a validated RPC", () => {
-  assert.match(migration, /bm\.role in \('admin','owner'\)/);
+  assert.match(migration, /p_business_id uuid/);
+  assert.match(migration, /public\.is_business_admin\(p_business_id\)/);
+  assert.match(client, /p_business_id: session\.business_id/);
   assert.match(migration, /p_payment_method not in \('jazzcash','easypaisa','bank'\)/);
   assert.match(migration, /p_amount is null or p_amount <= 0/);
   assert.match(migration, /unique \(business_id, payment_method, payment_reference\)/);
