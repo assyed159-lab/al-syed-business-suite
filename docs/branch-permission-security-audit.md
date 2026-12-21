@@ -117,3 +117,11 @@ Added migration `20261221120000_harden_store_credit_idempotency_replay.sql`:
 Extended the disposable PostgreSQL suite to cover optional-reference issue retry, changed-payload rejection, credit redemption balance/invoice updates, replay, changed-note rejection, over-redemption and no cash-ledger side effects. The migration is applied in the test workflow after the existing `202612210030_store_credit_retry_integrity_guards.sql`.
 
 Implementation/migration commit: `ba0297700bda7acda3f99a63772a6f8f500feaca`. CI is pending for this commit; do not call this verified until all required workflows pass. No production migration or data change was made.
+
+
+Store-credit retry migration and expanded PostgreSQL verification update:
+- Corrected the migration's inner dollar-quote terminator after the first disposable run identified the SQL parse error.
+- Re-ran the complete CI matrix for migration commit `4d0f527fdff6e5de7738c77b9ce9dd35a99b8f23`: all eight required PR workflows completed successfully.
+- The POS/Purchase workflow's `sales-returns-exchanges-postgres` job applied the complete migration chain in version order, including `202612210030_store_credit_retry_integrity_guards.sql` and `20261221120000_harden_store_credit_idempotency_replay.sql`, and the expanded integration SQL passed.
+- Verified deterministic optional-reference issue replay, changed issue payload rejection, credit redemption with atomic invoice update, exact note replay guard, over-redemption rejection, no duplicate transactions and no cash-ledger entries from store-credit operations.
+- The earlier failed run was isolated to the disposable test database and did not affect production.
