@@ -13,6 +13,22 @@ as $function$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
 $function$;
 
+-- Model the legacy deployed RPC overload so the hardening migration must remove it.
+create function public.adjust_inventory_stock(
+  target_business_id uuid,
+  target_branch_id uuid,
+  target_product_id uuid,
+  target_new_quantity numeric,
+  target_reason text,
+  target_movement_type text,
+  target_idempotency_key uuid
+)
+returns jsonb
+language sql
+as $function$
+  select jsonb_build_object('legacy_overload', true);
+$function$;
+
 create table public.businesses (
   id uuid primary key
 );
