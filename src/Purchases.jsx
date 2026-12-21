@@ -166,6 +166,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   const totalOutstanding = supplierSummary.reduce((s, x) => s + x.outstanding, 0);
   const totalSupplierPurchases = supplierSummary.reduce((s, x) => s + x.total, 0);
   const totalSupplierPaid = supplierSummary.reduce((s, x) => s + x.paid, 0);
+  const totalPaymentDetailGap = purchases.reduce((sum, purchase) => sum + Number(purchase.paymentDetailGap || 0), 0);
 
   const selectedSupplier = supplierSummary.find(s => s.key === paymentSupplier);
 
@@ -404,6 +405,12 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       `}</style>
 
       <div role="status" style={{margin:"0 0 14px",padding:"10px 13px",borderRadius:9,background:cloudStatus==="ready"?"#ecfdf5":"#fff7ed",color:cloudStatus==="ready"?"#065f46":"#9a3412",fontSize:13}}>{cloudStatus==="ready"?"Cloud Purchase connected • Stock, supplier balances and payments sync with Supabase.":cloudStatus==="loading"?"Cloud purchase records loading...":"Cloud purchase unavailable • Local purchase/payment saving disabled."}</div>
+      {totalPaymentDetailGap > 0.01 && (
+        <div role="status" style={{margin:"0 0 14px",padding:"13px 15px",border:"1px solid #f0d7a8",borderRadius:10,background:"#fff8e9",color:"#805b1d",fontSize:12,lineHeight:1.6}}>
+          <strong>Earlier paid amounts without payment details: {money(totalPaymentDetailGap)}</strong>
+          <div>Yeh amount purchase records mein paid hai, lekin matching supplier payment allocation record nahi mila. Isay cash ledger mein add nahi kiya gaya. Purane records ko manually verify kiye baghair change nahi kiya jayega.</div>
+        </div>
+      )}
       <div className="purchase-heading">
         <div>
           <h2>Purchase Management</h2>
@@ -571,15 +578,19 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         <div className="purchase-history-heading"><h2>Purchase History</h2><span className="purchase-count">{purchases.length} Records</span></div>
         <div className="purchase-table-wrap">
           <table className="purchase-table">
-            <thead><tr><th>Date</th><th>Invoice</th><th>Supplier</th><th>Items</th><th>Total</th><th>Paid at Purchase</th><th>Remaining at Purchase</th></tr></thead>
+            <thead><tr><th>Date</th><th>Invoice</th><th>Supplier</th><th>Items</th><th>Total</th><th>Paid</th><th>Payment Detail</th><th>Remaining</th></tr></thead>
             <tbody>
               {purchases.map(p => (
                 <tr key={p.id}>
                   <td>{p.date}</td><td>{p.invoiceNo || "-"}</td><td><strong>{p.supplier}</strong></td>
-                  <td>{p.items?.length || 0}</td><td>{money(p.total)}</td><td>{money(p.paid)}</td><td>{money(p.remaining)}</td>
+                  <td>{p.items?.length || 0}</td><td>{money(p.total)}</td><td>{money(p.paid)}</td>
+                  <td>{Number(p.paymentDetailGap || 0) > 0.01
+                    ? <span className="purchase-due">Earlier paid — detail missing ({money(p.paymentDetailGap)})</span>
+                    : <span className="purchase-positive">Recorded</span>}</td>
+                  <td>{money(p.remaining)}</td>
                 </tr>
               ))}
-              {!purchases.length && <tr><td colSpan="7" className="purchase-empty">No purchases recorded yet.</td></tr>}
+              {!purchases.length && <tr><td colSpan="8" className="purchase-empty">No purchases recorded yet.</td></tr>}
             </tbody>
           </table>
         </div>
