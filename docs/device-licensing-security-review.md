@@ -19,13 +19,13 @@ The client-side installation ID remains a browser/PWA identifier, not a hardware
 
 This implementation is currently on the unmerged draft integration branch and must not be treated as production-active until the disposable PostgreSQL tests and all required CI checks pass, and the PR is explicitly approved and deployed. Trusted service-role jobs bypass the browser-session guard; any future user-facing Edge Function that writes operational business data with service-role credentials must separately validate the original user and active device session.
 
-## Safe next design
+## Remaining hardening and release gates
 
-1. Decide the intended revocation behavior: immediate denial of all subsequent writes, or client-side detection within a defined refresh interval.
-2. Design a server-verifiable device-session binding. Do not trust a raw browser-supplied device UUID by itself as proof of device identity.
-3. Cover every direct REST write, SECURITY DEFINER RPC and Edge Function/service-role path, while preserving owner renewal, device deactivation, backup export and recovery access after expiry.
-4. Add disposable PostgreSQL tests for revoked active sessions, expired trial and paid plans, concurrent device-slot activation, same-device retries, device replacement, staff reuse, owner recovery and service-role exceptions.
-5. Do not apply a production migration or change production settings without explicit owner approval.
+1. Finish the exact disposable PostgreSQL and full PR CI verification for the draft implementation; correct any failures before calling it verified.
+2. Continue auditing new direct REST writes, SECURITY DEFINER RPCs and service-role Edge Functions so every user-facing operational write has an equivalent server-side check.
+3. Preserve the current recovery boundary: owners must still be able to renew, deactivate old devices and export backups after expiry.
+4. Treat device IDs as installation identifiers only. Hardware attestation or protection against a copied browser profile is not provided by this design.
+5. Do not apply a production migration, deploy the Edge Function, merge PR #13 or change production settings without explicit owner approval.
 
 ## Verification and safety
 
