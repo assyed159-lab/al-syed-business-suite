@@ -4,6 +4,9 @@
 insert into public.businesses(id)
 values ('10000000-0000-4000-8000-000000000001');
 
+insert into public.business_admins(business_id,user_id)
+values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001');
+
 insert into public.branches(id,business_id,name,is_active) values
   ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Source',true),
   ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','Destination',true);
@@ -118,6 +121,45 @@ begin
   exception when unique_violation then
     null;
   end;
+
+ 
+  -- A signed-in user who is not a business admin must be denied.
+  select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  begin
+    perform public.commit_stock_transfer(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000002',
+      '30000000-0000-4000-8000-000000000001',
+      1,
+      'Non-admin attempt',
+      '50000000-0000-4000-8000-000000000005'
+    );
+    raise exception 'Non-admin stock transfer unexpectedly succeeded';
+  exception when others then
+    if sqlerrm = 'Non-admin stock transfer unexpectedly succeeded' then raise; end if;
+    if position('Only a business admin' in sqlerrm) = 0 then raise; end if;
+  end;
+  select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+
+  -- Missing authentication must also be rejected.
+  select set_config('request.jwt.claim.sub','',false);
+  begin
+    perform public.commit_stock_transfer(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000002',
+      '30000000-0000-4000-8000-000000000001',
+      1,
+      'Unauthenticated attempt',
+      '50000000-0000-4000-8000-000000000006'
+    );
+    raise exception 'Unauthenticated stock transfer unexpectedly succeeded';
+  exception when others then
+    if sqlerrm = 'Unauthenticated stock transfer unexpectedly succeeded' then raise; end if;
+    if position('Authentication required' in sqlerrm) = 0 then raise; end if;
+  end;
+  select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
 
   -- Inactive destination branches are rejected before stock changes.
   update public.branches set is_active=false
