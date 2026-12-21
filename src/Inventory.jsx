@@ -911,7 +911,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       <section style={cardStyle}>
         <h3>Stock Movement History</h3>
         <p style={{ color: "#64748b" }}>
-          Is branch ki cloud stock adjustments ki audited history. POS, purchases aur returns ki tamam movement entries ko central history mein integrate karna agla phase hai.
+          Is branch ki cloud stock history: manual adjustments ke saath POS, purchases, returns aur exchanges se hone wali stock changes bhi record hoti hain.
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "end", marginBottom: 14 }}>
           <label style={{ minWidth: 220, flex: 2 }}>Search product, code, reference or reason
@@ -921,7 +921,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
             <select value={movementTypeFilter} onChange={event => setMovementTypeFilter(event.target.value)} style={inputStyle}>
               <option value="all">All movements</option><option value="addition">Manual addition</option><option value="adjustment">Manual adjustment</option>
               <option value="sale">POS sale</option><option value="purchase">Purchase</option><option value="return">Customer return</option>
-              <option value="exchange">Exchange</option><option value="damaged_return">Damaged return</option>
+              <option value="exchange">Exchange</option><option value="damaged_return">Damaged return</option><option value="system">Business transaction</option>
             </select>
           </label>
           <label style={{ minWidth: 145, flex: 1 }}>From
@@ -951,7 +951,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
                   <tr key={movement.id}>
                     <td style={cellStyle}>{movement.createdAt ? new Date(movement.createdAt).toLocaleString() : "—"}</td>
                     <td style={cellStyle}>{movement.productName || "—"}<div style={{ color: "#64748b", fontSize: 12 }}>{movement.productCode || ""}</div></td>
-                    <td style={cellStyle}>{({addition:"Manual addition",adjustment:"Manual adjustment",sale:"POS sale",purchase:"Purchase",return:"Customer return",exchange:"Exchange",damaged_return:"Damaged return"})[movement.movementType] || movement.movementType || "—"}</td>
+                    <td style={cellStyle}>{({addition:"Manual addition",adjustment:"Manual adjustment",sale:"POS sale",purchase:"Purchase",return:"Customer return",exchange:"Exchange",damaged_return:"Damaged return",system:"Business transaction"})[movement.movementType] || movement.movementType || "—"}</td>
                     <td style={cellStyle}>{movement.previousQuantity ?? "—"}</td>
                     <td style={{ ...cellStyle, color: Number(movement.quantityChange || 0) >= 0 ? colors.green : colors.red }}>{movement.quantityChange == null ? "—" : (Number(movement.quantityChange) > 0 ? "+" : "") + Number(movement.quantityChange)}</td>
                     <td style={cellStyle}><strong>{movement.newQuantity ?? "—"}</strong></td>
