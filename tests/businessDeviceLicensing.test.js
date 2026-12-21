@@ -5,6 +5,7 @@ import { signInWithEmail } from "../src/supabase.js";
 
 const migration = await readFile(new URL("../supabase/migrations/202612210046_business_device_licensing.sql", import.meta.url), "utf8");
 const entitlementMigration = await readFile(new URL("../supabase/migrations/202612210049_enforce_active_business_entitlements.sql", import.meta.url), "utf8");
+const deviceSessionMigration = await readFile(new URL("../supabase/migrations/20261221150000_server_device_session_enforcement.sql", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const screen = await readFile(new URL("../src/DeviceLicensing.jsx", import.meta.url), "utf8");
@@ -150,4 +151,22 @@ test("open app sessions periodically recheck subscription and device activation 
   assert.match(app, /const accessRestricted = activationBlocked \|\| subscriptionExpired/);
   assert.match(app, /accessRestricted && isAdmin/);
   assert.match(app, /accessRestricted && !isAdmin/);
+});
+
+
+test("server-issued device sessions are required for authenticated business writes and revoked on deactivation", () => {
+  assert.match(deviceSessionMigration, /create table if not exists public\.business_device_sessions/);
+  assert.match(deviceSessionMigration, /create or replace function public\.create_business_device_session/);
+  assert.match(deviceSessionMigration, /token_hash text not null unique/);
+  assert.match(deviceSessionMigration, /expires_at > now\(\)/);
+  assert.match(deviceSessionMigration, /set revoked_at = coalesce\(revoked_at, now\(\)\)/);
+  assert.match(deviceSessionMigration, /current_setting\('request\.headers', true\)/);
+  assert.match(deviceSessionMigration, /v_headers ->> 'x-client-info'/);
+  assert.match(deviceSessionMigration, /before insert or update or delete on public\.%I/);
+  assert.match(deviceSessionMigration, /ds\.user_id = auth\.uid\(\)/);
+  assert.match(deviceSessionMigration, /da\.is_active = true/);
+  assert.match(client, /headers\.set\([\s\S]*?"x-client-info"/);
+  assert.match(client, /AlSyedBusinessSuite;device-session=/);
+  assert.match(client, /rpc\/create_business_device_session/);
+  assert.match(client, /device_session_expires_at/);
 });
