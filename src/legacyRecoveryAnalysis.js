@@ -178,7 +178,7 @@ function analyzeSales(section, products, customers) {
     for (const field of ["subtotal", "discount", "total", "cost", "profit", "received", "remaining", "change"]) {
       if (sale[field] !== undefined) {
         const amount = numberValue(sale[field]);
-        if (amount === null || amount < 0) {
+        if (amount === null || (field !== "profit" && amount < 0)) {
           addIssue(section, "blocking", `invalid_sale_${field}`, `Sale ${field} amount valid non-negative number nahi hai.`, index + 1);
         }
       }
