@@ -199,6 +199,17 @@ create table public.supplier_payment_allocations (
   amount numeric(14,2) not null
 );
 
+create table public.expenses (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id),
+  branch_id uuid not null references public.branches(id),
+  category text not null,
+  description text not null,
+  amount numeric(14,2) not null check (amount > 0),
+  expense_date date not null default current_date,
+  created_at timestamptz not null default now()
+);
+
 create table public.cash_ledger_entries (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id),
