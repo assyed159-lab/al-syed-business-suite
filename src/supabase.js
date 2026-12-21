@@ -1585,3 +1585,65 @@ export async function archiveCloudInventoryProduct({ branchId, productId }) {
   return true;
 }
 
+export async function saveCloudInventoryCategory({ name, oldName = "" }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Category update ke liye online cloud session zaroori hai.");
+  }
+  const cleanName = String(name || "").trim();
+  if (!cleanName || cleanName.length > 100) throw new Error("Category name 1 se 100 characters ka hona chahiye.");
+  const business = encodeURIComponent(session.business_id);
+  const existing = await request(
+    `/rest/v1/product_categories?select=id,name&business_id=eq.${business}&name=eq.${encodeURIComponent(cleanName)}&limit=1`,
+    {}, session.access_token
+  );
+  if (Array.isArray(existing) && existing.length && existing[0].name.toLowerCase() !== String(oldName).toLowerCase()) {
+    throw new Error("Ye category pehle se maujood hai.");
+  }
+  if (oldName) {
+    const oldRows = await request(
+      `/rest/v1/product_categories?select=id&business_id=eq.${business}&name=eq.${encodeURIComponent(String(oldName))}&limit=1`,
+      {}, session.access_token
+    );
+    if (!Array.isArray(oldRows) || !oldRows[0]?.id) throw new Error("Purani category cloud database mein nahi mili.");
+    const rows = await request(
+      `/rest/v1/product_categories?id=eq.${encodeURIComponent(oldRows[0].id)}&business_id=eq.${business}`,
+      { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ name: cleanName }) },
+      session.access_token
+    );
+    if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("Category rename save nahi hui.");
+    return rows[0];
+  }
+  const rows = await request("/rest/v1/product_categories", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ business_id: session.business_id, name: cleanName })
+  }, session.access_token);
+  if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("Category save nahi hui.");
+  return rows[0];
+}
+
+export async function deleteCloudInventoryCategory(name) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Category delete ke liye online cloud session zaroori hai.");
+  }
+  const business = encodeURIComponent(session.business_id);
+  const rows = await request(
+    `/rest/v1/product_categories?select=id&business_id=eq.${business}&name=eq.${encodeURIComponent(String(name || ""))}&limit=1`,
+    {}, session.access_token
+  );
+  if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("Category cloud database mein nahi mili.");
+  const products = await request(
+    `/rest/v1/products?select=id&business_id=eq.${business}&category_id=eq.${encodeURIComponent(rows[0].id)}&limit=1`,
+    {}, session.access_token
+  );
+  if (Array.isArray(products) && products.length) throw new Error("Is category mein products hain. Pehle products ki category change karein.");
+  await request(
+    `/rest/v1/product_categories?id=eq.${encodeURIComponent(rows[0].id)}&business_id=eq.${business}`,
+    { method: "DELETE", headers: { Prefer: "return=minimal" } },
+    session.access_token
+  );
+  return true;
+}
+
