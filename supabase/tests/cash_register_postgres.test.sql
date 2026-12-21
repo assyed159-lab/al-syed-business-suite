@@ -241,6 +241,20 @@ begin
     raise exception 'Cash closing variance or first-submit state is incorrect: %',v_closing;
   end if;
 
+  -- Simulate a later ledger event before the client retries the original close.
+  -- The retry must return the original snapshot, not recalculate against newer activity.
+  insert into public.cash_ledger_entries(
+    business_id,branch_id,entry_type,direction,amount,payment_method,
+    source_table,source_id,idempotency_key,created_by
+  ) values (
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'test_after_close','in',50,'cash','test_after_close',
+    '90000000-0000-4000-8000-000000000099',
+    '80000000-0000-4000-8000-000000000099',
+    '40000000-0000-4000-8000-000000000001'
+  );
+
   -- Exact retry after a lost response returns the original immutable close.
   v_replay := public.close_cash_register_day(
     '10000000-0000-4000-8000-000000000001',
