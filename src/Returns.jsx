@@ -13,11 +13,15 @@ import {
 } from "./supabase.js";
 import { getReturnableQuantity, getReturnLineAmounts, calculateReturnSettlement } from "./returnUtils.js";
 import { summarizeRefundStatusTotals } from "./receiptBreakdownUtils.js";
+import { hasModulePermission } from "./permissionUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const round = value => Number(Number(value || 0).toFixed(2));
 
-export default function Returns({ branchId = "", branchIsDefault = false }) {
+export default function Returns({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
+  const canCreateReturn = isAdmin || hasModulePermission(permissions, "sales", "create_return");
+  const canCreateExchange = isAdmin || hasModulePermission(permissions, "sales", "create_exchange");
+  const canConfirmRefund = isAdmin || hasModulePermission(permissions, "sales", "confirm_refund_payout");
   const [sales, setSales] = useState([]);
   const [products, setProducts] = useState([]);
   const [returns, setReturns] = useState([]);
@@ -64,6 +68,11 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   };
 
   useEffect(() => {
+    if (canCreateReturn) setMode("return");
+    else if (canCreateExchange) setMode("exchange");
+  }, [canCreateReturn, canCreateExchange]);
+
+  useEffect(() => {
     let active = true;
     const refresh = async () => { if (active) await load(); };
     refresh();
@@ -93,7 +102,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     ? round(Number(replacementProduct.sale || replacementProduct.sale_price || 0) * Math.max(0, Number(replacementQuantity || 0)))
     : 0;
   const confirmRefundPaid = async returnId => {
-    if (cloudStatus !== "ready" || saving) return;
+    if (!canConfirmRefund || cloudStatus !== "ready" || saving) return;
     const target = returns.find(item => String(item.id) === String(returnId));
     if (!target || target.refundStatus !== "pending_manual_refund" || !target.cloudReturnId) {
       setMessage("Pending cloud refund nahi mila. Latest records refresh karein.");
@@ -163,7 +172,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   };
 
   async function processReturn() {
-    if (!selected || cloudStatus !== "ready" || saving) return;
+    if (!canCreateReturn || !selected || cloudStatus !== "ready" || saving) return;
     const chosen = (selected.items || []).map((item, index) => ({
       lineIndex: index,
       saleItemId: item.cloudSaleItemId,
@@ -254,7 +263,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   }
 
   async function processExchange() {
-    if (!selected || cloudStatus !== "ready" || saving) return;
+    if (!canCreateExchange || !selected || cloudStatus !== "ready" || saving) return;
     const returned = (selected.items || []).map((item, index) => ({
       sale_item_id: item.cloudSaleItemId,
       quantity: Math.max(0, Math.min(remainingQty(selected, index), Math.round(Number(quantities[index] || 0) * 1000) / 1000))
@@ -356,9 +365,9 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
                   <div style={styles.muted}>Invoice: {item.saleId} · {item.customer || "Customer"} · {item.refundMethod || "Method not set"}</div>
                   <strong>{money(item.refundAmount)}</strong>
                 </div>
-                <button type="button" disabled={cloudStatus !== "ready" || saving} onClick={() => confirmRefundPaid(item.id)} style={{ border: 0, borderRadius: 8, padding: "9px 12px", background: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
+                {canConfirmRefund && <button type="button" disabled={cloudStatus !== "ready" || saving} onClick={() => confirmRefundPaid(item.id)} style={{ border: 0, borderRadius: 8, padding: "9px 12px", background: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
                   Mark as Paid
-                </button>
+                </button>}
               </div>
             ))}
           </div>
@@ -393,11 +402,11 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
         <section style={styles.panel}>
           <h3 style={{ marginTop: 0 }}>2. Select Items — {selected.id}</h3>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "10px 0 16px" }}>
-            <button type="button" onClick={() => setMode("return")} style={{ ...styles.button, background: mode === "return" ? "#172554" : "#64748b" }}>Cloud Return</button>
-            <button type="button" onClick={() => setMode("exchange")} style={{ ...styles.button, background: mode === "exchange" ? "#0f766e" : "#64748b" }}>Cloud Exchange</button>
+            {canCreateReturn && <button type="button" onClick={() => setMode("return")} style={{ ...styles.button, background: mode === "return" ? "#172554" : "#64748b" }}>Cloud Return</button>}
+            {canCreateExchange && <button type="button" onClick={() => setMode("exchange")} style={{ ...styles.button, background: mode === "exchange" ? "#0f766e" : "#64748b" }}>Cloud Exchange</button>}
           </div>
           <p style={styles.muted}>Returned quantity pehle deduct hoti hai. Sirf remaining sold quantity return/exchange ho sakti hai.</p>
-          {mode === "exchange" && (
+          {mode === "exchange" && canCreateExchange && (
             <div style={{ display: "grid", gap: 12, marginBottom: 16, padding: 14, border: "1px solid #99f6e4", borderRadius: 10 }}>
               <strong>Replacement item</strong>
               <label style={{ display: "grid", gap: 6 }}>Product
@@ -430,7 +439,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
               </button>
             </div>
           )}
-          {mode === "return" && <p style={styles.muted}>Return mode: refund/due adjustment is handled separately.</p>}
+          {mode === "return" && canCreateReturn && <p style={styles.muted}>Return mode: refund/due adjustment is handled separately.</p>}
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
               <thead><tr>{["Product","Sold","Already Returned","Available","Return Qty","Return Value"].map(label => <th key={label} style={{ textAlign: "left", padding: 9, borderBottom: "1px solid #e2e8f0" }}>{label}</th>)}</tr></thead>
