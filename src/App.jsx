@@ -535,7 +535,7 @@ export default function App() {
         ) : page === "Suppliers" && canAccess("suppliers", "view") ? (
           <Suppliers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Cash Register" && canAccess("cash_register", "view") ? (
-          <CashRegister user={user} branchId={selectedBranchId} />
+          <CashRegister user={user} branchId={selectedBranchId} permissions={staffPermissions} />
         ) : page === "Accounts" && isAdmin ? (
           <Accounts branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Reports" && canAccess("reports", "view") ? (
