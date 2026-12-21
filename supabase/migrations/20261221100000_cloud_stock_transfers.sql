@@ -198,7 +198,6 @@ begin
   where p.business_id = p_business_id
     and p.branch_id = p_destination_branch_id
     and p.code = v_product_code
-    and p.is_active = true
   for update;
 
   if not found then
@@ -232,6 +231,8 @@ begin
       v_source.minimum_stock, true, pg_catalog.now(), pg_catalog.now()
     )
     returning * into v_destination;
+  elsif not v_destination.is_active then
+    raise exception 'Destination branch has an archived product with this item code; restore it before transfer';
   end if;
 
   v_source_previous := v_source.quantity;
