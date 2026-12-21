@@ -110,3 +110,22 @@ as $function$
       where a.business_id = p_business_id and a.user_id = auth.uid()
     );
 $function$;
+
+-- Minimal branch permission helper for exercising the guarded manual stock RPC.
+create function public.has_branch_access(
+  p_business_id uuid,
+  p_branch_id uuid,
+  p_permission text default null
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select public.is_business_admin(p_business_id)
+    and exists (
+      select 1 from public.branches b
+      where b.id=p_branch_id and b.business_id=p_business_id and b.is_active
+    );
+$function$;
