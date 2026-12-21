@@ -863,7 +863,7 @@ export async function getCloudBranchVouchers(branchId) {
 export async function saveCloudVoucher({ branchId, id, code, type, value, minPurchase, maxUses, expiresOn, active }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
-    throw new Error("Online admin login aur branch select karna zaroori hai.");
+    throw new Error("Online login aur branch select karna zaroori hai.");
   }
   const cleanCode = String(code || "").trim().toUpperCase().replace(/\\s+/g, "");
   if (!/^[A-Z0-9_-]{3,24}$/.test(cleanCode)) throw new Error("Voucher code 3–24 valid characters ka hona chahiye.");
@@ -903,7 +903,7 @@ export async function saveCloudVoucher({ branchId, id, code, type, value, minPur
 export async function deleteCloudVoucher({ branchId, id }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline || !branchId || !id) {
-    throw new Error("Online admin login, branch aur voucher select karna zaroori hai.");
+    throw new Error("Online login, branch aur voucher select karna zaroori hai.");
   }
   const rows = await request(
     `/rest/v1/vouchers?id=eq.${encodeURIComponent(id)}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`,
