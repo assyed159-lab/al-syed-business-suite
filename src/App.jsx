@@ -541,7 +541,7 @@ export default function App() {
         ) : page === "Purchases" && canAccess("purchases", "view") ? (
           <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
         ) : page === "Invoices" && canAccess("invoices", "view") ? (
-          <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canShare={canAccess("invoices", "share")} />
         ) : page === "Sales Returns" && canAccess("sales", "view") ? (
           <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Customers" && canAccess("customers", "view") ? (
