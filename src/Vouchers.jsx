@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { hasModulePermission } from "./permissionUtils.js";
 import { getCloudBranchVouchers, saveCloudVoucher, deleteCloudVoucher } from "./supabase.js";
-import { getLocalDateKey } from "./voucherValidationUtils.js";
+import { getLocalDateKey, isVoucherUnusedForDeletion } from "./voucherValidationUtils.js";
 
 const blank = { code: "", type: "percent", value: "", minPurchase: "0", maxUses: "", expiresOn: "", active: true };
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -157,7 +157,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false, permi
                 <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9" }}>{Number(item.usedCount || 0)} / {item.maxUses == null ? "∞" : item.maxUses}</td>
                 <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9" }}>{item.expiresOn || "No expiry"}</td>
                 <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9" }}>{status(item)}</td>
-                <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9", whiteSpace: "nowrap" }}>{canEditVoucher && <button onClick={() => edit(item)} style={{ ...button, padding: "7px 9px" }}>Edit</button>}{canEditVoucher && canDeleteVoucher ? " " : ""}{canDeleteVoucher && <button onClick={() => remove(item)} style={{ ...button, padding: "7px 9px", background: "#fee2e2", color: "#991b1b" }}>Delete</button>}</td>
+                <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9", whiteSpace: "nowrap" }}>{canEditVoucher && <button onClick={() => edit(item)} style={{ ...button, padding: "7px 9px" }}>Edit</button>}{canEditVoucher && canDeleteVoucher ? " " : ""}{canDeleteVoucher && <><button disabled={!isVoucherUnusedForDeletion(item)} title={isVoucherUnusedForDeletion(item) ? "Delete unused voucher" : "Redeemed vouchers must be deactivated, not deleted."} onClick={() => remove(item)} style={{ ...button, padding: "7px 9px", background: "#fee2e2", color: "#991b1b", opacity: isVoucherUnusedForDeletion(item) ? 1 : .45, cursor: isVoucherUnusedForDeletion(item) ? "pointer" : "not-allowed" }}>Delete</button>{!isVoucherUnusedForDeletion(item) && <small style={{ display: "block", marginTop: 4, color: "#64748b" }}>Redeemed — deactivate instead</small>}</>}</td>
               </tr>)}
               {!vouchers.length && <tr><td colSpan="7" style={{ padding: 16, color: "#64748b" }}>Abhi koi voucher create nahi hua.</td></tr>}
             </tbody>
