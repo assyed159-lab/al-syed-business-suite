@@ -1142,6 +1142,28 @@ export async function commitSupplierPayment({ businessId, idempotencyKey, payloa
 }
 
 
+export async function getCashLedgerSummary(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const result = await request(
+    "/rest/v1/rpc/get_cash_ledger_summary",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        p_business_id: session.business_id,
+        p_branch_id: branchId
+      })
+    },
+    session.access_token
+  );
+  if (!result || result.branch_id !== branchId || !Array.isArray(result.methods) || !result.totals) {
+    throw new Error("Cash ledger summary response verify nahi ho saka.");
+  }
+  return result;
+}
+
 export async function getCloudCashLedgerEntries(branchId, limit = 2000) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
