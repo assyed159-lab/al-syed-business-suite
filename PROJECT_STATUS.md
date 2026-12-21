@@ -2,7 +2,7 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (server-enforced device-session implementation and all current CI checks passed)  
+**Last updated:** 2026-12-21 (server-enforced device sessions, stock-transfer guard and cloud-backup regression coverage verified)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
@@ -10,9 +10,9 @@
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
 **Latest application implementation commit:** `0d75dc34ad578fd906d95cbc68d3189135414716` (device-session revocation on sign-out)  
-**Latest verified code/test commit:** `bd8253e3f4d47939bfba651421c39fae8ca7dd73` (device revalidation regression test correction; all 8 PR workflows passed)  
+**Latest verified code/test commit:** `085063590d2b8d4fd66defb5ebc485394d3fb4d6` (stock-transfer device guard and backup export tests; 15/15 check-runs passed)  
 **Latest device licensing review documentation commit:** `52d1d69aa8442a59fb667fa6b5adc7e558af5f1e`  
-**Latest branch head before this status update:** `29f44d3becd4723ba2c1898354b82f4bebc27f20`  
+**Latest branch head before this status update:** `085063590d2b8d4fd66defb5ebc485394d3fb4d6`  
 **Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
 **Latest branch permission security audit commit:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
@@ -848,20 +848,20 @@ Work these in order, checking current code and evidence before implementation.
 - No production database, live migration, business data, merge or deployment changed.
 - Next: design and test a server-verifiable device session with authorization enforced on business writes/RPCs/Edge Functions, preserving owner renewal/recovery access. Continue acceptance coverage for remaining business workflows. Legacy recovery import remains preview-only.
 
-### 2026-12-21 — Server-enforced device sessions implemented on draft branch; CI pending
+### 2026-12-21 — Server-enforced device sessions and stock-transfer guard; CI passed
 
 - Added migration `20261221150000_server_device_session_enforcement.sql` (migration implementation commit `21368fbe137928a0105d26131bf7bb16cc3d5893`; later guard-lock and signup-context fixes are included in branch head).
 - Added private `business_device_sessions` storage with SHA-256 token hashes, 256-bit random session tokens, 10-minute expiry, authenticated issuance, validation and sign-out revocation.
-- Added database write triggers to the same 31 business-owned tables as the subscription entitlement guard. The guard validates the authenticated user, business membership, active subscription, token expiry/revocation and active device activation. It locks activation then session rows to serialize writes against device deactivation/sign-out.
+- Added database write triggers to 32 business-owned tables, including the later-created `stock_transfers` table. The guard validates the authenticated user, business membership, active subscription, token expiry/revocation and active device activation. It locks activation then session rows to serialize writes against device deactivation/sign-out.
 - Updated the central API request helper to send the short-lived token through the existing `x-client-info` header for REST and Edge Function requests. All audited active business modules route cloud requests through this helper; no separate raw fetch paths were found in those modules.
 - Updated the staff-invitation Edge Function: it checks the caller's session before invitation and revalidates the original admin, subscription and device session under database locks in the same transaction as the service-role membership write. The subscription-review Edge Function remains a billing/recovery path.
 - Added foreground/focus refresh, 60-second token validation/refresh, and best-effort server revocation on sign-out. Legacy businesses without subscription rows retain their compatibility path.
-- Added disposable PostgreSQL coverage for valid/missing/wrong/expired/revoked tokens, deactivation/reactivation, staff reuse, service-role staff assignment, anonymous REST writes and sign-out revocation; source-level assertions cover app and Edge Function wiring.
+- Added disposable PostgreSQL coverage for valid/missing/wrong/expired/revoked tokens, deactivation/reactivation, staff reuse, service-role staff assignment, anonymous REST writes, sign-out revocation and direct `stock_transfers` writes; source-level assertions cover app and Edge Function wiring.
 - Latest relevant implementation commits: app sign-out `0d75dc34ad578fd906d95cbc68d3189135414716`; staff Edge Function `dc7c2471d45f354aaf54af4f1dfec1763ade1305`; PostgreSQL test `663b9e684ed2946fad4c5bd6e4938119ae9078a1`; source test `44b60cd32ea354a66c798426a2ccd6150a9a057d`; security review doc `52d1d69aa8442a59fb667fa6b5adc7e558af5f1e`.
-- CI for exact integration head `29f44d3becd4723ba2c1898354b82f4bebc27f20` completed with **15/15 check-runs successful and zero failures** (8 distinct required PR workflows plus the associated push-triggered integration jobs). The passing checks include migration syntax, subscription/device-session PostgreSQL, POS/purchase transaction PostgreSQL, cash-register PostgreSQL, sales returns/exchanges PostgreSQL, cloud stock transfers, cloud backup export and supplier-payment backup, business-settings RLS, Edge Function type check, and app tests/build. The transaction PostgreSQL job passed its SQL integration tests, 246 application tests and production build; the separate push transaction run also passed.
+- CI for exact integration head `085063590d2b8d4fd66defb5ebc485394d3fb4d6` completed with **15/15 check-runs successful and zero failures** (8 distinct required PR workflows plus the associated push-triggered integration jobs). The passing checks include migration syntax, subscription/device-session PostgreSQL, POS/purchase transaction PostgreSQL, cash-register PostgreSQL, sales returns/exchanges PostgreSQL, cloud stock transfers, cloud backup export and supplier-payment backup, business-settings RLS, Edge Function type check, and app tests/build. The transaction PostgreSQL job passed its SQL integration tests, 246 application tests and production build; the separate push transaction run also passed.
 - Production Supabase was queried read-only only: PostgreSQL 17.12 and built-in SHA-256 plus `auth.role()`/`auth.jwt()` are available. No production SQL, migration, settings, data, deployment or Edge Function was changed.
 - PR #13 remains draft/open/unmerged. Do not merge, deploy or apply the migration until all CI passes and the owner explicitly approves the production release sequence.
-- Verification milestone complete: all 15 check-runs for integration head `29f44d3becd4723ba2c1898354b82f4bebc27f20` passed with zero failures. Next: continue acceptance coverage for any business workflows not yet represented in disposable PostgreSQL tests; keep legacy recovery import preview-only. Device IDs remain browser/PWA installation identifiers, not hardware attestation.
+- Verification milestone complete: all 15 check-runs for integration head `085063590d2b8d4fd66defb5ebc485394d3fb4d6` passed with zero failures. Next: continue acceptance coverage for any business workflows not yet represented in disposable PostgreSQL tests; keep legacy recovery import preview-only. Device IDs remain browser/PWA installation identifiers, not hardware attestation.
 
 ### 2026-12-21 — Server-enforced device session integration CI passed
 
@@ -873,3 +873,15 @@ Work these in order, checking current code and evidence before implementation.
 - PR #13 remains open, draft and unmerged. No production data, settings, migration, Edge Function deployment or Pages deployment changed.
 - This is a code/CI milestone only, not production release approval. Do not merge, deploy or apply migrations without explicit owner approval.
 - Next: continue remaining business-workflow acceptance review and identify gaps before any production rollout. Legacy recovery import remains preview-only.
+
+### 2026-12-21 — Additional stock-transfer device guard and cloud backup regression tests
+
+- A follow-up table audit found that `stock_transfers` was created after the earlier subscription entitlement guard migration and was missing from the new device-session trigger list. The stock-transfer RPC already updates guarded product and stock-movement rows, and direct table writes were revoked, but the transfer record now also has its own explicit device-session trigger.
+- Added `stock_transfers` to the device-session trigger list (commit `3ba66d477710f92b94b8069c93f51362b3137275`).
+- Added a minimal disposable fixture table and a PostgreSQL test proving direct stock-transfer record insertion is rejected without a device token and succeeds with a valid session (fixture commit `5bdd4e440dac1acab721519ee2f91512eb31eccd`; SQL test commit `1c4021dce949e89f8cffd053143055b9bd526871`).
+- Added a source-level regression assertion for the stock-transfer guard (commit `085063590d2b8d4fd66defb5ebc485394d3fb4d6`).
+- Added three cloud backup unit tests covering business scope/record counts/consistency warnings, malformed data rejection, and the explicit boundary that a cloud export archive is not accepted by the local browser restore function (commit `bd03abad8a1a8d0fd68e43abee2d289e4a7ac96e`).
+- All 15 check-runs for the final code head `085063590d2b8d4fd66defb5ebc485394d3fb4d6` passed. This includes the subscription/device migration and SQL tests, all three POS/purchase PostgreSQL jobs, stock transfers, cash register, returns/exchanges, backup export, supplier-payment backup, business settings, migration syntax, Edge Function type check, and application build/tests.
+- The application tests and build passed; no CI failures remain on this code head.
+- Live Supabase was checked read-only: `business_device_sessions`, its issuance function, and the write-guard trigger remain absent. The new migration is still not applied to production.
+- PR #13 remains open, draft and unmerged. No deployment, production migration, settings change or live business-data change was performed.
