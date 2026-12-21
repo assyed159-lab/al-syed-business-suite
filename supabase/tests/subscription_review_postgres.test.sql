@@ -412,7 +412,8 @@ begin
   -- Expired tokens are denied even while the underlying installation remains active.
   v_token_hash := encode(sha256(convert_to(v_next_device_token,'UTF8')),'hex');
   update public.business_device_sessions
-  set expires_at=now()-interval '1 second'
+  set created_at=now()-interval '1 day',
+      expires_at=now()-interval '1 second'
   where token_hash=v_token_hash;
   if public.validate_business_device_session(v_business_id) is not false then
     raise exception 'Expired token passed the Edge Function validation helper';
