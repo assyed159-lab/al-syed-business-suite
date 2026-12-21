@@ -133,7 +133,7 @@ export default function SubscriptionPayments() {
             <div><small style={{ color: "#64748b" }}>Plan</small><div style={{ fontWeight: 800 }}>{subscription.plan_code}</div></div>
             <div><small style={{ color: "#64748b" }}>Status</small><div style={{ fontWeight: 800 }}>{subscription.status}</div></div>
             <div><small style={{ color: "#64748b" }}>Device limit</small><div style={{ fontWeight: 800 }}>{subscription.max_devices}</div></div>
-            <div><small style={{ color: "#64748b" }}>Trial end</small><div style={{ fontWeight: 800 }}>{date(subscription.trial_ends_at)}</div></div>
+            <div><small style={{ color: "#64748b" }}>{subscription.status === "active" ? "Subscription end" : "Trial end"}</small><div style={{ fontWeight: 800 }}>{date(subscription.status === "active" ? subscription.current_period_ends_at : subscription.trial_ends_at)}</div></div>
           </div>
         ) : <p style={{ color: "#64748b" }}>Subscription record abhi available nahi.</p>}
         {activeTrial && <p style={{ color: "#047857", marginBottom: 0, fontSize: 13 }}>Aapka 14-day free trial active hai.</p>}
