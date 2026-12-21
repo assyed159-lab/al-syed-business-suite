@@ -130,6 +130,8 @@ create table public.sale_payments (
   entry_type text not null,
   amount numeric(14,2) not null,
   payment_method text not null,
+  reference text,
+  note text,
   idempotency_key uuid not null,
   received_by uuid not null,
   unique (business_id, idempotency_key)
