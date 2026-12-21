@@ -173,6 +173,8 @@ as $function$
 declare
   v_allowed jsonb := '{
     "dashboard":["view"],
+    "sales":["view","create","edit","delete","discount","create_return","confirm_refund_payout","create_exchange"],
+    "purchases":["view","create"],
     "inventory":["view","create","edit","delete","adjust_stock"],
     "customers":["view","create","view_financials","edit","collect_payment","issue_store_credit","redeem_store_credit"],
     "suppliers":["view","create","edit","delete","record_supplier_payment"],
