@@ -10,11 +10,6 @@ import {
 } from "./supabase.js";
 import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
 
-const defaultCategories = [
-  "Cosmetics", "Jewelry", "Skincare", "Makeup",
-  "Hair Care", "Perfumes", "Watches", "Accessories"
-];
-
 const colors = {
   primary: "#6d28d9",
   dark: "#25213b",
@@ -63,7 +58,6 @@ const cleanIdentifier = value =>
 const getProductCode = product => product.code || "";
 const getBarcode = product => product.barcode || "";
 const getSku = product => product.sku || "";
-const STOCK_MOVEMENTS_KEY = "stock_movements";
 
 export default function Inventory({ branchId = "", branchIsDefault = false }) {
   const [products, setProducts] = useState([]);
@@ -915,7 +909,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       <section style={cardStyle}>
         <h3>Stock Movement History</h3>
         <p style={{ color: "#64748b" }}>
-          Is branch ki manual adjustments, POS sales, purchases, returns aur exchanges ki latest stock activity. Damaged/unsellable returns alag record hoti hain aur available stock mein add nahi hotin. History browser-local hai aur maximum 1,000 latest entries rakhti hai.
+          Is branch ki cloud stock adjustments ki audited history. POS, purchases aur returns ki tamam movement entries ko central history mein integrate karna agla phase hai.
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "end", marginBottom: 14 }}>
           <label style={{ minWidth: 220, flex: 2 }}>Search product, code, reference or reason
