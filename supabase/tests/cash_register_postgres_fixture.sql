@@ -1,18 +1,7 @@
 -- Disposable fixture for cash register requests and ledger workflows.
 \i supabase/tests/transactions_postgres_fixture.sql
 
-create table auth.users (id uuid primary key);
-
-alter table public.branches
-  add constraint branches_id_business_unique unique (id,business_id);
-
 create table public.test_business_members (
-  business_id uuid not null references public.businesses(id),
-  user_id uuid not null references auth.users(id),
-  primary key (business_id,user_id)
-);
-
-create table public.test_business_admins (
   business_id uuid not null references public.businesses(id),
   user_id uuid not null references auth.users(id),
   primary key (business_id,user_id)
@@ -28,19 +17,6 @@ as $function$
   select auth.uid() is not null and exists (
     select 1 from public.test_business_members m
     where m.business_id=p_business_id and m.user_id=auth.uid()
-  );
-$function$;
-
-create or replace function public.is_business_admin(p_business_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path to ''
-as $function$
-  select auth.uid() is not null and exists (
-    select 1 from public.test_business_admins a
-    where a.business_id=p_business_id and a.user_id=auth.uid()
   );
 $function$;
 
