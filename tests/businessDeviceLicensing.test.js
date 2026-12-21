@@ -25,6 +25,7 @@ test("browser installation gets a random per-business ID and activation is check
   assert.match(client, /rpc\/activate_business_device/);
   assert.match(client, /await activateBusinessDevice\(\)/);
   assert.match(client, /rpc\/deactivate_business_device/);
+  assert.match(client, /export function getCurrentBusinessDeviceId/);
 });
 
 test("admins can view and deactivate registered business devices", () => {
@@ -33,6 +34,7 @@ test("admins can view and deactivate registered business devices", () => {
   assert.match(screen, /getBusinessDevices/);
   assert.match(screen, /deactivateBusinessDevice/);
   assert.match(screen, /subscription\.max_devices/);
+  assert.match(screen, /device\.device_id !== currentDeviceId/);
 });
 
 test("staff can reuse the already licensed device but cannot register a new one", () => {
