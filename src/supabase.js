@@ -1345,17 +1345,41 @@ export async function getCloudBranchSupplierPayments(branchId) {
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
-  const [events, suppliers] = await Promise.all([
+  const [events, suppliers, purchases] = await Promise.all([
     request(
       `/rest/v1/supplier_payment_events?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=payment_date.desc,created_at.desc&limit=2000`,
       {},
       session.access_token
     ),
-    getCloudBranchSuppliers(branchId)
+    getCloudBranchSuppliers(branchId),
+    getCloudBranchPurchases(branchId)
   ]);
+  const eventRows = Array.isArray(events) ? events : [];
+  const eventIds = eventRows.map(event => event.id).filter(Boolean);
+  const allocationRows = eventIds.length
+    ? await request(
+        `/rest/v1/supplier_payment_allocations?select=payment_event_id,purchase_id,amount&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&payment_event_id=in.(${eventIds.map(encodeURIComponent).join(",")})&limit=5000`,
+        {},
+        session.access_token
+      )
+    : [];
   const supplierById = new Map(suppliers.map(item => [String(item.id), item]));
-  return (Array.isArray(events) ? events : []).map(event => {
+  const purchaseById = new Map(purchases.map(item => [String(item.id), item]));
+  const allocationsByEvent = new Map();
+  for (const allocation of Array.isArray(allocationRows) ? allocationRows : []) {
+    const key = String(allocation.payment_event_id);
+    const purchase = purchaseById.get(String(allocation.purchase_id));
+    if (!allocationsByEvent.has(key)) allocationsByEvent.set(key, []);
+    allocationsByEvent.get(key).push({
+      purchaseId: allocation.purchase_id,
+      invoiceNo: purchase?.invoiceNo || String(allocation.purchase_id).slice(0, 8),
+      amount: Number(allocation.amount || 0)
+    });
+  }
+  return eventRows.map(event => {
     const supplier = supplierById.get(String(event.supplier_id));
+    const allocations = allocationsByEvent.get(String(event.id)) || [];
+    const allocatedAmount = Number(allocations.reduce((sum, item) => sum + item.amount, 0).toFixed(2));
     return {
       ...event,
       id: event.id,
@@ -1363,6 +1387,9 @@ export async function getCloudBranchSupplierPayments(branchId) {
       supplier: event.supplier_name || supplier?.name || "Unknown supplier",
       phone: supplier?.phone || "",
       amount: Number(event.amount || 0),
+      allocatedAmount,
+      allocationGap: Number(Math.max(0, Number(event.amount || 0) - allocatedAmount).toFixed(2)),
+      allocations,
       method: event.payment_method || "cash",
       date: event.payment_date,
       note: event.note || "",
