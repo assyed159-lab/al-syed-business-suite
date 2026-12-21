@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { signInWithEmail } from "../src/supabase.js";
 
 const migration = await readFile(new URL("../supabase/migrations/202612210046_business_device_licensing.sql", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
@@ -53,4 +54,74 @@ test("failed device activation preserves the authenticated session for subscript
   assert.match(app, /activationPages = \["Subscription & Payments", "Device Licensing"\]/);
   assert.match(app, /<DeviceLicensing onActivated=\{setUser\} \/>/);
   assert.match(screen, /Retry Activation/);
+});
+
+
+test("expired trial keeps the owner signed in with restricted recovery access", async () => {
+  const previousStorage = globalThis.localStorage;
+  const previousFetch = globalThis.fetch;
+  const previousWindow = globalThis.window;
+  const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const values = new Map();
+  globalThis.localStorage = {
+    getItem(key) { return values.get(key) ?? null; },
+    setItem(key, value) { values.set(key, String(value)); },
+    removeItem(key) { values.delete(key); },
+    key(index) { return [...values.keys()][index] ?? null; },
+    get length() { return values.size; }
+  };
+  globalThis.window = { crypto: { randomUUID: () => "11111111-1111-4111-8111-111111111111" } };
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { userAgent: "Windows test browser" }
+  });
+  globalThis.fetch = async (url) => {
+    const path = String(url);
+    if (path.includes("/auth/v1/token?grant_type=password")) {
+      return new Response(JSON.stringify({
+        access_token: "owner-access-token",
+        refresh_token: "owner-refresh-token",
+        expires_in: 3600,
+        user: { id: "owner-user-id", email: "owner@example.test" }
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (path.includes("/rest/v1/business_members?")) {
+      return new Response(JSON.stringify([{ business_id: "business-id", role: "admin" }]), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (path.includes("/rest/v1/business_group_members?")) {
+      return new Response(JSON.stringify([{ group_id: "group-id", role: "owner" }]), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (path.includes("/rest/v1/businesses?")) {
+      return new Response(JSON.stringify([{ id: "business-id", name: "Test Shop", group_id: "group-id" }]), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (path.includes("/rest/v1/rpc/activate_business_device")) {
+      return new Response(JSON.stringify({ message: "Free trial expired. A paid subscription is required." }), {
+        status: 400, headers: { "Content-Type": "application/json" }
+      });
+    }
+    throw new Error("Unexpected test request: " + path);
+  };
+
+  try {
+    const session = await signInWithEmail("owner@example.test", "test-password");
+    assert.equal(session.device_activation_status, "blocked");
+    assert.match(session.device_activation_error, /trial expired/i);
+    const saved = JSON.parse(localStorage.getItem("alsyed_suite_supabase_session"));
+    assert.equal(saved.user.id, "owner-user-id");
+    assert.equal(saved.device_activation_status, "blocked");
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previousStorage;
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousNavigator) Object.defineProperty(globalThis, "navigator", previousNavigator);
+    else delete globalThis.navigator;
+  }
 });
