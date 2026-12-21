@@ -26,7 +26,6 @@ test("period totals safely handle missing arrays and invalid values", () => {
   assert.deepEqual(calculatePeriodSalesAndProfit({ sales: null, returns: null, exchanges: null }), { revenue: 0, profit: 0 });
 });
 
-
 test("cloud dashboard reconstructs invoice values after returns and exchanges", () => {
   const normalized = prepareCloudDashboardRecords({
     sales: [{
@@ -60,12 +59,14 @@ test("cloud dashboard reconstructs invoice values after returns and exchanges", 
       returnedTotal: normalized.sales[0].returnedTotal,
       returnedProfit: normalized.sales[0].returnedProfit,
       exchangedTotal: normalized.sales[0].exchangedTotal,
+      returnedExchangeProfit: normalized.exchanges[0].returnedItems[0].profit,
       replacementProfit: normalized.exchanges[0].replacementItems[0].profit
     },
     {
       returnedTotal: 300,
       returnedProfit: 120,
       exchangedTotal: 150,
+      returnedExchangeProfit: 40,
       replacementProfit: 60
     }
   );
@@ -75,7 +76,7 @@ test("cloud dashboard reconstructs invoice values after returns and exchanges", 
       ...normalized,
       isInRange: () => true
     }),
-    { revenue: 950, profit: 380 }
+    { revenue: 950, profit: 340 }
   );
   assert.deepEqual(
     calculatePeriodSalesAndProfit({
@@ -89,6 +90,6 @@ test("cloud dashboard reconstructs invoice values after returns and exchanges", 
       ...normalized,
       isInRange: range("2026-12-18")
     }),
-    { revenue: -50, profit: -20 }
+    { revenue: -50, profit: -60 }
   );
 });
