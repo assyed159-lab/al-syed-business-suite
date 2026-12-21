@@ -434,8 +434,8 @@ export async function createCashRegisterRequest({ transactionType, amount, reaso
 
 export async function reviewCashRegisterRequest(id, status, reviewNote = "") {
   const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id || !session?.user?.id) {
-    throw new Error("Login session ya business access nahi mila.");
+  if (!session?.access_token || !session?.business_id || !session?.user?.id || session.offline) {
+    throw new Error("Online login aur business access zaroori hai.");
   }
   const cleanReviewNote = String(reviewNote || "").trim();
   if (!["approved", "rejected"].includes(status)) {
@@ -445,24 +445,23 @@ export async function reviewCashRegisterRequest(id, status, reviewNote = "") {
     throw new Error("Admin review note 1000 characters se zyada nahi ho sakta.");
   }
 
-  const rows = await request(
-    `/rest/v1/cash_register_transactions?id=eq.${encodeURIComponent(id)}&business_id=eq.${encodeURIComponent(session.business_id)}&status=eq.pending`,
+  const result = await request(
+    "/rest/v1/rpc/review_cash_register_request",
     {
-      method: "PATCH",
-      headers: { Prefer: "return=representation" },
+      method: "POST",
       body: JSON.stringify({
-        status,
-        reviewed_by: session.user.id,
-        reviewed_at: new Date().toISOString(),
-        review_note: cleanReviewNote || null
+        p_business_id: session.business_id,
+        p_request_id: id,
+        p_status: status,
+        p_review_note: cleanReviewNote || null
       })
     },
     session.access_token
   );
-  if (!Array.isArray(rows) || rows.length !== 1) {
-    throw new Error("Request update nahi hui. Ho sakta hai pehle review ho chuki ho.");
+  if (!result?.success || result.request_id !== id || result.status !== status) {
+    throw new Error("Cash request review confirm nahi ho saki.");
   }
-  return rows[0];
+  return result;
 }
 
 export async function getBusinessBranches() {
