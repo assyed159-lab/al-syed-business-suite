@@ -234,7 +234,7 @@ export default function App() {
   const canAccess = (module, action = "view") =>
     isAdmin || hasModulePermission(staffPermissions, module, action);
   const adminOnlyPages = new Set([
-    "Accounts", "Branches", "Backup & Restore", "User Management", "Settings"
+    "Accounts", "Branches", "Stock Transfers", "Backup & Restore", "User Management", "Settings"
   ]);
   const canOpenPage = name => {
     if (isAdmin) return true;
