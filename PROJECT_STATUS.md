@@ -518,3 +518,15 @@ Work these in order, checking current code and evidence before implementation.
 - Code commit: `13d7693faede2ad02fcb1aca4cfef6de58d54c4f`; test commit: `92d9168f4488881f32f801c988a8522767ffe05f`.
 - CI for test commit `92d9168f4488881f32f801c988a8522767ffe05f` has been queued; verification is pending. Do not report it as passed until all eight required PR workflows finish.
 - No production changes, merge or deployment. PR #13 remains open/draft. Legacy recovery remains preview-only.
+
+
+### 2026-12-21 — Direct REST delete confirmation hardening
+
+- Reviewed active direct REST mutation boundaries and compared them with production RLS and PR #13's action-specific staff-permission migration.
+- Confirmed branch create/update/deactivate and product category CRUD are business-admin-only through both active UI boundaries and production RLS. Confirmed vouchers and suppliers have matching action-specific staff RLS policy rewrites in the draft migration; these finer-grained policies are not yet live in production.
+- Found that `deleteCloudSupplier` and `deleteCloudInventoryCategory` previously returned success even if RLS/filtering resulted in zero deleted rows. Updated both to use `Prefer: return=representation` and require exactly one deleted row before returning success.
+- Added mocked request tests for supplier delete success and no-row/RLS-denial behavior.
+- Implementation commit: `ae0c12216956140e95ea956eadd3c8371214a1cd`; regression test commit: `39a0021c9a12196e88870e6bb94418fe94a89521`; audit documentation commit: `f960d5a19b4df060a5c8c4176c156b1f1be04f46`.
+- CI for the latest test commit was queued at the time of this update. Verification is pending until all eight required PR workflows complete successfully.
+- No production policy, grant, row, setting or migration changed. PR #13 remains open/draft; no merge or deployment. Legacy recovery remains preview-only.
+- Next: verify the current CI, then continue active mutation/read-model acceptance review and add missing direct-REST regression coverage where needed.
