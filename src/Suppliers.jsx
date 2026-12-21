@@ -153,6 +153,7 @@ export default function Suppliers({ branchId = "", permissions = null, isAdmin =
   );
 
   const recordSupplierPayment = async () => {
+    if (!canRecordSupplierPayment) return;
     if (cloudStatus !== "ready" || paymentSaving) return alert("Cloud supplier system ready nahi.");
     if (!selectedPaymentSupplier) return alert("Outstanding balance wala supplier select karein.");
     const amount = Number(paymentForm.amount);
@@ -204,6 +205,7 @@ export default function Suppliers({ branchId = "", permissions = null, isAdmin =
   };
 
   const saveSupplier = async () => {
+    if (editingId ? !canEditSupplier : !canCreateSupplier) return;
     if (cloudStatus !== "ready" || saving) return alert("Cloud supplier system ready nahi.");
     if (!form.name.trim()) return alert("Please enter supplier name.");
     const duplicate = suppliers.find(s =>
@@ -234,6 +236,7 @@ export default function Suppliers({ branchId = "", permissions = null, isAdmin =
   };
 
   const removeSupplier = async summary => {
+    if (!canDeleteSupplier) return;
     if (!summary.profile || summary.purchaseCount > 0 || summary.paymentCount > 0) return;
     if (!window.confirm(`Remove ${summary.name} from this branch supplier register?`)) return;
     setSaving(true);
