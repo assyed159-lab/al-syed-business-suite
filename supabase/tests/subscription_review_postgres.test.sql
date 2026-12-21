@@ -340,6 +340,10 @@ begin
     jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||v_next_device_token)::text,false);
   insert into public.sales(business_id,total) values(v_business_id,905);
 
+  -- Staff membership setup is itself protected and therefore uses the owner's valid session.
+  insert into public.business_members(business_id,user_id,role)
+  values(v_business_id,'40000000-0000-4000-8000-000000000003','staff');
+
   -- Expired tokens are denied even while the underlying installation remains active.
   v_token_hash := encode(sha256(convert_to(v_next_device_token,'UTF8')),'hex');
   update public.business_device_sessions
@@ -354,8 +358,6 @@ begin
   end;
 
   -- Staff may create a session only for an installation that is already licensed.
-  insert into public.business_members(business_id,user_id,role)
-  values(v_business_id,'40000000-0000-4000-8000-000000000003','staff');
   perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000003',false);
   perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
   v_device_session := public.create_business_device_session(v_business_id,v_device);
