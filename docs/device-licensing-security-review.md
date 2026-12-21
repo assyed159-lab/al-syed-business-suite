@@ -10,14 +10,14 @@
 - Login calls `activate_business_device`; the database locks the business subscription row, checks trial/paid expiry, allows an already-active installation, and enforces the configured active-device limit for a new/reactivated installation.
 - Only a business owner/admin can activate a new or previously deactivated device. Staff can reuse an already-active device.
 - Owners/admins can deactivate other devices, including after subscription expiry. Renewal and backup/recovery surfaces remain available to an owner whose activation is blocked.
-- App sessions periodically refresh subscription status. The periodic refresh currently does not re-check the current device activation.
-- Business write RPCs and entitlement triggers enforce membership/branch permissions and subscription state, but do not currently bind each write to the active device UUID.
+- App sessions refresh subscription and device activation state every 60 seconds while online.
+- The new draft migration `20261221150000_server_device_session_enforcement.sql` issues short-lived server-generated device-session tokens and adds a database trigger guard to the same business-owned tables protected by subscription entitlement checks. The client carries the token in the existing `x-client-info` header so it can be read from PostgREST request context without introducing a new CORS header.
 
 ## Outstanding limitation — device revocation
 
-Deactivating a device does not immediately revoke an already-authenticated session. That browser may continue using its existing session until it signs out, re-authenticates, or its session otherwise expires. The current client-side installation ID is not a cryptographically trusted claim in the Supabase access token, and it is not passed to every business write boundary.
+The client-side installation ID remains a browser/PWA identifier, not a hardware fingerprint. The new server-session approach does not prove physical device identity and does not prevent a user who steals both the access token and device-session bearer token from replaying them before expiry. It does provide a server-side revocation point: deactivation revokes the device's issued sessions, and subsequent authenticated writes are denied by database triggers even if the UI remains open.
 
-Therefore, current device licensing is an activation/slot control at login, not strong per-request device enforcement. Do not describe it as immediate session revocation or tamper-resistant hardware binding.
+This implementation is currently on the unmerged draft integration branch and must not be treated as production-active until the disposable PostgreSQL tests and all required CI checks pass, and the PR is explicitly approved and deployed. Trusted service-role jobs bypass the browser-session guard; any future user-facing Edge Function that writes operational business data with service-role credentials must separately validate the original user and active device session.
 
 ## Safe next design
 
@@ -39,3 +39,16 @@ No production database, migration history, grants, RLS, business records, settin
 - The app now re-reads the current browser/PWA installation's activation row every 60 seconds while online, alongside subscription refresh. If the row is missing or inactive, the current client session is marked blocked and the app's existing restricted-access screen is shown. If reactivated, the client restriction clears on the next successful check.
 - Transient network errors do not falsely mark the device revoked; offline behavior remains unchanged. Legacy/grandfathered businesses without activation rows retain their existing access path.
 - This is bounded-delay client-side detection, not immediate revocation and not server-enforced device binding. A user with a still-valid access token may bypass client UI; direct REST/RPC writes are not yet cryptographically bound to an active device session. Do not claim strong device revocation until all write paths enforce a server-verifiable device session.
+
+
+## Server-enforced device sessions — draft implementation (2026-12-21)
+
+- Migration `20261221150000_server_device_session_enforcement.sql` creates a private `business_device_sessions` table. Only a SHA-256 hash of a random 256-bit token is stored; the raw token is returned once to the authenticated client and expires after 10 minutes.
+- Session issuance requires an authenticated business member, an active trial/paid subscription, and an already-active device activation. It cannot reactivate a device.
+- The browser sends the opaque token in the existing Supabase `x-client-info` request header. PostgREST exposes lower-cased request headers through `current_setting('request.headers', true)`; the database trigger hashes the token and checks the exact user, business, device activation, expiry and revocation state.
+- The trigger is attached to the same 31 business-owned operational tables as the subscription entitlement guard, covering direct REST writes and writes performed by SECURITY DEFINER RPCs that cause row triggers to fire.
+- Device deactivation marks all sessions for that business/device revoked. Reactivation requires a fresh session token; previous tokens remain invalid.
+- Grandfathered businesses without a subscription row retain their compatibility path. Subscription renewal, device management, backup/recovery and trusted service-role operations are intentionally outside the browser-session trigger.
+- Client refresh checks activation every 60 seconds and refreshes a token before it approaches expiry. Transient network failures do not falsely revoke the cached session; an expired server token still fails closed on the next online business write.
+- Security boundary: this is a revocable bearer session bound to the account/business/installation record, not hardware-backed attestation. Token theft/XSS remains a risk. Service-role write paths must never trust caller-supplied business/device identifiers without validating the original user.
+- CI verification is pending. Do not apply this migration to production or describe it as live until the exact final commit passes the PostgreSQL subscription/device workflow and the full PR CI matrix.
