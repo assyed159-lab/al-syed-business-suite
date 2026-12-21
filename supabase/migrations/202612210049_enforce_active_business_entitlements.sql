@@ -21,7 +21,13 @@ begin
     v_row := to_jsonb(new);
   end if;
 
-  v_business_id := nullif(v_row ->> 'business_id', '')::uuid;
+  v_business_id := nullif(
+    coalesce(
+      v_row ->> 'business_id',
+      case when tg_table_name = 'businesses' then v_row ->> 'id' end
+    ),
+    ''
+  )::uuid;
   if v_business_id is null then
     raise exception 'Business ownership is required for this operation';
   end if;
@@ -60,6 +66,7 @@ declare
   v_tables text[] := array[
     'branch_memberships',
     'branches',
+    'businesses',
     'business_members',
     'business_settings',
     'business_transaction_requests',
