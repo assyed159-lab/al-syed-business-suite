@@ -6,7 +6,10 @@ import {
   CLOUD_BACKUP_FORMAT,
   collectBusinessData,
   makeBackup,
-  restoreBusinessData
+  restoreBusinessData,
+  makeLegacyRecoveryBackup,
+  validateLegacyRecoveryArchive,
+  LEGACY_RECOVERY_FORMAT
 } from "./backupUtils.js";
 
 test("cloud backup uses a separate archive format and records table counts", () => {
@@ -217,5 +220,58 @@ test("legacy recovery archive rejects branch-scoped and protected keys", async (
       "alsyed_suite_device_business-a": "device-id"
     }),
     /invalid ya protected/
+  );
+});
+
+
+test("legacy archive preview validates metadata and reports safe section counts without modifying data", () => {
+  const archive = makeLegacyRecoveryBackup({
+    "alsyed_suite_products": JSON.stringify([{ id: "p-1" }, { id: "p-2" }]),
+    "alsyed_suite_customers": JSON.stringify([{ id: "c-1" }]),
+    "alsyed_suite_old_sales": "broken-json"
+  }, new Date("2026-12-21T00:00:00.000Z"));
+
+  const preview = validateLegacyRecoveryArchive(archive);
+
+  assert.equal(preview.sectionCount, 3);
+  assert.equal(preview.validSections, 2);
+  assert.equal(preview.invalidSections, 1);
+  assert.deepEqual(preview.preview, [
+    { key: "alsyed_suite_products", validJson: true, dataType: "array", recordCount: 2 },
+    { key: "alsyed_suite_customers", validJson: true, dataType: "array", recordCount: 1 },
+    { key: "alsyed_suite_old_sales", validJson: false, dataType: "invalid-json", recordCount: null }
+  ]);
+  assert.equal(archive.format, LEGACY_RECOVERY_FORMAT);
+});
+
+test("legacy archive preview rejects wrong format, branch data and device identity", () => {
+  const valid = makeLegacyRecoveryBackup({
+    "alsyed_suite_products": JSON.stringify([{ id: "p-1" }])
+  });
+  assert.throws(
+    () => validateLegacyRecoveryArchive({ ...valid, format: "alsyed-business-backup" }),
+    /format valid nahi/
+  );
+  assert.throws(
+    () => validateLegacyRecoveryArchive({
+      ...valid,
+      data: { "alsyed_suite_branch_branch-a_products": "[]" }
+    }),
+    /invalid ya protected/
+  );
+  assert.throws(
+    () => validateLegacyRecoveryArchive({
+      ...valid,
+      data: { "alsyed_suite_device_business-a": "\"device-id\"" }
+    }),
+    /invalid ya protected/
+  );
+});
+
+test("legacy archive preview rejects a false owner-review marker", () => {
+  const valid = makeLegacyRecoveryBackup({});
+  assert.throws(
+    () => validateLegacyRecoveryArchive({ ...valid, requiresOwnerReview: false }),
+    /format valid nahi/
   );
 });
