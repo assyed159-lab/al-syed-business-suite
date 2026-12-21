@@ -60,6 +60,15 @@ declare
 begin
   select id into v_business_id from public.businesses where name='Test Shop';
 
+  if has_function_privilege('authenticated',
+       'public.review_business_subscription_payment(uuid,text,uuid,text,numeric,integer,integer)','EXECUTE') then
+    raise exception 'Authenticated role can execute the privileged payment review RPC';
+  end if;
+  if not has_function_privilege('service_role',
+       'public.review_business_subscription_payment(uuid,text,uuid,text,numeric,integer,integer)','EXECUTE') then
+    raise exception 'Service role cannot execute the payment review RPC';
+  end if;
+
   perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
   perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
   v_result := public.submit_business_subscription_payment(
@@ -116,6 +125,28 @@ begin
   end;
   if (select current_period_ends_at from public.business_subscriptions where business_id=v_business_id)<>v_period_end then
     raise exception 'Duplicate approval extended the subscription twice';
+  end if;
+
+  -- A rejected request is recorded but never changes the active subscription.
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  v_result := public.submit_business_subscription_payment(
+    v_business_id,'pro',5000,'easypaisa','EP-TEST-002','Synthetic rejection test'
+  );
+  v_payment_id := (v_result->>'payment_id')::uuid;
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+  v_result := public.review_business_subscription_payment(
+    v_payment_id,'rejected','40000000-0000-4000-8000-000000000002',
+    'Rejected in synthetic fixture',null,null,null
+  );
+  if v_result->>'status'<>'rejected' then raise exception 'Payment rejection failed: %',v_result; end if;
+  if (select status from public.business_subscription_payments where id=v_payment_id)<>'rejected' then
+    raise exception 'Rejected payment status was not persisted';
+  end if;
+  if (select plan_code from public.business_subscriptions where business_id=v_business_id)<>'basic'
+     or (select current_period_ends_at from public.business_subscriptions where business_id=v_business_id)<>v_period_end then
+    raise exception 'Rejected payment changed the active plan or its expiry';
   end if;
 
   -- The approved device allowance permits two installations, then enforces the cap.
