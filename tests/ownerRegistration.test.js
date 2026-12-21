@@ -24,7 +24,7 @@ test("owner signup provisions workspace records in the Auth transaction", () => 
     "'DD/MM/YYYY'",
     "security definer",
     "set search_path = ''"
-  ]) assert.ok(migration.includes(expected), \`Missing onboarding safeguard: \${expected}\`);
+  ]) assert.ok(migration.includes(expected), "Missing onboarding safeguard: " + expected);
   assert.match(migration, /revoke all on function public\.provision_new_business_owner\(\) from public, anon, authenticated/i);
 });
 
