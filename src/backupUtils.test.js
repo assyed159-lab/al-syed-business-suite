@@ -88,6 +88,21 @@ test("local backup collects business keys but excludes account and recovery secr
   });
 });
 
+test("local backup validation rejects device-local preferences and licensing IDs", () => {
+  assert.throws(
+    () => makeBackup({
+      "alsyed_suite_selected_branch": "another-device-branch"
+    }),
+    /invalid ya protected/
+  );
+  assert.throws(
+    () => makeBackup({
+      "alsyed_suite_device_business-a": "another-device-id"
+    }),
+    /invalid ya protected/
+  );
+});
+
 test("local restore replaces business sections while preserving protected account keys", () => {
   const storage = createStorage({
     "alsyed_suite_products": JSON.stringify([{ id: "old-product" }]),
