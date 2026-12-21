@@ -32,3 +32,10 @@ Therefore, current device licensing is an activation/slot control at login, not 
 The subscription/device PostgreSQL fixture now covers device-cap enforcement, paid expiry, blocked reactivation of a previously licensed device, safe repeated deactivation, renewal after expiry, successful device reactivation after renewal, expired trial activation denial and grandfathered legacy businesses. All eight required PR workflows passed for the latest acceptance-test head recorded in `PROJECT_STATUS.md`.
 
 No production database, migration history, grants, RLS, business records, settings, merge or deployment was changed during this review.
+
+
+## Periodic client-side revocation detection (2026-12-21)
+
+- The app now re-reads the current browser/PWA installation's activation row every 60 seconds while online, alongside subscription refresh. If the row is missing or inactive, the current client session is marked blocked and the app's existing restricted-access screen is shown. If reactivated, the client restriction clears on the next successful check.
+- Transient network errors do not falsely mark the device revoked; offline behavior remains unchanged. Legacy/grandfathered businesses without activation rows retain their existing access path.
+- This is bounded-delay client-side detection, not immediate revocation and not server-enforced device binding. A user with a still-valid access token may bypass client UI; direct REST/RPC writes are not yet cryptographically bound to an active device session. Do not claim strong device revocation until all write paths enforce a server-verifiable device session.
