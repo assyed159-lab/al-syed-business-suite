@@ -220,7 +220,7 @@ export default function App() {
     "Customers": ["customers", "view"],
     "Vouchers & Coupons": ["vouchers", "view"],
     "Suppliers": ["suppliers", "view"],
-    "Invoices": ["invoices", "view"],
+    "Invoices": ["sales", "view"],
     "Sales Returns": ["sales", "view"],
     "Accounts": ["cash_register", "view"],
     "Cash Register": ["cash_register", "view"],
@@ -236,11 +236,27 @@ export default function App() {
   const adminOnlyPages = new Set([
     "Accounts", "Branches", "Stock Transfers", "Backup & Restore", "User Management", "Settings"
   ]);
+  // Pages that combine records from several protected tables require each
+  // corresponding read grant; the database RLS remains the final authority.
+  const additionalPagePermissions = {
+    "Sales & POS": [["inventory", "view"], ["customers", "view"]],
+    "Purchases": [["inventory", "view"], ["suppliers", "view"]],
+    "Customers": [["sales", "view"]],
+    "Suppliers": [["purchases", "view"]],
+    "Invoices": [["invoices", "view"]],
+    "Reports": [
+      ["sales", "view"], ["purchases", "view"], ["expenses", "view"],
+      ["cash_register", "view"], ["suppliers", "view"], ["customers", "view"]
+    ]
+  };
   const canOpenPage = name => {
     if (isAdmin) return true;
     if (adminOnlyPages.has(name)) return false;
     const required = pagePermission[name];
-    return Boolean(required && canAccess(required[0], required[1]));
+    if (!required || !canAccess(required[0], required[1])) return false;
+    return (additionalPagePermissions[name] || []).every(([module, action]) =>
+      canAccess(module, action)
+    );
   };
 
   const allowedMenu = menu.filter(([, name]) => canOpenPage(name));
