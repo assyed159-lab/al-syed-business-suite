@@ -65,8 +65,8 @@ Deno.serve(async (request) => {
   }
   if (adminNote && adminNote.length > 500) return json({ error: "Admin note is too long" }, 400);
   if (decision === "approved" && (
-    !Number.isInteger(periodDays) || Number(periodDays) < 1 || Number(periodDays) > 3660 ||
-    !Number.isInteger(maxDevices) || Number(maxDevices) < 1 || Number(maxDevices) > 100
+    typeof periodDays !== "number" || !Number.isInteger(periodDays) || periodDays < 1 || periodDays > 3660 ||
+    typeof maxDevices !== "number" || !Number.isInteger(maxDevices) || maxDevices < 1 || maxDevices > 100
   )) {
     return json({ error: "Approval requires valid period_days and max_devices" }, 400);
   }
