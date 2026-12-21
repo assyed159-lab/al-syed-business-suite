@@ -1465,3 +1465,123 @@ export async function deleteCloudSupplier({ branchId, supplierId }) {
   );
   return true;
 }
+
+// Cloud inventory APIs. Product stock is changed only through the audited RPC.
+export async function getCloudBranchInventory(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur active branch inventory load karne ke liye zaroori hai.");
+  }
+  const business = encodeURIComponent(session.business_id);
+  const branch = encodeURIComponent(branchId);
+  const [productRows, categoryRows, movementRows] = await Promise.all([
+    request(`/rest/v1/products?select=*&business_id=eq.${business}&branch_id=eq.${branch}&is_active=eq.true&order=name.asc`, {}, session.access_token),
+    request(`/rest/v1/product_categories?select=id,name&business_id=eq.${business}&order=name.asc`, {}, session.access_token),
+    request(`/rest/v1/stock_movements?select=*&business_id=eq.${business}&branch_id=eq.${branch}&order=created_at.desc&limit=1000`, {}, session.access_token)
+  ]);
+  const categoryById = new Map((Array.isArray(categoryRows) ? categoryRows : []).map(row => [String(row.id), row.name]));
+  const products = (Array.isArray(productRows) ? productRows : []).map(row => ({
+    ...row,
+    cloud_id: row.id,
+    category: categoryById.get(String(row.category_id)) || "",
+    purchase: Number(row.purchase_price || 0),
+    sale: Number(row.sale_price || 0),
+    quantity: Number(row.quantity || 0),
+    minimumStock: Number(row.minimum_stock ?? 5)
+  }));
+  const stockMovements = (Array.isArray(movementRows) ? movementRows : []).map(row => ({
+    id: row.id,
+    productId: row.product_id,
+    productName: row.product_name,
+    productCode: row.product_code || "",
+    movementType: row.movement_type,
+    previousQuantity: Number(row.previous_quantity),
+    quantityChange: Number(row.quantity_change),
+    newQuantity: Number(row.new_quantity),
+    reason: row.reason,
+    createdAt: row.created_at
+  }));
+  return {
+    products,
+    categories: (Array.isArray(categoryRows) ? categoryRows : []).map(row => row.name),
+    categoryRows: Array.isArray(categoryRows) ? categoryRows : [],
+    stockMovements
+  };
+}
+
+export async function saveCloudInventoryProduct({ branchId, product }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Product save karne ke liye online cloud session aur active branch zaroori hai.");
+  }
+  const categories = await request(
+    `/rest/v1/product_categories?select=id,name&business_id=eq.${encodeURIComponent(session.business_id)}&name=eq.${encodeURIComponent(String(product?.category || ""))}&limit=1`,
+    {}, session.access_token
+  );
+  if (!Array.isArray(categories) || !categories[0]?.id) {
+    throw new Error("Selected category cloud database mein nahi mili. Inventory refresh karein.");
+  }
+  const payload = {
+    p_business_id: session.business_id,
+    p_branch_id: branchId,
+    p_product_id: product.id,
+    p_name: String(product.name || "").trim(),
+    p_code: String(product.code || "").trim(),
+    p_barcode: String(product.barcode || "").trim() || null,
+    p_sku: String(product.sku || "").trim() || null,
+    p_category_id: categories[0].id,
+    p_purchase_price: Number(product.purchase || 0),
+    p_sale_price: Number(product.sale || 0),
+    p_minimum_stock: Number(product.minimumStock ?? 5),
+    p_opening_quantity: Number(product.quantity || 0)
+  };
+  const result = await request("/rest/v1/rpc/save_inventory_product", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  }, session.access_token);
+  if (!result?.success || !result?.product?.id) {
+    throw new Error("Cloud product save confirm nahi ho saka.");
+  }
+  return result.product;
+}
+
+export async function adjustCloudInventoryStock({ branchId, productId, newQuantity, reason, movementType, idempotencyKey }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Stock update ke liye online cloud session aur active branch zaroori hai.");
+  }
+  const result = await request("/rest/v1/rpc/adjust_inventory_stock", {
+    method: "POST",
+    body: JSON.stringify({
+      target_business_id: session.business_id,
+      target_branch_id: branchId,
+      target_product_id: productId,
+      target_new_quantity: Number(newQuantity),
+      target_reason: String(reason || "").trim(),
+      target_movement_type: movementType,
+      target_idempotency_key: idempotencyKey
+    })
+  }, session.access_token);
+  if (!result?.success || !result?.movement_id) {
+    throw new Error("Cloud stock adjustment confirm nahi ho saki.");
+  }
+  return result;
+}
+
+export async function archiveCloudInventoryProduct({ branchId, productId }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || !productId || session.offline) {
+    throw new Error("Product archive karne ke liye online cloud session aur active branch zaroori hai.");
+  }
+  const result = await request("/rest/v1/rpc/archive_inventory_product", {
+    method: "POST",
+    body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_branch_id: branchId,
+      p_product_id: productId
+    })
+  }, session.access_token);
+  if (!result?.success) throw new Error("Product archive confirm nahi hua.");
+  return true;
+}
+
