@@ -43,6 +43,7 @@ revoke all on public.business_subscription_payments from anon, authenticated;
 grant select on public.business_subscription_payments to authenticated;
 
 create or replace function public.submit_business_subscription_payment(
+  p_business_id uuid,
   p_requested_plan text,
   p_amount numeric,
   p_payment_method text,
@@ -55,22 +56,14 @@ security definer
 set search_path = ''
 as $function$
 declare
-  v_business_id uuid;
   v_payment_id uuid;
 begin
   if auth.uid() is null then
     raise exception 'Authentication required';
   end if;
 
-  select bm.business_id into v_business_id
-  from public.business_members bm
-  where bm.user_id = auth.uid()
-    and bm.role in ('admin','owner')
-  order by bm.created_at asc nulls last
-  limit 1;
-
-  if v_business_id is null then
-    raise exception 'Only a business owner/admin can submit a subscription payment';
+  if p_business_id is null or not public.is_business_admin(p_business_id) then
+    raise exception 'Only a business owner/admin can submit a subscription payment for this shop';
   end if;
 
   if p_requested_plan not in ('basic','pro') then
@@ -95,7 +88,7 @@ begin
     payment_reference, payer_note, submitted_by
   )
   values (
-    v_business_id, p_requested_plan, p_amount, 'PKR', p_payment_method,
+    p_business_id, p_requested_plan, p_amount, 'PKR', p_payment_method,
     trim(p_payment_reference), nullif(trim(coalesce(p_payer_note,'')),''), auth.uid()
   )
   returning id into v_payment_id;
@@ -107,7 +100,7 @@ exception
 end;
 $function$;
 
-revoke all on function public.submit_business_subscription_payment(text,numeric,text,text,text)
+revoke all on function public.submit_business_subscription_payment(uuid,text,numeric,text,text,text)
   from public, anon;
 grant execute on function public.submit_business_subscription_payment(text,numeric,text,text,text)
   to authenticated;
