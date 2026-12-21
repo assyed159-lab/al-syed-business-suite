@@ -35,6 +35,21 @@ async function request(path, options = {}, token = null) {
     `Bearer ${token || SUPABASE_ANON_KEY}`
   );
 
+  // x-client-info is an existing Supabase/PostgREST CORS-allowed header.
+  // Carry the short-lived server-issued device session without adding a custom header.
+  if (path.startsWith("/rest/v1/") && token) {
+    const savedSession = getCurrentSession();
+    if (
+      savedSession?.access_token === token &&
+      savedSession?.device_session_token
+    ) {
+      headers.set(
+        "x-client-info",
+        "AlSyedBusinessSuite;device-session=" + savedSession.device_session_token
+      );
+    }
+  }
+
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -505,24 +520,71 @@ async function activateBusinessDevice() {
   }, session.access_token);
 }
 
+async function issueBusinessDeviceSession(session) {
+  const deviceId = getOrCreateBusinessDeviceId(session.business_id);
+  const result = await request(
+    "/rest/v1/rpc/create_business_device_session",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        p_business_id: session.business_id,
+        p_device_id: deviceId
+      })
+    },
+    session.access_token
+  );
+
+  if (result?.legacy === true) {
+    return {
+      ...session,
+      device_activation_status: "legacy",
+      device_activation_error: null,
+      device_session_token: null,
+      device_session_expires_at: null
+    };
+  }
+
+  if (!result?.success || !result?.session_token || !result?.expires_at) {
+    throw new Error("Server device session issue nahi kar saka.");
+  }
+
+  return {
+    ...session,
+    device_activation_status: "active",
+    device_activation_error: null,
+    device_session_token: result.session_token,
+    device_session_expires_at: result.expires_at
+  };
+}
+
 async function establishBusinessDeviceSession(session) {
   saveSession(session);
   try {
     const activation = await activateBusinessDevice();
-    const updated = {
-      ...session,
-      device_activation_status: activation?.licensed === false ? "legacy" : "active",
-      device_activation_error: null
-    };
+    if (activation?.legacy === true || activation?.licensed === false) {
+      const legacy = {
+        ...session,
+        device_activation_status: "legacy",
+        device_activation_error: null,
+        device_session_token: null,
+        device_session_expires_at: null
+      };
+      saveSession(legacy);
+      return legacy;
+    }
+
+    const updated = await issueBusinessDeviceSession(session);
     saveSession(updated);
     return updated;
   } catch (error) {
     // Keep the authenticated owner session so they can renew the plan or free a device slot.
-    // App access is restricted until this device successfully activates.
+    // App access is restricted until this device successfully activates and receives a session.
     const updated = {
       ...session,
       device_activation_status: "blocked",
-      device_activation_error: String(error?.message || "Device activation required.")
+      device_activation_error: String(error?.message || "Device activation required."),
+      device_session_token: null,
+      device_session_expires_at: null
     };
     saveSession(updated);
     return updated;
@@ -554,15 +616,36 @@ export async function refreshBusinessDeviceActivation() {
     session.access_token
   );
   const isActive = Array.isArray(rows) && rows.length === 1 && rows[0]?.is_active === true;
-  const updated = {
-    ...session,
-    device_activation_status: isActive ? "active" : "blocked",
-    device_activation_error: isActive
-      ? null
-      : "Is device ki license deactivate ho chuki hai. Owner/admin se dobara activation karwayein."
-  };
-  saveSession(updated);
-  return updated;
+  if (!isActive) {
+    const blocked = {
+      ...session,
+      device_activation_status: "blocked",
+      device_activation_error: "Is device ki license deactivate ho chuki hai. Owner/admin se dobara activation karwayein.",
+      device_session_token: null,
+      device_session_expires_at: null
+    };
+    saveSession(blocked);
+    return blocked;
+  }
+
+  const expiresAt = Date.parse(session.device_session_expires_at || "");
+  if (
+    session.device_session_token &&
+    Number.isFinite(expiresAt) &&
+    expiresAt > Date.now() + 120_000
+  ) {
+    const active = {
+      ...session,
+      device_activation_status: "active",
+      device_activation_error: null
+    };
+    saveSession(active);
+    return active;
+  }
+
+  const refreshed = await issueBusinessDeviceSession(session);
+  saveSession(refreshed);
+  return refreshed;
 }
 
 export async function getBusinessDevices() {
