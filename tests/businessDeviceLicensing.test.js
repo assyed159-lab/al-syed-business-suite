@@ -176,6 +176,8 @@ test("server-issued device sessions are required for authenticated business writ
   assert.match(client, /AlSyedBusinessSuite;device-session=/);
   assert.match(client, /path\.startsWith\("\/functions\/v1\/"\)/);
   assert.match(client, /rpc\/create_business_device_session/);
+  assert.match(client, /rpc\/validate_business_device_session/);
+  assert.match(client, /tokenValid === true/);
   assert.match(client, /device_session_expires_at/);
   assert.match(inviteFunction, /validate_business_device_session/);
   assert.match(inviteFunction, /assign_branch_staff_membership_with_device_session/);
