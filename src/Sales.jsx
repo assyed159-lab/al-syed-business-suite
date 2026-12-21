@@ -43,6 +43,7 @@ const buttonStyle = {
 };
 
 export default function Sales({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
+  const canCreateSale = isAdmin || hasModulePermission(permissions, "sales", "create");
   const canApplyDiscount = isAdmin || hasModulePermission(permissions, "sales", "discount");
   const canRedeemVoucher = isAdmin || (hasModulePermission(permissions, "vouchers", "view") && hasModulePermission(permissions, "vouchers", "redeem"));
   const [customer, setCustomer] = useState("");
@@ -541,6 +542,10 @@ export default function Sales({ branchId = "", branchIsDefault = false, permissi
   function removeVoucher() { setAppliedVoucher(null); setVoucherMessage("Voucher remove kar diya gaya."); }
 
   async function saveSale() {
+    if (!canCreateSale) {
+      alert("Aapke staff account ko sale create karne ki permission nahi di gayi.");
+      return;
+    }
     if (cloudStatus !== "ready" || savingSale) {
       alert("Cloud POS abhi ready nahi. Internet aur branch connection check karein.");
       return;
@@ -1476,7 +1481,7 @@ export default function Sales({ branchId = "", branchIsDefault = false, permissi
               type="button"
               className="pos-desktop-save"
               onClick={saveSale}
-              disabled={!items.length || cloudStatus !== "ready" || savingSale}
+              disabled={!canCreateSale || !items.length || cloudStatus !== "ready" || savingSale}
               style={{
                 width: "100%",
                 marginTop: 16,
@@ -1538,7 +1543,7 @@ export default function Sales({ branchId = "", branchIsDefault = false, permissi
             type="button"
             className="pos-mobile-save"
             onClick={saveSale}
-            disabled={!items.length || cloudStatus !== "ready" || savingSale}
+            disabled={!canCreateSale || !items.length || cloudStatus !== "ready" || savingSale}
           >
             <Receipt size={18} /> {savingSale ? "Saving..." : "Save Cloud Sale"}
           </button>
