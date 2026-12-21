@@ -2,7 +2,7 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (legacy recovery staging design and authorization regression verification)  
+**Last updated:** 2026-12-21 (receipt reporting fix CI-verified)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
@@ -482,3 +482,16 @@ Work these in order, checking current code and evidence before implementation.
 - CI for test commit `a6c5b0001354d97f21660c0abe7f52cfdc73cc97`: Edge Function type check completed successfully. Build, Migration Syntax, Cloud Stock Transfer, POS/Purchase PostgreSQL, Business Settings RLS, Subscription PostgreSQL and Cloud Backup Export were in progress at last check. Verification remains pending until all eight finish.
 - No production database or business records changed. No merge or deployment. PR #13 remains draft. Legacy archive remains preview-only.
 - Next: verify the receipt-reporting regression tests and full CI; continue reviewing all remaining legacy archive producers and build only a disposable staging-schema/test harness until accounting and authorization tests are complete.
+
+
+### 2026-12-21 — Receipt reporting fix fully CI-verified
+
+- The cloud historical receipt reporting change is complete and verified.
+- Application implementation commit: `ad45953279373eed6f6a1d585fc8409b64d39d3d`.
+- Regression test commit: `a6c5b0001354d97f21660c0abe7f52cfdc73cc97`.
+- `tests/paymentReportUtils.test.js` now proves cloud sales with and without detailed payment rows retain their applied receipt value even when change is recorded. Existing legacy local sale tests still prove tender change is deducted for legacy local data.
+- GitHub Actions for exact test commit `a6c5b0001354d97f21660c0abe7f52cfdc73cc97`: all eight required PR workflows completed/success — Build, Migration Syntax, Cloud Stock Transfer, Business Settings RLS, Subscription Review PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL and Cloud Backup Export. The Build job completed application tests and build output verification; POS/Purchase PostgreSQL integration also passed.
+- Updated `docs/legacy-recovery-staging-design.md` to record the verified cloud POS applied-receipt semantics and the report fix. Latest design documentation commit: `f96fbbed1763af6b90a9f6902391a8b6bda93b38`.
+- Latest branch head before this status update: `f96fbbed1763af6b90a9f6902391a8b6bda93b38`. PR #13 remains open, draft and unmerged.
+- No production database changes, merge or deployment. Legacy archive import remains disabled/preview-only.
+- Next: continue complete legacy producer inventory and acceptance review, then implement only a disposable PostgreSQL staging/import test harness. Do not deploy operational recovery without resolved payment policy, complete mapping, owner authorization tests, rollback/idempotency tests and separate owner approval.
