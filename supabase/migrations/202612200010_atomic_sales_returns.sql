@@ -14,6 +14,9 @@ begin
   end if;
 end $$;
 
+create unique index if not exists sale_items_business_id_id_unique
+  on public.sale_items(business_id,id);
+
 create table if not exists public.sales_returns (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id) on delete cascade,
