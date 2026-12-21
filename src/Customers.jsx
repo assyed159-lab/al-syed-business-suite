@@ -159,7 +159,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
   useEffect(() => {
     const refreshFinancials = () => {
       setSales(getBranchData(SALES_KEY, branchId, [], branchIsDefault));
-      setCustomerCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
+      setLegacyLocalCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
       setExchanges(getBranchData("sales_exchanges", branchId, [], branchIsDefault));
     };
     window.addEventListener("salesUpdated", refreshFinancials);
