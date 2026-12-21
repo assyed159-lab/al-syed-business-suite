@@ -32,7 +32,7 @@ export function isBackupKey(key) {
     !isDeviceLocalKey(key);
 }
 
-function isLegacyRecoveryKey(key) {
+export function isLegacyRecoveryKey(key) {
   return typeof key === "string" &&
     key.startsWith(PREFIX) &&
     !key.startsWith(`${PREFIX}branch_`) &&
@@ -298,4 +298,71 @@ export function makeLegacyRecoveryBackup(data, now = new Date()) {
     throw new Error("Legacy recovery archive 20 MB se bari hai.");
   }
   return backup;
+}
+
+
+/**
+ * Validate and preview an unassigned legacy archive without importing it.
+ * Invalid JSON values are reported individually so the owner can see which
+ * sections need manual attention; no storage or cloud writes occur here.
+ */
+export function validateLegacyRecoveryArchive(parsed) {
+  if (
+    !parsed ||
+    parsed.app !== "Al Syed Business Suite" ||
+    parsed.format !== LEGACY_RECOVERY_FORMAT ||
+    parsed.version !== LEGACY_RECOVERY_VERSION ||
+    typeof parsed.exportedAt !== "string" ||
+    Number.isNaN(Date.parse(parsed.exportedAt)) ||
+    parsed.scope !== "unassigned-legacy-local-data" ||
+    parsed.requiresOwnerReview !== true ||
+    !parsed.data ||
+    typeof parsed.data !== "object" ||
+    Array.isArray(parsed.data)
+  ) {
+    throw new Error("Legacy recovery archive format valid nahi hai.");
+  }
+
+  const entries = Object.entries(parsed.data);
+  if (entries.length > MAX_BACKUP_KEYS) {
+    throw new Error("Legacy recovery archive mein bohat zyada sections hain.");
+  }
+
+  const preview = entries.map(([key, rawValue]) => {
+    if (!isLegacyRecoveryKey(key) || typeof rawValue !== "string") {
+      throw new Error("Archive mein invalid ya protected data key mili.");
+    }
+
+    try {
+      const value = JSON.parse(rawValue);
+      const recordCount = Array.isArray(value)
+        ? value.length
+        : value && typeof value === "object"
+        ? 1
+        : value === null
+        ? 0
+        : 1;
+      return {
+        key,
+        validJson: true,
+        dataType: Array.isArray(value) ? "array" : value === null ? "null" : typeof value,
+        recordCount
+      };
+    } catch {
+      return {
+        key,
+        validJson: false,
+        dataType: "invalid-json",
+        recordCount: null
+      };
+    }
+  });
+
+  return {
+    exportedAt: parsed.exportedAt,
+    sectionCount: preview.length,
+    validSections: preview.filter(item => item.validJson).length,
+    invalidSections: preview.filter(item => !item.validJson).length,
+    preview
+  };
 }
