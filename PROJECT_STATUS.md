@@ -2,7 +2,7 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21  
+**Last updated:** 2026-12-21 (continued security/acceptance review)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
@@ -404,3 +404,16 @@ Work these in order, checking current code and evidence before implementation.
 - All 8 GitHub Actions workflows for application commit `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15` completed successfully. This includes Node tests, production build, migration syntax, PostgreSQL transaction integration, stock transfers, cloud backup, subscription checks, business settings RLS and Edge Function type check.
 - PR #13 remains open/draft. No production merge, deployment, live SQL/migration, permissions, settings or business data were changed.
 - Next: continue review of remaining branch-scoped mutation and RLS boundaries and end-to-end acceptance; resume legacy staging/import design after this security pass.
+
+
+### 2026-12-21 — Continued branch authorization and acceptance review
+
+- Re-fetched PR #13 and the active branch snapshot. PR #13 remains open, draft, mergeable and unmerged; branch is `integration/subscription-licensing-review`; latest PR head at this review was `1844e37a42985df70279d89c1b86af0a59ccb8f1`.
+- Re-verified the application implementation commit `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`: all eight required PR workflows completed successfully — Build, Supabase Edge Function Type Check, Cloud Backup Export, Migration Syntax, POS/Purchase PostgreSQL Integration, Cloud Stock Transfer, Subscription Onboarding/Review PostgreSQL and Business Settings RLS.
+- Continued read-only review of active Returns, Vouchers, Branch Management and Expenses/Purchases code paths alongside the staff-permission and subscription-entitlement migrations.
+- Confirmed Returns uses separate grants for return creation, exchange creation and refund payout confirmation, and the cloud transaction RPCs are permission-scoped by the staff-permission migration. Confirmed voucher create/edit/delete handlers are guarded in the UI and the migration adds matching action-scoped RLS policies; POS voucher redemption is separately checked in the transaction RPC.
+- Confirmed Branch Management is an owner/admin surface in the active app route model; cross-branch Stock Transfers remain business-admin-only. Expenses and purchases use cloud transaction RPCs with idempotency keys and branch/business context rather than local-only writes.
+- No new authorization defect was confirmed in this pass. This is a code/migration review of the integration branch and disposable CI fixtures, not proof that the unapplied integration migrations are active in production.
+- No application code was changed in this review. No production SQL, business data, permissions, RLS, settings, merge or deployment was changed.
+- Documentation update only; PR #13 remains draft and production remains untouched.
+- Next: continue remaining RLS/SECURITY DEFINER and workflow acceptance review, then finish the secure owner-authorized legacy recovery staging/import design. Keep legacy archive preview-only until mappings, idempotency, duplicate handling, authorization and rollback are fully tested.
