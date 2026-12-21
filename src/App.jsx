@@ -249,7 +249,7 @@ export default function App() {
     "Sales & POS": [["inventory", "view"], ["customers", "view"]],
     "Purchases": [["inventory", "view"], ["suppliers", "view"]],
     "Customers": [["sales", "view"]],
-    "Sales Returns": [["inventory", "view"]],
+    "Sales Returns": [["sales", "view"], ["inventory", "view"]],
     "Suppliers": [["purchases", "view"]],
     "Invoices": [["invoices", "view"], ["customers", "view"]],
     "Reports": [
