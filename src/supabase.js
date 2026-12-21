@@ -442,7 +442,22 @@ export async function getCloudBusinessSettings() {
   if (!Array.isArray(rows)) {
     throw new Error("Business settings ka cloud response durust nahi.");
   }
-  return mapCloudBusinessSettings(rows[0] || null);
+  if (rows[0]) return mapCloudBusinessSettings(rows[0]);
+
+  const businessRows = await request(
+    `/rest/v1/businesses?select=name&id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {},
+    session.access_token
+  );
+  return {
+    businessName: Array.isArray(businessRows) ? (businessRows[0]?.name || "") : "",
+    phone: "",
+    address: "",
+    currency: "PKR",
+    dateFormat: "DD/MM/YYYY",
+    invoiceFooter: "",
+    receiptMessage: ""
+  };
 }
 
 export async function saveCloudBusinessSettings(settings) {
