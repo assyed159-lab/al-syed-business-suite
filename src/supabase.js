@@ -183,12 +183,11 @@ async function completeSession(auth) {
     ...profile
   };
 
-  saveSession(session);
-  await activateBusinessDevice();
+  const activatedSession = await establishBusinessDeviceSession(session);
   localStorage.removeItem(LEGACY_SESSION_KEY);
   localStorage.removeItem("alsyed_suite_users");
 
-  return session;
+  return activatedSession;
 }
 
 
@@ -423,9 +422,7 @@ export async function restoreSession() {
       session_status: "online"
     };
 
-    saveSession(restored);
-    await activateBusinessDevice();
-    return restored;
+    return await establishBusinessDeviceSession(restored);
   } catch (error) {
     if (isNetworkError(error)) {
       return offlineSession;
@@ -513,6 +510,38 @@ async function activateBusinessDevice() {
   }, session.access_token);
 }
 
+async function establishBusinessDeviceSession(session) {
+  saveSession(session);
+  try {
+    const activation = await activateBusinessDevice();
+    const updated = {
+      ...session,
+      device_activation_status: activation?.licensed === false ? "legacy" : "active",
+      device_activation_error: null
+    };
+    saveSession(updated);
+    return updated;
+  } catch (error) {
+    // Keep the authenticated owner session so they can renew the plan or free a device slot.
+    // App access is restricted until this device successfully activates.
+    const updated = {
+      ...session,
+      device_activation_status: "blocked",
+      device_activation_error: String(error?.message || "Device activation required.")
+    };
+    saveSession(updated);
+    return updated;
+  }
+}
+
+export async function retryBusinessDeviceActivation() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Device activation retry ke liye online login zaroori hai.");
+  }
+  return establishBusinessDeviceSession(session);
+}
+
 export async function getBusinessDevices() {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline) {
@@ -595,7 +624,7 @@ export async function getBusinessSubscription() {
   }
 
   const rows = await request(
-    `/rest/v1/business_subscriptions?select=plan_code,status,trial_started_at,trial_ends_at,max_devices&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    `/rest/v1/business_subscriptions?select=plan_code,status,trial_started_at,trial_ends_at,current_period_starts_at,current_period_ends_at,max_devices&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
     {},
     session.access_token
   );
