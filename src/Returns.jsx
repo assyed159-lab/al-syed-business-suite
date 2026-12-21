@@ -92,12 +92,6 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const replacementTotal = replacementProduct
     ? round(Number(replacementProduct.sale || replacementProduct.sale_price || 0) * Math.max(0, Number(replacementQuantity || 0)))
     : 0;
-  const returnedQtyTotal = (selected?.items || []).reduce((sum, item, index) =>
-    sum + Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0)))), 0);
-  const exchangeDue = selected
-    ? round(Math.max(0, Number(selected.remaining || 0) + replacementTotal - returnTotal))
-    : 0;
-
   const confirmRefundPaid = async returnId => {
     if (cloudStatus !== "ready" || saving) return;
     const target = returns.find(item => String(item.id) === String(returnId));
@@ -154,6 +148,12 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       : 0;
     return sum + unitNet * qty;
   }, 0) : 0;
+
+  const returnedQtyTotal = (selected?.items || []).reduce((sum, item, index) =>
+    sum + Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0)))), 0);
+  const exchangeDue = selected
+    ? round(Math.max(0, Number(selected.remaining || 0) + replacementTotal - returnTotal))
+    : 0;
 
   const styles = {
     panel: { background: "var(--card-bg, #fff)", border: "1px solid var(--border-color, #e5e7eb)", borderRadius: 13, padding: 16 },
@@ -431,7 +431,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
             </div>
           )}
           {mode === "return" && <p style={styles.muted}>Return mode: refund/due adjustment is handled separately.</p>}
-          {mode === "return" && <div style={{ overflowX: "auto" }}>
+          <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
               <thead><tr>{["Product","Sold","Already Returned","Available","Return Qty","Return Value"].map(label => <th key={label} style={{ textAlign: "left", padding: 9, borderBottom: "1px solid #e2e8f0" }}>{label}</th>)}</tr></thead>
               <tbody>
@@ -450,7 +450,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
                 })}
               </tbody>
             </table>
-          </div>}
+          </div>
 
           {mode === "return" && <label style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 14, fontWeight: 600 }}>
             <input type="checkbox" checked={restockReturnedItems} onChange={event => setRestockReturnedItems(event.target.checked)} />
