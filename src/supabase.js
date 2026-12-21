@@ -980,6 +980,46 @@ export async function confirmSalesReturnRefund({ businessId, idempotencyKey, pay
   return callCloudTransactionRpc("confirm_sales_return_refund", { businessId, idempotencyKey, payload });
 }
 
+export async function getCloudBranchSalesExchanges(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const rows = await request(
+    `/rest/v1/sales_exchanges?select=*,sales_exchange_items(*)&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.desc&limit=2000`,
+    {},
+    session.access_token
+  );
+  return (Array.isArray(rows) ? rows : []).map(row => ({
+    id: row.id,
+    exchangeNumber: "EXC-" + String(row.id).slice(0, 8).toUpperCase(),
+    saleId: row.invoice_number,
+    cloudSaleId: row.sale_id,
+    customer: row.customer_name || "Walk-in Customer",
+    customerId: row.customer_id,
+    returnValue: Number(row.return_value || 0),
+    replacementValue: Number(row.replacement_value || 0),
+    paymentReceived: Number(row.payment_received || 0),
+    paymentMethod: row.payment_method || "",
+    customerCredit: Number(row.customer_credit || 0),
+    oldDue: Number(row.old_due || 0),
+    newDue: Number(row.new_due || 0),
+    reason: row.reason || "Exchange",
+    date: row.created_at,
+    items: (row.sales_exchange_items || []).map(item => ({
+      type: item.item_type,
+      name: item.product_name,
+      code: item.product_code || "",
+      quantity: Number(item.quantity || 0),
+      amount: Number(item.line_total || 0)
+    }))
+  }));
+}
+
+export async function commitSalesExchange({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_sales_exchange", { businessId, idempotencyKey, payload });
+}
+
 export async function getCloudBranchStoreCredits(branchId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
