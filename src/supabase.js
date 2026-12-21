@@ -190,6 +190,57 @@ async function completeSession(auth) {
   return session;
 }
 
+
+/**
+ * Register a new owner and atomically provision the owner's first business.
+ * Workspace records are created by the database Auth trigger in the same
+ * transaction as auth.users; the browser never receives privileged credentials.
+ */
+export async function signUpBusinessOwner({ name, businessName, email, password }) {
+  const cleanName = String(name || "").trim();
+  const cleanBusinessName = String(businessName || "").trim();
+  const cleanEmail = String(email || "").trim().toLowerCase();
+
+  if (cleanName.length < 2) throw new Error("Owner name kam az kam 2 characters ka hona chahiye.");
+  if (cleanBusinessName.length < 2 || cleanBusinessName.length > 120) {
+    throw new Error("Business name 2 se 120 characters ke darmiyan hona chahiye.");
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error("Email address durust enter karein.");
+  }
+  if (String(password || "").length < 8) {
+    throw new Error("Password kam az kam 8 characters ka hona chahiye.");
+  }
+
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const auth = await request(
+    `/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        email: cleanEmail,
+        password,
+        data: {
+          full_name: cleanName,
+          business_name: cleanBusinessName,
+          group_name: "Al Syed Group",
+          onboarding_type: "business_owner"
+        }
+      })
+    }
+  );
+
+  if (auth?.access_token && auth?.user?.id) {
+    const session = await completeSession(auth);
+    return { session, message: "Account aur business setup ho gaya." };
+  }
+
+  return {
+    session: null,
+    message: "Account aur business setup ho gaya. Apne email ka confirmation link open karein; confirmation ke baad isi email aur password se login karein."
+  };
+}
+
 export async function signInWithEmail(email, password) {
   if (!email?.trim() || !password) {
     throw new Error("Email aur password dono zaroori hain.");
@@ -414,6 +465,20 @@ function getCurrentSession() {
   } catch {
     return null;
   }
+}
+
+export async function getBusinessSubscription() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    return null;
+  }
+
+  const rows = await request(
+    `/rest/v1/business_subscriptions?select=plan_code,status,trial_started_at,trial_ends_at,max_devices&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {},
+    session.access_token
+  );
+  return Array.isArray(rows) ? (rows[0] || null) : null;
 }
 
 export async function getCashRegisterTransactions(branchId = "") {
