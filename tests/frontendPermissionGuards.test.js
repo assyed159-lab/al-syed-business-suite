@@ -6,6 +6,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const inventory = read("../src/Inventory.jsx");
 const customers = read("../src/Customers.jsx");
 const suppliers = read("../src/Suppliers.jsx");
+const cashRegister = read("../src/CashRegister.jsx");
 
 test("inventory mutation handlers enforce their module actions before cloud calls", () => {
   assert.match(inventory, /function updateProductQty\(product\)\s*\{\s*if \(!canAdjustStock\) return;/);
@@ -31,4 +32,12 @@ test("supplier mutation handlers recheck create, edit, delete and payment grants
   assert.match(suppliers, /const recordSupplierPayment = async \(\) => \{\s*if \(!canRecordSupplierPayment\) return;/);
   assert.match(suppliers, /const saveSupplier = async \(\) => \{\s*if \(editingId \? !canEditSupplier : !canCreateSupplier\) return;/);
   assert.match(suppliers, /const removeSupplier = async summary => \{\s*if \(!canDeleteSupplier\) return;/);
+});
+
+
+test("cash register handlers enforce request-specific and admin-only permissions", () => {
+  assert.match(cashRegister, /async function submitRequest\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(type === "cash_in" \? !canRequestCashIn : !canRequestCashOut\) return;/);
+  assert.match(cashRegister, /async function review\(row, status\)\s*\{\s*if \(!isAdmin\) return;/);
+  assert.match(cashRegister, /async function submitDailyClosing\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(!isAdmin\) return;/);
+  assert.match(cashRegister, /async function submitOpeningBalance\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(!isAdmin\) return;/);
 });
