@@ -146,7 +146,9 @@ test("open app sessions periodically recheck subscription and device activation 
   assert.match(app, /window\.setInterval\(refreshEntitlements, 60_000\)/);
   assert.match(app, /refreshBusinessDeviceActivation/);
   assert.match(client, /export async function refreshBusinessDeviceActivation/);
-  assert.match(client, /device_activation_status: isActive \? "active" : "blocked"/);
+  assert.match(client, /if \(!isActive\)/);
+  assert.match(client, /device_activation_status: "blocked"/);
+  assert.match(client, /issueBusinessDeviceSession\(session\)/);
   assert.match(client, /session\.device_activation_status === "legacy"/);
   assert.match(app, /isBusinessSubscriptionExpired\(businessSubscription\)/);
   assert.match(app, /const accessRestricted = activationBlocked \|\| subscriptionExpired/);
