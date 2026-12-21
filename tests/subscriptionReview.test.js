@@ -16,6 +16,7 @@ test("only a trusted server-side platform operator can review a pending payment"
 });
 
 test("approved payments activate a dated plan and set the selected device allowance", () => {
+  assert.match(migration, /p_verified_amount is null or round\(p_verified_amount, 2\) <> v_payment\.amount/);
   assert.match(migration, /current_period_ends_at/);
   assert.match(migration, /make_interval\(days => p_period_days\)/);
   assert.match(migration, /max_devices = p_max_devices/);
@@ -28,6 +29,7 @@ test("Edge Function verifies the caller with Auth and checks immutable app metad
   assert.match(edge, /\/auth\/v1\/user/);
   assert.match(edge, /operator\?\.app_metadata\?\.platform_admin !== true/);
   assert.match(edge, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(edge, /verified_amount/);
   assert.match(edge, /review_business_subscription_payment/);
   assert.doesNotMatch(edge, /Deno\.env\.get\(["']SUPABASE_SERVICE_ROLE_KEY["']\)[\s\S]*console\.log/);
 });
