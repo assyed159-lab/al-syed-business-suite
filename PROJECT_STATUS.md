@@ -495,3 +495,15 @@ Work these in order, checking current code and evidence before implementation.
 - Latest branch head before this status update: `f96fbbed1763af6b90a9f6902391a8b6bda93b38`. PR #13 remains open, draft and unmerged.
 - No production database changes, merge or deployment. Legacy archive import remains disabled/preview-only.
 - Next: continue complete legacy producer inventory and acceptance review, then implement only a disposable PostgreSQL staging/import test harness. Do not deploy operational recovery without resolved payment policy, complete mapping, owner authorization tests, rollback/idempotency tests and separate owner approval.
+
+
+### 2026-12-21 — Legacy producer provenance review
+
+- Inspected the complete recursive integration-branch Git tree (231 files) and the remaining legacy-looking source modules.
+- Confirmed active operational entry remains `src/main.jsx` → `src/App.jsx`; active Sales, Inventory, Customers, Reports and invoice reads use authenticated cloud loaders/RPCs.
+- Identified a provenance limitation in the earlier recovery schema audit: root `Sales.jsx` and deeply nested `src/src/src/src/src/Inventory.jsx` are orphaned code remnants and each references a relative `./storage.js` file that is missing at the expected path. `src/src/App.jsx` and `src/src/src/src/storage.js` are also orphaned. The remnants show candidate legacy field names but do not prove an executable historical producer or every actual archive's schema.
+- Corrected `docs/legacy-recovery-schema-audit.md` to qualify these shapes as code evidence, not runtime-verified schema; added the 231-file producer inventory and the requirement to reconcile a real owner-provided archive before any import. Commit: `0bdb213ef5d75a2643436437938c1086132e17b8`.
+- Updated `docs/legacy-recovery-staging-design.md` to add this producer-provenance blocker. Commit: `1afe6ef37e56b40f32a5b54abfda5b1b5ee2b211`.
+- The receipt-reporting fix and its two cloud regression tests remain fully verified by all eight required PR workflows for code/test commit `a6c5b0001354d97f21660c0abe7f52cfdc73cc97`. Later commits in this pass are documentation-only.
+- PR #13 remains open/draft/unmerged. No operational recovery import has been implemented; the existing archive review remains preview-only. No production SQL, business data, merge or deployment was changed.
+- Next: keep the import gate closed until a real archive can be reconciled; meanwhile continue independent application acceptance testing and audit active cloud read/write workflows. Any owner-supplied archive must be treated as sensitive business/customer data and reviewed without exposing its contents in logs or documentation.
