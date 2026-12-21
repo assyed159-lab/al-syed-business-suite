@@ -210,6 +210,8 @@ export default function App() {
 
   function handleBranchChange(event) {
     const nextId = event.target.value;
+    setStaffPermissions({});
+    setCloudProductCount(null);
     setSelectedBranchId(nextId);
     if (nextId) localStorage.setItem("alsyed_suite_selected_branch", nextId);
     else localStorage.removeItem("alsyed_suite_selected_branch");
@@ -278,6 +280,8 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    setStaffPermissions({});
+    setCloudProductCount(null);
     await signOut();
     setUser(null);
     setPage("Dashboard");
@@ -319,7 +323,7 @@ export default function App() {
   }
 
   if (!user) {
-    return <Login onLogin={setUser} />;
+    return <Login onLogin={session => { setStaffPermissions({}); setUser(session); }} />;
   }
 
   const branchIsDefault = branches.some(branch => branch.id === selectedBranchId && branch.is_default);
