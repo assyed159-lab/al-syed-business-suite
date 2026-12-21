@@ -184,6 +184,7 @@ async function completeSession(auth) {
   };
 
   saveSession(session);
+  await activateBusinessDevice();
   localStorage.removeItem(LEGACY_SESSION_KEY);
   localStorage.removeItem("alsyed_suite_users");
 
@@ -423,6 +424,7 @@ export async function restoreSession() {
     };
 
     saveSession(restored);
+    await activateBusinessDevice();
     return restored;
   } catch (error) {
     if (isNetworkError(error)) {
@@ -465,6 +467,79 @@ function getCurrentSession() {
   } catch {
     return null;
   }
+}
+
+
+function getOrCreateBusinessDeviceId(businessId) {
+  const key = "alsyed_suite_device_" + businessId;
+  let deviceId = localStorage.getItem(key);
+  if (!deviceId) {
+    deviceId = window.crypto?.randomUUID
+      ? window.crypto.randomUUID()
+      : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
+          const random = Math.random() * 16 | 0;
+          return (char === "x" ? random : (random & 3 | 8)).toString(16);
+        });
+    localStorage.setItem(key, deviceId);
+  }
+  return deviceId;
+}
+
+export function getCurrentBusinessDeviceId() {
+  const session = getCurrentSession();
+  return session?.business_id ? getOrCreateBusinessDeviceId(session.business_id) : "";
+}
+
+function getBusinessDeviceName() {
+  const agent = String(navigator.userAgent || "").toLowerCase();
+  if (agent.includes("android")) return "Android device";
+  if (agent.includes("iphone") || agent.includes("ipad")) return "Apple mobile device";
+  if (agent.includes("windows")) return "Windows computer";
+  if (agent.includes("mac")) return "Mac computer";
+  return "Web browser";
+}
+
+async function activateBusinessDevice() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) return null;
+  const deviceId = getOrCreateBusinessDeviceId(session.business_id);
+  return request("/rest/v1/rpc/activate_business_device", {
+    method: "POST",
+    body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_device_id: deviceId,
+      p_device_name: getBusinessDeviceName()
+    })
+  }, session.access_token);
+}
+
+export async function getBusinessDevices() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Device list dekhne ke liye online login zaroori hai.");
+  }
+  return request(
+    "/rest/v1/business_device_activations?select=device_id,device_name,activated_at,last_seen_at,is_active&business_id=eq." +
+      encodeURIComponent(session.business_id) + "&order=activated_at.desc",
+    {},
+    session.access_token
+  );
+}
+
+export async function deactivateBusinessDevice(deviceId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Device deactivate karne ke liye online login zaroori hai.");
+  }
+  const result = await request("/rest/v1/rpc/deactivate_business_device", {
+    method: "POST",
+    body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_device_id: deviceId
+    })
+  }, session.access_token);
+  if (!result?.success) throw new Error("Device deactivate confirm nahi hua.");
+  return result;
 }
 
 export async function getBusinessSubscription() {
