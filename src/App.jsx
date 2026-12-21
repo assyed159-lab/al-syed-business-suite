@@ -4,7 +4,7 @@ import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
   Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
-  Menu, X, LogOut, Database, Store, RotateCcw
+  Menu, X, LogOut, Database, Store, RotateCcw, Monitor
 } from "lucide-react";
 
 import Login from "./Login.jsx";
@@ -20,6 +20,7 @@ import Suppliers from "./Suppliers.jsx";
 import Accounts from "./Accounts.jsx";
 import CashRegister from "./CashRegister.jsx";
 import BranchManagement from "./BranchManagement.jsx";
+import DeviceLicensing from "./DeviceLicensing.jsx";
 import StockTransfers from "./StockTransfers.jsx";
 import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
@@ -44,6 +45,7 @@ const menu = [
   [Wallet, "Accounts"],
   [Wallet, "Cash Register"],
   [Store, "Branches"],
+  [Monitor, "Device Licensing"],
   [Truck, "Stock Transfers"],
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
@@ -502,7 +504,9 @@ export default function App() {
           </div>
         )}
 
-        {page === "Branches" && isAdmin ? (
+        {page === "Device Licensing" && isAdmin ? (
+          <DeviceLicensing />
+        ) : page === "Branches" && isAdmin ? (
           <BranchManagement />
         ) : page === "Stock Transfers" && isAdmin ? (
           <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
