@@ -205,7 +205,7 @@ export async function signUpBusinessOwner({ name, businessName, email, password 
   if (cleanBusinessName.length < 2 || cleanBusinessName.length > 120) {
     throw new Error("Business name 2 se 120 characters ke darmiyan hona chahiye.");
   }
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail)) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error("Email address durust enter karein.");
   }
   if (String(password || "").length < 8) {
