@@ -394,11 +394,13 @@ begin
     if tg_op = 'DELETE' then return old; else return new; end if;
   end if;
   if auth.uid() is null then
-    if v_jwt_role in ('anon', 'authenticated') then
+    if v_jwt_role in ('anon', 'authenticated')
+       and nullif(current_setting('request.path', true), '') is not null then
       raise exception 'Authentication required for business writes.'
         using errcode = 'P0001';
     end if;
-    -- Auth-user provisioning triggers and trusted SQL migrations run without a user JWT.
+    -- Auth-user provisioning triggers and trusted SQL migrations run without a
+    -- PostgREST request path, even when the Auth API originated from an anon client.
     if tg_op = 'DELETE' then return old; else return new; end if;
   end if;
 
