@@ -468,3 +468,17 @@ Work these in order, checking current code and evidence before implementation.
 - Latest test commit: `ea0ca37168254506ff09e26a2608ee92e11d8fec`. Latest documentation commit before this status update: `80e0fc8ad167b1b586d5b9b1b616dc8a6c4ae40a`.
 - No operational legacy import/staging code was enabled. No production SQL/DDL, data, grants, RLS, settings, merge or deployment was changed. The archive remains preview-only.
 - Next: inspect the remaining legacy archive producers and cloud read/report expectations, then build a disposable-only staging schema and test harness. Do not implement or deploy the operational import until historical payment policy and the full mapping/test matrix are resolved.
+
+
+### 2026-12-21 — Cloud historical receipt reporting compatibility fix
+
+- Inspected active cloud sales loader, invoice view, reports and live `commit_pos_sale` function definition.
+- Confirmed cloud POS stores `sales.received` as the applied amount after change has already been deducted; `change_amount` is stored separately. Legacy local sales may store tender received and need change deducted.
+- Found a report edge case: `calculateReceivedForPeriod` deducted change from every sale. For cloud invoices identified by `cloudSaleId` that have no payment-history rows, this deducted change a second time and understated the historical applied receipt.
+- Updated `src/paymentReportUtils.js` to deduct change only for legacy local sales; cloud sale records use their already-applied `received` amount.
+- Added regression tests in `tests/paymentReportUtils.test.js` for cloud invoices both with and without payment-history rows. Existing legacy cash-change tests remain unchanged.
+- Application/test commits: `ad45953279373eed6f6a1d585fc8409b64d39d3d` and `a6c5b0001354d97f21660c0abe7f52cfdc73cc97`.
+- Updated `docs/legacy-recovery-staging-design.md` with verified POS receipt semantics and invoice/report compatibility evidence; docs commit `b90ebec499e08972254e378505e2c47408d5d001`.
+- CI for test commit `a6c5b0001354d97f21660c0abe7f52cfdc73cc97`: Edge Function type check completed successfully. Build, Migration Syntax, Cloud Stock Transfer, POS/Purchase PostgreSQL, Business Settings RLS, Subscription PostgreSQL and Cloud Backup Export were in progress at last check. Verification remains pending until all eight finish.
+- No production database or business records changed. No merge or deployment. PR #13 remains draft. Legacy archive remains preview-only.
+- Next: verify the receipt-reporting regression tests and full CI; continue reviewing all remaining legacy archive producers and build only a disposable staging-schema/test harness until accounting and authorization tests are complete.
