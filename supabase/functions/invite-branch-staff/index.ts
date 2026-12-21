@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
   };
   const permissions: Record<string, Record<string, boolean>> = {};
   for (const [module, actions] of Object.entries(permissionCatalog)) {
-    const supplied = input.permissions?.[module];
+    const supplied = input.permissions?.[module] as Record<string, unknown> | undefined;
     permissions[module] = {};
     for (const action of actions) {
       permissions[module][action] =
