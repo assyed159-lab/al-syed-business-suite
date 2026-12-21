@@ -39,7 +39,7 @@ jobs:
         run: node --test supabase/tests/staff_permissions_migration.test.js src/permissionUtils.test.js
 
       - name: Install application dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Run application tests
         run: npm test
