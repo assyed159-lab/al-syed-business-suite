@@ -992,7 +992,7 @@ export async function getCloudBranchSalesExchanges(branchId) {
   );
   return (Array.isArray(rows) ? rows : []).map(row => ({
     id: row.id,
-    exchangeNumber: "EXC-" + String(row.id).slice(0, 8).toUpperCase(),
+    exchangeNumber: "EXC-" + String(row.idempotency_key || row.id).replace(/-/g, "").slice(0, 12).toUpperCase(),
     saleId: row.invoice_number,
     cloudSaleId: row.sale_id,
     customer: row.customer_name || "Walk-in Customer",
