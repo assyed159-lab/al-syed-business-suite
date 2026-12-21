@@ -12,11 +12,33 @@ export const PROTECTED_KEYS = new Set([
   "alsyed_suite_local_recovery_journal"
 ]);
 
+// Device/browser preferences and licensing identity must never move through
+// business backups or legacy recovery archives.
+export const DEVICE_LOCAL_KEYS = new Set([
+  "alsyed_suite_selected_branch",
+  "alsyed_suite_invoice_settings"
+]);
+
+export function isDeviceLocalKey(key) {
+  return typeof key === "string" &&
+    (DEVICE_LOCAL_KEYS.has(key) || key.startsWith("alsyed_suite_device_"));
+}
+
 export function isBackupKey(key) {
   return typeof key === "string" &&
     key.length <= MAX_KEY_LENGTH &&
     key.startsWith(PREFIX) &&
-    !PROTECTED_KEYS.has(key);
+    !PROTECTED_KEYS.has(key) &&
+    !isDeviceLocalKey(key);
+}
+
+function isLegacyRecoveryKey(key) {
+  return typeof key === "string" &&
+    key.startsWith(PREFIX) &&
+    !key.startsWith(`${PREFIX}branch_`) &&
+    !PROTECTED_KEYS.has(key) &&
+    !isDeviceLocalKey(key) &&
+    key.length <= MAX_KEY_LENGTH;
 }
 
 export function collectBusinessData(storage = globalThis.localStorage) {
@@ -234,13 +256,7 @@ export function collectLegacyRecoveryData(storage = globalThis.localStorage) {
   const data = {};
   for (let index = 0; index < storage.length; index += 1) {
     const key = storage.key(index);
-    if (
-      typeof key !== "string" ||
-      !key.startsWith(PREFIX) ||
-      key.startsWith(`${PREFIX}branch_`) ||
-      PROTECTED_KEYS.has(key) ||
-      key.length > MAX_KEY_LENGTH
-    ) continue;
+    if (!isLegacyRecoveryKey(key)) continue;
     const value = storage.getItem(key);
     if (value !== null) data[key] = value;
   }
@@ -257,11 +273,7 @@ export function makeLegacyRecoveryBackup(data, now = new Date()) {
   }
   for (const [key, value] of entries) {
     if (
-      typeof key !== "string" ||
-      !key.startsWith(PREFIX) ||
-      key.startsWith(`${PREFIX}branch_`) ||
-      PROTECTED_KEYS.has(key) ||
-      key.length > MAX_KEY_LENGTH ||
+      !isLegacyRecoveryKey(key) ||
       typeof value !== "string"
     ) {
       throw new Error("Legacy recovery archive mein invalid ya protected data mila.");
