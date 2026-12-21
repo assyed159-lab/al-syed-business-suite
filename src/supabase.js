@@ -638,39 +638,33 @@ export async function getMyBranchMembership(branchId) {
 
 export async function saveBranchMembership({ branchId, userId, role = "staff", permissions = {}, isActive = true }) {
   const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id) {
+  if (!session?.access_token || !session?.business_id || session.offline) {
     throw new Error("Login session ya business access nahi mila.");
   }
-  if (!branchId || !userId) throw new Error("Branch aur existing Auth user ID zaroori hain.");
+  if (session.role !== "admin") {
+    throw new Error("Sirf business admin staff permissions update kar sakta hai.");
+  }
+  if (!branchId || !userId) throw new Error("Branch aur existing staff user ID zaroori hain.");
   if (!["admin", "manager", "staff"].includes(role)) {
     throw new Error("Staff role durust nahi.");
   }
-  if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
-    throw new Error("Permissions object durust nahi.");
-  }
   const normalizedPermissions = normalizeModulePermissions(permissions);
+  const result = await request("/rest/v1/rpc/update_branch_staff_membership", {
+    method: "POST",
+    body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_branch_id: branchId,
+      p_user_id: userId,
+      p_role: role,
+      p_permissions: normalizedPermissions,
+      p_is_active: Boolean(isActive)
+    })
+  }, session.access_token);
 
-  const rows = await request(
-    "/rest/v1/branch_memberships?on_conflict=branch_id,user_id",
-    {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-      body: JSON.stringify({
-        business_id: session.business_id,
-        branch_id: branchId,
-        user_id: userId,
-        role,
-        permissions: normalizedPermissions,
-        is_active: Boolean(isActive),
-        updated_at: new Date().toISOString()
-      })
-    },
-    session.access_token
-  );
-  if (!Array.isArray(rows) || rows.length !== 1) {
-    throw new Error("Branch staff assignment save nahi hui.");
+  if (!result?.success || result.user_id !== userId || result.branch_id !== branchId) {
+    throw new Error("Secure staff assignment update confirm nahi hui.");
   }
-  return rows[0];
+  return result;
 }
 
 export async function inviteBranchStaff({ email, branchId, role = "staff", permissions = {} }) {
