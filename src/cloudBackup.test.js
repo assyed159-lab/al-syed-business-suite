@@ -30,7 +30,12 @@ test("cloud backup reads only the current business and group with the session to
   });
 
   globalThis.fetch = async (url, options) => {
-    calls.push({ url: String(url), authorization: options.headers.get("Authorization") });
+    calls.push({
+      url: String(url),
+      authorization: options.headers.get("Authorization"),
+      method: options.method || "GET",
+      body: options.body ? JSON.parse(options.body) : null
+    });
     return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
   };
 
@@ -49,6 +54,17 @@ test("cloud backup reads only the current business and group with the session to
     assert.ok(calls.every(call => call.authorization === "Bearer test-access-token"));
     assert.ok(calls.some(call => call.url.includes("/businesses?select=*&id=eq.business-123")));
     assert.ok(calls.some(call => call.url.includes("/sales?select=*&business_id=eq.business-123")));
+    const legacyPaymentsCall = calls.find(call =>
+      call.url.endsWith("/rest/v1/rpc/export_legacy_supplier_payments_for_backup")
+    );
+    assert.ok(legacyPaymentsCall, "legacy supplier payments must use the admin-scoped RPC");
+    assert.equal(legacyPaymentsCall.method, "POST");
+    assert.deepEqual(legacyPaymentsCall.body, {
+      p_business_id: "business-123",
+      p_limit: 500,
+      p_offset: 0
+    });
+    assert.equal(calls.some(call => call.url.includes("/supplier_payments?select=")), false);
 
     const requests = calls.map(call => new URL(call.url));
     const branchMembershipRequest = requests.find(url => url.pathname.endsWith("/branch_memberships"));
