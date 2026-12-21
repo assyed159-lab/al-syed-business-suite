@@ -574,6 +574,7 @@ export async function submitBusinessSubscriptionPayment({
   const result = await request("/rest/v1/rpc/submit_business_subscription_payment", {
     method: "POST",
     body: JSON.stringify({
+      p_business_id: session.business_id,
       p_requested_plan: requestedPlan,
       p_amount: value,
       p_payment_method: paymentMethod,
