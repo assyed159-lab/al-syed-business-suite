@@ -163,6 +163,7 @@ test("server-issued device sessions are required for authenticated business writ
   assert.match(deviceSessionMigration, /create table if not exists public\.business_device_sessions/);
   assert.match(deviceSessionMigration, /create or replace function public\.create_business_device_session/);
   assert.match(deviceSessionMigration, /create or replace function public\.validate_business_device_session/);
+  assert.match(deviceSessionMigration, /create or replace function public\.revoke_business_device_session/);
   assert.match(deviceSessionMigration, /assign_branch_staff_membership_with_device_session/);
   assert.match(deviceSessionMigration, /token_hash text not null unique/);
   assert.match(deviceSessionMigration, /expires_at > now\(\)/);
@@ -177,6 +178,7 @@ test("server-issued device sessions are required for authenticated business writ
   assert.match(client, /path\.startsWith\("\/functions\/v1\/"\)/);
   assert.match(client, /rpc\/create_business_device_session/);
   assert.match(client, /rpc\/validate_business_device_session/);
+  assert.match(client, /rpc\/revoke_business_device_session/);
   assert.match(client, /tokenValid === true/);
   assert.match(client, /device_session_expires_at/);
   assert.match(inviteFunction, /validate_business_device_session/);
