@@ -69,6 +69,7 @@ test('stock movement audit suppression is private and cannot be bypassed with a 
 });
 
 test('stock transfer serializes duplicate idempotency keys and destination item creation', () => {
+  assert.match(hardening, /Transfer quantity supports up to three decimal places/);
   assert.match(hardening, /pg_advisory_xact_lock/i);
   assert.match(hardening, /hashtextextended\(p_business_id::text \|\| ':' \|\| p_idempotency_key::text/i);
   assert.match(hardening, /p_destination_branch_id::text \|\| ':' \|\| v_product_code/i);
