@@ -101,3 +101,19 @@ The disposable PostgreSQL returns/exchanges suite now applies the real store-cre
 - Return/exchange transaction integrity, refund ledger replay, customer-credit creation and insufficient-stock rollback are also exercised.
 
 The full suite passed in the `sales-returns-exchanges-postgres` job of GitHub Actions run `50850804676` for test commit `b8bc06e1ddd62685bd8a16ba884ebf8793e85ee9`. All eight required PR workflows for that commit completed successfully. These are disposable fixture results, not production migration results; production remains unchanged.
+
+
+## Customer store-credit retry audit (2026-12-21)
+
+A further idempotency review found two retry edge cases in the store-credit RPCs:
+- When the optional issue reference was blank, the first request generated a random reference but the replay compared that stored value with NULL. A successful first issue followed by a lost response could not be acknowledged on retry.
+- Redemption replay validated credit, invoice, customer, branch, type and amount, but did not compare the original note. Reusing the key with a changed note could be acknowledged as the same request.
+
+Added migration `20261221120000_harden_store_credit_idempotency_replay.sql`:
+- Derives the optional reference deterministically from the idempotency UUID before replay comparison and stores that exact value.
+- Adds note equality to redemption replay validation while retaining the existing branch check.
+- Preserves the current authenticated-only RPC grants and does not enable direct table writes.
+
+Extended the disposable PostgreSQL suite to cover optional-reference issue retry, changed-payload rejection, credit redemption balance/invoice updates, replay, changed-note rejection, over-redemption and no cash-ledger side effects. The migration is applied in the test workflow after the existing `202612210030_store_credit_retry_integrity_guards.sql`.
+
+Implementation/migration commit: `ba0297700bda7acda3f99a63772a6f8f500feaca`. CI is pending for this commit; do not call this verified until all required workflows pass. No production migration or data change was made.
