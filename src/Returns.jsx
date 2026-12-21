@@ -141,7 +141,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const remainingQty = (sale, lineIndex) => getReturnableQuantity(sale.items?.[lineIndex]);
 
   const returnTotal = selected ? (selected.items || []).reduce((sum, item, index) => {
-    const qty = Math.max(0, Math.min(remainingQty(selected, index), Number(quantities[index] || 0)));
+    const qty = Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0))));
     const lineQty = Number(item.quantity || 0);
     const unitNet = lineQty > 0
       ? Number(item.total ?? Number(item.price || 0) * lineQty) / lineQty
