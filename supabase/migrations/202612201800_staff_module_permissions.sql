@@ -414,6 +414,27 @@ begin
       v_definition := regexp_replace(v_definition,
         'has_branch_access\(([^,]+),[[:space:]]*([^,]+),[[:space:]]*''create''\)',
         $replace$has_branch_access(\1,\2,'sales.create')$replace$, 'g');
+
+      v_definition := replace(
+        v_definition,
+        $old$  v_manual_discount := coalesce(nullif(p_payload->>'manual_discount', '')::numeric, nullif(p_payload->>'discount', '')::numeric, 0);$old$,
+        $new$  v_manual_discount := coalesce(nullif(p_payload->>'manual_discount', '')::numeric, nullif(p_payload->>'discount', '')::numeric, 0);
+  if v_manual_discount > 0 and not public.has_branch_access(p_business_id,v_branch_id,'sales.discount') then
+    raise exception 'Sales discount permission required';
+  end if;$new$
+      );
+      v_definition := replace(
+        v_definition,
+        $old$  v_voucher_code := nullif(upper(pg_catalog.regexp_replace(pg_catalog.btrim(coalesce(p_payload->>'voucher_code', '')), '[[:space:]]+', '', 'g')), '');$old$,
+        $new$  v_voucher_code := nullif(upper(pg_catalog.regexp_replace(pg_catalog.btrim(coalesce(p_payload->>'voucher_code', '')), '[[:space:]]+', '', 'g')), '');
+  if v_voucher_code is not null and not public.has_branch_access(p_business_id,v_branch_id,'vouchers.redeem') then
+    raise exception 'Voucher redemption permission required';
+  end if;$new$
+      );
+      if position('Sales discount permission required' in v_definition)=0
+         or position('Voucher redemption permission required' in v_definition)=0 then
+        raise exception 'Could not install POS discount and voucher permission checks';
+      end if;
     elsif r.proname='commit_purchase' then
       v_definition := regexp_replace(v_definition,
         'has_branch_access\(([^,]+),[[:space:]]*([^,]+),[[:space:]]*''create''\)',
