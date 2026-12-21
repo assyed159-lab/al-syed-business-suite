@@ -58,5 +58,8 @@ jobs:
       - name: Apply active business entitlement migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210049_enforce_active_business_entitlements.sql
 
+      - name: Apply server-enforced device session migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221150000_server_device_session_enforcement.sql
+
       - name: Run subscription and device integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/subscription_review_postgres.test.sql
