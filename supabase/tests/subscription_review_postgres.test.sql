@@ -172,6 +172,73 @@ begin
     if sqlerrm='Expired paid subscription activated a new device' then raise; end if;
     if position('Paid subscription expired' in sqlerrm)=0 then raise; end if;
   end;
+
+  -- Existing active devices can be deactivated after expiry to free a slot.
+  perform public.deactivate_business_device(v_business_id,v_device);
+  if exists(select 1 from public.business_device_activations
+      where business_id=v_business_id and device_id=v_device and is_active) then
+    raise exception 'Expired subscription prevented device deactivation';
+  end if;
+
+  -- Database triggers reject writes even when an already-open client calls a SECURITY DEFINER RPC.
+  begin
+    perform public.test_commit_sale(v_business_id);
+    raise exception 'Expired subscription allowed a SECURITY DEFINER business write';
+  exception when others then
+    if sqlerrm='Expired subscription allowed a SECURITY DEFINER business write' then raise; end if;
+    if position('Business subscription is not active' in sqlerrm)=0 then raise; end if;
+  end;
+
+  begin
+    insert into public.sales(business_id,total) values (v_business_id,456);
+    raise exception 'Expired subscription allowed a direct business write';
+  exception when others then
+    if sqlerrm='Expired subscription allowed a direct business write' then raise; end if;
+    if position('Business subscription is not active' in sqlerrm)=0 then raise; end if;
+  end;
+
+  begin
+    update public.business_settings
+    set invoice_footer='Should be blocked after expiry'
+    where business_id=v_business_id;
+    raise exception 'Expired subscription allowed business settings update';
+  exception when others then
+    if sqlerrm='Expired subscription allowed business settings update' then raise; end if;
+    if position('Business subscription is not active' in sqlerrm)=0 then raise; end if;
+  end;
+
+  begin
+    update public.businesses set name='Should be blocked after expiry'
+    where id=v_business_id;
+    raise exception 'Expired subscription allowed business profile update';
+  exception when others then
+    if sqlerrm='Expired subscription allowed business profile update' then raise; end if;
+    if position('Business subscription is not active' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- Subscription payment requests remain available so the owner can renew.
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  v_result := public.submit_business_subscription_payment(
+    v_business_id,'pro',5000,'bank','BANK-EXPIRED-003','Renew after expiry'
+  );
+  if v_result->>'status'<>'pending' then
+    raise exception 'Expired subscription prevented renewal payment request';
+  end if;
+
+  -- Businesses without a subscription row are grandfathered and remain writable.
+  insert into public.business_groups(id,name)
+  values ('60000000-0000-4000-8000-000000000001','Legacy Group');
+  insert into public.businesses(id,name,group_id)
+  values ('60000000-0000-4000-8000-000000000001','Legacy Shop','60000000-0000-4000-8000-000000000001');
+  insert into public.business_members(business_id,user_id,role)
+  values ('60000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','admin');
+  insert into public.sales(business_id,total)
+  values ('60000000-0000-4000-8000-000000000001',789);
+  if not exists(select 1 from public.sales
+      where business_id='60000000-0000-4000-8000-000000000001' and total=789) then
+    raise exception 'Legacy business without a subscription row was unexpectedly blocked';
+  end if;
 end;
 $subscription$;
 
