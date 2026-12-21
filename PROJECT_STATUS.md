@@ -723,3 +723,20 @@ Work these in order, checking current code and evidence before implementation.
 - The voucher delete guard is therefore CI-verified. Used vouchers remain in redemption audit history and can be edited/deactivated; unused vouchers can still be deleted.
 - Latest branch head before this status-only update: `c3144f46d94743c71fb4d146dd67b004e1d61ccb`. PR #13 remains open/draft/unmerged.
 - No production SQL, migrations, grants, RLS, settings, business data, merge or deployment changed.
+
+
+### 2026-12-21 — Voucher POS integrity hardening and integration coverage added
+
+- Read-only production audit found zero voucher rows, zero normalized duplicate codes, zero invalid codes and zero branch/business mismatches. Existing production voucher policies remain admin-managed; action-specific staff voucher permissions in PR #13 are not yet live.
+- Added migration `20261221140000_harden_voucher_integrity.sql`:
+  - Requires uppercase normalized voucher codes and a unique normalized code per business/branch.
+  - Replaces branch-only FK with composite `(branch_id,business_id)` reference to the owning branch.
+  - Adds trigger protection so authenticated direct REST writes cannot alter server-managed `used_count`, voucher identity/branch or creation timestamp; POS SECURITY DEFINER can still increment use count.
+  - Aligns voucher expiry with Asia/Karachi business date rather than database-session `current_date` (no per-business timezone setting exists yet).
+- Extended transaction fixture with auth/admin helpers, branch composite key and sale_date required by the voucher POS migration.
+- Extended POS PostgreSQL tests for voucher discount, loyalty points, redemption row, max-use enforcement, idempotent retry, expired voucher, invalid/duplicate codes, mismatched branch/business and direct used_count update denial.
+- Updated `.github/workflows/transaction-postgres-check.yml` to apply voucher migration 002 and hardening migration 1400 in order.
+- Added `docs/voucher-security-audit.md` with production audit, changes and timezone limitation.
+- Latest test/code commits: `d04c7aa0e1dadd5119afbb03c210b82ec63cea3b`, `56668a8a4d21c88fcf0c884dcd42562e34867024`, `9d8cf3f16585c677631e38ed753daea140ea5d66`, `217cb85054586d4c054cb950768e654589e9a34e`, `ee66979500f90bb614548d3cb6cac16965cdc19c`; workflow commit: `cc8b8a6e894abf1864b89f38e17688af8435f8a7`.
+- CI for the latest voucher migration/test/workflow state is pending. Do not mark voucher hardening verified until the PostgreSQL job, migration syntax, application tests and build all pass.
+- No production SQL, migration, grant, policy, setting or business data changed. PR #13 remains draft/unmerged.
