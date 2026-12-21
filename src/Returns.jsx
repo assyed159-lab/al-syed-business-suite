@@ -1,11 +1,15 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Search, RotateCcw, RefreshCw, AlertTriangle } from "lucide-react";
-import { getBranchData, saveBranchData, saveBranchDataBatch } from "./storage.js";
+import {
+  getCloudBranchSales,
+  getCloudBranchSalesReturns,
+  getCloudBranchProducts,
+  getCloudSessionContext,
+  commitSalesReturn,
+  confirmSalesReturnRefund,
+  createCloudIdempotencyKey
+} from "./supabase.js";
 import { getReturnableQuantity, getReturnLineAmounts, calculateReturnSettlement } from "./returnUtils.js";
-import { calculateExchangeStock } from "./exchangeUtils.js";
-import { buildReplacementLine, prepareExchange } from "./exchangeTransactionUtils.js";
-import { STOCK_MOVEMENTS_KEY, appendStockMovements, buildStockMovementEntries, buildDamagedReturnEntries } from "./stockMovementUtils.js";
-import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { summarizeRefundStatusTotals } from "./receiptBreakdownUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -23,22 +27,45 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const [message, setMessage] = useState("");
   const [operation, setOperation] = useState("return");
   const [replacementQuantities, setReplacementQuantities] = useState({});
+  const [cloudStatus, setCloudStatus] = useState("loading");
+  const [saving, setSaving] = useState(false);
+  const pendingKeys = useRef(new Map());
 
-  const load = () => {
-    setSales(getBranchData("sales", branchId, [], branchIsDefault));
-    setReturns(getBranchData("sales_returns", branchId, [], branchIsDefault));
+  const load = async () => {
+    setCloudStatus("loading");
+    try {
+      const session = getCloudSessionContext();
+      if (!session.online || !branchId) throw new Error("Online Supabase login aur active branch zaroori hai.");
+      const [cloudSales, cloudReturns, cloudProducts] = await Promise.all([
+        getCloudBranchSales(branchId),
+        getCloudBranchSalesReturns(branchId),
+        getCloudBranchProducts(branchId)
+      ]);
+      setSales(cloudSales);
+      setReturns(cloudReturns);
+      setProducts(cloudProducts);
+      setCloudStatus("ready");
+    } catch (error) {
+      setSales([]);
+      setReturns([]);
+      setProducts([]);
+      setCloudStatus("error");
+      setMessage(error?.message || "Cloud return records load nahi ho sake.");
+    }
   };
 
   useEffect(() => {
-    load();
-    const refresh = () => load();
+    let active = true;
+    const refresh = async () => { if (active) await load(); };
+    refresh();
     window.addEventListener("salesUpdated", refresh);
     window.addEventListener("returnsUpdated", refresh);
     return () => {
+      active = false;
       window.removeEventListener("salesUpdated", refresh);
       window.removeEventListener("returnsUpdated", refresh);
     };
-  }, [branchId, branchIsDefault]);
+  }, [branchId]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -52,12 +79,12 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const selected = sales.find(sale => String(sale.id) === selectedId);
   const selectedReturns = returns.filter(item => String(item.saleId) === selectedId);
 
-  const confirmRefundPaid = returnId => {
-    const latest = getBranchData("sales_returns", branchId, [], branchIsDefault);
-    const target = latest.find(item => String(item.id) === String(returnId));
-    if (!target || target.refundStatus !== "pending_manual_refund") {
-      setMessage("Yeh refund pending nahi hai. Latest record refresh kar liya gaya hai.");
-      load();
+  const confirmRefundPaid = async returnId => {
+    if (cloudStatus !== "ready" || saving) return;
+    const target = returns.find(item => String(item.id) === String(returnId));
+    if (!target || target.refundStatus !== "pending_manual_refund" || !target.cloudReturnId) {
+      setMessage("Pending cloud refund nahi mila. Latest records refresh karein.");
+      await load();
       return;
     }
     const amount = Number(target.refundAmount || 0);
@@ -71,18 +98,26 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       " ke zariye customer ko waqai pay ho chuke hain? Sirf payment complete hone ke baad Yes karein."
     );
     if (!confirmed) return;
-    const now = new Date().toISOString();
-    const updated = latest.map(item => String(item.id) === String(returnId)
-      ? { ...item, refundStatus: "paid", refundedAt: now }
-      : item
-    );
-    if (!saveBranchData("sales_returns", branchId, updated)) {
-      setMessage("Refund status save nahi hua. Payment ledger unchanged hai.");
-      return;
+    const session = getCloudSessionContext();
+    const payload = { branch_id: branchId, return_id: target.cloudReturnId };
+    const keyRef = pendingKeys.current.get("refund:" + target.cloudReturnId) || createCloudIdempotencyKey();
+    pendingKeys.current.set("refund:" + target.cloudReturnId, keyRef);
+    setSaving(true);
+    try {
+      const result = await confirmSalesReturnRefund({
+        businessId: session.businessId,
+        idempotencyKey: keyRef,
+        payload
+      });
+      if (!result?.success || !result?.ledger_entry_id) throw new Error("Cash ledger refund confirmation missing.");
+      pendingKeys.current.delete("refund:" + target.cloudReturnId);
+      await load();
+      setMessage("Refund paid confirm ho gaya aur cash ledger mein outgoing entry post ho gayi.");
+    } catch (error) {
+      setMessage("Refund confirmation nahi mili: " + (error?.message || "Unknown error") + ". Retry safe hai.");
+    } finally {
+      setSaving(false);
     }
-    setMessage("Refund ko paid mark kar diya gaya. Yeh manual confirmation hai; payment gateway se verify nahi hua.");
-    load();
-    window.dispatchEvent(new Event("returnsUpdated"));
   };
 
   const pendingRefunds = returns.filter(item =>
@@ -261,156 +296,95 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     window.dispatchEvent(new Event("returnsUpdated"));
   }
 
-  function processReturn() {
-    if (!selected) return;
+  async function processReturn() {
+    if (!selected || cloudStatus !== "ready" || saving) return;
     const chosen = (selected.items || []).map((item, index) => ({
       lineIndex: index,
-      name: item.name || "Product",
+      saleItemId: item.cloudSaleItemId,
       productId: item.productId || null,
+      name: item.name || "Product",
       code: item.code || "",
-      restock: restockReturnedItems,
-      ...getReturnLineAmounts(item, quantities[index])
+      quantity: Math.max(0, Math.min(remainingQty(selected, index), Math.floor(Number(quantities[index] || 0)))),
+      amount: getReturnLineAmounts(item, quantities[index]).amount
     })).filter(item => item.quantity > 0);
 
-    if (!chosen.length) {
-      setMessage("Return ke liye kam az kam aik valid item quantity select karein.");
+    if (!chosen.length || chosen.some(item => !item.saleItemId)) {
+      setMessage("Cloud invoice line identity missing hai. Return safely process nahi ho sakta.");
       return;
     }
-
     const amount = round(chosen.reduce((sum, item) => sum + item.amount, 0));
+    if (!(amount > 0)) {
+      setMessage("Return amount zero ya invalid hai.");
+      return;
+    }
     const settlement = calculateReturnSettlement(selected, amount);
     if (!settlement.ok) {
       setMessage(settlement.error);
       return;
     }
-
-    const latestSales = getBranchData("sales", branchId, [], branchIsDefault);
-    const liveSale = latestSales.find(item => String(item.id) === selectedId);
-    if (!liveSale) {
-      setMessage("Original invoice nahi mili. Return save nahi hua.");
-      return;
-    }
-
-    for (const item of chosen) {
-      const line = liveSale.items?.[item.lineIndex];
-      const availableToReturn = Number(line?.quantity || 0) - Number(line?.returnedQuantity || 0);
-      if (!line || item.quantity > availableToReturn) {
-        setMessage("Invoice item ki returnable quantity change ho chuki hai. Refresh karke dobara check karein.");
-        load();
-        return;
-      }
-    }
-
-    const liveSettlement = calculateReturnSettlement(liveSale, amount);
-    if (!liveSettlement.ok) {
-      setMessage(liveSettlement.error);
-      return;
-    }
-    const dueAdjusted = liveSettlement.appliedToDue;
-    const refund = liveSettlement.refundAmount;
-    const paidAfterChange = liveSettlement.receivedAfterRefund;
-    let refundMethod = "";
-    if (refund > 0) {
+    let refundMethod = "cash";
+    if (settlement.refundAmount > 0) {
       const selectedMethod = window.prompt(
-        "Refund amount " + money(refund) + " hai. Refund method (Cash / JazzCash / Easypaisa / Bank):",
+        "Refund amount " + money(settlement.refundAmount) + " hai. Refund method (Cash / JazzCash / Easypaisa / Bank):",
         "Cash"
       );
       if (selectedMethod === null) return;
-      refundMethod = selectedMethod.trim() || "Cash";
+      refundMethod = selectedMethod.trim().toLowerCase() || "cash";
     }
-    const now = new Date();
-
-    const updatedSale = {
-      ...liveSale,
-      items: liveSale.items.map((line, index) => {
-        const returned = chosen.find(item => item.lineIndex === index);
-        return returned ? { ...line, returnedQuantity: Number(line.returnedQuantity || 0) + returned.quantity } : line;
-      }),
-      total: liveSettlement.invoiceTotalAfterReturn,
-      loyaltyPointsEarned: calculateLoyaltyPoints(liveSettlement.invoiceTotalAfterReturn, liveSale.customerId),
-      cost: round(Math.max(0, Number(liveSale.cost || 0) - chosen.reduce((sum, item) => sum + item.cost, 0))),
-      profit: round(Number(liveSale.profit || 0) - chosen.reduce((sum, item) => sum + item.profit, 0)),
-      received: round(paidAfterChange),
-      remaining: liveSettlement.remainingDue,
-      changeGiven: Number(liveSale.changeGiven ?? liveSale.change ?? 0),
-      change: 0,
-      returnedTotal: round(Number(liveSale.returnedTotal || 0) + amount),
-      returnedProfit: round(Number(liveSale.returnedProfit || 0) + chosen.reduce((sum, item) => sum + item.profit, 0)),
-      lastReturnAt: now.toISOString()
-    };
-
-    const latestProducts = getBranchData("products", branchId, [], branchIsDefault);
-    const stockResult = calculateExchangeStock(
-      latestProducts,
-      chosen.map(item => ({ ...item, restock: item.restock })),
-      []
-    );
-    if (!stockResult.ok) {
-      const explanation = stockResult.error === "duplicate"
-        ? "Is product ka code inventory mein duplicate hai. Stock safely restore nahi ho sakta; return cancel kar diya."
-        : stockResult.error === "missing"
-          ? "Returned product inventory mein nahi mili. Stock safely restore nahi ho sakta; return cancel kar diya."
-          : stockResult.error === "insufficient_stock"
-            ? "Inventory stock validation fail hui. Return cancel kar diya."
-            : "Returned item ki stock identity ya quantity valid nahi. Return cancel kar diya.";
-      setMessage(explanation);
+    const allowedMethods = ["cash", "jazzcash", "easypaisa", "bank", "card", "other"];
+    if (!allowedMethods.includes(refundMethod)) {
+      setMessage("Refund method Cash, JazzCash, Easypaisa, Bank, Card ya Other hona chahiye.");
       return;
     }
-    const updatedProducts = stockResult.products;
-
-    const returnRecord = {
-      id: "RET-" + now.getTime(),
-      saleId: selectedId,
-      customer: liveSale.customer || "Walk-in Customer",
-      customerId: liveSale.customerId || null,
-      items: chosen,
-      restocked: restockReturnedItems,
-      amount,
-      appliedToDue: round(dueAdjusted),
-      refundAmount: refund,
-      refundMethod,
-      refundStatus: refund > 0 ? "pending_manual_refund" : "not_required",
+    const session = getCloudSessionContext();
+    if (!session.online || !session.businessId || !selected.cloudSaleId) {
+      setMessage("Cloud invoice session ya original invoice ID missing hai.");
+      return;
+    }
+    const payload = {
+      branch_id: branchId,
+      sale_id: selected.cloudSaleId,
       reason: reason.trim() || "Customer return",
-      date: now.toISOString(),
-      createdAt: now.toISOString()
+      restock: Boolean(restockReturnedItems),
+      refund_method: refundMethod,
+      items: chosen.map(item => ({
+        sale_item_id: item.saleItemId,
+        quantity: item.quantity
+      }))
     };
-
-    const previousReturns = getBranchData("sales_returns", branchId, [], branchIsDefault);
-    const previousMovements = getBranchData(STOCK_MOVEMENTS_KEY, branchId, [], branchIsDefault);
-    const returnMovements = appendStockMovements(previousMovements, [
-      ...buildStockMovementEntries(latestProducts, updatedProducts, {
-        movementType: "return",
-        referenceId: returnRecord.id,
-        referenceLabel: returnRecord.id,
-        createdAt: now.toISOString()
-      }),
-      ...buildDamagedReturnEntries(chosen, {
-        referenceId: returnRecord.id,
-        referenceLabel: returnRecord.id,
-        createdAt: now.toISOString()
-      })
-    ]);
-    const updatedSales = latestSales.map(item => String(item.id) === selectedId ? updatedSale : item);
-    const transactionSave = saveBranchDataBatch([
-      { key: "products", data: updatedProducts },
-      { key: STOCK_MOVEMENTS_KEY, data: returnMovements },
-      { key: "sales", data: updatedSales },
-      { key: "sales_returns", data: [...previousReturns, returnRecord] }
-    ], branchId);
-    if (!transactionSave.success) {
-      setMessage(transactionSave.rollbackSucceeded
-        ? "Return save nahi hua. Invoice, stock aur movement history purani halat mein hain."
-        : "Critical storage issue: rollback confirm nahi hua. Dobara return enter na karein; invoice aur stock verify karein.");
-      return;
+    const fingerprint = JSON.stringify(payload);
+    let key = pendingKeys.current.get("return:" + fingerprint);
+    if (!key) {
+      try { key = createCloudIdempotencyKey(); }
+      catch (error) { setMessage(error?.message || "Secure return key generate nahi hui."); return; }
+      pendingKeys.current.set("return:" + fingerprint, key);
     }
-
-    setQuantities({});
-    setMessage("Return " + returnRecord.id + " save ho gaya. " +
-      (refund > 0 ? "Refund " + money(refund) + " (" + refundMethod + ") record hua; cash register se abhi post nahi hua." : "Amount customer outstanding se adjust hua.") +
-      " " + (restockReturnedItems ? "Stock update ho gaya." : "Returned items stock mein add nahi ki gayin."));
-    load();
-    window.dispatchEvent(new Event("salesUpdated"));
-    window.dispatchEvent(new Event("returnsUpdated"));
+    setSaving(true);
+    try {
+      const result = await commitSalesReturn({
+        businessId: session.businessId,
+        idempotencyKey: key,
+        payload
+      });
+      if (!result?.success || !result?.return_id) {
+        throw new Error("Database ne return confirmation return nahi ki.");
+      }
+      pendingKeys.current.delete("return:" + fingerprint);
+      setQuantities({});
+      setSelectedId("");
+      await load();
+      setMessage("Return " + result.return_number + " cloud mein save ho gaya. " +
+        (Number(result.refund_amount || 0) > 0
+          ? "Refund " + money(result.refund_amount) + " pending payout hai; payout ke baad Mark as Paid karein."
+          : "Invoice due adjust ho gaya.") +
+        (result.restocked ? " Stock automatically restore ho gaya." : " Returned stock damaged/non-resalable mark hua."));
+      window.dispatchEvent(new Event("salesUpdated"));
+      window.dispatchEvent(new Event("returnsUpdated"));
+    } catch (error) {
+      setMessage("Cloud return confirmation nahi mili: " + (error?.message || "Unknown error") + ". Retry same request idempotently karega.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -432,7 +406,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
                   <div style={styles.muted}>Invoice: {item.saleId} · {item.customer || "Customer"} · {item.refundMethod || "Method not set"}</div>
                   <strong>{money(item.refundAmount)}</strong>
                 </div>
-                <button type="button" onClick={() => confirmRefundPaid(item.id)} style={{ border: 0, borderRadius: 8, padding: "9px 12px", background: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
+                <button type="button" disabled={cloudStatus !== "ready" || saving} onClick={() => confirmRefundPaid(item.id)} style={{ border: 0, borderRadius: 8, padding: "9px 12px", background: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
                   Mark as Paid
                 </button>
               </div>
@@ -470,7 +444,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
           <h3 style={{ marginTop: 0 }}>2. Select Items — {selected.id}</h3>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "10px 0 16px" }}>
             <button type="button" style={{ ...styles.button, background: operation === "return" ? "#172554" : "#64748b" }} onClick={() => { setOperation("return"); setReplacementQuantities({}); setMessage(""); }}>Return only</button>
-            <button type="button" style={{ ...styles.button, background: operation === "exchange" ? "#0f766e" : "#64748b" }} onClick={() => { setOperation("exchange"); setReason("Exchange"); setMessage(""); }}>Exchange item</button>
+            <button type="button" disabled title="Cloud exchange workflow is being prepared; local exchange is disabled to prevent stock mismatch." style={{ ...styles.button, background: "#64748b", opacity: 0.55, cursor: "not-allowed" }}>Exchange (Cloud pending)</button>
           </div>
           <p style={styles.muted}>Returned quantity pehle deduct hoti hai. Sirf remaining sold quantity return ho sakti hai.</p>
           <div style={{ overflowX: "auto" }}>
@@ -527,7 +501,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
               </div>
             )}
             {operation === "return" ? (
-              <button style={styles.button} onClick={processReturn} disabled={returnTotal <= 0}><RotateCcw size={16} style={{ verticalAlign: "middle", marginRight: 6 }}/>Confirm Return</button>
+              <button style={styles.button} onClick={processReturn} disabled={returnTotal <= 0 || cloudStatus !== "ready" || saving}><RotateCcw size={16} style={{ verticalAlign: "middle", marginRight: 6 }}/>Confirm Return</button>
             ) : (
               <button style={{ ...styles.button, background: "#0f766e" }} onClick={processExchange} disabled={returnTotal <= 0}><RefreshCw size={16} style={{ verticalAlign: "middle", marginRight: 6 }}/>Confirm Exchange</button>
             )}
@@ -540,7 +514,11 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       )}
 
       {message && <div role="status" style={{ ...styles.panel, color: message.includes("save nahi") || message.includes("fail") || message.includes("valid nahi") ? "#b91c1c" : "#166534" }}>{message}</div>}
-      <div style={{ ...styles.panel, display: "flex", alignItems: "center", gap: 10 }}><AlertTriangle size={19} color="#b45309"/><span style={styles.muted}>Returns aur exchanges ab browser-local storage mein save hote hain. Cloud atomic transaction, cross-device sync aur cash drawer ledger posting abhi pending hain.</span><button style={{ ...styles.button, marginLeft: "auto" }} onClick={load}><RefreshCw size={15}/> Refresh</button></div>
+      <div style={{ ...styles.panel, display: "flex", alignItems: "center", gap: 10 }}>
+        <AlertTriangle size={19} color={cloudStatus === "ready" ? "#0f766e" : "#b45309"}/>
+        <span style={styles.muted}>{cloudStatus === "ready" ? "Supabase connected • Return history, invoice adjustments and stock restoration are cloud transactions. Refund ledger posts only after actual payout confirmation. Cloud exchange workflow remains disabled." : cloudStatus === "loading" ? "Cloud invoice and return history loading..." : "Cloud return records unavailable. Return/refund actions disabled. " + (message || "")}</span>
+        <button style={{ ...styles.button, marginLeft: "auto" }} onClick={load} disabled={saving}><RefreshCw size={15}/> Refresh</button>
+      </div>
     </div>
   );
 }
