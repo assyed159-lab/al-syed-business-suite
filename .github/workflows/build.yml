@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - main
+      - security/platform-subscription-review
   pull_request:
     branches:
       - main
+      - feature/subscription-payment-requests
   workflow_dispatch:
 
 permissions:
