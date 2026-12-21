@@ -37,7 +37,7 @@ drop policy if exists "Business members can view subscription payment requests"
 create policy "Business members can view subscription payment requests"
   on public.business_subscription_payments
   for select to authenticated
-  using (public.is_business_member(business_id));
+  using (public.is_business_admin(business_id));
 
 revoke all on public.business_subscription_payments from anon, authenticated;
 grant select on public.business_subscription_payments to authenticated;
