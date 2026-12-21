@@ -7,6 +7,8 @@ import {
   validateBackup,
   downloadJSON,
   restoreBusinessData,
+  collectLegacyRecoveryData,
+  makeLegacyRecoveryBackup,
   MAX_FILE_SIZE
 } from "./backupUtils.js";
 import { getCloudBusinessBackup } from "./supabase.js";
@@ -29,6 +31,7 @@ export default function Backup({ user }) {
 
   const [backupInfo, setBackupInfo] = useState(null);
   const [cloudBackupInfo, setCloudBackupInfo] = useState(null);
+  const [legacyRecoveryInfo, setLegacyRecoveryInfo] = useState(null);
   const [restoreData, setRestoreData] = useState(null);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("info");
@@ -67,6 +70,35 @@ export default function Backup({ user }) {
         error.message || "Backup nahi ban saki.",
         "error"
       );
+    }
+  }
+
+  function createLegacyRecoveryBackup() {
+    try {
+      const data = collectLegacyRecoveryData();
+      if (Object.keys(data).length === 0) {
+        showMessage("Koi purana unassigned local record nahi mila.", "info");
+        setLegacyRecoveryInfo({ records: 0, date: new Date().toLocaleString() });
+        return;
+      }
+
+      const backup = makeLegacyRecoveryBackup(data);
+      const date = new Date();
+      downloadJSON(
+        backup,
+        `Al-Syed-Legacy-Recovery-${date.toISOString().slice(0, 10)}.json`
+      );
+      setLegacyRecoveryInfo({
+        records: backup.recordCount,
+        date: date.toLocaleString()
+      });
+      showMessage(
+        `Legacy recovery archive download ke liye tayyar hai: ${backup.recordCount} unassigned sections. Ye data kisi business mein import nahi hua.`,
+        "success"
+      );
+    } catch (error) {
+      console.error("Legacy recovery export failed:", error);
+      showMessage(error.message || "Legacy recovery archive nahi ban saka.", "error");
     }
   }
 
@@ -371,6 +403,54 @@ export default function Backup({ user }) {
 
           <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 15 }}>
             Login accounts, passwords aur Supabase session tokens backup mein shamil nahi honge.
+          </p>
+        </section>
+
+        <section style={cardStyle}>
+          <div style={{
+            width: 48,
+            height: 48,
+            borderRadius: 14,
+            background: "#fff7ed",
+            color: "#c2410c",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            marginBottom: 18
+          }}>
+            <HardDrive size={25} />
+          </div>
+
+          <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>
+            Legacy Data Recovery Archive
+          </h2>
+
+          <p style={{
+            color: "#64748b",
+            fontSize: 14,
+            lineHeight: 1.7,
+            margin: "12px 0 14px"
+          }}>
+            Purane local records jin ka business ya branch confirm nahi, unki alag protected file download karein. Ye archive sirf owner review ke liye hai; is se data automatically restore ya kisi shop mein import nahi hota.
+          </p>
+
+          {legacyRecoveryInfo && (
+            <div style={{ background: "#fff7ed", borderRadius: 10, padding: 12, marginBottom: 14, fontSize: 13, color: "#9a3412" }}>
+              <strong>Last recovery archive:</strong> {legacyRecoveryInfo.date}
+              <div>{legacyRecoveryInfo.records} unassigned sections</div>
+            </div>
+          )}
+
+          <button
+            onClick={createLegacyRecoveryBackup}
+            style={{ ...primaryButton, width: "100%", background: "linear-gradient(135deg,#c2410c,#ea580c)" }}
+          >
+            <Download size={19} />
+            Download Legacy Recovery Archive
+          </button>
+
+          <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 15, lineHeight: 1.6 }}>
+            Original browser data untouched rahega. Archive ko normal Restore button se import nahi kiya ja sakta.
           </p>
         </section>
 
