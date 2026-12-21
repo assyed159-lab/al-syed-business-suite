@@ -549,3 +549,22 @@ Work these in order, checking current code and evidence before implementation.
 - Implementation commit: `5aa88b19826892c1a94a52360d3404f5aa0ea709`; test commit: `750e7e340c9e9268f2e827d91ad1096e77845264`; security audit doc commit: `5ba2ece566e1fad5ed1d6f2b4d7192921142a387`.
 - CI for latest test commit is pending; do not report passed until all eight required PR workflows finish.
 - No production changes, merge or deployment. PR #13 remains draft/unmerged.
+
+
+### 2026-12-21 — Direct REST mutation confirmation fixes CI-verified
+
+- For test commit `750e7e340c9e9268f2e827d91ad1096e77845264`, all eight required PR workflows completed successfully:
+  1. Al Syed Business Suite Build
+  2. Supabase Migration Syntax Check
+  3. Cloud Stock Transfer Check
+  4. Business Settings PostgreSQL RLS Check
+  5. Subscription Onboarding and Review PostgreSQL Check
+  6. Supabase Edge Function Type Check
+  7. POS and Purchase PostgreSQL Integration Check
+  8. Cloud Backup Export Check
+- The Build workflow completed `npm test` and `npm run build`. The Migration Syntax workflow completed staff-permission PostgreSQL fixture/migration tests, Node regression tests, app tests and build. POS/Purchase and Cloud Stock Transfer PostgreSQL integration tests, app tests and builds also passed.
+- Regression coverage now includes supplier delete and category delete response validation, branch create response validation, cloud applied-receipt reporting, device-local storage cleanup preservation, and cross-business/inactive-branch staff access denial.
+- Code/test commits in this workstream: `13d7693faede2ad02fcb1aca4cfef6de58d54c4f`, `92d9168f4488881f32f801c988a8522767ffe05f`, `ae0c12216956140e95ea956eadd3c8371214a1cd`, `39a0021c9a12196e88870e6bb94418fe94a89521`, `5aa88b19826892c1a94a52360d3404f5aa0ea709`, `750e7e340c9e9268f2e827d91ad1096e77845264`.
+- PR #13 remains open, draft and unmerged. Latest branch head before this status update: `e3ff8282a5eb06e4d1d0cce2a89d7c53f866dc55`.
+- No production SQL, grants, RLS, settings or business data changed. No merge or deployment. Legacy recovery import remains disabled and preview-only.
+- Next: continue full end-to-end acceptance and authorization review of the remaining operational workflows; keep the recovery import gate closed until actual archive provenance, complete mappings and historical payment policy are resolved.
