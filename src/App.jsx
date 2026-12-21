@@ -229,7 +229,7 @@ export default function App() {
   const activationBlocked = user?.device_activation_status === "blocked";
   const subscriptionExpired = isBusinessSubscriptionExpired(businessSubscription);
   const accessRestricted = activationBlocked || subscriptionExpired;
-  const activationPages = ["Subscription & Payments", "Device Licensing"];
+  const activationPages = ["Subscription & Payments", "Device Licensing", "Backup & Restore"];
 
   const allowedMenu = accessRestricted
     ? (isAdmin ? menu.filter(([, name]) => activationPages.includes(name)) : [])
@@ -283,7 +283,7 @@ export default function App() {
     if (
       accessRestricted &&
       isAdmin &&
-      !["Subscription & Payments", "Device Licensing"].includes(page)
+      !activationPages.includes(page)
     ) {
       setPage("Subscription & Payments");
     }
@@ -526,7 +526,7 @@ export default function App() {
             {subscriptionExpired ? (
               <>
                 <strong>Subscription expired or inactive.</strong>{" "}
-                Aap payment request submit kar sakte hain. Approval ke baad subscription dobara active ho jayegi.
+                Aap payment request submit kar sakte hain aur Backup & Restore se apna business data export kar sakte hain. Approval ke baad subscription dobara active ho jayegi.
               </>
             ) : (
               <>
