@@ -14,9 +14,16 @@ export function calculateReceivedForPeriod({ sales = [], returns = [], isInRange
     if (!isInRange(sale)) return sum;
     const laterPayments = (Array.isArray(sale.paymentHistory) ? sale.paymentHistory : [])
       .reduce((total, payment) => total + amount(payment.amount), 0);
+    // Legacy local sales store tender received and need change deducted.
+    // Cloud sales store the applied amount after change has already been removed
+    // by commit_pos_sale; subtracting change again would understate old cloud
+    // invoices that have no detailed sale_payments rows.
+    const changeToDeduct = sale.cloudSaleId
+      ? 0
+      : amount(sale.changeGiven ?? sale.change);
     const originalReceipt = Math.max(
       0,
-      amount(sale.received ?? sale.payment) - laterPayments - amount(sale.changeGiven ?? sale.change) + (refundsBySale.get(String(sale.id || "")) || 0)
+      amount(sale.received ?? sale.payment) - laterPayments - changeToDeduct + (refundsBySale.get(String(sale.id || "")) || 0)
     );
     return sum + originalReceipt;
   }, 0);
