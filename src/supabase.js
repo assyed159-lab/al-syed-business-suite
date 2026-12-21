@@ -471,7 +471,7 @@ function getCurrentSession() {
 
 
 function getOrCreateBusinessDeviceId(businessId) {
-  const key = \`alsyed_suite_device_\${businessId}\`;
+  const key = "alsyed_suite_device_" + businessId;
   let deviceId = localStorage.getItem(key);
   if (!deviceId) {
     deviceId = window.crypto?.randomUUID
@@ -514,7 +514,8 @@ export async function getBusinessDevices() {
     throw new Error("Device list dekhne ke liye online login zaroori hai.");
   }
   return request(
-    \`/rest/v1/business_device_activations?select=device_id,device_name,activated_at,last_seen_at,is_active&business_id=eq.\${encodeURIComponent(session.business_id)}&order=activated_at.desc\`,
+    "/rest/v1/business_device_activations?select=device_id,device_name,activated_at,last_seen_at,is_active&business_id=eq." +
+      encodeURIComponent(session.business_id) + "&order=activated_at.desc",
     {},
     session.access_token
   );
