@@ -931,6 +931,63 @@ export async function getCloudBranchSales(branchId) {
 }
 
 
+export async function getCloudBranchStoreCredits(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const [credits, transactions] = await Promise.all([
+    request(
+      `/rest/v1/customer_store_credits?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.desc&limit=2000`,
+      {},
+      session.access_token
+    ),
+    request(
+      `/rest/v1/customer_store_credit_transactions?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.desc&limit=5000`,
+      {},
+      session.access_token
+    )
+  ]);
+  const history = new Map();
+  for (const row of Array.isArray(transactions) ? transactions : []) {
+    const list = history.get(String(row.credit_id)) || [];
+    list.push({
+      id: row.id,
+      type: row.transaction_type,
+      amount: Number(row.amount || 0),
+      balanceAfter: Number(row.balance_after || 0),
+      saleId: row.sale_id || "",
+      note: row.note || "",
+      date: row.created_at
+    });
+    history.set(String(row.credit_id), list);
+  }
+  return (Array.isArray(credits) ? credits : []).map(row => ({
+    ...row,
+    cloudCreditId: row.id,
+    customerId: row.customer_id,
+    saleId: row.source_sale_id || "",
+    exchangeId: row.reference || "",
+    amount: Number(row.original_amount || 0),
+    remaining: Number(row.remaining || 0),
+    date: row.created_at,
+    status: row.status,
+    history: history.get(String(row.id)) || []
+  }));
+}
+
+export async function issueCustomerStoreCredit({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("issue_customer_store_credit", {
+    businessId, idempotencyKey, payload
+  });
+}
+
+export async function redeemCustomerStoreCredit({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("redeem_customer_store_credit", {
+    businessId, idempotencyKey, payload
+  });
+}
+
 export async function commitCustomerProfile({ businessId, idempotencyKey, payload }) {
   return callCloudTransactionRpc("commit_customer_profile", {
     businessId, idempotencyKey, payload
