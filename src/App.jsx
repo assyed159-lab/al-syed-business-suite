@@ -38,7 +38,8 @@ import {
   getCloudBranchSalesReturns,
   getCloudBranchSalesExchanges,
   getCloudBranchExpenses,
-  getBusinessSubscription
+  getBusinessSubscription,
+  refreshBusinessDeviceActivation
 } from "./supabase.js";
 import { hasModulePermission, normalizeModulePermissions } from "./permissionUtils.js";
 import { prepareCloudDashboardRecords, calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
@@ -159,7 +160,7 @@ export default function App() {
     let active = true;
     setBusinessSubscription(null);
     if (!user || user.offline) return () => { active = false; };
-    const refreshSubscription = async () => {
+    const refreshEntitlements = async () => {
       if (!navigator.onLine) return;
       try {
         const subscription = await getBusinessSubscription();
@@ -167,9 +168,22 @@ export default function App() {
       } catch (error) {
         console.warn("Business subscription status unavailable:", error);
       }
+      try {
+        const refreshedSession = await refreshBusinessDeviceActivation();
+        if (
+          active &&
+          refreshedSession &&
+          refreshedSession.device_activation_status !== user?.device_activation_status
+        ) {
+          setUser(refreshedSession);
+        }
+      } catch (error) {
+        // A transient network failure must not falsely revoke a valid session.
+        console.warn("Business device activation status unavailable:", error);
+      }
     };
-    refreshSubscription();
-    const intervalId = window.setInterval(refreshSubscription, 60_000);
+    refreshEntitlements();
+    const intervalId = window.setInterval(refreshEntitlements, 60_000);
     return () => {
       active = false;
       window.clearInterval(intervalId);
