@@ -30,6 +30,15 @@ jobs:
       - name: Parse staff permission migration
         run: python supabase/tests/validate_migration_syntax.py
 
+      - name: Prepare disposable PostgreSQL schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/staff_permissions_postgres_fixture.sql
+
+      - name: Execute staff permission migration on PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221080000_staff_module_permissions.sql
+
+      - name: Run staff permission PostgreSQL integration tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/staff_permissions_postgres.test.sql
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
