@@ -75,7 +75,7 @@ export default function Settings() {
           receiptMessage: cloud.receiptMessage ?? cached.receiptMessage ?? defaultSettings.receiptMessage
         };
         setForm(next);
-        writeBusinessSettingsCache(localStorage, businessId, next);
+        writeBusinessSettingsCache(localStorage, session.businessId, next);
         setCloudStatus("ready");
       })
       .catch(error => {
@@ -104,7 +104,6 @@ export default function Settings() {
       return;
     }
 
-    const businessId = getCloudSessionContext().businessId;
     const businessId = getCloudSessionContext().businessId;
     setSaving(true);
     try {
@@ -139,6 +138,7 @@ export default function Settings() {
       return;
     }
 
+    const businessId = getCloudSessionContext().businessId;
     setSaving(true);
     try {
       if (cloudStatus === "ready") {
