@@ -283,10 +283,16 @@ begin
 
   perform set_config('request.headers',
     jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||v_device_token)::text,false);
+  if public.validate_business_device_session(v_business_id) is not true then
+    raise exception 'Valid device session failed the Edge Function validation helper';
+  end if;
   insert into public.sales(business_id,total) values(v_business_id,901);
 
   -- Direct REST writes without the session token are rejected.
   perform set_config('request.headers','{}',false);
+  if public.validate_business_device_session(v_business_id) is not false then
+    raise exception 'Missing device token passed the Edge Function validation helper';
+  end if;
   begin
     insert into public.sales(business_id,total) values(v_business_id,902);
     raise exception 'Business write succeeded without a device session';
@@ -310,6 +316,9 @@ begin
   perform set_config('request.headers',
     jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||v_device_token)::text,false);
   perform public.deactivate_business_device(v_business_id,v_device);
+  if public.validate_business_device_session(v_business_id) is not false then
+    raise exception 'Deactivated device passed the Edge Function validation helper';
+  end if;
   begin
     perform public.test_commit_sale(v_business_id);
     raise exception 'Revoked device session allowed a SECURITY DEFINER business write';
@@ -324,6 +333,11 @@ begin
   v_next_device_token := v_device_session->>'session_token';
   if v_next_device_token is null or v_next_device_token=v_device_token then
     raise exception 'Reactivated device did not receive a fresh session token';
+  end if;
+  perform set_config('request.headers',
+    jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||v_next_device_token)::text,false);
+  if public.validate_business_device_session(v_business_id) is not true then
+    raise exception 'Fresh device token failed the Edge Function validation helper';
   end if;
 
   perform set_config('request.headers',
