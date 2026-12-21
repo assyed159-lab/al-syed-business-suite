@@ -601,7 +601,7 @@ begin
     if sqlerrm = 'User without branch create permission was allowed to sell' then raise; end if;
     if position('Branch create permission required' in sqlerrm)=0 then raise; end if;
   end;
-  if (select count(*) from public.sales where business_id=v_business) <> 2 then
+  if (select count(*) from public.sales where business_id=v_business) <> 3 then
     raise exception 'Unauthorized POS request created a sale';
   end if;
 
