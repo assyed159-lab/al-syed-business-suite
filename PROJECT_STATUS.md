@@ -507,3 +507,14 @@ Work these in order, checking current code and evidence before implementation.
 - The receipt-reporting fix and its two cloud regression tests remain fully verified by all eight required PR workflows for code/test commit `a6c5b0001354d97f21660c0abe7f52cfdc73cc97`. Later commits in this pass are documentation-only.
 - PR #13 remains open/draft/unmerged. No operational recovery import has been implemented; the existing archive review remains preview-only. No production SQL, business data, merge or deployment was changed.
 - Next: keep the import gate closed until a real archive can be reconciled; meanwhile continue independent application acceptance testing and audit active cloud read/write workflows. Any owner-supplied archive must be treated as sensitive business/customer data and reviewed without exposing its contents in logs or documentation.
+
+
+### 2026-12-21 — Local cleanup preserves device identity
+
+- Reviewed `src/storage.js` `clearBusinessData()` against the existing device-local backup/restore rules.
+- Found that the helper's cleanup filter removed every `alsyed_suite_*` key except account/session/recovery keys. If invoked, it would also erase selected-branch preference, invoice/printer preferences and the per-business `alsyed_suite_device_*` license identity.
+- Updated `clearBusinessData()` to preserve `alsyed_suite_selected_branch`, `alsyed_suite_invoice_settings` and every `alsyed_suite_device_*` key while still removing business records, branch caches and business settings cache.
+- Added `tests/storage.test.js` regression coverage proving business records/cache are removed while device-local branch, invoice and license identity survive.
+- Code commit: `13d7693faede2ad02fcb1aca4cfef6de58d54c4f`; test commit: `92d9168f4488881f32f801c988a8522767ffe05f`.
+- CI for test commit `92d9168f4488881f32f801c988a8522767ffe05f` has been queued; verification is pending. Do not report it as passed until all eight required PR workflows finish.
+- No production changes, merge or deployment. PR #13 remains open/draft. Legacy recovery remains preview-only.
