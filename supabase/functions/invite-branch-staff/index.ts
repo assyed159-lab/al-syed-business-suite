@@ -93,6 +93,12 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // Branch listing is required to load the staff member's assigned branch.
+  // Reject this configuration before creating an Auth invitation.
+  if (permissions.branches?.view !== true) {
+    return json(400, { error: "Branch view access is required for staff accounts." }, origin);
+  }
+
   const callerClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
