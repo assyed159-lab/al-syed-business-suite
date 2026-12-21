@@ -1,31 +1,12 @@
 -- Link each POS ledger receipt to its sale_payments row and use the
--- same idempotency key for both records. No historical rows are rewritten.
+-- same idempotency key for both records. Historical rows are not rewritten.
 do $migration$
 declare
   v_definition text;
-  v_old text := $old$
-      payment_method, source_table, source_id, idempotency_key,
-      created_by, reference, party_label, metadata
-    ) values (
-      v_payment_method, 'sales', v_sale_id, gen_random_uuid(),
-      v_user_id, v_invoice_number, v_customer_name,
-      jsonb_build_object('sale_id', v_sale_id, 'change_amount', v_change)
-    );
-$old$;
-  v_new text := $new$
-      payment_method, source_table, source_id, source_event_id, idempotency_key,
-      created_by, reference, party_label, metadata
-    ) values (
-      v_payment_method, 'sales', v_sale_id,
-      (select sp.id from public.sale_payments sp
-       where sp.business_id = p_business_id
-         and sp.sale_id = v_sale_id
-         and sp.idempotency_key = p_idempotency_key),
-      p_idempotency_key,
-      v_user_id, v_invoice_number, v_customer_name,
-      jsonb_build_object('sale_id', v_sale_id, 'change_amount', v_change)
-    );
-$new$;
+  v_old_columns text := 'source_id, idempotency_key,';
+  v_new_columns text := 'source_id, source_event_id, idempotency_key,';
+  v_old_values text := 'v_sale_id, gen_random_uuid(),';
+  v_new_values text := 'v_sale_id, (select sp.id from public.sale_payments sp where sp.business_id=p_business_id and sp.sale_id=v_sale_id and sp.idempotency_key=p_idempotency_key), p_idempotency_key,';
 begin
   select pg_get_functiondef(p.oid)
     into v_definition
@@ -39,14 +20,20 @@ begin
   if v_definition is null then
     raise exception 'commit_pos_sale(uuid, uuid, jsonb) was not found';
   end if;
-  if position(v_old in v_definition) = 0 then
-    raise exception 'Expected POS ledger insert block was not found; migration stopped safely';
-  end if;
-  if position(v_new in v_definition) > 0 then
-    raise exception 'POS ledger payment link already exists; migration stopped';
+
+  if position(v_new_columns in v_definition) > 0
+     and position(v_old_values in v_definition) = 0 then
+    raise notice 'POS payment linkage is already installed; no change needed';
+    return;
   end if;
 
-  v_definition := replace(v_definition, v_old, v_new);
+  if position(v_old_columns in v_definition) = 0
+     or position(v_old_values in v_definition) = 0 then
+    raise exception 'Expected POS ledger insert tokens were not found; no change applied';
+  end if;
+
+  v_definition := replace(v_definition, v_old_columns, v_new_columns);
+  v_definition := replace(v_definition, v_old_values, v_new_values);
   execute v_definition;
 end
 $migration$;
