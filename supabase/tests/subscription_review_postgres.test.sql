@@ -65,6 +65,7 @@ declare
   v_next_device_token text;
   v_staff_token text;
   v_token_hash text;
+  v_branch_id uuid;
 begin
   select id into v_business_id from public.businesses where name='Test Shop';
 
@@ -286,6 +287,18 @@ begin
   if public.validate_business_device_session(v_business_id) is not true then
     raise exception 'Valid device session failed the Edge Function validation helper';
   end if;
+  select id into v_branch_id from public.branches
+  where business_id=v_business_id and is_default=true and is_active=true
+  limit 1;
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+  v_result := public.assign_branch_staff_membership_with_device_session(
+    v_business_id,v_branch_id,'40000000-0000-4000-8000-000000000003',
+    'staff','{"view":true}'::jsonb,'40000000-0000-4000-8000-000000000001'
+  );
+  if v_result->>'success'<>'true' then
+    raise exception 'Valid owner device session did not authorize staff provisioning: %',v_result;
+  end if;
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
   insert into public.sales(business_id,total) values(v_business_id,901);
 
   -- Direct REST writes without the session token are rejected.
@@ -293,6 +306,18 @@ begin
   if public.validate_business_device_session(v_business_id) is not false then
     raise exception 'Missing device token passed the Edge Function validation helper';
   end if;
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+  begin
+    perform public.assign_branch_staff_membership_with_device_session(
+      v_business_id,v_branch_id,'40000000-0000-4000-8000-000000000003',
+      'staff','{"view":true}'::jsonb,'40000000-0000-4000-8000-000000000001'
+    );
+    raise exception 'Staff provisioning succeeded without a device session';
+  exception when others then
+    if sqlerrm='Staff provisioning succeeded without a device session' then raise; end if;
+    if position('Active device session required' in sqlerrm)=0 then raise; end if;
+  end;
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
   begin
     insert into public.sales(business_id,total) values(v_business_id,902);
     raise exception 'Business write succeeded without a device session';
@@ -319,6 +344,18 @@ begin
   if public.validate_business_device_session(v_business_id) is not false then
     raise exception 'Deactivated device passed the Edge Function validation helper';
   end if;
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+  begin
+    perform public.assign_branch_staff_membership_with_device_session(
+      v_business_id,v_branch_id,'40000000-0000-4000-8000-000000000003',
+      'staff','{"view":true}'::jsonb,'40000000-0000-4000-8000-000000000001'
+    );
+    raise exception 'Revoked device session allowed staff provisioning';
+  exception when others then
+    if sqlerrm='Revoked device session allowed staff provisioning' then raise; end if;
+    if position('Device session is invalid' in sqlerrm)=0 then raise; end if;
+  end;
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
   begin
     perform public.test_commit_sale(v_business_id);
     raise exception 'Revoked device session allowed a SECURITY DEFINER business write';
