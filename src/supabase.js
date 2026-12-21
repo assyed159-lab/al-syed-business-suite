@@ -465,7 +465,7 @@ export async function saveCloudBusinessSettings(settings) {
   if (!session?.access_token || !session?.business_id || session.offline) {
     throw new Error("Business settings save karne ke liye online login zaroori hai.");
   }
-  if (session.role !== "admin") {
+  if (!["admin", "owner"].includes(String(session.business_role || "").toLowerCase())) {
     throw new Error("Business settings sirf business admin update kar sakta hai.");
   }
 
