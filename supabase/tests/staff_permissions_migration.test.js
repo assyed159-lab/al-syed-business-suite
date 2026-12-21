@@ -76,3 +76,32 @@ test('failed staff assignment attempts to cancel the pending Auth invitation', a
   assert.match(failureBlock, /pending Auth invitation was cancelled/);
   assert.match(failureBlock, /could not be removed/);
 });
+
+
+test('staff invitation rejects disallowed origins and requires an authenticated business admin', () => {
+  const edgePath = resolve(here, '../functions/invite-branch-staff/index.ts');
+  const edge = readFileSync(edgePath, 'utf8');
+  assert.match(edge, /if \(!allowedOrigins\.length \|\| !originAllowed\)/);
+  assert.match(edge, /Authorization.*Bearer/);
+  assert.match(edge, /callerClient\.auth\.getUser\(token\)/);
+  assert.match(edge, /callerClient\.rpc\("is_business_admin"/);
+  assert.ok(
+    edge.indexOf('callerClient.rpc("is_business_admin"') < edge.indexOf('auth.admin.inviteUserByEmail'),
+    'Business-admin authorization must happen before creating an invitation'
+  );
+});
+
+test('staff invitation requires an active branch and branch-view permission before inviting', () => {
+  const edgePath = resolve(here, '../functions/invite-branch-staff/index.ts');
+  const edge = readFileSync(edgePath, 'utf8');
+  assert.match(edge, /permissions\.branches\?\.view !== true/);
+  assert.match(edge, /\.eq\("is_active", true\)/);
+  assert.ok(
+    edge.indexOf('permissions.branches?.view !== true') < edge.indexOf('auth.admin.inviteUserByEmail'),
+    'Branch-view permission must be validated before creating an invitation'
+  );
+  assert.ok(
+    edge.indexOf('.eq("is_active", true)') < edge.indexOf('auth.admin.inviteUserByEmail'),
+    'The target branch must be confirmed active before creating an invitation'
+  );
+});
