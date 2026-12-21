@@ -277,6 +277,7 @@ begin
   v_device_session := public.create_business_device_session(v_business_id,v_device);
   v_device_token := v_device_session->>'session_token';
   if v_device_session->>'success'<>'true'
+     or v_device_token is null
      or length(v_device_token)<>64
      or (v_device_session->>'expires_at')::timestamptz <= now() then
     raise exception 'Active device did not receive a valid short-lived session: %',v_device_session;
@@ -314,6 +315,7 @@ begin
   end;
   perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
   perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  perform set_config('request.path','',false);
 
   -- Direct REST writes without the session token are rejected.
   perform set_config('request.headers','{}',false);
