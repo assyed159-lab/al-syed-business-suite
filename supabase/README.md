@@ -54,3 +54,15 @@ Before applying these migrations to production:
 - Test payment allocations, idempotency retries, and ledger reconciliation before enabling cloud transaction writes.
 
 **Status note:** Committing SQL to GitHub does not mean it has been applied to Supabase. Until the live database migrations and authorization tests are confirmed, branch-level database isolation and cloud POS/purchase writes must be treated as pending.
+
+
+## Staff module/action permission hardening (pending validation)
+
+The draft branch also contains:
+
+- `20261221080000_staff_module_permissions.sql` — changes staff grants to strict nested `module.action` permissions, remaps branch-scoped RLS policies and transaction RPC checks, and removes direct authenticated writes to `branch_memberships`.
+- `supabase/tests/staff_permissions_migration.test.js` — free GitHub Actions regression checks for the migration's permission mapping and safety assertions. These are source-structure checks; they do **not** execute the SQL against PostgreSQL.
+
+**Do not apply this staff-permission migration to production yet.** It has only passed GitHub Node tests and a production read-only schema review. A successful application-level build does not prove that PostgreSQL can execute the migration or that staff authorization works end to end. The migration remains in an unmerged draft pull request until a no-cost database validation route and the required production change approval are available.
+
+If/when this migration is approved for deployment, apply it only after confirming that all prerequisite branch and operational migrations are already present in the target database. Then deploy the matching `invite-branch-staff` Edge Function before deploying the frontend that depends on its new permission payload.
