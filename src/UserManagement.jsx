@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { getBranchMemberships, saveBranchMembership } from "./supabase.js";
+import { getBranchMemberships, saveBranchMembership, inviteBranchStaff } from "./supabase.js";
 import {
   Users, UserPlus, ShieldCheck, KeyRound,
   Pencil, Trash2, UserCheck, UserX, Save, X
@@ -52,7 +52,7 @@ const primaryButton = {
 
 export default function UserManagement({ user, branches = [] }) {
   const [cloudBranchId, setCloudBranchId] = useState(branches.find(branch => branch.is_default)?.id || branches[0]?.id || "");
-  const [cloudUserId, setCloudUserId] = useState("");
+  const [cloudStaffEmail, setCloudStaffEmail] = useState("");
   const [cloudRole, setCloudRole] = useState("staff");
   const [cloudPermissions, setCloudPermissions] = useState({ view: true, create: false, edit: false, delete: false });
   const [cloudAssignments, setCloudAssignments] = useState([]);
@@ -74,22 +74,27 @@ export default function UserManagement({ user, branches = [] }) {
     }
   }
 
-  async function saveCloudAssignment(event) {
+  async function inviteCloudStaff(event) {
     event.preventDefault();
     setCloudMessage("");
     setCloudError("");
-    if (!cloudBranchId || !cloudUserId.trim()) {
-      setCloudError("Branch aur existing Supabase Auth User ID zaroori hain.");
+    if (!cloudBranchId || !cloudStaffEmail.trim()) {
+      setCloudError("Branch aur staff email zaroori hain.");
       return;
     }
     setCloudLoading(true);
     try {
-      await saveBranchMembership({ branchId: cloudBranchId, userId: cloudUserId.trim(), role: cloudRole, permissions: cloudPermissions, isActive: true });
-      setCloudMessage("Cloud branch assignment save ho gayi.");
-      setCloudUserId("");
+      const result = await inviteBranchStaff({
+        email: cloudStaffEmail,
+        branchId: cloudBranchId,
+        role: cloudRole,
+        permissions: cloudPermissions
+      });
+      setCloudMessage("Invitation " + result.email + " par bhej di gayi. Staff email invite accept karke apna password set kare.");
+      setCloudStaffEmail("");
       await loadCloudAssignments(cloudBranchId);
     } catch (err) {
-      setCloudError(err.message || "Cloud assignment save nahi hui.");
+      setCloudError(err.message || "Staff invitation nahi bheji ja saki.");
     } finally {
       setCloudLoading(false);
     }
@@ -583,7 +588,7 @@ export default function UserManagement({ user, branches = [] }) {
       <section style={{ marginTop: 24, padding: 20, background: "#fff", border: "1px solid #c7d2fe", borderRadius: 14 }}>
         <h3 style={{ marginTop: 0 }}>Cloud Branch Access & Permissions</h3>
         <p style={{ color: "#64748b", fontSize: 13, lineHeight: 1.6 }}>
-          Sirf pehle se registered Supabase Auth user ko branch access diya ja sakta hai. Ye form naya staff account ya email invitation create nahi karta. Database migrations 002–004 apply hona zaroori hain.
+Yahan staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
         <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", fontSize: 13, lineHeight: 1.55 }}>
           <strong>Legacy permission mode:</strong> Is cloud form mein abhi sirf generic view/create/edit/delete flags save hote hain. Ye Sales, Refund, Cash Approval ya Inventory jaise module-wise actions ko alag enforce nahi karta. Naya module permission catalogue abhi rollout nahi hua; sensitive access ke liye is form ko final security control na samjhein.
@@ -593,9 +598,9 @@ export default function UserManagement({ user, branches = [] }) {
           <option value="">Select branch</option>
           {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
         </select>
-        <form onSubmit={saveCloudAssignment} style={{ display: "grid", gap: 12 }}>
-          <label>Existing Supabase Auth User ID</label>
-          <input style={inputStyle} value={cloudUserId} onChange={event => setCloudUserId(event.target.value)} placeholder="Paste registered user's UUID" required />
+        <form onSubmit={inviteCloudStaff} style={{ display: "grid", gap: 12 }}>
+          <label>Staff Email Address</label>
+          <input type="email" style={inputStyle} value={cloudStaffEmail} onChange={event => setCloudStaffEmail(event.target.value)} placeholder="staff@example.com" required />
           <label>Role</label>
           <select style={inputStyle} value={cloudRole} onChange={event => setCloudRole(event.target.value)}>
             <option value="staff">Staff</option><option value="manager">Manager</option><option value="admin">Branch Admin</option>
@@ -610,7 +615,7 @@ export default function UserManagement({ user, branches = [] }) {
             ))}
           </div>
           <button type="submit" disabled={cloudLoading || !cloudBranchId} style={{ ...primaryButton, opacity: cloudLoading ? .65 : 1 }}>
-            {cloudLoading ? "Saving..." : "Save Cloud Branch Access"}
+            {cloudLoading ? "Sending invitation..." : "Invite Staff & Assign Branch"}
           </button>
         </form>
         {(cloudMessage || cloudError) && <p role="status" style={{ color: cloudError ? "#b91c1c" : "#047857", lineHeight: 1.5 }}>{cloudError || cloudMessage}</p>}
@@ -641,7 +646,7 @@ export default function UserManagement({ user, branches = [] }) {
         fontSize: 13,
         lineHeight: 1.6
       }}>
-        <strong>Security Warning — Not Production-Secure:</strong> Ye screen abhi staff accounts aur PINs ko isi browser ke localStorage mein rakhti hai. PINs server-side verify nahi hote, staff accounts devices ke darmiyan sync nahi hote, aur yahan set ki gayi permissions real server-side access control nahi hain. Is module ko abhi real staff security ya sensitive business data ke access control ke liye use na karein. Secure staff invitations, Supabase Auth identities, branch assignments aur database-enforced permissions cloud rollout ka required hissa hain.
+        <strong>Legacy Local Staff Warning:</strong> Upar ki purani local username/PIN list sirf isi browser mein rehti hai aur cloud login ka hissa nahi. Real staff ke liye ab Cloud Branch Access ke email invitations use karein. Branch-level view/create/edit/delete permissions server par check hoti hain; module-specific Sales, Refund, Cash Approval aur Reports permissions abhi alag se complete karni baqi hain.
       </div>
     </div>
   );
