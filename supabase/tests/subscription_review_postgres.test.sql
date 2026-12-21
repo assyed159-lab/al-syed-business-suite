@@ -180,6 +180,23 @@ begin
     raise exception 'Expired subscription prevented device deactivation';
   end if;
 
+  -- An expired subscription must also block reactivation of a previously licensed device.
+  begin
+    perform public.activate_business_device(v_business_id,v_device,'Previously licensed browser');
+    raise exception 'Expired subscription reactivated a previously licensed device';
+  exception when others then
+    if sqlerrm='Expired subscription reactivated a previously licensed device' then raise; end if;
+    if position('Paid subscription expired' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- Repeated deactivation is safe and does not reactivate or duplicate a slot.
+  v_result := public.deactivate_business_device(v_business_id,v_device);
+  if v_result->>'success'<>'true' or v_result->>'deactivated'<>'false' then
+    raise exception 'Repeated device deactivation was not idempotent: %',v_result;
+  end if;
+
+  -- Expired owners can submit and receive approval for renewal; the new period starts now,
+  -- not at the old expired end date.
   -- Database triggers reject writes even when an already-open client calls a SECURITY DEFINER RPC.
   begin
     perform public.test_commit_sale(v_business_id);
@@ -225,6 +242,39 @@ begin
   if v_result->>'status'<>'pending' then
     raise exception 'Expired subscription prevented renewal payment request';
   end if;
+  v_payment_id := (v_result->>'payment_id')::uuid;
+
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+  v_result := public.review_business_subscription_payment(
+    v_payment_id,'approved','40000000-0000-4000-8000-000000000002',
+    'Renewal after expiry',5000,30,2
+  );
+  if v_result->>'status'<>'approved'
+     or (v_result->>'period_starts_at')::timestamptz < now()-interval '1 minute'
+     or (v_result->>'period_ends_at')::timestamptz <= now()+interval '29 days' then
+    raise exception 'Expired subscription renewal did not start a fresh paid period: %',v_result;
+  end if;
+
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  perform public.activate_business_device(v_business_id,v_device,'Reactivated after renewal');
+  if not exists(select 1 from public.business_device_activations
+      where business_id=v_business_id and device_id=v_device and is_active) then
+    raise exception 'Renewed subscription did not allow an existing device slot to reactivate';
+  end if;
+
+  -- An expired trial must block activation just like an expired paid period.
+  update public.business_subscriptions
+  set status='trialing', trial_ends_at=now()-interval '1 second'
+  where business_id=v_business_id;
+  begin
+    perform public.activate_business_device(v_business_id,'50000000-0000-4000-8000-000000000005','Expired trial device');
+    raise exception 'Expired trial activated a new device';
+  exception when others then
+    if sqlerrm='Expired trial activated a new device' then raise; end if;
+    if position('Free trial expired' in sqlerrm)=0 then raise; end if;
+  end;
 
   -- Businesses without a subscription row are grandfathered and remain writable.
   insert into public.business_groups(id,name)
