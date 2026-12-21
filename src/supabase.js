@@ -1291,6 +1291,13 @@ export async function getCloudBranchPurchases(branchId) {
         session.access_token
       )
     : [];
+  const allocationRows = purchaseIds.length
+    ? await request(
+        `/rest/v1/supplier_payment_allocations?select=purchase_id,amount&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&purchase_id=in.(${purchaseIds.map(encodeURIComponent).join(",")})&limit=5000`,
+        {},
+        session.access_token
+      )
+    : [];
   const suppliersById = new Map(supplierRows.map(item => [String(item.id), item]));
   const itemsByPurchase = new Map();
   for (const item of Array.isArray(itemRows) ? itemRows : []) {
@@ -1305,8 +1312,15 @@ export async function getCloudBranchPurchases(branchId) {
       total: Number(item.line_total || 0)
     });
   }
+  const allocatedByPurchase = new Map();
+  for (const allocation of Array.isArray(allocationRows) ? allocationRows : []) {
+    const key = String(allocation.purchase_id);
+    allocatedByPurchase.set(key, (allocatedByPurchase.get(key) || 0) + Number(allocation.amount || 0));
+  }
   return (Array.isArray(purchaseRows) ? purchaseRows : []).map(purchase => {
     const supplier = suppliersById.get(String(purchase.supplier_id));
+    const paid = Number(purchase.paid || 0);
+    const recordedPaid = Number((allocatedByPurchase.get(String(purchase.id)) || 0).toFixed(2));
     return {
       ...purchase,
       id: purchase.id,
@@ -1317,8 +1331,10 @@ export async function getCloudBranchPurchases(branchId) {
       invoiceNo: purchase.invoice_number || "",
       date: purchase.purchase_date,
       total: Number(purchase.total || 0),
-      paid: Number(purchase.paid || 0),
+      paid,
       remaining: Number(purchase.remaining || 0),
+      recordedPaid,
+      paymentDetailGap: Number(Math.max(0, paid - recordedPaid).toFixed(2)),
       items: itemsByPurchase.get(String(purchase.id)) || []
     };
   });
