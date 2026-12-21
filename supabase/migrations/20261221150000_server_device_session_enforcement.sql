@@ -187,6 +187,142 @@ $function$;
 revoke all on function public.validate_business_device_session(uuid) from public, anon;
 grant execute on function public.validate_business_device_session(uuid) to authenticated;
 
+-- The staff-invitation Edge Function uses service_role for Auth administration and
+-- membership provisioning. Revalidate the original admin's session in the same
+-- database transaction as the protected membership write to close the TOCTOU gap.
+create or replace function public.assign_branch_staff_membership_with_device_session(
+  p_business_id uuid,
+  p_branch_id uuid,
+  p_user_id uuid,
+  p_role text,
+  p_permissions jsonb,
+  p_actor_user_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_subscription public.business_subscriptions%rowtype;
+  v_headers jsonb;
+  v_client_info text;
+  v_token text;
+  v_token_hash text;
+  v_device_id uuid;
+  v_activation_id uuid;
+  v_session_id uuid;
+  v_result jsonb;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Service role required for staff membership provisioning';
+  end if;
+  if p_business_id is null or p_branch_id is null or p_user_id is null or p_actor_user_id is null then
+    raise exception 'Business, branch, staff user and acting admin are required';
+  end if;
+
+  if not (
+    exists (
+      select 1 from public.business_members bm
+      where bm.business_id = p_business_id
+        and bm.user_id = p_actor_user_id
+        and bm.role = 'admin'
+    )
+    or exists (
+      select 1
+      from public.businesses b
+      join public.business_group_members gm on gm.group_id = b.group_id
+      where b.id = p_business_id
+        and gm.user_id = p_actor_user_id
+        and gm.role in ('owner', 'admin')
+    )
+  ) then
+    raise exception 'Only a business owner/admin can provision branch staff';
+  end if;
+
+  select * into v_subscription
+  from public.business_subscriptions
+  where business_id = p_business_id;
+
+  if not found then
+    -- Grandfathered businesses retain the pre-device-session provisioning path.
+    v_result := public.assign_branch_staff_membership(
+      p_business_id, p_branch_id, p_user_id, p_role, p_permissions
+    );
+    return v_result;
+  end if;
+
+  if not (
+    (v_subscription.status = 'trialing' and v_subscription.trial_ends_at > now())
+    or
+    (v_subscription.status = 'active' and v_subscription.current_period_ends_at > now())
+  ) then
+    raise exception 'Business subscription is not active. Renew the plan to continue.';
+  end if;
+
+  begin
+    v_headers := coalesce(
+      nullif(current_setting('request.headers', true), '')::jsonb,
+      '{}'::jsonb
+    );
+  exception when others then
+    v_headers := '{}'::jsonb;
+  end;
+  v_client_info := coalesce(v_headers ->> 'x-client-info', '');
+  v_token := nullif(split_part(v_client_info, ';device-session=', 2), '');
+  if v_token is null or length(v_token) <> 64 then
+    raise exception 'Active device session required for staff provisioning.';
+  end if;
+  v_token_hash := encode(sha256(convert_to(v_token, 'UTF8')), 'hex');
+
+  -- Discover the installation, then lock activation before session in the same
+  -- order used by deactivation, preventing a concurrent revoke/write race.
+  select ds.device_id into v_device_id
+  from public.business_device_sessions ds
+  where ds.token_hash = v_token_hash
+    and ds.business_id = p_business_id
+    and ds.user_id = p_actor_user_id
+    and ds.expires_at > now()
+    and ds.revoked_at is null;
+  if not found then
+    raise exception 'Device session is invalid, expired or revoked.';
+  end if;
+
+  select da.id into v_activation_id
+  from public.business_device_activations da
+  where da.business_id = p_business_id
+    and da.device_id = v_device_id
+    and da.is_active = true
+  for update;
+  if not found then
+    raise exception 'Device session is invalid, expired or revoked.';
+  end if;
+
+  select ds.id into v_session_id
+  from public.business_device_sessions ds
+  where ds.token_hash = v_token_hash
+    and ds.business_id = p_business_id
+    and ds.user_id = p_actor_user_id
+    and ds.device_id = v_device_id
+    and ds.expires_at > now()
+    and ds.revoked_at is null
+  for update;
+  if not found then
+    raise exception 'Device session is invalid, expired or revoked.';
+  end if;
+
+  v_result := public.assign_branch_staff_membership(
+    p_business_id, p_branch_id, p_user_id, p_role, p_permissions
+  );
+  return v_result;
+end;
+$function$;
+
+revoke all on function public.assign_branch_staff_membership_with_device_session(uuid,uuid,uuid,text,jsonb,uuid)
+  from public, anon, authenticated;
+grant execute on function public.assign_branch_staff_membership_with_device_session(uuid,uuid,uuid,text,jsonb,uuid)
+  to service_role;
+
 create or replace function public.deactivate_business_device(
   p_business_id uuid,
   p_device_id uuid
