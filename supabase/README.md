@@ -54,3 +54,16 @@ Before applying these migrations to production:
 - Test payment allocations, idempotency retries, and ledger reconciliation before enabling cloud transaction writes.
 
 **Status note:** Committing SQL to GitHub does not mean it has been applied to Supabase. Until the live database migrations and authorization tests are confirmed, branch-level database isolation and cloud POS/purchase writes must be treated as pending.
+
+
+## Cloud stock transfers (draft rollout)
+
+The draft \`20261221100000_cloud_stock_transfers.sql\` migration:
+
+- Changes product code, barcode and SKU uniqueness from business-wide to branch-specific, allowing the same catalog item to have independent stock records in different branches.
+- Adds a business-scoped stock transfer ledger with source/destination branch and product snapshots, quantity math checks, and a unique idempotency key.
+- Adds an admin-only \`commit_stock_transfer\` RPC. It locks source and destination product rows, verifies both branches are active, moves stock atomically, writes both stock movement records, and records the transfer.
+- Adds an admin-only cloud transfer history read policy. Direct authenticated table writes are revoked.
+- Replaces the browser-local stock transfer screen with Supabase-backed transfer and history calls. The same request key is reused after an uncertain response to prevent duplicate stock movement.
+
+**Status:** this is a draft GitHub change only. It has passed the PostgreSQL parser, static transfer regression tests, existing app tests and Vite build in free GitHub Actions. These checks do not execute the migration against PostgreSQL. Do not apply it to production until a disposable database execution test, schema/constraint review, backup plan, and explicit production approval are complete. No production data or schema has been changed.
