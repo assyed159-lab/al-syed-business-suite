@@ -56,6 +56,10 @@ Before applying these migrations to production:
 **Status note:** Committing SQL to GitHub does not mean it has been applied to Supabase. Until the live database migrations and authorization tests are confirmed, branch-level database isolation and cloud POS/purchase writes must be treated as pending.
 
 
+## Legacy supplier payment export access
+
+The legacy `public.supplier_payments` table has no branch column and is not the current supplier-payment ledger. Its historical rows must still be preserved in cloud exports. Migration `202612210045_supplier_payments_admin_backup_read.sql` grants **SELECT only** to the authenticated role and adds an RLS policy that allows only business administrators to read rows belonging to their business. It grants no anonymous access and no client write privileges. Apply this migration only after reviewing the production migration plan; do not run it automatically as part of GitHub Pages deployment.
+
 ## Supabase cloud backup export (draft)
 
 The Backup & Restore screen now offers a separate **Supabase Cloud Export** for business admins. It reads the current business's RLS-visible records from the existing business, branch, customer, supplier, inventory, sales, purchase, payment, voucher and cash-ledger tables, using paginated reads.
