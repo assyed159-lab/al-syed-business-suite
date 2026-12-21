@@ -649,6 +649,8 @@ declare
   v_used_before integer;
   v_sales_before integer;
   v_redemptions_before integer;
+  v_requests_before integer;
+  v_stock_before numeric;
   v_denied boolean := false;
 begin
   select used_count into v_used_before from public.vouchers
@@ -659,6 +661,10 @@ begin
   where business_id='10000000-0000-4000-8000-000000000001';
   select count(*) into v_redemptions_before from public.voucher_redemptions
   where business_id='10000000-0000-4000-8000-000000000001';
+  select count(*) into v_requests_before from public.business_transaction_requests
+  where business_id='10000000-0000-4000-8000-000000000001' and operation='pos_sale';
+  select quantity into v_stock_before from public.products
+  where id='30000000-0000-4000-8000-000000000001';
 
   perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
   begin
@@ -689,8 +695,12 @@ begin
      or (select used_count from public.vouchers
       where business_id='10000000-0000-4000-8000-000000000001'
         and branch_id='20000000-0000-4000-8000-000000000001'
-        and code='WELCOME10')<>v_used_before then
-    raise exception 'Unauthorized voucher redemption changed sales, redemption history or usage count';
+        and code='WELCOME10')<>v_used_before
+     or (select count(*) from public.business_transaction_requests
+      where business_id='10000000-0000-4000-8000-000000000001' and operation='pos_sale')<>v_requests_before
+     or (select quantity from public.products
+      where id='30000000-0000-4000-8000-000000000001')<>v_stock_before then
+    raise exception 'Unauthorized voucher redemption changed sales, requests, stock, redemption history or usage count';
   end if;
 end;
 $voucher_authorization$;
