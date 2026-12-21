@@ -424,8 +424,8 @@ function mapCloudBusinessSettings(row) {
     address: row.address ?? "",
     currency: row.currency || "PKR",
     dateFormat: row.date_format || "DD/MM/YYYY",
-    invoiceFooter: row.invoice_footer ?? "Thank you for your business!",
-    receiptMessage: row.receipt_message ?? "We appreciate your trust."
+    invoiceFooter: row.invoice_footer ?? null,
+    receiptMessage: row.receipt_message ?? null
   };
 }
 
@@ -455,8 +455,8 @@ export async function getCloudBusinessSettings() {
     address: "",
     currency: "PKR",
     dateFormat: "DD/MM/YYYY",
-    invoiceFooter: "",
-    receiptMessage: ""
+    invoiceFooter: null,
+    receiptMessage: null
   };
 }
 
