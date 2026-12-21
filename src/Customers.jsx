@@ -67,6 +67,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   const [cloudSalesStatus, setCloudSalesStatus] = useState("loading");
   const paymentKeysRef = useRef({});
   const [customerCredits, setCustomerCredits] = useState([]);
+  const [legacyLocalCredits, setLegacyLocalCredits] = useState([]);
   const [cloudCreditsStatus, setCloudCreditsStatus] = useState("loading");
   const creditKeysRef = useRef({});
   const [exchanges, setExchanges] = useState(() => getBranchData("sales_exchanges", branchId, [], branchIsDefault));
@@ -80,6 +81,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   useEffect(() => {
     setSales(getBranchData(SALES_KEY, branchId, [], branchIsDefault));
     setCustomerCredits([]);
+    setLegacyLocalCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
     setCloudCreditsStatus("loading");
     setExchanges(getBranchData("sales_exchanges", branchId, [], branchIsDefault));
     setSelectedCustomer(null);
@@ -678,6 +680,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
             {cloudCreditsStatus === "error" && <span style={{ color: "#b91c1c", fontSize: 12 }}>Cloud store credit unavailable; issue/redemption disabled.</span>}
           </div>
           {selectedCreditBalance > 0 && <p style={{ color: "#0f766e", fontSize: 12 }}>Cloud store credit available for invoice redemption.</p>}
+          {legacyLocalCredits.some(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && Number(credit.remaining ?? credit.amount) > 0) && <p role="status" style={{ color: "#92400e", fontSize: 12 }}>Purane browser-local exchange credits bhi mojood hain. Yeh records abhi cloud mein migrate nahi hue, is liye read-only hain aur redemption disabled hai. Purane records delete nahi kiye gaye.</p>}
           {selectedExchanges.length > 0 && <>
             <h4>Exchange & Store Credit History</h4>
             <div style={styles.tableWrap}>
