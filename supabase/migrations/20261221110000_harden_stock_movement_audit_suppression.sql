@@ -84,7 +84,7 @@ begin
   end if;
   if target_movement_type not in ('addition','adjustment') then raise exception 'Unsupported stock movement type'; end if;
   if v_reason = '' or length(v_reason)>500 then raise exception 'A valid stock adjustment reason is required'; end if;
-  if not public.has_branch_access(target_business_id,target_branch_id,'edit') then
+  if not public.has_branch_access(target_business_id,target_branch_id,'inventory.adjust_stock') then
     raise exception 'You do not have permission to adjust stock in this branch';
   end if;
 
