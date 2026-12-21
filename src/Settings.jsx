@@ -69,7 +69,18 @@ export default function Settings() {
     getCloudBusinessSettings()
       .then(settings => {
         if (!active) return;
-        const next = { ...defaultSettings, ...(settings || {}) };
+        const cached = loadSettings();
+        const cloud = settings || {};
+        const next = {
+          ...defaultSettings,
+          ...cached,
+          ...cloud,
+          businessName: cloud.businessName || cached.businessName || defaultSettings.businessName,
+          phone: cloud.phone ?? cached.phone ?? "",
+          address: cloud.address ?? cached.address ?? "",
+          invoiceFooter: cloud.invoiceFooter ?? cached.invoiceFooter ?? defaultSettings.invoiceFooter,
+          receiptMessage: cloud.receiptMessage ?? cached.receiptMessage ?? defaultSettings.receiptMessage
+        };
         setForm(next);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         setCloudStatus("ready");
