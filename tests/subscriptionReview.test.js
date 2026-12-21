@@ -48,3 +48,11 @@ test("expired paid subscriptions cannot activate or renew a device slot", () => 
   assert.match(migration, /revoke all on function public\.activate_business_device/);
   assert.match(deviceMigration, /for update/);
 });
+
+
+test("paid subscription end date is displayed instead of the expired trial date", async () => {
+  const payments = await readFile(new URL("../src/SubscriptionPayments.jsx", import.meta.url), "utf8");
+  const devices = await readFile(new URL("../src/DeviceLicensing.jsx", import.meta.url), "utf8");
+  assert.match(payments, /subscription\.status === "active" \? subscription\.current_period_ends_at : subscription\.trial_ends_at/);
+  assert.match(devices, /Paid subscription ends:/);
+});
