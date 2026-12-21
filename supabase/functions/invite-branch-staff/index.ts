@@ -104,11 +104,24 @@ Deno.serve(async (req: Request) => {
   }
 
   const callerClient = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "x-client-info": req.headers.get("x-client-info") || "",
+      },
+    },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: callerData, error: callerError } = await callerClient.auth.getUser(token);
   if (callerError || !callerData.user) return json(401, { error: "Session is invalid or expired." }, origin);
+
+  const { data: deviceSessionValid, error: deviceSessionError } = await callerClient.rpc(
+    "validate_business_device_session",
+    { p_business_id: businessId },
+  );
+  if (deviceSessionError || deviceSessionValid !== true) {
+    return json(403, { error: "An active licensed device session is required to invite staff." }, origin);
+  }
 
   const { data: isAdmin, error: adminError } = await callerClient.rpc("is_business_admin", {
     target_business_id: businessId,
