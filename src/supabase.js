@@ -1688,3 +1688,37 @@ export async function deleteCloudInventoryCategory(name) {
   return true;
 }
 
+export async function inviteBranchStaff({ email, branchId, role = "staff", permissions = {} }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Staff invitation ke liye online admin session aur branch zaroori hai.");
+  }
+  if (session.role !== "admin") {
+    throw new Error("Sirf business admin staff invitation bhej sakta hai.");
+  }
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail)) {
+    throw new Error("Valid staff email enter karein.");
+  }
+  if (!["staff","manager","admin"].includes(role)) {
+    throw new Error("Branch role durust nahi.");
+  }
+  const safePermissions = Object.fromEntries(
+    ["view","create","edit","delete"].map(key => [key, permissions?.[key] === true])
+  );
+  const result = await request("/functions/v1/invite-branch-staff", {
+    method: "POST",
+    body: JSON.stringify({
+      email: cleanEmail,
+      businessId: session.business_id,
+      branchId,
+      role,
+      permissions: safePermissions
+    })
+  }, session.access_token);
+  if (result?.invited !== true || !result?.userId) {
+    throw new Error("Staff invitation server se confirm nahi hui.");
+  }
+  return result;
+}
+
