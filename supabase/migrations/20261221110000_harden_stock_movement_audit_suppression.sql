@@ -179,6 +179,9 @@ begin
   if p_quantity is null or p_quantity <= 0 or p_quantity > 999999 then
     raise exception 'Transfer quantity must be a positive valid amount';
   end if;
+  if p_quantity <> pg_catalog.round(p_quantity, 3) then
+    raise exception 'Transfer quantity supports up to three decimal places';
+  end if;
   if pg_catalog.length(v_note) > 500 then
     raise exception 'Transfer note is too long';
   end if;
