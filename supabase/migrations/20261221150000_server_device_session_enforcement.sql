@@ -173,7 +173,6 @@ declare
   v_client_info text;
   v_token text;
   v_token_hash text;
-declare
   v_jwt_role text;
 begin
   -- Trusted server-side jobs may use the service role. User-facing Edge Functions
