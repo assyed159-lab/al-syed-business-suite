@@ -217,12 +217,6 @@ export default function App() {
   const activationBlocked = user?.device_activation_status === "blocked";
   const activationPages = ["Subscription & Payments", "Device Licensing"];
 
-  useEffect(() => {
-    if (activationBlocked && isAdmin && !activationPages.includes(page)) {
-      setPage("Subscription & Payments");
-    }
-  }, [activationBlocked, isAdmin, page]);
-
   const allowedMenu = activationBlocked
     ? (isAdmin ? menu.filter(([, name]) => activationPages.includes(name)) : [])
     : (isAdmin ? menu : menu.filter(([, name]) => staffPages.includes(name)));
@@ -270,6 +264,16 @@ export default function App() {
       window.removeEventListener("purchaseUpdated", refreshData);
     };
   }, []);
+
+  useEffect(() => {
+    if (
+      user?.device_activation_status === "blocked" &&
+      user?.role === "admin" &&
+      !["Subscription & Payments", "Device Licensing"].includes(page)
+    ) {
+      setPage("Subscription & Payments");
+    }
+  }, [user?.device_activation_status, user?.role, page]);
 
   if (authLoading) {
     return (
