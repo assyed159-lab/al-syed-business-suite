@@ -131,6 +131,9 @@ jobs:
       - name: Apply atomic customer store credit migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200009_atomic_store_credit.sql
 
+      - name: Harden customer store credit idempotency replay
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221120000_harden_store_credit_idempotency_replay.sql
+
       - name: Apply atomic sales returns migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200010_atomic_sales_returns.sql
 
