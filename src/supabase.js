@@ -37,7 +37,7 @@ async function request(path, options = {}, token = null) {
 
   // x-client-info is an existing Supabase/PostgREST CORS-allowed header.
   // Carry the short-lived server-issued device session without adding a custom header.
-  if (path.startsWith("/rest/v1/") && token) {
+  if ((path.startsWith("/rest/v1/") || path.startsWith("/functions/v1/")) && token) {
     const savedSession = getCurrentSession();
     if (
       savedSession?.access_token === token &&
