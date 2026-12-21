@@ -54,3 +54,17 @@ Before applying these migrations to production:
 - Test payment allocations, idempotency retries, and ledger reconciliation before enabling cloud transaction writes.
 
 **Status note:** Committing SQL to GitHub does not mean it has been applied to Supabase. Until the live database migrations and authorization tests are confirmed, branch-level database isolation and cloud POS/purchase writes must be treated as pending.
+
+
+## Supabase cloud backup export (draft)
+
+The Backup & Restore screen now offers a separate **Supabase Cloud Export** for business admins. It reads the current business's RLS-visible records from the existing business, branch, customer, supplier, inventory, sales, purchase, payment, voucher and cash-ledger tables, using paginated reads.
+
+- Export requires an online business-admin session; staff and offline sessions are rejected.
+- Auth users/passwords/session tokens, Storage files, and the internal idempotency request registry are excluded.
+- The cloud export has a distinct format and is rejected by the browser-local Restore flow.
+- It is an archive/export, not a one-click database restore. Keep the file secure because it can contain customer and supplier information.
+- Tables are read page by page, not under one database snapshot. Pause sales, purchases and stock changes during export for the most consistent result.
+- The export is limited to 100,000 records and 50 MB. Large businesses need a proper server-side backup/restore process.
+
+This is a draft GitHub change only. It does not create a paid Supabase feature, change the live database, or replace a proper restorable database backup.
