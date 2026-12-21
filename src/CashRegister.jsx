@@ -8,7 +8,8 @@ import {
   getCashLedgerSummary,
   createCashOpeningBalance,
   closeCashRegisterDay,
-  getCashRegisterClosings
+  getCashRegisterClosings,
+  createCloudIdempotencyKey
 } from "./supabase.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -51,6 +52,8 @@ export default function CashRegister({ user, branchId = "", permissions = null }
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const loadSequence = useRef(0);
+  const requestKeysRef = useRef({});
+  const openingKeysRef = useRef({});
 
   const load = useCallback(async () => {
     const requestId = ++loadSequence.current;
@@ -106,10 +109,26 @@ export default function CashRegister({ user, branchId = "", permissions = null }
     event.preventDefault();
     if (type === "cash_in" ? !canRequestCashIn : !canRequestCashOut) return;
     setBusy(true); setError(""); setMessage("");
+    const requestFingerprint = JSON.stringify([
+      branchId, type, Math.round(Number(amount) * 100) / 100,
+      String(reason || "").trim(), String(notes || "").trim()
+    ]);
+    const requestKey = requestKeysRef.current[requestFingerprint] || createCloudIdempotencyKey();
+    requestKeysRef.current[requestFingerprint] = requestKey;
     try {
-      await createCashRegisterRequest({ transactionType: type, amount, reason, notes, branchId });
+      const result = await createCashRegisterRequest({
+        transactionType: type, amount, reason, notes, branchId,
+        idempotencyKey: requestKey
+      });
+      delete requestKeysRef.current[requestFingerprint];
       setAmount(""); setReason(""); setNotes("");
-      setMessage("Cash request Pending mein save ho gayi.");
+      if (result.replayed && result.status === "approved") {
+        setMessage("Yeh cash request pehle approve ho chuki hai aur ledger mein posted hai.");
+      } else if (result.replayed && result.status === "rejected") {
+        setMessage("Yeh cash request pehle reject ho chuki hai.");
+      } else {
+        setMessage(result.replayed ? "Cash request pehle se Pending hai." : "Cash request Pending mein save ho gayi.");
+      }
       await load();
     } catch (e) {
       setError(e.message || "Request save nahi hui.");
@@ -153,13 +172,21 @@ export default function CashRegister({ user, branchId = "", permissions = null }
     event.preventDefault();
     if (!isAdmin) return;
     setBusy(true); setError(""); setMessage("");
+    const openingFingerprint = JSON.stringify([
+      branchId, openingMethod, Math.round(Number(openingAmount) * 100) / 100,
+      String(openingReference || "").trim()
+    ]);
+    const openingKey = openingKeysRef.current[openingFingerprint] || createCloudIdempotencyKey();
+    openingKeysRef.current[openingFingerprint] = openingKey;
     try {
       await createCashOpeningBalance({
         branchId,
         paymentMethod: openingMethod,
         amount: openingAmount,
-        reference: openingReference
+        reference: openingReference,
+        idempotencyKey: openingKey
       });
+      delete openingKeysRef.current[openingFingerprint];
       setOpeningAmount("");
       setOpeningReference("");
       setMessage("Opening balance ledger mein record ho gaya.");
