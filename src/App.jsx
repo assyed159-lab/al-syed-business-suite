@@ -26,7 +26,7 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
 import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 
@@ -95,6 +95,7 @@ export default function App() {
   const [branches, setBranches] = useState([]);
   const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem("alsyed_suite_selected_branch") || "");
   const [branchLoadError, setBranchLoadError] = useState("");
+  const [cloudProductCount, setCloudProductCount] = useState(null);
   const [, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -163,6 +164,32 @@ export default function App() {
       .catch(error => { if (active) setBranchLoadError(error.message || "Branches load nahi ho sakin."); });
     return () => { active = false; };
   }, [user]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user || user.offline || !selectedBranchId) {
+      setCloudProductCount(null);
+      return () => { active = false; };
+    }
+    const loadProductCount = async () => {
+      try {
+        const rows = await getCloudBranchProducts(selectedBranchId);
+        if (active) setCloudProductCount(rows.length);
+      } catch (error) {
+        if (active) setCloudProductCount(null);
+      }
+    };
+    loadProductCount();
+    window.addEventListener("inventoryUpdated", loadProductCount);
+    window.addEventListener("salesUpdated", loadProductCount);
+    window.addEventListener("purchaseUpdated", loadProductCount);
+    return () => {
+      active = false;
+      window.removeEventListener("inventoryUpdated", loadProductCount);
+      window.removeEventListener("salesUpdated", loadProductCount);
+      window.removeEventListener("purchaseUpdated", loadProductCount);
+    };
+  }, [user, selectedBranchId]);
 
   function handleBranchChange(event) {
     const nextId = event.target.value;
@@ -236,7 +263,6 @@ export default function App() {
   const branchIsDefault = branches.some(branch => branch.id === selectedBranchId && branch.is_default);
   const sales = getBranchData("sales", selectedBranchId, [], branchIsDefault);
   const expenses = getBranchData("expenses", selectedBranchId, [], branchIsDefault);
-  const products = getBranchData("products", selectedBranchId, [], branchIsDefault);
   const salesReturns = getBranchData("sales_returns", selectedBranchId, [], branchIsDefault);
   const salesExchanges = getBranchData("sales_exchanges", selectedBranchId, [], branchIsDefault);
 
@@ -321,7 +347,7 @@ export default function App() {
     ["Total Expenses", money(totalExpenseTotal)],
     ["Total Orders", totalOrders],
     ["Total Customers", totalCustomers],
-    ["Total Products", products.length]
+    ["Total Products", cloudProductCount === null ? "—" : cloudProductCount]
   ];
 
   return (
