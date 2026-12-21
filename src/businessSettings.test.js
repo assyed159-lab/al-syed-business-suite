@@ -22,6 +22,7 @@ const adminSession = {
   access_token: "settings-admin-token",
   business_id: "business-123",
   role: "admin",
+  business_role: "admin",
   offline: false,
   user: { id: "user-123" }
 };
@@ -117,7 +118,7 @@ test("staff cannot save business settings", async () => {
   const oldStorage = globalThis.localStorage;
   const oldFetch = globalThis.fetch;
   let calls = 0;
-  installSession({ ...adminSession, role: "staff" });
+  installSession({ ...adminSession, role: "staff", business_role: "staff" });
   globalThis.fetch = async () => {
     calls += 1;
     return new Response("[]", { status: 200 });
