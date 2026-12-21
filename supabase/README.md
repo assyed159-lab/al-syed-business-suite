@@ -54,3 +54,48 @@ Before applying these migrations to production:
 - Test payment allocations, idempotency retries, and ledger reconciliation before enabling cloud transaction writes.
 
 **Status note:** Committing SQL to GitHub does not mean it has been applied to Supabase. Until the live database migrations and authorization tests are confirmed, branch-level database isolation and cloud POS/purchase writes must be treated as pending.
+
+
+## Staff module/action permission hardening (draft rollout)
+
+The draft branch contains:
+
+- `20261221080000_staff_module_permissions.sql` — changes staff grants to strict nested `module.action` permissions, remaps branch-scoped RLS policies and transaction RPC checks, and removes direct authenticated writes to `branch_memberships`.
+- `supabase/tests/staff_permissions_migration.test.js` — Node regression checks for permission mapping and migration safety assertions.
+- `supabase/tests/staff_permissions_postgres_fixture.sql` and `staff_permissions_postgres.test.sql` — a disposable PostgreSQL 16 schema fixture and integration checks.
+
+**Validation completed in free GitHub Actions:** PostgreSQL executed the migration against the disposable fixture. Integration checks exercised nested permission allow/deny, legacy flat permission rejection, admin permission updates, staff deactivation, service-role-only provisioning, invalid permission matrix rejection, RLS policy rewrites, POS discount/voucher checks, cash-in/cash-out permission separation, and revocation of direct authenticated branch-membership writes. The existing app tests and Vite build also passed.
+
+**Important limitation:** the fixture is representative, not a full dump of the live Supabase production schema. The production migration remains unapplied; the matching Edge Function is not deployed (the live function still uses the previous permission format); and no real staff Auth account has been created for end-to-end invitation/login testing. The PR remains draft and unmerged. No production database, Edge Function, staff account, or business data was changed.
+
+Before production rollout, complete the full live-schema compatibility review, take and verify a restorable backup, and obtain explicit approval. Then apply the migration, deploy the matching `invite-branch-staff` Edge Function, and only then deploy the frontend that depends on the nested permission payload.
+
+## Cloud stock transfers (draft rollout)
+
+The draft \`20261221100000_cloud_stock_transfers.sql\` migration:
+
+- Changes product code, barcode and SKU uniqueness from business-wide to branch-specific, allowing the same catalog item to have independent stock records in different branches.
+- Adds a business-scoped stock transfer ledger with source/destination branch and product snapshots, quantity math checks, and a unique idempotency key.
+- Adds an admin-only \`commit_stock_transfer\` RPC. It locks source and destination product rows, verifies both branches are active, moves stock atomically, writes both stock movement records, and records the transfer.
+- Adds an admin-only cloud transfer history read policy. Direct authenticated table writes are revoked.
+- Replaces the browser-local stock transfer screen with Supabase-backed transfer and history calls. The same request key is reused after an uncertain response to prevent duplicate stock movement.
+
+**Status:** this is a draft GitHub change only. Free GitHub Actions has executed the migration against a disposable PostgreSQL 16 fixture and exercised destination-product creation, existing destination-product updates, stock movement history, idempotent replay, insufficient-stock rollback, same-branch uniqueness, and inactive-branch rejection. The fixture is representative, not a full dump of the production Supabase schema. Existing app tests and the Vite build also pass. Before production use, complete the full production-schema compatibility review, backup/restore plan, and explicit production approval. No production data or schema has been changed.
+
+## Legacy supplier payment export access
+
+The legacy `public.supplier_payments` table has no branch column and is not the current supplier-payment ledger. Its historical rows must still be preserved in cloud exports. Migration `202612210050_supplier_payments_admin_backup_rpc.sql` exposes a paginated, business-scoped SECURITY DEFINER RPC that verifies the authenticated caller is a business administrator. Direct table SELECT remains revoked; the RPC grants no anonymous access and no client write privileges. Version `050` is intentionally unique and does not depend on the subscription migrations `045`–`049`; this avoids the duplicate `045` version previously shared by the two feature branches. Apply this migration only after reviewing the production migration plan; do not run it automatically as part of GitHub Pages deployment.
+
+## Supabase cloud backup export (draft)
+
+The Backup & Restore screen now offers a separate **Supabase Cloud Export** for business admins. It reads the current business's RLS-visible records from the existing business, branch, customer, supplier, inventory, sales, purchase, payment, voucher and cash-ledger tables, using paginated reads.
+
+- Export requires an online business-admin session; staff and offline sessions are rejected.
+- Auth users/passwords/session tokens, Storage files, and the internal idempotency request registry are excluded.
+- The cloud export has a distinct format and is rejected by the browser-local Restore flow.
+- It is an archive/export, not a one-click database restore. Keep the file secure because it can contain customer and supplier information.
+- Tables are read page by page, not under one database snapshot. Pause sales, purchases and stock changes during export for the most consistent result.
+- **Dependency:** the cloud stock-transfer migration from PR #2 (`20261221100000_cloud_stock_transfers.sql`) must be applied before using this export, because `stock_transfers` is part of the export table set.
+- The export is limited to 100,000 records and 50 MB. Large businesses need a proper server-side backup/restore process.
+
+This is a draft GitHub change only. It does not create a paid Supabase feature, change the live database, or replace a proper restorable database backup.
