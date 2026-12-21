@@ -131,9 +131,6 @@ jobs:
       - name: Apply atomic customer store credit migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200009_atomic_store_credit.sql
 
-      - name: Harden store credit issue and redemption retry integrity
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210030_store_credit_retry_integrity_guards.sql
-
       - name: Harden customer store credit idempotency replay
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221120000_harden_store_credit_idempotency_replay.sql
 
@@ -151,6 +148,12 @@ jobs:
 
       - name: Harden refund ledger replay integrity
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210022_refund_ledger_replay_integrity_guard.sql
+
+      - name: Harden store credit issue and redemption retry integrity
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210030_store_credit_retry_integrity_guards.sql
+
+      - name: Harden customer store credit idempotency replay
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221120000_harden_store_credit_idempotency_replay.sql
 
       - name: Run PostgreSQL returns, refunds and exchanges integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/sales_returns_exchanges_postgres.test.sql
