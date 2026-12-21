@@ -585,3 +585,15 @@ Work these in order, checking current code and evidence before implementation.
 - Workflow change commit: `86166a7b69fdef64717eb9b4ee24abad853788e1`.
 - Latest PR CI has started; the eight existing workflow checks are in progress/queued. The new returns/exchanges job runs inside the POS/Purchase PostgreSQL workflow and must pass before this milestone is marked verified.
 - No production database or business data changed. All tests use disposable PostgreSQL fixtures. PR #13 remains draft/unmerged.
+
+
+### 2026-12-21 — Returns/refunds/exchanges PostgreSQL suite passed
+
+- The new `sales-returns-exchanges-postgres` job inside the existing POS/Purchase PostgreSQL workflow completed successfully on the isolated PostgreSQL 16 service.
+- It successfully prepared the synthetic fixture, applied migrations `202612200009`, `202612200010`, `202612200011`, `202612210001`, `202612210002`, and `202612210022`, then ran `supabase/tests/sales_returns_exchanges_postgres.test.sql`.
+- Verified partial return against invoice due, returned stock restoration, invoice balance, idempotent return replay, over-return rejection, pending refund, one-time refund ledger payout, mismatched refund replay rejection, exchange stock movement, extra cash receipt, store-credit issuance without cash receipt, idempotent exchange replay, and full rollback on insufficient replacement stock.
+- For workflow/test commit `86166a7b69fdef64717eb9b4ee24abad853788e1`, all eight required PR workflows completed/success: Build, Migration Syntax, Cloud Stock Transfer, Business Settings RLS, Subscription Review PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL (including the new returns/exchanges job), and Cloud Backup Export.
+- Test fixture: `supabase/tests/sales_returns_exchanges_postgres_fixture.sql`; integration test: `supabase/tests/sales_returns_exchanges_postgres.test.sql`; workflow update: `.github/workflows/transaction-postgres-check.yml`.
+- Latest workflow change commit: `86166a7b69fdef64717eb9b4ee24abad853788e1`. Latest branch head before this status update: `a0374f43f9d15840e088b00ca50ef5bc0af081b7`.
+- PR #13 remains open/draft/unmerged. No production migration, SQL, grant, policy, setting or business data changed. No merge or deployment.
+- Next: extend return/exchange tests with permission-denial and cross-business cases, then continue end-to-end acceptance of cash register, vouchers, customer credit and subscription access. Keep production untouched until explicit approval.
