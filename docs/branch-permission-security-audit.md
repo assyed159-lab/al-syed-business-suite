@@ -31,3 +31,36 @@
 - All eight CI workflows for application commit `4ad95f8dc2e859e631b6e1e8ed2310b02e37cb48` passed, including the staff permission PostgreSQL assertions, stock transfer PostgreSQL integration, POS/purchase transaction checks and application build/tests.
 - No permission policy, function, grant, row, migration history or production setting was changed during this audit.
 - No new security defect requiring a code change was identified in the reviewed route/RPC boundaries. Continue review of remaining modules and end-to-end authorization paths.
+
+
+## Frontend mutation-handler defense in depth (2026-12-21)
+
+The component-level permission audit found that several controls were hidden/disabled correctly, but a few handlers did not independently re-check their action grants before attempting a cloud mutation. The handlers now enforce the same grants at invocation time:
+
+- Inventory product create/edit/archive and stock adjustment handlers check their exact `inventory.*` actions; category create/rename/delete handlers check business-admin status.
+- Customer profile create/edit, payment collection, store-credit issue and redemption handlers check their exact `customers.*` grants.
+- Supplier create/edit/delete and payment handlers check their exact `suppliers.*` grants.
+- Cash register cash-in/cash-out submission checks the selected request-specific grant; request review, opening balance and daily close handlers re-check business-admin status.
+- POS voucher redemption re-checks `vouchers.redeem`.
+
+Added `tests/frontendPermissionGuards.test.js` to protect these handler-level guards from regression. Database RPC/RLS authorization remains the final security boundary; these frontend checks provide defense in depth and prevent avoidable unauthorized RPC attempts.
+
+Files changed:
+- `src/Inventory.jsx`
+- `src/Customers.jsx`
+- `src/Suppliers.jsx`
+- `src/CashRegister.jsx`
+- `src/Sales.jsx`
+- `tests/frontendPermissionGuards.test.js`
+
+Commits:
+- `b14fafb0eeb5bec75078c2ddf1e3426fab110d2a`
+- `849e3b9b4c898d6bcefef91031db5a42ad9e097f`
+- `6938dfd2cadc2a9fad2f4e98504888d3d402ac2c`
+- `52cfdbb1661e57ddb76ea9f2b6159e862b4311a1`
+- `c1b6699ef5ee9df1b32cdc17e7e7045b6a827d4e`
+- `c1118d19cc11e57adc7db7aaee9d49f7435dcaf6`
+- `23b4b70df8da36f77654f1ed1d5caeda2e0f4f2a`
+- `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15`
+
+All 8 GitHub Actions workflows for final application commit `cedcfa2ddb472690f9eaa2dd75e5b6815b7abd15` completed successfully, including the full Node test suite, Vite production build, PostgreSQL transaction integration, migration syntax, stock transfer, cloud backup, subscription and RLS checks. No production changes were made.
