@@ -301,6 +301,19 @@ begin
   perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
   insert into public.sales(business_id,total) values(v_business_id,901);
 
+  -- Anonymous requests cannot use the trusted SQL/auth-trigger compatibility path.
+  perform set_config('request.jwt.claim.sub','',false);
+  perform set_config('request.jwt.claims','{"role":"anon"}',false);
+  begin
+    insert into public.sales(business_id,total) values(v_business_id,909);
+    raise exception 'Anonymous business write unexpectedly succeeded';
+  exception when others then
+    if sqlerrm='Anonymous business write unexpectedly succeeded' then raise; end if;
+    if position('Authentication required' in sqlerrm)=0 then raise; end if;
+  end;
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+
   -- Direct REST writes without the session token are rejected.
   perform set_config('request.headers','{}',false);
   if public.validate_business_device_session(v_business_id) is not false then
@@ -400,6 +413,9 @@ begin
   update public.business_device_sessions
   set expires_at=now()-interval '1 second'
   where token_hash=v_token_hash;
+  if public.validate_business_device_session(v_business_id) is not false then
+    raise exception 'Expired token passed the Edge Function validation helper';
+  end if;
   begin
     insert into public.sales(business_id,total) values(v_business_id,906);
     raise exception 'Expired device session allowed a business write';
@@ -415,6 +431,9 @@ begin
   v_staff_token := v_device_session->>'session_token';
   perform set_config('request.headers',
     jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||v_staff_token)::text,false);
+  if public.validate_business_device_session(v_business_id) is not true then
+    raise exception 'Staff device session failed the Edge Function validation helper';
+  end if;
   insert into public.sales(business_id,total) values(v_business_id,907);
 
   -- Trusted service-role jobs remain able to write without a browser device token.
