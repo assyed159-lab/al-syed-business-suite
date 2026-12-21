@@ -2,7 +2,7 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (server-enforced device-session implementation added to draft branch; CI pending)  
+**Last updated:** 2026-12-21 (server-enforced device-session implementation and all current CI checks passed)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
@@ -12,7 +12,7 @@
 **Latest application implementation commit:** `0d75dc34ad578fd906d95cbc68d3189135414716` (device-session revocation on sign-out)  
 **Latest verified code/test commit:** `bd8253e3f4d47939bfba651421c39fae8ca7dd73` (device revalidation regression test correction; all 8 PR workflows passed)  
 **Latest device licensing review documentation commit:** `52d1d69aa8442a59fb667fa6b5adc7e558af5f1e`  
-**Latest branch head before this status update:** `8d5698110506479913c55709d19fd230b5fa7d92`  
+**Latest branch head before this status update:** `29f44d3becd4723ba2c1898354b82f4bebc27f20`  
 **Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
 **Latest branch permission security audit commit:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
@@ -748,7 +748,6 @@ Work these in order, checking current code and evidence before implementation.
 - The failure occurred only while preparing the disposable cash PostgreSQL schema; no cash migrations or business records were applied in that failed job, and production remains untouched.
 - CI for the corrected fixture and voucher suite is pending a fresh run.
 ### 2026-12-21 — Shared PostgreSQL fixture reuse corrected for all integration jobs
-
 - After adding auth/admin helpers and branch composite key to the shared `transactions_postgres_fixture.sql` for voucher tests, found that the returns/exchanges fixture still recreated `auth.users` and `branches_id_business_unique`.
 - Removed those duplicate declarations so the returns/exchanges and cash-register fixtures consistently reuse the shared auth/branch objects.
 - Fix commit: `e6a9c844d6debbc4558188f601e77b6a953ab043`.
@@ -859,7 +858,18 @@ Work these in order, checking current code and evidence before implementation.
 - Added foreground/focus refresh, 60-second token validation/refresh, and best-effort server revocation on sign-out. Legacy businesses without subscription rows retain their compatibility path.
 - Added disposable PostgreSQL coverage for valid/missing/wrong/expired/revoked tokens, deactivation/reactivation, staff reuse, service-role staff assignment, anonymous REST writes and sign-out revocation; source-level assertions cover app and Edge Function wiring.
 - Latest relevant implementation commits: app sign-out `0d75dc34ad578fd906d95cbc68d3189135414716`; staff Edge Function `dc7c2471d45f354aaf54af4f1dfec1763ade1305`; PostgreSQL test `663b9e684ed2946fad4c5bd6e4938119ae9078a1`; source test `44b60cd32ea354a66c798426a2ccd6150a9a057d`; security review doc `52d1d69aa8442a59fb667fa6b5adc7e558af5f1e`.
-- CI for current branch head `52d1d69aa8442a59fb667fa6b5adc7e558af5f1e` is queued, not yet verified: PR runs `50862785853`, `50862785960`, `50862785934`, `50862785945`, `50862786079`, `50862785901`, `50862786289`, `50862786216`; push runs `50862770906`, `50862770934`.
+- CI for exact integration head `29f44d3becd4723ba2c1898354b82f4bebc27f20` completed with **15/15 check-runs successful and zero failures** (8 distinct required PR workflows plus the associated push-triggered integration jobs). The passing checks include migration syntax, subscription/device-session PostgreSQL, POS/purchase transaction PostgreSQL, cash-register PostgreSQL, sales returns/exchanges PostgreSQL, cloud stock transfers, cloud backup export and supplier-payment backup, business-settings RLS, Edge Function type check, and app tests/build. The transaction PostgreSQL job passed its SQL integration tests, 246 application tests and production build; the separate push transaction run also passed.
 - Production Supabase was queried read-only only: PostgreSQL 17.12 and built-in SHA-256 plus `auth.role()`/`auth.jwt()` are available. No production SQL, migration, settings, data, deployment or Edge Function was changed.
 - PR #13 remains draft/open/unmerged. Do not merge, deploy or apply the migration until all CI passes and the owner explicitly approves the production release sequence.
-- Remaining: complete CI, fix any failures, verify all required PR checks green, then continue remaining business-workflow acceptance tests. Device IDs remain browser/PWA installation identifiers, not hardware attestation.
+- Verification milestone complete: all 15 check-runs for integration head `29f44d3becd4723ba2c1898354b82f4bebc27f20` passed with zero failures. Next: continue acceptance coverage for any business workflows not yet represented in disposable PostgreSQL tests; keep legacy recovery import preview-only. Device IDs remain browser/PWA installation identifiers, not hardware attestation.
+
+### 2026-12-21 — Server-enforced device session integration CI passed
+
+- Exact tested integration commit: `29f44d3becd4723ba2c1898354b82f4bebc27f20`.
+- GitHub check-runs: **15 successful, 0 pending, 0 failed**. The PR and push-triggered PostgreSQL checks both completed.
+- Verified: migration syntax; subscription/device-session PostgreSQL; POS/purchase transaction PostgreSQL; cash-register PostgreSQL; sales returns/exchanges PostgreSQL; cloud stock transfers; cloud backup export; supplier-payment backup; business-settings RLS; Edge Function type check; app tests and build.
+- The disposable subscription PostgreSQL workflow applied the new server-device-session migration and passed its session lifecycle/security tests. The transaction workflow passed SQL tests, 246 application tests and build. Cash-register and returns/exchanges suites also passed.
+- Production Supabase was checked read-only after CI: `business_device_sessions` table, `create_business_device_session` function and `enforce_active_business_device_session` trigger are all absent. This confirms the new migration has **not** been applied to production.
+- PR #13 remains open, draft and unmerged. No production data, settings, migration, Edge Function deployment or Pages deployment changed.
+- This is a code/CI milestone only, not production release approval. Do not merge, deploy or apply migrations without explicit owner approval.
+- Next: continue remaining business-workflow acceptance review and identify gaps before any production rollout. Legacy recovery import remains preview-only.
