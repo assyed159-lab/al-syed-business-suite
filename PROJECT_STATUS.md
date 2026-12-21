@@ -749,3 +749,11 @@ Work these in order, checking current code and evidence before implementation.
 - Fix commit: `232e438827fe326f0fbc8094997ffebb56f1c902`.
 - The failure occurred only while preparing the disposable cash PostgreSQL schema; no cash migrations or business records were applied in that failed job, and production remains untouched.
 - CI for the corrected fixture and voucher suite is pending a fresh run.
+
+
+### 2026-12-21 — Shared PostgreSQL fixture reuse corrected for all integration jobs
+
+- After adding auth/admin helpers and branch composite key to the shared `transactions_postgres_fixture.sql` for voucher tests, found that the returns/exchanges fixture still recreated `auth.users` and `branches_id_business_unique`.
+- Removed those duplicate declarations so the returns/exchanges and cash-register fixtures consistently reuse the shared auth/branch objects.
+- Fix commit: `e6a9c844d6debbc4558188f601e77b6a953ab043`.
+- The earlier voucher/cash run is still pending; the latest commit will trigger a fresh full CI matrix. No production changes.
