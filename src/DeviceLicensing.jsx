@@ -3,7 +3,8 @@ import {
   deactivateBusinessDevice,
   getBusinessDevices,
   getBusinessSubscription,
-  getCurrentBusinessDeviceId
+  getCurrentBusinessDeviceId,
+  retryBusinessDeviceActivation
 } from "./supabase.js";
 
 const panel = {
@@ -25,12 +26,13 @@ const date = value => value
   ? new Date(value).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" })
   : "—";
 
-export default function DeviceLicensing() {
+export default function DeviceLicensing({ onActivated }) {
   const [devices, setDevices] = useState([]);
   const [subscription, setSubscription] = useState(null);
   const [currentDeviceId] = useState(() => getCurrentBusinessDeviceId());
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
+  const [activating, setActivating] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -69,6 +71,22 @@ export default function DeviceLicensing() {
     }
   }
 
+  async function retryActivation() {
+    setActivating(true);
+    setError("");
+    setMessage("");
+    try {
+      const updatedSession = await retryBusinessDeviceActivation();
+      onActivated?.(updatedSession);
+      setMessage("Is device ki license activation successful ho gayi.");
+      await load();
+    } catch (err) {
+      setError(err.message || "Device activation dobara nahi ho saki.");
+    } finally {
+      setActivating(false);
+    }
+  }
+
   const activeCount = devices.filter(device => device.is_active).length;
 
   return (
@@ -104,7 +122,12 @@ export default function DeviceLicensing() {
       <section style={panel}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <h3 style={{ margin: 0 }}>Registered Devices</h3>
-          <button type="button" onClick={load} disabled={loading || Boolean(busyId)} style={{ ...button, background: "#334155" }}>Refresh</button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" onClick={retryActivation} disabled={activating || loading || Boolean(busyId)} style={{ ...button, background: "#2563eb" }}>
+              {activating ? "Activating..." : "Retry Activation"}
+            </button>
+            <button type="button" onClick={load} disabled={loading || Boolean(busyId) || activating} style={{ ...button, background: "#334155" }}>Refresh</button>
+          </div>
         </div>
         {loading ? <p>Loading devices...</p> : devices.length === 0 ? (
           <p style={{ color: "#64748b" }}>Abhi koi device activate nahi hui. Owner/admin login par current device automatically register hoti hai.</p>
