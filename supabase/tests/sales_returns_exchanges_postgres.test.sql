@@ -37,7 +37,8 @@ insert into public.sales(
  ('60000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','INV-RET-REFUND','Test Customer',100,0,100,100,0,0,50,50,1),
  ('60000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','INV-EX-PAY','Test Customer',100,0,100,100,0,0,50,50,1),
  ('60000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','INV-EX-CREDIT','Test Customer',100,0,100,100,0,0,50,50,1),
- ('60000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','INV-EX-ROLLBACK','Test Customer',100,0,100,100,0,0,50,50,1);
+ ('60000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','INV-EX-ROLLBACK','Test Customer',100,0,100,100,0,0,50,50,1),
+ ('60000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','INV-CREDIT-REDEEM','Test Customer',100,0,100,30,70,0,50,50,1);
 
 insert into public.sale_items(
  id,business_id,sale_id,product_id,product_name,product_code,quantity,
@@ -371,6 +372,138 @@ begin
   update public.test_branch_permissions set can_create=true
   where business_id='10000000-0000-4000-8000-000000000001'
     and branch_id='20000000-0000-4000-8000-000000000001';
+
+  -- Optional references are generated deterministically so an issue retry with
+  -- the same idempotency key and payload replays the original credit.
+  v_result := public.issue_customer_store_credit(
+    '10000000-0000-4000-8000-000000000001',
+    '80000000-0000-4000-8000-000000000013',
+    jsonb_build_object(
+      'branch_id','20000000-0000-4000-8000-000000000001',
+      'customer_id','30000000-0000-4000-8000-000000000001',
+      'amount',30,'note','Goodwill credit'
+    )
+  );
+  v_credit := (v_result->>'credit_id')::uuid;
+  if v_result->>'success'<>'true' or v_credit is null then
+    raise exception 'Store credit issue failed: %',v_result;
+  end if;
+  v_replay := public.issue_customer_store_credit(
+    '10000000-0000-4000-8000-000000000001',
+    '80000000-0000-4000-8000-000000000013',
+    jsonb_build_object(
+      'branch_id','20000000-0000-4000-8000-000000000001',
+      'customer_id','30000000-0000-4000-8000-000000000001',
+      'amount',30,'note','Goodwill credit'
+    )
+  );
+  if v_replay->>'credit_id'<>v_result->>'credit_id' or v_replay->>'replayed'<>'true' then
+    raise exception 'Optional-reference credit issue retry did not replay: %',v_replay;
+  end if;
+  select count(*) into v_count from public.customer_store_credits
+  where id=v_credit and reference='SC-'||upper(substr(replace('80000000-0000-4000-8000-000000000013','-',''),1,10));
+  if v_count<>1 then raise exception 'Generated store-credit reference is not deterministic'; end if;
+
+  v_failed:=false;
+  begin
+    perform public.issue_customer_store_credit(
+      '10000000-0000-4000-8000-000000000001',
+      '80000000-0000-4000-8000-000000000013',
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000001',
+        'customer_id','30000000-0000-4000-8000-000000000001',
+        'amount',30,'note','Different note'
+      )
+    );
+  exception when others then
+    if position('different credit issue' in sqlerrm)=0 then raise; end if;
+    v_failed:=true;
+  end;
+  if not v_failed then raise exception 'Store credit issue key accepted a different payload'; end if;
+
+  -- Redemption updates credit balance and invoice due together; replay cannot
+  -- change the branch or note, and over-redemption is rejected.
+  v_result := public.redeem_customer_store_credit(
+    '10000000-0000-4000-8000-000000000001',
+    '80000000-0000-4000-8000-000000000014',
+    jsonb_build_object(
+      'branch_id','20000000-0000-4000-8000-000000000001',
+      'customer_id','30000000-0000-4000-8000-000000000001',
+      'credit_id',v_credit,
+      'sale_id','60000000-0000-4000-8000-000000000006',
+      'amount',20,'note','Apply to invoice'
+    )
+  );
+  if (v_result->>'remaining_credit')::numeric<>10
+     or (v_result->>'received')::numeric<>50
+     or (v_result->>'remaining_due')::numeric<>50
+     or v_result->>'replayed'<>'false' then
+    raise exception 'Store credit redemption failed: %',v_result;
+  end if;
+  v_replay := public.redeem_customer_store_credit(
+    '10000000-0000-4000-8000-000000000001',
+    '80000000-0000-4000-8000-000000000014',
+    jsonb_build_object(
+      'branch_id','20000000-0000-4000-8000-000000000001',
+      'customer_id','30000000-0000-4000-8000-000000000001',
+      'credit_id',v_credit,
+      'sale_id','60000000-0000-4000-8000-000000000006',
+      'amount',20,'note','Apply to invoice'
+    )
+  );
+  if v_replay->>'replayed'<>'true' then raise exception 'Store credit redemption replay was not marked as replay'; end if;
+
+  v_failed:=false;
+  begin
+    perform public.redeem_customer_store_credit(
+      '10000000-0000-4000-8000-000000000001',
+      '80000000-0000-4000-8000-000000000014',
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000001',
+        'customer_id','30000000-0000-4000-8000-000000000001',
+        'credit_id',v_credit,
+        'sale_id','60000000-0000-4000-8000-000000000006',
+        'amount',20,'note','Changed note'
+      )
+    );
+  exception when others then
+    if position('different credit redemption' in sqlerrm)=0 then raise; end if;
+    v_failed:=true;
+  end;
+  if not v_failed then raise exception 'Redemption key accepted a changed note'; end if;
+
+  v_failed:=false;
+  begin
+    perform public.redeem_customer_store_credit(
+      '10000000-0000-4000-8000-000000000001',
+      '80000000-0000-4000-8000-000000000015',
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000001',
+        'customer_id','30000000-0000-4000-8000-000000000001',
+        'credit_id',v_credit,
+        'sale_id','60000000-0000-4000-8000-000000000006',
+        'amount',20,'note','Over redeem'
+      )
+    );
+  exception when others then
+    if position('Redemption exceeds available credit' in sqlerrm)=0 then raise; end if;
+    v_failed:=true;
+  end;
+  if not v_failed then raise exception 'Store credit over-redemption was accepted'; end if;
+  select count(*) into v_count from public.customer_store_credit_transactions
+  where credit_id=v_credit and transaction_type='redeem';
+  if v_count<>1 then raise exception 'Store credit replay/over-redemption changed transaction count'; end if;
+  select remaining,status into v_stock, v_returned from public.customer_store_credits where id=v_credit;
+  if v_stock<>10 or v_returned<>'partially_used' then raise exception 'Store credit balance/status is incorrect'; end if;
+  select received,remaining into v_received,v_remaining from public.sales where id='60000000-0000-4000-8000-000000000006';
+  if v_received<>50 or v_remaining<>50 then raise exception 'Store credit redemption did not update invoice balance'; end if;
+  select count(*) into v_count from public.cash_ledger_entries
+  where idempotency_key in (
+    '80000000-0000-4000-8000-000000000013',
+    '80000000-0000-4000-8000-000000000014',
+    '80000000-0000-4000-8000-000000000015'
+  );
+  if v_count<>0 then raise exception 'Store credit issue/redemption incorrectly created cash ledger entries'; end if;
 end;
 $test$;
 
