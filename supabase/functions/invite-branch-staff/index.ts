@@ -56,7 +56,11 @@ Deno.serve(async (req: Request) => {
     permissions?: Record<string, unknown>;
   };
   try {
-    input = await req.json();
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json(400, { error: "Request body must be a JSON object." }, origin);
+    }
+    input = parsed as typeof input;
   } catch {
     return json(400, { error: "Invalid JSON request." }, origin);
   }
