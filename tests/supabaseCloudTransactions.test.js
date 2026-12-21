@@ -7,7 +7,8 @@ import {
   commitCustomerPayment,
   commitSupplierPayment,
   deleteCloudSupplier,
-  deleteCloudInventoryCategory
+  deleteCloudInventoryCategory,
+  createBusinessBranch
 } from "../src/supabase.js";
 
 const BUSINESS_ID = "123e4567-e89b-42d3-a456-426614174002";
@@ -277,6 +278,37 @@ test("category deletion does not claim success when RLS or filters return no row
       /Category delete confirm nahi hui/
     );
     assert.equal(mocks.calls.length, 3);
+  } finally {
+    mocks.restore();
+  }
+});
+
+
+test("branch creation requires a returned branch row before confirming success", async () => {
+  const mocks = installCloudMocks({
+    session: onlineSession,
+    responseBody: [{ id: "branch-1", name: "Second Branch" }]
+  });
+  try {
+    const result = await createBusinessBranch({ name: "Second Branch", code: "BR2" });
+    assert.equal(result.id, "branch-1");
+    const [{ url, options }] = mocks.calls;
+    assert.equal(url, "https://aislofgcolnmkredddab.supabase.co/rest/v1/branches");
+    assert.equal(options.method, "POST");
+    assert.equal(options.headers.get("Prefer"), "return=representation");
+  } finally {
+    mocks.restore();
+  }
+});
+
+test("branch creation does not claim success when RLS returns no inserted row", async () => {
+  const mocks = installCloudMocks({ session: onlineSession, responseBody: [] });
+  try {
+    await assert.rejects(
+      createBusinessBranch({ name: "Second Branch", code: "BR2" }),
+      /Branch create confirm nahi hui/
+    );
+    assert.equal(mocks.calls.length, 1);
   } finally {
     mocks.restore();
   }
