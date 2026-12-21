@@ -8,7 +8,10 @@ import {
   commitSupplierPayment,
   deleteCloudSupplier,
   deleteCloudInventoryCategory,
-  createBusinessBranch
+  createBusinessBranch,
+  createCashRegisterRequest,
+  reviewCashRegisterRequest,
+  createCashOpeningBalance
 } from "../src/supabase.js";
 
 const BUSINESS_ID = "123e4567-e89b-42d3-a456-426614174002";
@@ -309,6 +312,75 @@ test("branch creation does not claim success when RLS returns no inserted row", 
       /Branch create confirm nahi hui/
     );
     assert.equal(mocks.calls.length, 1);
+  } finally {
+    mocks.restore();
+  }
+});
+
+
+test("cash request sends its stable idempotency key to the protected RPC", async () => {
+  const mocks = installCloudMocks({
+    session: onlineSession,
+    responseBody: { success: true, request_id: "request-1", status: "pending", replayed: false }
+  });
+  try {
+    const result = await createCashRegisterRequest({
+      transactionType: "cash_in",
+      amount: "1250",
+      reason: "Petty cash",
+      notes: "Front desk",
+      branchId: transaction.payload.branch_id,
+      idempotencyKey: IDEMPOTENCY_KEY
+    });
+    assert.equal(result.request_id, "request-1");
+    const [{ url, options }] = mocks.calls;
+    assert.equal(url, "https://aislofgcolnmkredddab.supabase.co/rest/v1/rpc/create_cash_register_request");
+    assert.deepEqual(JSON.parse(options.body), {
+      p_business_id: BUSINESS_ID,
+      p_branch_id: transaction.payload.branch_id,
+      p_idempotency_key: IDEMPOTENCY_KEY,
+      p_transaction_type: "cash_in",
+      p_amount: 1250,
+      p_reason: "Petty cash",
+      p_notes: "Front desk"
+    });
+  } finally {
+    mocks.restore();
+  }
+});
+
+test("cash approval helper refuses success without its approved ledger entry", async () => {
+  const mocks = installCloudMocks({
+    session: onlineSession,
+    responseBody: { success: true, request_id: "request-1", status: "approved", replayed: true }
+  });
+  try {
+    await assert.rejects(
+      reviewCashRegisterRequest("request-1", "approved"),
+      /approved ledger entry missing/
+    );
+  } finally {
+    mocks.restore();
+  }
+});
+
+test("cash opening balance reuses the caller's stable idempotency key", async () => {
+  const mocks = installCloudMocks({
+    session: onlineSession,
+    responseBody: { success: true, entry_id: "ledger-opening-1", replayed: false }
+  });
+  try {
+    const result = await createCashOpeningBalance({
+      branchId: transaction.payload.branch_id,
+      paymentMethod: "cash",
+      amount: "5000",
+      reference: "Opening",
+      idempotencyKey: IDEMPOTENCY_KEY
+    });
+    assert.equal(result.entry_id, "ledger-opening-1");
+    const [{ url, options }] = mocks.calls;
+    assert.equal(url, "https://aislofgcolnmkredddab.supabase.co/rest/v1/rpc/create_cash_opening_balance");
+    assert.equal(JSON.parse(options.body).p_idempotency_key, IDEMPOTENCY_KEY);
   } finally {
     mocks.restore();
   }
