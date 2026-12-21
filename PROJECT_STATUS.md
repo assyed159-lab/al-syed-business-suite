@@ -692,3 +692,17 @@ Work these in order, checking current code and evidence before implementation.
 - PR #13 remains open/draft/unmerged. No production SQL, migrations, grants, RLS, settings or business data changed. No merge or deployment.
 - Remaining cash-register consideration: daily close is unique per branch/date and rejects a duplicate submission rather than replaying an already completed close after a lost response. It does not create duplicate closings; this is a usability/recovery limitation to address in a later pass.
 - Next: review voucher redemption/issue idempotency and subscription entitlement edge cases; keep production untouched until explicit approval.
+
+
+
+### 2026-12-21 — Prevent deletion of redeemed vouchers
+
+- Reviewed the voucher schema and UI. `voucher_redemptions.voucher_id` references `vouchers.id` without cascade deletion, so a voucher that has been redeemed is part of transaction audit history and cannot safely be deleted.
+- Updated `src/voucherValidationUtils.js` with `isVoucherUnusedForDeletion`: deletion is permitted only when the usage count is a valid integer equal to zero; missing counts default to zero, while malformed or negative counts fail closed.
+- Updated `src/Vouchers.jsx` to disable Delete for redeemed vouchers and show "Redeemed — deactivate instead". Existing edit/deactivate behavior remains available.
+- Added regression coverage in `tests/voucherValidationUtils.test.js` for unused, redeemed, multiple-use, negative and malformed counts.
+- Commits: utility `7ee0de927054087dc92c5734fe393e174d071f54`; UI `c9bfe7c2fe7d653897323d8bed0f31ad0d6fee7e`; tests `aa1da5ae5c6aaa478171acb93a40ff1e7a375a31`.
+- All eight required PR #13 workflows for test commit `aa1da5ae5c6aaa478171acb93a40ff1e7a375a31` have been queued; verification is pending. The app test and build have not yet been reported successful for this change.
+- No database schema, production SQL, business data, permissions, merge or deployment was changed.
+- PR #13 remains open/draft/unmerged. Latest branch head at this update: `aa1da5ae5c6aaa478171acb93a40ff1e7a375a31`.
+- Next: verify all eight workflows, then continue voucher redemption authorization/idempotency and subscription entitlement acceptance. Daily closing duplicate submission remains safe but currently rejects a replay instead of returning the original closing report.
