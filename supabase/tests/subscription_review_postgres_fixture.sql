@@ -64,6 +64,29 @@ create table public.business_settings (
   receipt_message text
 );
 
+-- Minimal operational tables exercise the entitlement trigger in this disposable fixture.
+create table public.sales (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id),
+  total numeric not null default 0
+);
+create table public.products (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id),
+  name text not null
+);
+
+create or replace function public.test_commit_sale(p_business_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  insert into public.sales(business_id,total) values (p_business_id, 123);
+end;
+$function$;
+
 create function public.is_business_member(p_business_id uuid)
 returns boolean language sql stable security definer set search_path=''
 as $function$
