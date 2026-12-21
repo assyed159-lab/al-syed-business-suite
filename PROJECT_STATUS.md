@@ -2,7 +2,7 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (continued security/acceptance review)  
+**Last updated:** 2026-12-21 (production catalog security audit)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
@@ -417,3 +417,16 @@ Work these in order, checking current code and evidence before implementation.
 - No application code was changed in this review. No production SQL, business data, permissions, RLS, settings, merge or deployment was changed.
 - Documentation update only; PR #13 remains draft and production remains untouched.
 - Next: continue remaining RLS/SECURITY DEFINER and workflow acceptance review, then finish the secure owner-authorized legacy recovery staging/import design. Keep legacy archive preview-only until mappings, idempotency, duplicate handling, authorization and rollback are fully tested.
+
+
+### 2026-12-21 — Read-only production RLS and SECURITY DEFINER audit
+
+- Ran SELECT-only catalog queries against production PostgreSQL for all public base tables, policies, SECURITY DEFINER functions, function EXECUTE grants, exposed views and selected table privileges.
+- Confirmed all 33 inspected public base tables have RLS enabled. RLS is not forced. No public views/materialized views were found.
+- Two tables (`business_transaction_requests`, `supplier_payments`) had no RLS policies in the inspected catalog; direct anon/authenticated table privileges were also absent, so these roles do not have direct Data API table access through grants.
+- Selected finance/audit tables allow authenticated SELECT but not direct authenticated INSERT/UPDATE/DELETE, consistent with RPC-only writes.
+- All inspected public SECURITY DEFINER functions use an empty search_path and none is executable by anon. Branch staff assignment is service_role-only; stock movement capture is trigger-only. Reviewed group manager, group/business linking, cash review and branch authorization definitions; expected auth.uid()/owner/admin checks were present.
+- Recorded findings and follow-up in `docs/production-definer-rls-audit.md`, commit `98738086a0b7e7224079d21fbf299b871ab36e1a`.
+- Important distinction: production still has the pre-integration generic permission policies. PR #13 migration `20261221080000_staff_module_permissions.sql` is not applied to production; the action-specific permissions are not yet live. No production changes were made.
+- Re-checked PR #13 CI for head `e824dbf23826a2306fc3a8c3639ad9aedcc98410`: at audit time, Cloud Backup Export and Supabase Edge Function Type Check were completed/success; Build, Migration Syntax, Stock Transfer, POS/Purchase PostgreSQL, Subscription Review PostgreSQL and Business Settings RLS were still in progress. Do not call this head fully green until all eight finish.
+- Next: extend negative authorization tests for cross-business/cross-branch, inactive branch/membership and missing action grants; then continue secure legacy recovery staging design. Keep PR #13 draft and production untouched.
