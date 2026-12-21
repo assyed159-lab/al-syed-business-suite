@@ -136,3 +136,53 @@ test("local restore rolls back prior business data when a storage write fails", 
   assert.equal(storage.getItem("alsyed_suite_sales"), JSON.stringify([{ id: "original-sale" }]));
   assert.equal(storage.getItem("alsyed_suite_customers"), null);
 });
+
+
+test("legacy recovery export includes only unscoped non-secret records and never assigns ownership", async () => {
+  const {
+    collectLegacyRecoveryData,
+    makeLegacyRecoveryBackup,
+    LEGACY_RECOVERY_FORMAT
+  } = await import("./backupUtils.js");
+  const legacyProducts = JSON.stringify([{ id: "old-product" }]);
+  const storage = createStorage({
+    "alsyed_suite_products": legacyProducts,
+    "alsyed_suite_customers": "malformed-but-preserved",
+    "alsyed_suite_branch_branch-a_products": JSON.stringify([{ id: "branch-product" }]),
+    "alsyed_suite_users": JSON.stringify([{ password: "secret" }]),
+    "alsyed_suite_supabase_session": JSON.stringify({ access_token: "secret" }),
+    "unrelated_key": "leave-alone"
+  });
+
+  const collected = collectLegacyRecoveryData(storage);
+  assert.deepEqual(collected, {
+    "alsyed_suite_products": legacyProducts,
+    "alsyed_suite_customers": "malformed-but-preserved"
+  });
+
+  const backup = makeLegacyRecoveryBackup(
+    collected,
+    new Date("2026-12-21T00:00:00.000Z")
+  );
+  assert.equal(backup.format, LEGACY_RECOVERY_FORMAT);
+  assert.equal(backup.scope, "unassigned-legacy-local-data");
+  assert.equal(backup.requiresOwnerReview, true);
+  assert.equal(backup.recordCount, 2);
+  assert.deepEqual(backup.data, collected);
+});
+
+test("legacy recovery archive rejects branch-scoped and protected keys", async () => {
+  const { makeLegacyRecoveryBackup } = await import("./backupUtils.js");
+  assert.throws(
+    () => makeLegacyRecoveryBackup({
+      "alsyed_suite_branch_branch-a_products": "[]"
+    }),
+    /invalid ya protected/
+  );
+  assert.throws(
+    () => makeLegacyRecoveryBackup({
+      "alsyed_suite_supabase_session": "{}"
+    }),
+    /invalid ya protected/
+  );
+});
