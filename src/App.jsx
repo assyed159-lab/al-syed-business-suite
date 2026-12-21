@@ -179,6 +179,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    if (page !== "Dashboard") return () => { active = false; };
     if (!user || user.offline) {
       setCloudDashboardData(null);
       setCloudDashboardStatus("offline");
@@ -221,7 +222,7 @@ export default function App() {
       });
 
     return () => { active = false; };
-  }, [user, selectedBranchId, dashboardRefreshKey]);
+  }, [user, page, selectedBranchId, dashboardRefreshKey]);
 
   useEffect(() => {
     let active = true;
