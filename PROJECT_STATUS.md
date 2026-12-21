@@ -568,3 +568,20 @@ Work these in order, checking current code and evidence before implementation.
 - PR #13 remains open, draft and unmerged. Latest branch head before this status update: `e3ff8282a5eb06e4d1d0cce2a89d7c53f866dc55`.
 - No production SQL, grants, RLS, settings or business data changed. No merge or deployment. Legacy recovery import remains disabled and preview-only.
 - Next: continue full end-to-end acceptance and authorization review of the remaining operational workflows; keep the recovery import gate closed until actual archive provenance, complete mappings and historical payment policy are resolved.
+
+
+### 2026-12-21 — Dedicated returns/refunds/exchanges PostgreSQL integration suite added
+
+- Added disposable fixture `supabase/tests/sales_returns_exchanges_postgres_fixture.sql`, reusing only synthetic transaction schema and adding the auth/composite-key fields required by the real migrations.
+- Added `supabase/tests/sales_returns_exchanges_postgres.test.sql` covering:
+  - Partial return applied against invoice due, stock restoration and invoice totals.
+  - Return idempotent replay and over-return rejection.
+  - Refund pending state, separate payout ledger entry, idempotent payout replay and mismatched refund replay rejection.
+  - Exchange returned/replacement stock, invoice balance, additional payment and cash ledger.
+  - Exchange idempotency replay.
+  - Excess return value issued as customer store credit without a cash receipt.
+  - Insufficient replacement stock failure rolls back returned stock, sale-line changes, exchange header and idempotency request.
+- Extended `.github/workflows/transaction-postgres-check.yml` with a second isolated PostgreSQL job that applies the actual store-credit, returns, exchange, balance-hardening and refund-ledger migrations, then executes the new integration suite.
+- Workflow change commit: `86166a7b69fdef64717eb9b4ee24abad853788e1`.
+- Latest PR CI has started; the eight existing workflow checks are in progress/queued. The new returns/exchanges job runs inside the POS/Purchase PostgreSQL workflow and must pass before this milestone is marked verified.
+- No production database or business data changed. All tests use disposable PostgreSQL fixtures. PR #13 remains draft/unmerged.
