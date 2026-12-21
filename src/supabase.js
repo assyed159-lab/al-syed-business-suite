@@ -237,7 +237,7 @@ export async function signUpBusinessOwner({ name, businessName, email, password 
 
   return {
     session: null,
-    message: "Registration request receive ho gayi. Apne email ka confirmation link open karein, phir isi email aur password se login karein. Aapka business setup account confirmation ke saath tayyar ho jayega."
+    message: "Account aur business setup ho gaya. Apne email ka confirmation link open karein; confirmation ke baad isi email aur password se login karein."
   };
 }
 
