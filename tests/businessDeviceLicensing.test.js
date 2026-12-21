@@ -52,7 +52,8 @@ test("failed device activation preserves the authenticated session for subscript
   assert.match(client, /Keep the authenticated owner session/);
   assert.match(client, /export async function retryBusinessDeviceActivation/);
   assert.match(app, /activationBlocked/);
-  assert.match(app, /activationPages = \["Subscription & Payments", "Device Licensing"\]/);
+  assert.match(app, /activationPages = \["Subscription & Payments", "Device Licensing", "Backup & Restore"\]/);
+  assert.match(app, /Aap payment request submit kar sakte hain aur Backup & Restore se apna business data export kar sakte hain/);
   assert.match(app, /<DeviceLicensing onActivated=\{setUser\} \/>/);
   assert.match(screen, /Retry Activation/);
 });
