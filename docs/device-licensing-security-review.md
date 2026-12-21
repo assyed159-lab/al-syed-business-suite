@@ -44,7 +44,7 @@ No production database, migration history, grants, RLS, business records, settin
 ## Server-enforced device sessions — draft implementation (2026-12-21)
 
 - Migration `20261221150000_server_device_session_enforcement.sql` creates a private `business_device_sessions` table. Only a SHA-256 hash of a random 256-bit token is stored; the raw token is returned once to the authenticated client and expires after 10 minutes.
-- Session issuance requires an authenticated business member, an active trial/paid subscription, and an already-active device activation. It cannot reactivate a device.
+- Session issuance requires an authenticated business member, an active trial/paid subscription, and an already-active device activation. It cannot reactivate a device. The staff invitation Edge Function validates the session and then repeats the check atomically at the service-role membership-write boundary to avoid a deactivation race.
 - The browser sends the opaque token in the existing Supabase `x-client-info` request header. PostgREST exposes lower-cased request headers through `current_setting('request.headers', true)`; the database trigger hashes the token and checks the exact user, business, device activation, expiry and revocation state.
 - The trigger is attached to the same 31 business-owned operational tables as the subscription entitlement guard, covering direct REST writes and writes performed by SECURITY DEFINER RPCs that cause row triggers to fire.
 - Device deactivation marks all sessions for that business/device revoked. Reactivation requires a fresh session token; previous tokens remain invalid.
