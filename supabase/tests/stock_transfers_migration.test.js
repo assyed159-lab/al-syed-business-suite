@@ -61,15 +61,15 @@ test('cloud UI uses the server transfer RPC and no longer mutates browser-local 
 
 
 test('stock movement audit suppression is private and cannot be bypassed with a client GUC', () => {
-  assert.match(hardening, /create table if not exists private\\.stock_movement_suppressions/i);
-  assert.match(hardening, /revoke all on table private\\.stock_movement_suppressions from public, anon, authenticated/i);
-  assert.match(hardening, /delete from private\\.stock_movement_suppressions/i);
-  assert.doesNotMatch(hardening, /set_config\\([^)]*skip_stock_movement/i);
-  assert.match(hardening, /inventory\\.adjust_stock/);
+  assert.match(hardening, /create table if not exists private\.stock_movement_suppressions/i);
+  assert.match(hardening, /revoke all on table private\.stock_movement_suppressions from public, anon, authenticated/i);
+  assert.match(hardening, /delete from private\.stock_movement_suppressions/i);
+  assert.doesNotMatch(hardening, /set_config\([^)]*skip_stock_movement/i);
+  assert.match(hardening, /inventory\.adjust_stock/);
 });
 
 test('stock transfer serializes duplicate idempotency keys and destination item creation', () => {
   assert.match(hardening, /pg_advisory_xact_lock/i);
-  assert.match(hardening, /hashtextextended\\(p_business_id::text \\|\\| ':' \\|\\| p_idempotency_key::text/i);
-  assert.match(hardening, /p_destination_branch_id::text \\|\\| ':' \\|\\| v_product_code/i);
+  assert.match(hardening, /hashtextextended\(p_business_id::text \|\| ':' \|\| p_idempotency_key::text/i);
+  assert.match(hardening, /p_destination_branch_id::text \|\| ':' \|\| v_product_code/i);
 });
