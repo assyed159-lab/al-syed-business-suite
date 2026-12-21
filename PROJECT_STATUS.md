@@ -619,3 +619,16 @@ Work these in order, checking current code and evidence before implementation.
 - Test commit: `b8bc06e1ddd62685bd8a16ba884ebf8793e85ee9`; latest branch head before this status update: `89093594d5ccbe89eda42b4e6fe2b06d6ace95ad`.
 - PR #13 remains open/draft/unmerged. No production migrations, grants, RLS, settings or business data changed. No merge or deployment.
 - Next: continue acceptance tests for cash register, customer credit, vouchers and subscription entitlements. Keep all production changes gated behind explicit owner approval.
+
+
+### 2026-12-21 — Store-credit idempotency defects fixed; expanded tests queued
+
+- Reviewed the actual production `issue_customer_store_credit` and `redeem_customer_store_credit` definitions with read-only SELECTs.
+- Found optional-reference replay defect: issue generated a random reference but compared the persisted generated value to NULL on retry. A successful first request with a lost response could not be acknowledged. New migration assigns a deterministic reference from the idempotency key before replay comparison and stores the same value.
+- Found redemption replay did not compare the original note. New migration adds note equality while retaining the branch check introduced by migration `202612210030_store_credit_retry_integrity_guards.sql`.
+- Added `supabase/migrations/20261221120000_harden_store_credit_idempotency_replay.sql`.
+- Extended `supabase/tests/sales_returns_exchanges_postgres.test.sql` with optional-reference issue/replay, changed issue payload rejection, redemption balance/invoice update, replay, changed-note rejection, over-redemption rejection and proof that store-credit issue/redemption creates no cash-ledger event.
+- Updated transaction PostgreSQL workflow to apply migration 030 before the new migration and run the expanded integration test.
+- Latest migration commit: `ba0297700bda7acda3f99a63772a6f8f500feaca`; test commit: `ded69a457796248fb83399436c0e49d713779dba`; workflow commit: `60e79c8a31d255df2443a1086559c8ca1e2a86a6`.
+- CI for migration commit `ba0297700bda7acda3f99a63772a6f8f500feaca` has been queued; verification pending. The prior return/exchange authorization suite passed all eight workflows, but this new store-credit migration and its expanded tests must pass separately.
+- No production SQL, migration, grant, RLS, setting or business data changed. PR #13 remains draft/unmerged.
