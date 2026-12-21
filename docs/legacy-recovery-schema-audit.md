@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-21  
 **Branch:** `integration/subscription-licensing-review`  
-**Purpose:** Record only legacy data shapes and cloud targets that have been verified from repository source. This is a design/audit document, not an import implementation.
+**Purpose:** Record legacy code remnants, archive-analysis assumptions and cloud targets. The old source files are not part of the active app and their relative storage imports do not resolve in the current repository tree; therefore their record shapes are code evidence only, not proof of a runnable historical producer or of every user's actual archive schema. This is a design/audit document, not an import implementation.
 
 ## Verified legacy archive sections
 
@@ -10,9 +10,9 @@ The current legacy archive stores namespaced browser-storage entries as JSON str
 
 | Legacy key | Verified source | Verified record shape | Proposed cloud target |
 |---|---|---|---|
-| `alsyed_suite_products` | root `Sales.jsx`, orphaned `src/src/src/src/src/Inventory.jsx` | `id`, `name`, `code`, `category`, `purchase`, `sale`, `quantity`; values created as numeric purchase/sale/quantity | `products` plus `product_categories` |
-| `alsyed_suite_customers` | root `Sales.jsx` | reads `id` or `_id`, `name`, `phone`, `address`, `membership`; optional values allowed by legacy UI | `customers` |
-| `alsyed_suite_sales` | root `Sales.jsx` | header: `id`, `customer`, `customerId`, `customerPhone`, `customerAddress`, `customerMembership`, `items`, `subtotal`, `discount`, `total`, `cost`, `profit`, `received`, `remaining`, `change`, `date`, `createdAt`; item: `name`, `code`, `price`, `purchasePrice`, `quantity`, `discount`, `total`, `cost`, `profit` | `sales` and `sale_items`; payment history requires a separately reviewed policy |
+| `alsyed_suite_products` | legacy code remnants: root `Sales.jsx` and deeply nested `Inventory.jsx`; neither is active and each references a missing relative `storage.js` import target in this tree | Code mentions `id`, `name`, `code`, `category`, `purchase`, `sale`, `quantity`; actual persisted archive shape is not runtime-verified | Candidate `products` plus `product_categories`; not import-approved |
+| `alsyed_suite_customers` | legacy code remnant: root `Sales.jsx`; not active and its relative `storage.js` import target is missing | Code reads `id` or `_id`, `name`, `phone`, `address`, `membership`; actual persisted archive shape is not runtime-verified | Candidate `customers`; not import-approved |
+| `alsyed_suite_sales` | legacy code remnant: root `Sales.jsx`; not active and its relative `storage.js` import target is missing | Code mentions header `id`, `customer`, `customerId`, `customerPhone`, `customerAddress`, `customerMembership`, `items`, `subtotal`, `discount`, `total`, `cost`, `profit`, `received`, `remaining`, `change`, `date`, `createdAt`; item `name`, `code`, `price`, `purchasePrice`, `quantity`, `discount`, `total`, `cost`, `profit`; actual persisted archive shape is not runtime-verified | Candidate `sales` and `sale_items`; payment history requires a separately reviewed policy |
 
 These are the sections proven by the inspected legacy modules, **not** proof that every archive contains only these keys. Any other archive section remains unmapped until its actual producer and complete record shape are inspected.
 
@@ -117,3 +117,17 @@ Additional production catalog evidence (SELECT-only):
 - `sale_payments` requires entry type, amount, payment method, idempotency key and receiver. It is therefore not safe to manufacture historical payment events from the legacy aggregate `received` value without proving method/receiver semantics.
 - The only non-internal trigger found on the inspected inventory/sales/customer tables was `products_capture_stock_movement`, an AFTER UPDATE OF quantity trigger. New product inserts do not fire it; any update-existing-product path would need special handling and must be tested to avoid false stock movement.
 - These observations came from read-only production catalog queries; no production schema or data changed.
+
+
+## Full repository legacy producer inventory (2026-12-21)
+
+A recursive Git tree inspection of the current integration branch found 231 files. The active entry point is `src/main.jsx` → `src/App.jsx`; the active app uses authenticated Supabase loaders/RPCs for operational records.
+
+Legacy remnants found:
+- Root `Sales.jsx` contains calls to `getData("products")`, `getData("customers")`, `getData("sales")` and `saveData`, but imports `./storage.js`; no root `storage.js` exists in the current repository tree. It is not imported by the active app.
+- `src/src/src/src/src/Inventory.jsx` contains product `getData/saveData` calls but imports a same-directory `./storage.js` that is not present at that path. It is not imported by the active app.
+- `src/src/src/src/storage.js` is a separate orphaned storage helper; no active module imports it.
+- `src/src/App.jsx` is also orphaned and not imported by the active `src/main.jsx` entry.
+- No other legacy producer module was identified in the current 231-file tree. The current archive collector still captures all eligible `alsyed_suite_*` keys (except protected/device/branch/cache exclusions), so archives may contain data created by older versions not represented by runnable code in this repository.
+
+**Consequence:** the three-section analyzer is a cautious provisional validator for code-evidenced shapes, not proof that a real user's archive fully matches them. Unknown keys must remain unmapped; no import mapping can be enabled until an actual owner-supplied archive has been reviewed and its fields reconciled against historical source/version evidence. Do not silently assume these three keys are exhaustive.
