@@ -41,3 +41,36 @@ These are the sections proven by the inspected legacy modules, **not** proof tha
 ## Current disposition
 
 **Preview only. No import code is authorized by this audit.** The exact base-table constraints, all possible legacy sections, and historical payment/cash treatment remain to be verified. Production Supabase, business records and deployment were not changed.
+
+
+## Read-only live Supabase schema check (2026-12-21)
+
+The connected production project's `information_schema`, constraints and indexes were inspected with SELECT-only queries. No SQL writes were executed.
+
+### Relevant live columns and constraints
+
+- `products`: UUID primary key; required `business_id`, `name`, `purchase_price`, `sale_price`, `quantity`, `is_active`, timestamps and `minimum_stock`; nullable `branch_id`, `category_id`, `code`, `barcode`, `sku`. Price and quantity checks exist. The category foreign key is business-composite.
+- `product_categories`: UUID primary key; required `business_id` and `name`; unique category names per business, including a case/trim-insensitive unique index.
+- `customers`: UUID primary key; required `business_id` and `name`; nullable `branch_id`, `phone`, `address`, `membership`, `notes`; `loyalty_points` defaults to zero. A branch/business composite foreign key exists. The customer profile RPC enforces normalized phone duplicate protection within the selected branch; no matching unique phone index was present in the inspected index list.
+- `sales`: UUID primary key; required `business_id`, `invoice_number`, monetary totals and timestamps; nullable `branch_id`, `customer_id`, `customer_name`, `customer_phone`, `customer_address`, `notes`; unique `(business_id, invoice_number)`; business-scoped customer foreign key and branch/business foreign key.
+- `sale_items`: UUID primary key; required `business_id`, `sale_id`, product name, quantity, unit price and line totals/cost/profit; nullable `product_id` and `product_code`; return quantity constrained not to exceed quantity. Foreign keys scope sale and product references to the same business.
+- `sale_payments`: UUID primary key; requires business, sale, entry type, amount, payment method, idempotency key and receiver; unique idempotency key per business.
+- `cash_ledger_entries`: UUID primary key; requires business, branch, entry type, direction, positive amount, payment method, source table/source ID, idempotency key and creator; branch/business composite foreign key and unique idempotency key per business.
+- `stock_movements`: UUID primary key; requires business, branch, movement type, previous/change/new quantities, reason, idempotency key and creator; quantity-math and movement-type checks, unique idempotency key per business.
+
+### Live indexes / grants that affect import design
+
+- Product code is unique per business (nonempty), not per branch; barcode and SKU are also unique per business (case-insensitive).
+- Category name is unique per business (case/trim-insensitive).
+- Invoice number is unique per business.
+- Customer phone is not protected by a unique index in the inspected indexes; current customer RPC handles duplicate checks under an advisory lock.
+- Authenticated clients have SELECT-only grants on products, customers, sales, sale_items, sale_payments, stock_movements and cash_ledger_entries. Product categories currently have SELECT/INSERT/UPDATE/DELETE grants, with access still governed by RLS and category RPC/admin rules.
+- Although `branch_id` is nullable on products, customers and sales in the current schema, recovery must require a verified explicit target branch and must not create unassigned records.
+
+### Updated design implications
+
+- The import path cannot simply reuse ordinary POS checkout: that path decrements stock and creates live receipt/cash-ledger events. Historical recovery must preserve the historical sale snapshot without silently replaying current stock or altering today's cash balances.
+- Product code matches must be unique within the business. If any duplicate or missing code prevents deterministic sale-line mapping, the sale must be held for owner review.
+- Old customer IDs and invoice IDs are not cloud UUIDs. New cloud UUIDs and an immutable source-ID mapping are required; invoice number conflicts must be previewed before commit.
+- Because client grants are read-only on the core financial/inventory tables, a secure server-side, owner-authorized RPC is required for any future write. It must validate the branch/business pair, apply all rows transactionally and remain idempotent.
+- This was a read-only schema inspection of the live Supabase project. No tables, rows, grants, policies, settings or migration history were changed.
