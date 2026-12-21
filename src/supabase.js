@@ -89,6 +89,46 @@ async function getAuthorizedMembership(userId, accessToken) {
     )
   ]);
 
+  // Branch staff are business members, but deliberately are not group managers.
+  // Their login is valid only while they have an active assignment to an active branch.
+  if (
+    Array.isArray(businessRows) &&
+    businessRows.length === 1 &&
+    businessRows[0]?.role === "staff" &&
+    Array.isArray(groupRows) &&
+    groupRows.length === 0
+  ) {
+    const businessRowsById = await request(
+      `/rest/v1/businesses?select=id,name,group_id&id=eq.${encodeURIComponent(businessRows[0].business_id)}&limit=1`,
+      {},
+      accessToken
+    );
+    const business = businessRowsById?.[0];
+    if (!business?.id || !business?.group_id) {
+      throw new Error("Staff account ki Business aur Group mapping mukammal nahi.");
+    }
+    const hasActiveBranch = await request(
+      "/rest/v1/rpc/has_active_branch_membership_for_business",
+      {
+        method: "POST",
+        body: JSON.stringify({ p_business_id: business.id })
+      },
+      accessToken
+    );
+    if (hasActiveBranch !== true) {
+      throw new Error("Is staff account ke liye koi active branch assignment nahi mili.");
+    }
+    return {
+      id: userId,
+      role: "staff",
+      business_id: business.id,
+      business_name: business.name,
+      group_id: business.group_id,
+      business_role: "staff",
+      group_role: null
+    };
+  }
+
   const resolved = resolveAuthorizedMembership({
     userId,
     businessRows,
