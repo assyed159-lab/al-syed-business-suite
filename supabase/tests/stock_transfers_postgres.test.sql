@@ -259,8 +259,77 @@ begin
     if sqlerrm = 'Inactive destination transfer unexpectedly succeeded' then raise; end if;
     if position('must be active' in sqlerrm) = 0 then raise; end if;
   end;
+  -- Manual adjustment uses the expected-quantity guard and records exactly one movement.
+  select quantity into v_source from public.products
+  where id='30000000-0000-4000-8000-000000000001';
+  select count(*) into v_before from public.stock_movements;
+  v_result := public.adjust_inventory_stock(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001',
+    v_source,
+    v_source + 1,
+    'Manual adjustment audit test',
+    'addition',
+    '50000000-0000-4000-8000-000000000010'
+  );
+  if v_result->>'success' <> 'true' or v_result->>'replayed' <> 'false' then
+    raise exception 'Guarded manual stock adjustment failed: %', v_result;
+  end if;
+  select count(*) into v_after from public.stock_movements;
+  if v_after <> v_before + 1 then
+    raise exception 'Manual stock adjustment must create exactly one audit movement; before %, after %', v_before, v_after;
+  end if;
+
+  -- Replaying the same manual adjustment must not change stock or duplicate its movement.
+  v_result := public.adjust_inventory_stock(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001',
+    v_source,
+    v_source + 1,
+    'Manual adjustment audit test',
+    'addition',
+    '50000000-0000-4000-8000-000000000010'
+  );
+  if v_result->>'replayed' <> 'true' then
+    raise exception 'Manual stock adjustment replay was not acknowledged: %', v_result;
+  end if;
+  select count(*) into v_count from public.stock_movements;
+  if v_count <> v_after then raise exception 'Manual stock adjustment replay duplicated movement'; end if;
+
+  -- A stale expected quantity must be rejected before changing stock.
+  begin
+    perform public.adjust_inventory_stock(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001',
+      v_source,
+      v_source + 2,
+      'Stale manual adjustment test',
+      'addition',
+      '50000000-0000-4000-8000-000000000011'
+    );
+    raise exception 'Stale manual stock adjustment unexpectedly succeeded';
+  exception when others then
+    if sqlerrm = 'Stale manual stock adjustment unexpectedly succeeded' then raise; end if;
+    if position('Stock changed since this screen was loaded' in sqlerrm) = 0 then raise; end if;
+  end;
+  select count(*) into v_count from public.stock_movements;
+  if v_count <> v_after then raise exception 'Rejected stale adjustment created a stock movement'; end if;
+
   -- Audit suppression is private to trusted transaction RPCs, not a client GUC.
-  -- A browser-set custom GUC must not suppress the stock audit trigger.
+  -- Both legacy browser-set flags observed in deployed migration history must be ignored.
+  select count(*) into v_before from public.stock_movements;
+  perform set_config('app.skip_stock_movement_trigger','true',true);
+  update public.products
+  set quantity=quantity+1
+  where id='30000000-0000-4000-8000-000000000001';
+  select count(*) into v_after from public.stock_movements;
+  if v_after <> v_before + 1 then
+    raise exception 'Legacy app.skip_stock_movement_trigger flag bypassed stock audit';
+  end if;
+
   select count(*) into v_before from public.stock_movements;
   perform set_config('al_syed.skip_stock_movement','true',true);
   update public.products
@@ -268,7 +337,7 @@ begin
   where id='30000000-0000-4000-8000-000000000001';
   select count(*) into v_after from public.stock_movements;
   if v_after <> v_before + 1 then
-    raise exception 'Client-set stock suppression setting bypassed audit trigger';
+    raise exception 'Legacy al_syed.skip_stock_movement flag bypassed stock audit';
   end if;
   if has_table_privilege('authenticated','private.stock_movement_suppressions','INSERT') then
     raise exception 'Authenticated role can insert trusted stock suppression markers';
