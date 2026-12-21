@@ -1,6 +1,11 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { getCloudBranchSales } from "./supabase.js";
+import {
+  getCloudBranchSales,
+  getCloudBranchSalesReturns,
+  getCloudBranchSalesExchanges,
+  getCloudBranchStoreCredits
+} from "./supabase.js";
 import { normalizeWhatsAppNumber, buildWhatsAppInvoiceMessage } from "./whatsappUtils.js";
 import {
   Search, Printer, Eye, MessageCircle, Settings,
@@ -302,6 +307,9 @@ td small { display: block; color: #818a99; margin-top: 3px; }
 
 export default function Invoices({ branchId = "", branchIsDefault = false }) {
   const [sales, setSales] = useState([]);
+  const [returns, setReturns] = useState([]);
+  const [exchanges, setExchanges] = useState([]);
+  const [storeCredits, setStoreCredits] = useState([]);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -323,13 +331,24 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     }
     setCloudStatus("loading");
     try {
-      const saved = await getCloudBranchSales(branchId);
+      const [saved, cloudReturns, cloudExchanges, cloudCredits] = await Promise.all([
+        getCloudBranchSales(branchId),
+        getCloudBranchSalesReturns(branchId),
+        getCloudBranchSalesExchanges(branchId),
+        getCloudBranchStoreCredits(branchId)
+      ]);
       setSales(Array.isArray(saved) ? saved : []);
+      setReturns(Array.isArray(cloudReturns) ? cloudReturns : []);
+      setExchanges(Array.isArray(cloudExchanges) ? cloudExchanges : []);
+      setStoreCredits(Array.isArray(cloudCredits) ? cloudCredits : []);
       setCloudStatus("ready");
     } catch (error) {
       setSales([]);
+      setReturns([]);
+      setExchanges([]);
+      setStoreCredits([]);
       setCloudStatus("error");
-      console.error("Cloud invoice history load failed:", error);
+      console.error("Cloud invoice and transaction history load failed:", error);
     }
   };
 
@@ -413,6 +432,16 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
       "noopener,noreferrer"
     );
   };
+
+  const selectedReturns = selected
+    ? returns.filter(item => String(item.saleId) === String(selected.id))
+    : [];
+  const selectedExchanges = selected
+    ? exchanges.filter(item => String(item.saleId) === String(selected.id))
+    : [];
+  const selectedCredits = selected
+    ? storeCredits.filter(item => String(item.saleId) === String(selected.cloudSaleId || ""))
+    : [];
 
   const totalAmount = sales.reduce(
     (sum, sale) => sum + Number(sale.total || 0), 0
@@ -623,6 +652,36 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
                 <div>Al Syed Business Suite</div>
               </div>
             </div>
+
+            <section style={{ marginTop: 18, padding: 14, border: "1px solid #dce2eb", borderRadius: 10 }}>
+              <h4 style={{ margin: "0 0 12px", color: "#172844" }}>Cloud transaction history</h4>
+              {selectedReturns.length === 0 && selectedExchanges.length === 0 && selectedCredits.length === 0 && (
+                <p style={ui.muted}>Is invoice ke saath abhi koi cloud return, exchange ya store-credit record nahi hai.</p>
+              )}
+              {selectedReturns.map(item => (
+                <div key={"return-" + item.id} style={{ padding: "10px 0", borderTop: "1px solid #e5e9f0" }}>
+                  <strong>Return · {money(item.amount, business.currency)}</strong>
+                  <div style={ui.muted}>{formatDate(item.date, business.dateFormat)} · {item.reason} · Due adjustment {money(item.appliedToDue, business.currency)} · Refund {money(item.refundAmount, business.currency)} ({item.refundStatus})</div>
+                </div>
+              ))}
+              {selectedExchanges.map(item => (
+                <div key={"exchange-" + item.id} style={{ padding: "10px 0", borderTop: "1px solid #e5e9f0" }}>
+                  <strong>{item.exchangeNumber} · Exchange</strong>
+                  <div style={ui.muted}>{formatDate(item.date, business.dateFormat)} · Returned {money(item.returnValue, business.currency)} · Replacement {money(item.replacementValue, business.currency)} · Paid {money(item.paymentReceived, business.currency)} · New due {money(item.newDue, business.currency)}</div>
+                </div>
+              ))}
+              {selectedCredits.map(item => (
+                <div key={"credit-" + item.cloudCreditId} style={{ padding: "10px 0", borderTop: "1px solid #e5e9f0" }}>
+                  <strong>Store credit · {item.exchangeId || item.cloudCreditId}</strong>
+                  <div style={ui.muted}>Issued {money(item.amount, business.currency)} · Remaining {money(item.remaining, business.currency)} · Status {item.status}</div>
+                  {(item.history || []).map(tx => (
+                    <div key={tx.id} style={{ fontSize: 12, color: "#64748b", marginTop: 4 }}>
+                      {tx.type} · {money(tx.amount, business.currency)} · Balance {money(tx.balanceAfter, business.currency)} · {formatDate(tx.date, business.dateFormat)}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </section>
 
             <div style={ui.modalActions}>
               <button style={ui.whatsappButton} onClick={() => shareWhatsApp(selected)}>
