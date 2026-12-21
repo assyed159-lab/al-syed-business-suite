@@ -371,7 +371,18 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
         setBusinessSettingsStatus("missing");
         return;
       }
-      const next = { ...businessDefaults, ...saved };
+      const cached = readSettings(BUSINESS_SETTINGS_KEY, businessDefaults);
+      const cloud = saved || {};
+      const next = {
+        ...businessDefaults,
+        ...cached,
+        ...cloud,
+        businessName: cloud.businessName || cached.businessName || businessDefaults.businessName,
+        phone: cloud.phone ?? cached.phone ?? "",
+        address: cloud.address ?? cached.address ?? "",
+        invoiceFooter: cloud.invoiceFooter ?? cached.invoiceFooter ?? businessDefaults.invoiceFooter,
+        receiptMessage: cloud.receiptMessage ?? cached.receiptMessage ?? businessDefaults.receiptMessage
+      };
       setBusiness(next);
       localStorage.setItem(BUSINESS_SETTINGS_KEY, JSON.stringify(next));
       setBusinessSettingsStatus("ready");
