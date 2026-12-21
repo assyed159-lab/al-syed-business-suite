@@ -16,6 +16,7 @@ create or replace function public.review_business_subscription_payment(
   p_decision text,
   p_reviewer_id uuid,
   p_admin_note text default null,
+  p_verified_amount numeric default null,
   p_period_days integer default null,
   p_max_devices integer default null
 )
@@ -65,6 +66,9 @@ begin
   end if;
 
   if p_decision = 'approved' then
+    if p_verified_amount is null or round(p_verified_amount, 2) <> v_payment.amount then
+      raise exception 'Verified transaction amount does not match the submitted payment amount';
+    end if;
     if p_period_days is null or p_period_days < 1 or p_period_days > 3660 then
       raise exception 'Approval requires a subscription period between 1 and 3660 days';
     end if;
@@ -112,7 +116,7 @@ begin
 end;
 $function$;
 
-revoke all on function public.review_business_subscription_payment(uuid,text,uuid,text,integer,integer)
+revoke all on function public.review_business_subscription_payment(uuid,text,uuid,text,numeric,integer,integer)
   from public, anon, authenticated;
 grant execute on function public.review_business_subscription_payment(uuid,text,uuid,text,integer,integer)
   to service_role;
