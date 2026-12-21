@@ -543,11 +543,11 @@ export default function App() {
         ) : page === "Invoices" && canAccess("invoices", "view") ? (
           <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canShare={canAccess("invoices", "share")} />
         ) : page === "Sales Returns" && canAccess("sales", "view") ? (
-          <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
         ) : page === "Customers" && canAccess("customers", "view") ? (
           <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
         ) : page === "Vouchers & Coupons" && canAccess("vouchers", "view") ? (
-          <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
         ) : page === "Suppliers" && canAccess("suppliers", "view") ? (
           <Suppliers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
         ) : page === "Cash Register" && canAccess("cash_register", "view") ? (
