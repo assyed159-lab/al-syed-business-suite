@@ -341,6 +341,24 @@ begin
 end;
 $policy_migration$;
 
+-- Voucher rows support direct REST CRUD, so add action-scoped policies while
+-- preserving the existing business-admin ALL policy.
+drop policy if exists "Branch staff can create vouchers" on public.vouchers;
+create policy "Branch staff can create vouchers"
+on public.vouchers for insert to authenticated
+with check (public.has_branch_access(business_id, branch_id, 'vouchers.create'));
+
+drop policy if exists "Branch staff can edit vouchers" on public.vouchers;
+create policy "Branch staff can edit vouchers"
+on public.vouchers for update to authenticated
+using (public.has_branch_access(business_id, branch_id, 'vouchers.edit'))
+with check (public.has_branch_access(business_id, branch_id, 'vouchers.edit'));
+
+drop policy if exists "Branch staff can delete vouchers" on public.vouchers;
+create policy "Branch staff can delete vouchers"
+on public.vouchers for delete to authenticated
+using (public.has_branch_access(business_id, branch_id, 'vouchers.delete'));
+
 -- Scope SECURITY DEFINER transaction RPCs to the exact module/action they mutate.
 do $rpc_migration$
 declare
