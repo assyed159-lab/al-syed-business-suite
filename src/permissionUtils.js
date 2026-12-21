@@ -77,7 +77,7 @@ const ROLE_DEFAULT_GRANTS = Object.freeze({
     "branches.view",
     "sales.view",
     "sales.create",
-    "sales.collect_payment",
+    "customers.collect_payment",
     "sales.discount",
     "sales.create_return",
     "inventory.view",
