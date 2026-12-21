@@ -352,3 +352,12 @@ Work these in order, checking current code and evidence before implementation.
 - Documented transformation rules and unresolved risks in `docs/legacy-recovery-schema-audit.md`. This is documentation only; no import code, production SQL, business data, merge or deployment was changed.
 - Audit document commit: `ecc12a780ec2dc8893eeab7bfa784b10266a8b9f`.
 - Next: read-only review of full base table constraints and remaining archive producers; then design a server-side staging/import transaction with owner authorization, explicit target branch, source-to-cloud ID mapping, duplicate review, idempotency and rollback.
+
+
+### 2026-12-21 — Live schema mapping verified read-only
+- Connected to the Al Syed Business Suite Supabase project and used SELECT-only queries against information_schema, constraints, indexes and table grants for products, categories, customers, sales, sale items, payments, stock movements and cash ledger entries.
+- Confirmed the important live requirements and limits: product/category/invoice uniqueness, branch/business foreign keys, nullable legacy branch columns, UUID cloud identifiers, and SELECT-only authenticated grants on core business and financial tables.
+- Added the live schema findings and their recovery implications to `docs/legacy-recovery-schema-audit.md`.
+- This was read-only. No SQL writes, migration, row changes, grants, RLS policies, deployment or production settings were changed.
+- Audit documentation commit: `62c2fdbdc490839ee73f2edf603bbbbea3abc08b`.
+- Next: review remaining archive keys/legacy producers and design the owner-only server-side staging/import transaction; do not build or apply a production import until its full mapping and transaction tests are ready.
