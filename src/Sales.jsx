@@ -44,7 +44,7 @@ const buttonStyle = {
 
 export default function Sales({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
   const canApplyDiscount = isAdmin || hasModulePermission(permissions, "sales", "discount");
-  const canRedeemVoucher = isAdmin || hasModulePermission(permissions, "vouchers", "redeem");
+  const canRedeemVoucher = isAdmin || (hasModulePermission(permissions, "vouchers", "view") && hasModulePermission(permissions, "vouchers", "redeem"));
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
