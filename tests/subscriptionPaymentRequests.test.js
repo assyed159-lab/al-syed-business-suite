@@ -10,7 +10,8 @@ const screen = await readFile(new URL("../src/SubscriptionPayments.jsx", import.
 test("subscription payment records are business-scoped and clients cannot approve payments", () => {
   assert.match(migration, /business_id uuid not null references public\.businesses\(id\)/);
   assert.match(migration, /enable row level security/);
-  assert.match(migration, /public\.is_business_member\(business_id\)/);
+  assert.match(migration, /public\.is_business_admin\(business_id\)/);
+  assert.doesNotMatch(migration, /public\.is_business_member\(business_id\)/);
   assert.match(migration, /revoke all on public\.business_subscription_payments from anon, authenticated/);
   assert.match(migration, /grant select on public\.business_subscription_payments to authenticated/);
   assert.match(migration, /status text not null default 'pending'/);
