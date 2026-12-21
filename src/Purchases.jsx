@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { hasModulePermission } from "./permissionUtils.js";
 import {
   getCloudSessionContext,
   createCloudIdempotencyKey,
@@ -20,7 +21,9 @@ const money = value =>
 const getProductPrice = product =>
   product?.purchase ?? product?.purchasePrice ?? product?.purchase_price ?? "";
 
-export default function Purchases({ branchId = "", branchIsDefault = false }) {
+export default function Purchases({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
+  const canCreatePurchase = isAdmin || hasModulePermission(permissions, "purchases", "create");
+  const canRecordSupplierPayment = isAdmin || hasModulePermission(permissions, "suppliers", "record_supplier_payment");
   const [products, setProducts] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [payments, setPayments] = useState([]);
