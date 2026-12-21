@@ -87,6 +87,21 @@ test("branch records remain isolated between branches", () => {
   assert.deepEqual(getBranchData("products", "branch-b"), [{ id: "b" }]);
 });
 
+test("branch storage fails closed when a branch identity is missing", () => {
+  const legacy = [{ id: "unscoped" }];
+  assert.equal(saveData("products", legacy), true);
+  assert.deepEqual(getBranchData("products", "", []), []);
+  assert.equal(saveBranchData("products", "", [{ id: "must-not-save" }]), false);
+  assert.deepEqual(getData("products"), legacy);
+
+  const batch = saveBranchDataBatch([
+    { key: "products", data: [{ id: "must-not-save" }] }
+  ]);
+  assert.equal(batch.success, false);
+  assert.match(batch.error, /verified branch ID/);
+  assert.deepEqual(getData("products"), legacy);
+});
+
 test("unscoped legacy records are never auto-assigned to a branch", () => {
   const legacyCustomers = [{ id: "legacy-customer" }];
   assert.equal(saveData("customers", legacyCustomers), true);
