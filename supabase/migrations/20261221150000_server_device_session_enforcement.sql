@@ -446,6 +446,9 @@ declare
   v_token text;
   v_token_hash text;
   v_jwt_role text;
+  v_device_id uuid;
+  v_activation_id uuid;
+  v_session_id uuid;
 begin
   -- Trusted server-side jobs may use the service role. User-facing Edge Functions
   -- that write operational data must authorize the original user and pass a session.
@@ -525,19 +528,41 @@ begin
 
   v_token_hash := encode(sha256(convert_to(v_token, 'UTF8')), 'hex');
 
-  if not exists (
-    select 1
-    from public.business_device_sessions ds
-    join public.business_device_activations da
-      on da.business_id = ds.business_id
-     and da.device_id = ds.device_id
-    where ds.token_hash = v_token_hash
-      and ds.business_id = v_business_id
-      and ds.user_id = auth.uid()
-      and ds.expires_at > now()
-      and ds.revoked_at is null
-      and da.is_active = true
-  ) then
+  -- Lock activation first, then session, matching the deactivation/revocation
+  -- lock order. Concurrent revocation therefore serializes with this write.
+  select ds.device_id into v_device_id
+  from public.business_device_sessions ds
+  where ds.token_hash = v_token_hash
+    and ds.business_id = v_business_id
+    and ds.user_id = auth.uid()
+    and ds.expires_at > now()
+    and ds.revoked_at is null;
+  if not found then
+    raise exception 'Device session is invalid, expired or revoked.'
+      using errcode = 'P0001';
+  end if;
+
+  select da.id into v_activation_id
+  from public.business_device_activations da
+  where da.business_id = v_business_id
+    and da.device_id = v_device_id
+    and da.is_active = true
+  for share;
+  if not found then
+    raise exception 'Device session is invalid, expired or revoked.'
+      using errcode = 'P0001';
+  end if;
+
+  select ds.id into v_session_id
+  from public.business_device_sessions ds
+  where ds.token_hash = v_token_hash
+    and ds.business_id = v_business_id
+    and ds.user_id = auth.uid()
+    and ds.device_id = v_device_id
+    and ds.expires_at > now()
+    and ds.revoked_at is null
+  for share;
+  if not found then
     raise exception 'Device session is invalid, expired or revoked.'
       using errcode = 'P0001';
   end if;
