@@ -327,6 +327,66 @@ revoke all on function public.assign_branch_staff_membership_with_device_session
 grant execute on function public.assign_branch_staff_membership_with_device_session(uuid,uuid,uuid,text,jsonb,uuid)
   to service_role;
 
+create or replace function public.revoke_business_device_session(
+  p_business_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_headers jsonb;
+  v_client_info text;
+  v_token text;
+  v_token_hash text;
+  v_device_id uuid;
+  v_revoked integer;
+begin
+  if auth.uid() is null or p_business_id is null then
+    raise exception 'Authenticated business session required';
+  end if;
+
+  begin
+    v_headers := coalesce(
+      nullif(current_setting('request.headers', true), '')::jsonb,
+      '{}'::jsonb
+    );
+  exception when others then
+    v_headers := '{}'::jsonb;
+  end;
+  v_client_info := coalesce(v_headers ->> 'x-client-info', '');
+  v_token := nullif(split_part(v_client_info, ';device-session=', 2), '');
+  if v_token is null or length(v_token) <> 64 then
+    return jsonb_build_object('success', true, 'revoked', false);
+  end if;
+  v_token_hash := encode(sha256(convert_to(v_token, 'UTF8')), 'hex');
+
+  select ds.device_id into v_device_id
+  from public.business_device_sessions ds
+  where ds.token_hash = v_token_hash
+    and ds.business_id = p_business_id
+    and ds.user_id = auth.uid();
+
+  if not found then
+    return jsonb_build_object('success', true, 'revoked', false);
+  end if;
+
+  update public.business_device_sessions
+  set revoked_at = coalesce(revoked_at, now())
+  where business_id = p_business_id
+    and user_id = auth.uid()
+    and device_id = v_device_id
+    and revoked_at is null;
+  get diagnostics v_revoked = row_count;
+
+  return jsonb_build_object('success', true, 'revoked', v_revoked > 0);
+end;
+$function$;
+
+revoke all on function public.revoke_business_device_session(uuid) from public, anon;
+grant execute on function public.revoke_business_device_session(uuid) to authenticated;
+
 create or replace function public.deactivate_business_device(
   p_business_id uuid,
   p_device_id uuid
