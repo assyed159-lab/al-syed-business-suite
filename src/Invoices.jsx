@@ -643,6 +643,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
                 <div><span>Payment Method</span><strong>{selected.paymentMethod || "Not recorded"}</strong></div>
                 <div><span>Cash / Gateway Received</span><strong>{money((selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0), business.currency)}</strong></div>
                 <div><span>Store Credit Applied</span><strong>{money(selected.storeCreditApplied || 0, business.currency)}</strong></div>
+                {Number(selected.received || 0) - (selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(selected.storeCreditApplied || 0) > 0.01 && <div><span>Earlier Received (no payment detail)</span><strong>{money(Math.max(0, Number(selected.received || 0) - (selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(selected.storeCreditApplied || 0)), business.currency)}</strong><small>Legacy invoice amount; not added to cash ledger by this audit.</small></div>}
                 <div><span>Total Paid / Applied</span><strong>{money(selected.received, business.currency)}</strong></div>
                 <div><span>Remaining Balance</span><strong>{money(selected.remaining, business.currency)}</strong></div>
               </div>
