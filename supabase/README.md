@@ -69,6 +69,7 @@ The Backup & Restore screen now offers a separate **Supabase Cloud Export** for 
 - The cloud export has a distinct format and is rejected by the browser-local Restore flow.
 - It is an archive/export, not a one-click database restore. Keep the file secure because it can contain customer and supplier information.
 - Tables are read page by page, not under one database snapshot. Pause sales, purchases and stock changes during export for the most consistent result.
+- **Dependency:** the cloud stock-transfer migration from PR #2 (`20261221100000_cloud_stock_transfers.sql`) must be applied before using this export, because `stock_transfers` is part of the export table set.
 - The export is limited to 100,000 records and 50 MB. Large businesses need a proper server-side backup/restore process.
 
 This is a draft GitHub change only. It does not create a paid Supabase feature, change the live database, or replace a proper restorable database backup.
