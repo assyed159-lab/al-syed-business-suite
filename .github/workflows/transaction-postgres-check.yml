@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - test/cloud-transaction-rpc-client
+      - integration/subscription-licensing-review
   pull_request:
     branches:
       - main
