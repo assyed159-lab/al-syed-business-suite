@@ -179,6 +179,26 @@ begin
     if sqlerrm = 'Inactive destination transfer unexpectedly succeeded' then raise; end if;
     if position('must be active' in sqlerrm) = 0 then raise; end if;
   end;
+  -- Audit suppression is private to trusted transaction RPCs, not a client GUC.
+  -- A browser-set custom GUC must not suppress the stock audit trigger.
+  declare
+    v_before integer;
+    v_after integer;
+  begin
+    select count(*) into v_before from public.stock_movements;
+    perform set_config('al_syed.skip_stock_movement','true',true);
+    update public.products
+    set quantity=quantity+1
+    where id='30000000-0000-4000-8000-000000000001';
+    select count(*) into v_after from public.stock_movements;
+    if v_after <> v_before + 1 then
+      raise exception 'Client-set stock suppression setting bypassed audit trigger';
+    end if;
+    if has_table_privilege('authenticated','private.stock_movement_suppressions','INSERT') then
+      raise exception 'Authenticated role can insert trusted stock suppression markers';
+    end if;
+  end;
+
 end;
 $test$;
 
