@@ -46,7 +46,7 @@ jobs:
       - name: Install PostgreSQL parser
         run: python -m pip install --disable-pip-version-check pglast
 
-      - name: Parse staff permission migration
+      - name: Parse every Supabase migration and verify unique version ordering
         run: python supabase/tests/validate_migration_syntax.py
 
       - name: Prepare disposable PostgreSQL schema
