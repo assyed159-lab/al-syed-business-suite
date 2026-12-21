@@ -59,6 +59,15 @@ jobs:
       - name: Apply atomic customer profile RPC
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200008_atomic_customer_profiles.sql
 
+      - name: Apply atomic customer invoice payment RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200007_atomic_customer_payment.sql
+
+      - name: Apply customer payment retry ledger evidence guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210024_customer_payment_retry_ledger_evidence_guard.sql
+
+      - name: Apply customer payment retry branch evidence guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210025_customer_payment_retry_branch_evidence_guard.sql
+
       - name: Apply POS duplicate-cart stock guard
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210026_pos_duplicate_cart_product_stock_guard.sql
 
