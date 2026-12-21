@@ -81,7 +81,7 @@ Deno.serve(async (req: Request) => {
   if (callerError || !callerData.user) return json(401, { error: "Session is invalid or expired." }, origin);
 
   const { data: isAdmin, error: adminError } = await callerClient.rpc("is_business_admin", {
-    p_business_id: businessId,
+    target_business_id: businessId,
   });
   if (adminError || isAdmin !== true) return json(403, { error: "Only a business admin can invite branch staff." }, origin);
 
@@ -106,21 +106,20 @@ Deno.serve(async (req: Request) => {
     return json(400, { error: inviteError?.message || "Staff invitation could not be sent." }, origin);
   }
 
-  const { error: assignmentError } = await adminClient
-    .from("branch_memberships")
-    .upsert({
-      business_id: businessId,
-      branch_id: branchId,
-      user_id: invited.user.id,
-      role,
-      permissions,
-      is_active: true,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "branch_id,user_id" });
+  const { data: assignment, error: assignmentError } = await adminClient.rpc(
+    "assign_branch_staff_membership",
+    {
+      p_business_id: businessId,
+      p_branch_id: branchId,
+      p_user_id: invited.user.id,
+      p_role: role,
+      p_permissions: permissions,
+    },
+  );
 
-  if (assignmentError) {
+  if (assignmentError || assignment?.success !== true) {
     return json(500, {
-      error: "Invitation was created, but branch assignment failed. Ask an administrator to reconcile the pending invitation.",
+      error: "Invitation was created, but secure business/branch assignment failed. Ask an administrator to reconcile the pending invitation.",
       invitedUserId: invited.user.id,
     }, origin);
   }
