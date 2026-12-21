@@ -115,6 +115,78 @@ $function$;
 revoke all on function public.create_business_device_session(uuid,uuid) from public, anon;
 grant execute on function public.create_business_device_session(uuid,uuid) to authenticated;
 
+create or replace function public.validate_business_device_session(
+  p_business_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_subscription public.business_subscriptions%rowtype;
+  v_headers jsonb;
+  v_client_info text;
+  v_token text;
+  v_token_hash text;
+begin
+  if auth.uid() is null or p_business_id is null
+     or not public.is_business_member(p_business_id) then
+    return false;
+  end if;
+
+  select * into v_subscription
+  from public.business_subscriptions
+  where business_id = p_business_id;
+
+  if not found then
+    -- Grandfathered businesses retain their existing no-device-session path.
+    return true;
+  end if;
+
+  if not (
+    (v_subscription.status = 'trialing' and v_subscription.trial_ends_at > now())
+    or
+    (v_subscription.status = 'active' and v_subscription.current_period_ends_at > now())
+  ) then
+    return false;
+  end if;
+
+  begin
+    v_headers := coalesce(
+      nullif(current_setting('request.headers', true), '')::jsonb,
+      '{}'::jsonb
+    );
+  exception when others then
+    v_headers := '{}'::jsonb;
+  end;
+
+  v_client_info := coalesce(v_headers ->> 'x-client-info', '');
+  v_token := nullif(split_part(v_client_info, ';device-session=', 2), '');
+  if v_token is null or length(v_token) <> 64 then
+    return false;
+  end if;
+
+  v_token_hash := encode(sha256(convert_to(v_token, 'UTF8')), 'hex');
+  return exists (
+    select 1
+    from public.business_device_sessions ds
+    join public.business_device_activations da
+      on da.business_id = ds.business_id
+     and da.device_id = ds.device_id
+    where ds.token_hash = v_token_hash
+      and ds.business_id = p_business_id
+      and ds.user_id = auth.uid()
+      and ds.expires_at > now()
+      and ds.revoked_at is null
+      and da.is_active = true
+  );
+end;
+$function$;
+
+revoke all on function public.validate_business_device_session(uuid) from public, anon;
+grant execute on function public.validate_business_device_session(uuid) to authenticated;
+
 create or replace function public.deactivate_business_device(
   p_business_id uuid,
   p_device_id uuid
