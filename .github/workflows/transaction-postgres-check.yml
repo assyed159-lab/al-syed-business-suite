@@ -50,6 +50,15 @@ jobs:
       - name: Apply purchase initial payment idempotency linkage
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210016_purchase_initial_payment_idempotency_link.sql
 
+      - name: Apply atomic supplier payment RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200004_atomic_supplier_payment.sql
+
+      - name: Apply supplier payment retry allocation guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210015_supplier_payment_retry_ledger_allocation_guard.sql
+
+      - name: Apply atomic customer profile RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200008_atomic_customer_profiles.sql
+
       - name: Apply POS duplicate-cart stock guard
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210026_pos_duplicate_cart_product_stock_guard.sql
 
