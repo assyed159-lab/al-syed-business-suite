@@ -42,7 +42,6 @@ create table public.branches (
 );
 
 create table public.branch_memberships (
-  id uuid primary key default gen_random_uuid(),
   business_id uuid not null,
   branch_id uuid not null,
   user_id uuid not null,
@@ -51,7 +50,7 @@ create table public.branch_memberships (
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint branch_memberships_branch_user_unique unique (branch_id,user_id)
+  primary key (branch_id,user_id)
 );
 alter table public.branch_memberships enable row level security;
 grant all on table public.branch_memberships to authenticated;
