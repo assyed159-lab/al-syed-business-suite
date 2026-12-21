@@ -1217,6 +1217,20 @@ export async function createCashOpeningBalance({ branchId, paymentMethod, amount
   return result;
 }
 
+export async function getCashRegisterClosings(branchId, limit = 100) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const safeLimit = Math.min(250, Math.max(1, Number(limit) || 100));
+  const rows = await request(
+    `/rest/v1/cash_register_closings?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=closing_date.desc,closed_at.desc&limit=${safeLimit}`,
+    {},
+    session.access_token
+  );
+  return Array.isArray(rows) ? rows : [];
+}
+
 export async function getCashLedgerSummary(branchId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
