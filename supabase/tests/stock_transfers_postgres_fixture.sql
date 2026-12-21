@@ -75,6 +75,12 @@ create table public.stock_movements (
   constraint stock_movements_business_idempotency_unique unique (business_id, idempotency_key)
 );
 
+create table public.business_admins (
+  business_id uuid not null references public.businesses(id),
+  user_id uuid not null,
+  primary key (business_id, user_id)
+);
+
 create function public.is_business_admin(p_business_id uuid)
 returns boolean
 language sql
@@ -83,5 +89,8 @@ security definer
 set search_path = ''
 as $function$
   select auth.uid() is not null
-    and exists (select 1 from public.businesses b where b.id = p_business_id);
+    and exists (
+      select 1 from public.business_admins a
+      where a.business_id = p_business_id and a.user_id = auth.uid()
+    );
 $function$;
