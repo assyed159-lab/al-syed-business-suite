@@ -1142,6 +1142,42 @@ export async function commitSupplierPayment({ businessId, idempotencyKey, payloa
 }
 
 
+export async function createCashOpeningBalance({ branchId, paymentMethod, amount, reference = "" }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const value = Number(amount);
+  const method = String(paymentMethod || "").trim().toLowerCase();
+  const cleanReference = String(reference || "").trim();
+  if (!Number.isFinite(value) || value <= 0 || value > 999999999999) {
+    throw new Error("Opening balance ki valid amount enter karein.");
+  }
+  if (!["cash", "jazzcash", "easypaisa", "bank", "card", "other"].includes(method)) {
+    throw new Error("Payment method durust nahi.");
+  }
+  if (cleanReference.length > 160) throw new Error("Reference 160 characters se zyada nahi ho sakta.");
+  const result = await request(
+    "/rest/v1/rpc/create_cash_opening_balance",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        p_business_id: session.business_id,
+        p_branch_id: branchId,
+        p_payment_method: method,
+        p_amount: Math.round(value * 100) / 100,
+        p_idempotency_key: createCloudIdempotencyKey(),
+        p_reference: cleanReference || null
+      })
+    },
+    session.access_token
+  );
+  if (!result?.success || !result.entry_id) {
+    throw new Error("Opening balance save confirm nahi ho saka.");
+  }
+  return result;
+}
+
 export async function getCashLedgerSummary(branchId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
