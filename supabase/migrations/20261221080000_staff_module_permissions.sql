@@ -329,7 +329,7 @@ begin
     end if;
 
     if (coalesce(v_using,'') || ' ' || coalesce(v_check,'')) ~
-       'has_branch_access\\([^,]+,[[:space:]]*[^,]+,[[:space:]]*''(view|create|edit|delete)''::text\\)' then
+       'has_branch_access\([^,]+,[[:space:]]*[^,]+,[[:space:]]*''(view|create|edit|delete)''::text\)' then
       raise exception 'Generic branch permission remained in policy %.%', r.tablename, r.policyname;
     end if;
 
