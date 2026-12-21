@@ -838,7 +838,7 @@ export async function getCashRegisterTransactions(branchId = "") {
   );
 }
 
-export async function createCashRegisterRequest({ transactionType, amount, reason, notes, branchId }) {
+export async function createCashRegisterRequest({ transactionType, amount, reason, notes, branchId, idempotencyKey = createCloudIdempotencyKey() }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !session?.user?.id || session.offline) {
     throw new Error("Online login aur business access zaroori hai.");
@@ -857,6 +857,9 @@ export async function createCashRegisterRequest({ transactionType, amount, reaso
   if (!branchId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(branchId))) {
     throw new Error("Cash request ke liye valid branch select karein.");
   }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(idempotencyKey || ""))) {
+    throw new Error("Cash request retry key durust nahi.");
+  }
 
   const result = await request(
     "/rest/v1/rpc/create_cash_register_request",
@@ -865,6 +868,7 @@ export async function createCashRegisterRequest({ transactionType, amount, reaso
       body: JSON.stringify({
         p_business_id: session.business_id,
         p_branch_id: branchId,
+        p_idempotency_key: idempotencyKey,
         p_transaction_type: transactionType,
         p_amount: Math.round(value * 100) / 100,
         p_reason: cleanReason,
@@ -905,8 +909,9 @@ export async function reviewCashRegisterRequest(id, status, reviewNote = "") {
     },
     session.access_token
   );
-  if (!result?.success || result.request_id !== id || result.status !== status) {
-    throw new Error("Cash request review confirm nahi ho saki.");
+  if (!result?.success || result.request_id !== id || result.status !== status
+      || (status === "approved" && !result.ledger_entry_id)) {
+    throw new Error("Cash request review confirm nahi ho saki ya approved ledger entry missing hai.");
   }
   return result;
 }
@@ -1729,7 +1734,7 @@ export async function closeCashRegisterDay({ branchId, closingDate, countedBalan
   return result;
 }
 
-export async function createCashOpeningBalance({ branchId, paymentMethod, amount, reference = "" }) {
+export async function createCashOpeningBalance({ branchId, paymentMethod, amount, reference = "", idempotencyKey = createCloudIdempotencyKey() }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
     throw new Error("Online login aur branch select karna zaroori hai.");
@@ -1744,6 +1749,9 @@ export async function createCashOpeningBalance({ branchId, paymentMethod, amount
     throw new Error("Payment method durust nahi.");
   }
   if (cleanReference.length > 160) throw new Error("Reference 160 characters se zyada nahi ho sakta.");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(idempotencyKey || ""))) {
+    throw new Error("Opening balance retry key durust nahi.");
+  }
   const result = await request(
     "/rest/v1/rpc/create_cash_opening_balance",
     {
@@ -1753,7 +1761,7 @@ export async function createCashOpeningBalance({ branchId, paymentMethod, amount
         p_branch_id: branchId,
         p_payment_method: method,
         p_amount: Math.round(value * 100) / 100,
-        p_idempotency_key: createCloudIdempotencyKey(),
+        p_idempotency_key: idempotencyKey,
         p_reference: cleanReference || null
       })
     },
