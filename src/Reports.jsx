@@ -13,8 +13,16 @@ import {
   FileText,
   Printer
 } from "lucide-react";
-import { getBranchData } from "./storage.js";
-import { getCashRegisterTransactions, getCloudCashLedgerEntries, getCloudBranchExpenses } from "./supabase.js";
+import {
+  getCashRegisterTransactions,
+  getCloudCashLedgerEntries,
+  getCloudBranchExpenses,
+  getCloudBranchSales,
+  getCloudBranchSalesReturns,
+  getCloudBranchSalesExchanges,
+  getCloudBranchPurchases,
+  getCloudBranchSupplierPayments
+} from "./supabase.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 import { calculatePaidRefundTotal, calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
 import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./storeCreditReportUtils.js";
@@ -105,6 +113,13 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   const [cloudLedgerError, setCloudLedgerError] = useState("");
   const [cloudExpenses, setCloudExpenses] = useState([]);
   const [cloudExpensesStatus, setCloudExpensesStatus] = useState("loading");
+  const [sales, setSales] = useState([]);
+  const [purchases, setPurchases] = useState([]);
+  const [supplierPayments, setSupplierPayments] = useState([]);
+  const [salesReturns, setSalesReturns] = useState([]);
+  const [salesExchanges, setSalesExchanges] = useState([]);
+  const [cloudBusinessStatus, setCloudBusinessStatus] = useState("loading");
+  const [cloudBusinessError, setCloudBusinessError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -157,11 +172,42 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     return () => { active = false; };
   }, [branchId]);
 
-  const sales = getBranchData("sales", branchId, [], branchIsDefault);
   const expenses = cloudExpenses;
-  const purchases = getBranchData("purchases", branchId, [], branchIsDefault);
-  const supplierPayments = getBranchData("supplier_payments", branchId, [], branchIsDefault);
-  const salesReturns = getBranchData("sales_returns", branchId, [], branchIsDefault);
+
+  useEffect(() => {
+    let active = true;
+    if (!branchId) {
+      setCloudBusinessStatus("error");
+      setCloudBusinessError("Pehle branch select karein.");
+      return () => { active = false; };
+    }
+    setCloudBusinessStatus("loading");
+    setCloudBusinessError("");
+    Promise.all([
+      getCloudBranchSales(branchId),
+      getCloudBranchSalesReturns(branchId),
+      getCloudBranchSalesExchanges(branchId),
+      getCloudBranchPurchases(branchId),
+      getCloudBranchSupplierPayments(branchId)
+    ]).then(([nextSales, nextReturns, nextExchanges, nextPurchases, nextPayments]) => {
+      if (!active) return;
+      setSales(nextSales || []);
+      setSalesReturns(nextReturns || []);
+      setSalesExchanges(nextExchanges || []);
+      setPurchases(nextPurchases || []);
+      setSupplierPayments(nextPayments || []);
+      setCloudBusinessStatus("ready");
+    }).catch(error => {
+      if (!active) return;
+      setCloudBusinessError(error?.message || "Cloud report data load nahi ho saka.");
+      setCloudBusinessStatus("error");
+    });
+    return () => { active = false; };
+  }, [branchId]);
+
+  const cloudBusinessBanner = cloudBusinessStatus === "loading"
+    ? "Cloud sales, purchases aur supplier records load ho rahe hain..."
+    : cloudBusinessStatus === "error" ? cloudBusinessError : "";
 
   const today = new Date();
 
@@ -224,7 +270,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   const salesPeriodTotals = calculatePeriodSalesAndProfit({
     sales,
     returns: salesReturns,
-    exchanges: getBranchData("sales_exchanges", branchId, [], branchIsDefault),
+    exchanges: salesExchanges,
     isInRange: record => isInRange(record, start, end)
   });
   const totalSales = salesPeriodTotals.revenue;
@@ -634,6 +680,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
         <ReportCard title="Total Supplier Cash Paid" value={purchasePaid + supplierPaymentTotal} icon={Wallet} color="#0f766e" />
       </section>
 
+      {cloudBusinessBanner && <p role={cloudBusinessStatus === "error" ? "alert" : "status"} style={{ color: cloudBusinessStatus === "error" ? "#b91c1c" : "var(--text-secondary, #64748b)" }}>{cloudBusinessBanner}</p>}
       <section className="panel">
         <h3 style={{ marginTop: 0 }}>Receipts by Payment Method</h3>
         <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 13 }}>
