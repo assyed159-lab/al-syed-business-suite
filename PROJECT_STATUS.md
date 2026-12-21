@@ -641,3 +641,12 @@ Work these in order, checking current code and evidence before implementation.
 - Reordered the disposable PostgreSQL workflow to apply migrations in version order: store credit 009, returns 010, return idempotency 011, exchange 001, exchange hardening 002, refund guard 022, store-credit retry guard 030, then new idempotency migration 1200.
 - Workflow commit: `2d407a7e41c79f2c34309757278d0933bdaf2935`. All eight PR workflows have been queued for this exact head; final verification is pending.
 - No production changes. PR #13 remains draft/unmerged.
+
+
+### 2026-12-21 — Store-credit migration CI failure diagnosed and corrected
+
+- The first disposable PostgreSQL run for `20261221120000_harden_store_credit_idempotency_replay.sql` failed before applying the migration because the `v_redeem_old` text literal closed with the wrong dollar-quote tag (`$new$` instead of `$old$`).
+- Retrieved the exact failed GitHub Actions job log, identified the parser error and corrected the quote terminator.
+- Fix commit: `4d0f527fdff6e5de7738c77b9ce9dd35a99b8f23`.
+- The failed run did not reach the new integration test. The corrected migration is queued for a fresh PostgreSQL run; verification remains pending.
+- No production SQL or data was touched. The failure occurred only in the disposable CI database.
