@@ -628,9 +628,19 @@ export async function refreshBusinessDeviceActivation() {
     return blocked;
   }
 
+  const tokenValid = session.device_session_token
+    ? await request(
+        "/rest/v1/rpc/validate_business_device_session",
+        {
+          method: "POST",
+          body: JSON.stringify({ p_business_id: session.business_id })
+        },
+        session.access_token
+      )
+    : false;
   const expiresAt = Date.parse(session.device_session_expires_at || "");
   if (
-    session.device_session_token &&
+    tokenValid === true &&
     Number.isFinite(expiresAt) &&
     expiresAt > Date.now() + 120_000
   ) {
