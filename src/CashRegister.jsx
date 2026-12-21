@@ -6,7 +6,8 @@ import {
   getBusinessBranches,
   getCashLedgerSummary,
   createCashOpeningBalance,
-  closeCashRegisterDay
+  closeCashRegisterDay,
+  getCashRegisterClosings
 } from "./supabase.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -23,6 +24,7 @@ export default function CashRegister({ user, branchId = "" }) {
   const isAdmin = user?.role === "admin";
   const [rows, setRows] = useState([]);
   const [ledgerSummary, setLedgerSummary] = useState(null);
+  const [closingHistory, setClosingHistory] = useState([]);
   const [branches, setBranches] = useState([]);
   const [type, setType] = useState("cash_out");
   const [amount, setAmount] = useState("");
@@ -51,13 +53,15 @@ export default function CashRegister({ user, branchId = "" }) {
     setLoading(true);
     setError("");
     try {
-      const [result, summary] = await Promise.all([
+      const [result, summary, history] = await Promise.all([
         getCashRegisterTransactions(branchId),
-        branchId ? getCashLedgerSummary(branchId) : Promise.resolve(null)
+        branchId ? getCashLedgerSummary(branchId) : Promise.resolve(null),
+        branchId ? getCashRegisterClosings(branchId) : Promise.resolve([])
       ]);
       if (requestId !== loadSequence.current) return;
       setRows(Array.isArray(result) ? result : []);
       setLedgerSummary(summary);
+      setClosingHistory(Array.isArray(history) ? history : []);
     } catch (e) {
       if (requestId === loadSequence.current) {
         setError(e.message || "Cash register data load nahi ho saka.");
@@ -233,10 +237,45 @@ export default function CashRegister({ user, branchId = "" }) {
                 </div>
               ))}
             </div>
-            <p style={{ marginBottom: 0, fontWeight: 700 }}>Net variance: {money(closingResult.total_variance)}</p>
+            <p style={{ marginBottom: 0, fontWeight: 700 }}>Total absolute variance: {money(closingResult.total_variance)}</p>
           </div>}
         </section>
       )}
+
+      <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <h3 style={{ margin: "0 0 5px" }}>Daily Closing History</h3>
+            <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>Selected branch ki saved closing reports. Read-only audit history.</p>
+          </div>
+          <button type="button" onClick={load} disabled={loading} style={{ ...buttonStyle, background: "#475569" }}>Refresh History</button>
+        </div>
+        {!branchId ? <p style={{ color: "#b45309" }}>History dekhne ke liye branch select karein.</p> : loading ? <p>Closing history load ho rahi hai...</p> : closingHistory.length === 0 ? <p style={{ color: "#64748b" }}>Is branch ki abhi koi daily closing saved nahi.</p> : (
+          <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+            {closingHistory.map(record => (
+              <article key={record.id} style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: 14 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <strong>{record.closing_date}</strong>
+                  <small style={{ color: "#64748b" }}>Closed {record.closed_at ? new Date(record.closed_at).toLocaleString("en-PK") : ""}</small>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 8, marginTop: 10 }}>
+                  {Object.keys(record.variances || {}).map(method => (
+                    <div key={method} style={{ background: "#f8fafc", borderRadius: 8, padding: 10 }}>
+                      <small style={{ textTransform: "capitalize" }}>{method}</small>
+                      <strong style={{ display: "block", marginTop: 4, color: Number(record.variances[method]) === 0 ? "#047857" : "#b45309" }}>{money(record.variances[method])}</strong>
+                      <small style={{ color: "#64748b" }}>System {money(record.system_balances?.[method] || 0)} · Counted {money(record.counted_balances?.[method] || 0)}</small>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ marginTop: 10, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                  <strong>Total absolute variance: {money(record.total_variance)}</strong>
+                  {record.note && <span style={{ color: "#64748b" }}>Note: {record.note}</span>}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       <form onSubmit={submitRequest} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
         <h3 style={{ marginTop: 0 }}>New Cash Request</h3>
