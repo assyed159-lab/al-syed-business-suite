@@ -104,7 +104,7 @@ function ReportCard({ title, value, icon: Icon, color }) {
   );
 }
 
-export default function Reports({ branchId = "", branchIsDefault = false }) {
+export default function Reports({ branchId = "", branchIsDefault = false, canExport = true }) {
   const [period, setPeriod] = useState("month");
   const [manualTransactions, setManualTransactions] = useState([]);
   const [manualLedgerError, setManualLedgerError] = useState("");
@@ -587,6 +587,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
           <option value="all">All Time</option>
         </select>
 
+        {canExport && (
         <div
           className="report-actions"
           style={{
@@ -659,6 +660,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
             Print Report
           </button>
         </div>
+        )}
       </section>
 
       <section style={{
