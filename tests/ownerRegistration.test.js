@@ -38,7 +38,7 @@ test("registration is explicit and preserves existing email login", () => {
 test("new business receives a single 14-day trial and the app displays its dates", () => {
   assert.match(migration, /insert into public\.business_subscriptions\([\s\S]*?'trial'[\s\S]*?'trialing'[\s\S]*?now\(\) \+ interval '14 days'[\s\S]*?1[\s\S]*?\);/i);
   assert.match(client, /export async function getBusinessSubscription/);
-  assert.match(client, /business_subscriptions\?select=plan_code,status,trial_started_at,trial_ends_at,max_devices/);
+  assert.match(client, /business_subscriptions\?select=plan_code,status,trial_started_at,trial_ends_at,current_period_starts_at,current_period_ends_at,max_devices/);
   assert.match(app, /Al Syed 14-Day Free Trial/);
   assert.match(app, /businessSubscription\.trial_ends_at/);
 });
