@@ -43,3 +43,14 @@ test("staff can reuse the already licensed device but cannot register a new one"
   const adminCheck = migration.indexOf("Only a business owner/admin can activate a new device");
   assert.ok(memberCheck >= 0 && activeDeviceCheck > memberCheck && adminCheck > activeDeviceCheck);
 });
+
+
+test("failed device activation preserves the authenticated session for subscription recovery", () => {
+  assert.match(client, /device_activation_status: "blocked"/);
+  assert.match(client, /Keep the authenticated owner session/);
+  assert.match(client, /export async function retryBusinessDeviceActivation/);
+  assert.match(app, /activationBlocked/);
+  assert.match(app, /activationPages = \["Subscription & Payments", "Device Licensing"\]/);
+  assert.match(app, /<DeviceLicensing onActivated=\{setUser\} \/>/);
+  assert.match(screen, /Retry Activation/);
+});
