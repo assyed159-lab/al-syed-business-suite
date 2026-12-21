@@ -69,9 +69,33 @@ Deno.serve(async (req: Request) => {
   if (!businessId || !branchId) return json(400, { error: "Business and branch are required." }, origin);
   if (!["staff", "manager", "admin"].includes(role)) return json(400, { error: "Invalid staff role." }, origin);
 
-  const allowed = ["view", "create", "edit", "delete"];
-  const permissions: Record<string, boolean> = {};
-  for (const key of allowed) permissions[key] = input.permissions?.[key] === true;
+  const permissionCatalog: Record<string, string[]> = {
+    dashboard: ["view"],
+    sales: ["view", "create", "collect_payment", "discount", "create_return", "confirm_refund_payout", "create_exchange"],
+    inventory: ["view", "create", "edit", "delete", "adjust_stock"],
+    purchases: ["view", "create", "record_supplier_payment"],
+    customers: ["view", "create", "view_financials", "edit", "issue_store_credit", "redeem_store_credit"],
+    suppliers: ["view", "create", "edit", "record_supplier_payment"],
+    expenses: ["view", "create", "edit", "delete"],
+    cash_register: ["view", "request_cash_in", "request_cash_out", "approve", "reject", "opening_balance", "close_day"],
+    invoices: ["view", "share"],
+    vouchers: ["view", "create", "edit", "delete", "redeem"],
+    stock_transfers: ["view", "create", "approve"],
+    reports: ["view", "export"],
+    branches: ["view", "create", "edit"],
+    staff: ["view", "invite", "edit_permissions", "deactivate"],
+    settings: ["view", "edit"],
+    backup: ["export", "restore"],
+  };
+  const permissions: Record<string, Record<string, boolean>> = {};
+  for (const [module, actions] of Object.entries(permissionCatalog)) {
+    const supplied = input.permissions?.[module];
+    permissions[module] = {};
+    for (const action of actions) {
+      permissions[module][action] =
+        Boolean(supplied && typeof supplied === "object" && supplied[action] === true);
+    }
+  }
 
   const callerClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
