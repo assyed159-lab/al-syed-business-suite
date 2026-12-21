@@ -1545,7 +1545,7 @@ export async function saveCloudInventoryProduct({ branchId, product }) {
   return result.product;
 }
 
-export async function adjustCloudInventoryStock({ branchId, productId, newQuantity, reason, movementType, idempotencyKey }) {
+export async function adjustCloudInventoryStock({ branchId, productId, expectedQuantity, newQuantity, reason, movementType, idempotencyKey }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
     throw new Error("Stock update ke liye online cloud session aur active branch zaroori hai.");
@@ -1556,6 +1556,7 @@ export async function adjustCloudInventoryStock({ branchId, productId, newQuanti
       target_business_id: session.business_id,
       target_branch_id: branchId,
       target_product_id: productId,
+      target_expected_quantity: Number(expectedQuantity),
       target_new_quantity: Number(newQuantity),
       target_reason: String(reason || "").trim(),
       target_movement_type: movementType,
