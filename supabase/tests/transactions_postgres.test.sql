@@ -561,18 +561,6 @@ begin
   end;
   if not v_voucher_failed then raise exception 'Voucher with mismatched branch/business was accepted'; end if;
 
-  -- A user cannot directly change the server-managed usage counter; POS SECURITY DEFINER can.
-  v_voucher_failed:=false;
-  begin
-    update public.vouchers set used_count=0
-    where business_id=v_business and branch_id=v_branch and code='WELCOME10';
-    raise exception 'Direct voucher usage-count update unexpectedly succeeded';
-  exception when others then
-    if position('Voucher used_count is managed by POS checkout' in sqlerrm)=0 then raise; end if;
-    v_voucher_failed:=true;
-  end;
-  if not v_voucher_failed then raise exception 'Voucher usage counter was directly changed'; end if;
-
   -- A user without branch create access must be denied before transaction writes.
   perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
   begin
@@ -606,5 +594,26 @@ begin
   end;
 end;
 $test$;
+
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+set role authenticated;
+do $voucher_guard$
+declare
+  v_failed boolean := false;
+begin
+  begin
+    update public.vouchers set used_count=0
+    where business_id='10000000-0000-4000-8000-000000000001'
+      and branch_id='20000000-0000-4000-8000-000000000001'
+      and code='WELCOME10';
+    raise exception 'Direct voucher usage-count update unexpectedly succeeded';
+  exception when others then
+    if position('Voucher used_count is managed by POS checkout' in sqlerrm)=0 then raise; end if;
+    v_failed:=true;
+  end;
+  if not v_failed then raise exception 'Voucher usage counter was directly changed'; end if;
+end;
+$voucher_guard$;
+reset role;
 
 select 'POS and purchase PostgreSQL integration checks passed' as result;
