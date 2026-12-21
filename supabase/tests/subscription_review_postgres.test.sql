@@ -302,6 +302,19 @@ begin
   perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
   insert into public.sales(business_id,total) values(v_business_id,901);
 
+  -- Branch stock-transfer records are explicitly protected by the same device guard.
+  perform set_config('request.headers','{}',false);
+  begin
+    insert into public.stock_transfers(business_id) values(v_business_id);
+    raise exception 'Stock transfer record was written without a device session';
+  exception when others then
+    if sqlerrm='Stock transfer record was written without a device session' then raise; end if;
+    if position('Active device session required' in sqlerrm)=0 then raise; end if;
+  end;
+  perform set_config('request.headers',
+    jsonb_build_object('x-client-info','AlSyedBusinessSuite;device-session='||v_device_token)::text,false);
+  insert into public.stock_transfers(business_id) values(v_business_id);
+
   -- Anonymous requests cannot use the trusted SQL/auth-trigger compatibility path.
   perform set_config('request.jwt.claim.sub','',false);
   perform set_config('request.jwt.claims','{"role":"anon"}',false);
