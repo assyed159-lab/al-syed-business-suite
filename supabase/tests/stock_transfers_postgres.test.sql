@@ -124,7 +124,7 @@ begin
 
  
   -- A signed-in user who is not a business admin must be denied.
-  select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
   begin
     perform public.commit_stock_transfer(
       '10000000-0000-4000-8000-000000000001',
@@ -140,10 +140,10 @@ begin
     if sqlerrm = 'Non-admin stock transfer unexpectedly succeeded' then raise; end if;
     if position('Only a business admin' in sqlerrm) = 0 then raise; end if;
   end;
-  select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
 
   -- Missing authentication must also be rejected.
-  select set_config('request.jwt.claim.sub','',false);
+  perform set_config('request.jwt.claim.sub','',false);
   begin
     perform public.commit_stock_transfer(
       '10000000-0000-4000-8000-000000000001',
@@ -159,7 +159,7 @@ begin
     if sqlerrm = 'Unauthenticated stock transfer unexpectedly succeeded' then raise; end if;
     if position('Authentication required' in sqlerrm) = 0 then raise; end if;
   end;
-  select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
 
   -- Inactive destination branches are rejected before stock changes.
   update public.branches set is_active=false
