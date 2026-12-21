@@ -4,7 +4,7 @@ import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
   Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
-  Menu, X, LogOut, Database, Store, RotateCcw
+  Menu, X, LogOut, Database, Store, RotateCcw, Monitor
 } from "lucide-react";
 
 import Login from "./Login.jsx";
@@ -20,6 +20,8 @@ import Suppliers from "./Suppliers.jsx";
 import Accounts from "./Accounts.jsx";
 import CashRegister from "./CashRegister.jsx";
 import BranchManagement from "./BranchManagement.jsx";
+import DeviceLicensing from "./DeviceLicensing.jsx";
+import SubscriptionPayments from "./SubscriptionPayments.jsx";
 import StockTransfers from "./StockTransfers.jsx";
 import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
@@ -35,11 +37,13 @@ import {
   getCloudBranchSales,
   getCloudBranchSalesReturns,
   getCloudBranchSalesExchanges,
-  getCloudBranchExpenses
+  getCloudBranchExpenses,
+  getBusinessSubscription
 } from "./supabase.js";
 import { hasModulePermission, normalizeModulePermissions } from "./permissionUtils.js";
 import { prepareCloudDashboardRecords, calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 import { isInRange } from "./reportDateUtils.js";
+import { isBusinessSubscriptionExpired } from "./subscriptionAccessUtils.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
@@ -55,6 +59,8 @@ const menu = [
   [Wallet, "Accounts"],
   [Wallet, "Cash Register"],
   [Store, "Branches"],
+  [Monitor, "Device Licensing"],
+  [Wallet, "Subscription & Payments"],
   [Truck, "Stock Transfers"],
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
@@ -92,6 +98,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
   const [branches, setBranches] = useState([]);
+  const [businessSubscription, setBusinessSubscription] = useState(null);
   const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem("alsyed_suite_selected_branch") || "");
   const [branchLoadError, setBranchLoadError] = useState("");
   const [cloudProductCount, setCloudProductCount] = useState(null);
@@ -147,6 +154,27 @@ export default function App() {
       window.removeEventListener("online", handleOnline);
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setBusinessSubscription(null);
+    if (!user || user.offline) return () => { active = false; };
+    const refreshSubscription = async () => {
+      if (!navigator.onLine) return;
+      try {
+        const subscription = await getBusinessSubscription();
+        if (active) setBusinessSubscription(subscription);
+      } catch (error) {
+        console.warn("Business subscription status unavailable:", error);
+      }
+    };
+    refreshSubscription();
+    const intervalId = window.setInterval(refreshSubscription, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -288,6 +316,10 @@ export default function App() {
   }
 
   const isAdmin = user?.role === "admin";
+  const activationBlocked = user?.device_activation_status === "blocked";
+  const subscriptionExpired = isBusinessSubscriptionExpired(businessSubscription);
+  const accessRestricted = activationBlocked || subscriptionExpired;
+  const activationPages = ["Subscription & Payments", "Device Licensing", "Backup & Restore"];
   const pagePermission = {
     "Dashboard": ["dashboard", "view"],
     "Sales & POS": ["sales", "view"],
@@ -311,7 +343,7 @@ export default function App() {
   const canAccess = (module, action = "view") =>
     isAdmin || hasModulePermission(staffPermissions, module, action);
   const adminOnlyPages = new Set([
-    "Accounts", "Branches", "Stock Transfers", "Backup & Restore", "User Management", "Settings"
+    "Accounts", "Branches", "Stock Transfers", "Backup & Restore", "User Management", "Settings", "Device Licensing", "Subscription & Payments"
   ]);
   // Pages that combine records from several protected tables require each
   // corresponding read grant; the database RLS remains the final authority.
@@ -337,9 +369,16 @@ export default function App() {
     );
   };
 
-  const allowedMenu = menu.filter(([, name]) => canOpenPage(name));
+  const allowedMenu = accessRestricted
+    ? (isAdmin ? menu.filter(([, name]) => activationPages.includes(name)) : [])
+    : menu.filter(([, name]) => canOpenPage(name));
 
   const selectPage = name => {
+    if (accessRestricted && !activationPages.includes(name)) {
+      setPage(isAdmin ? "Subscription & Payments" : "Dashboard");
+      setMobileMenuOpen(false);
+      return;
+    }
     if (!canOpenPage(name)) {
       setPage("Dashboard");
       return;
@@ -382,6 +421,12 @@ export default function App() {
       window.removeEventListener("returnsUpdated", refreshData);
     };
   }, []);
+
+  useEffect(() => {
+    if (accessRestricted && isAdmin && !activationPages.includes(page)) {
+      setPage("Subscription & Payments");
+    }
+  }, [accessRestricted, isAdmin, page]);
 
   if (authLoading) {
     return (
@@ -607,6 +652,41 @@ export default function App() {
           POS sales, inventory, purchases, expenses, returns, invoices, cash ledger aur branch stock transfers Supabase se load hote hain. Dashboard selected branch ke permitted cloud records se calculate hota hai; local settings aur backup isi device par rehte hain.
         </div>
 
+        {businessSubscription?.plan_code === "trial" && (
+          <div role="status" style={{
+            margin: "14px 20px 0",
+            padding: "12px 15px",
+            borderRadius: 10,
+            background: "#eff6ff",
+            border: "1px solid #bfdbfe",
+            color: "#1e40af",
+            fontSize: 13,
+            lineHeight: 1.5
+          }}>
+            <strong>Al Syed 14-Day Free Trial:</strong>{" "}
+            {new Date(businessSubscription.trial_ends_at).getTime() > Date.now()
+              ? `Aapka trial ${new Date(businessSubscription.trial_ends_at).toLocaleDateString("en-PK")} ko khatam hoga.`
+              : `Aapka trial ${new Date(businessSubscription.trial_ends_at).toLocaleDateString("en-PK")} ko khatam ho chuka hai.`}
+            {" "}Subscription aur device licensing yahin se manage karein.
+          </div>
+        )}
+
+        {accessRestricted && isAdmin && (
+          <div role="alert" style={{ margin: "14px 20px 0", padding: "12px 15px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", fontSize: 13 }}>
+            {subscriptionExpired ? (
+              <>
+                <strong>Subscription expired or inactive.</strong>{" "}
+                Aap payment request submit kar sakte hain aur Backup & Restore se apna business data export kar sakte hain. Approval ke baad subscription dobara active ho jayegi.
+              </>
+            ) : (
+              <>
+                <strong>Device activation required.</strong>{" "}
+                Aap payment submit kar sakte hain ya Device Licensing mein purana device deactivate kar sakte hain. Activation dobara check karne ke liye Device Licensing se Retry Activation dabayein.
+              </>
+            )}
+          </div>
+        )}
+
         {(!networkOnline || user?.offline) && (
           <div role="status" style={{
             margin: "14px 20px 0",
@@ -623,7 +703,17 @@ export default function App() {
           </div>
         )}
 
-        {page === "Branches" && isAdmin ? (
+        {accessRestricted && !isAdmin ? (
+          <section role="alert" style={{ margin: 20, padding: 20, borderRadius: 12, border: "1px solid #fca5a5", background: "#fef2f2", color: "#991b1b" }}>
+            <h2>{subscriptionExpired ? "Business subscription expired" : "Device activation required"}</h2>
+            <p>Please ask the business owner/admin to renew the subscription or free a device slot.</p>
+            {activationBlocked && <p>{user?.device_activation_error || "Device activation could not be completed."}</p>}
+          </section>
+        ) : page === "Subscription & Payments" && isAdmin ? (
+          <SubscriptionPayments />
+        ) : page === "Device Licensing" && isAdmin ? (
+          <DeviceLicensing onActivated={setUser} />
+        ) : page === "Branches" && isAdmin ? (
           <BranchManagement />
         ) : page === "Stock Transfers" && canAccess("stock_transfers", "view") ? (
           <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />

@@ -1,167 +1,101 @@
-
 import React, { useState } from "react";
-import { ShieldCheck, Store, Eye, EyeOff } from "lucide-react";
-import { signInWithEmail } from "./supabase.js";
+import { ShieldCheck, Store, Eye, EyeOff, UserPlus, LogIn } from "lucide-react";
+import { signInWithEmail, signUpBusinessOwner } from "./supabase.js";
 
 export default function Login({ onLogin }) {
+  const [mode, setMode] = useState("login");
+  const [name, setName] = useState("");
+  const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const isRegister = mode === "register";
 
-  async function handleLogin(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+    setNotice("");
     setLoading(true);
-
     try {
-      const session = await signInWithEmail(email, password);
-      onLogin(session);
+      if (isRegister) {
+        if (password.length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
+        if (password !== confirmPassword) throw new Error("Dono passwords match nahi karte.");
+        const result = await signUpBusinessOwner({ name, businessName, email, password });
+        if (result.session) onLogin(result.session);
+        else {
+          setNotice(result.message);
+          setMode("login");
+          setPassword("");
+          setConfirmPassword("");
+        }
+      } else {
+        onLogin(await signInWithEmail(email, password));
+      }
     } catch (err) {
-      setError(err.message || "Login nahi ho saka.");
+      setError(err.message || (isRegister ? "Registration nahi ho saki." : "Login nahi ho saka."));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div style={{
-      minHeight: "100vh",
-      display: "grid",
-      placeItems: "center",
-      padding: 20,
-      background: "linear-gradient(135deg, #0f172a, #1e3a5f)"
-    }}>
-      <form onSubmit={handleLogin} style={{
-        width: "100%",
-        maxWidth: 410,
-        background: "#fff",
-        padding: 32,
-        borderRadius: 18,
-        boxShadow: "0 20px 60px rgba(0,0,0,.25)",
-        boxSizing: "border-box"
-      }}>
-        <div style={{ textAlign: "center", marginBottom: 28 }}>
-          <div style={{
-            width: 65,
-            height: 65,
-            margin: "0 auto 14px",
-            borderRadius: 18,
-            background: "#0f172a",
-            color: "#fff",
-            display: "grid",
-            placeItems: "center"
-          }}>
+    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 20, background: "linear-gradient(135deg, #0f172a, #1e3a5f)" }}>
+      <form onSubmit={handleSubmit} style={{ width: "100%", maxWidth: 430, background: "#fff", padding: 32, borderRadius: 18, boxShadow: "0 20px 60px rgba(0,0,0,.25)", boxSizing: "border-box" }}>
+        <div style={{ textAlign: "center", marginBottom: 25 }}>
+          <div style={{ width: 65, height: 65, margin: "0 auto 14px", borderRadius: 18, background: "#0f172a", color: "#fff", display: "grid", placeItems: "center" }}>
             <ShieldCheck size={34} />
           </div>
-
           <h2 style={{ margin: 0, color: "#0f172a" }}>AL SYED</h2>
-          <p style={{ margin: "5px 0", color: "#64748b" }}>
-            BUSINESS SUITE
-          </p>
-          <h3 style={{ marginTop: 25 }}>Secure Login</h3>
-          <p style={{ color: "#64748b", fontSize: 14 }}>
-            Apna registered email aur password enter karein
+          <p style={{ margin: "5px 0", color: "#64748b" }}>BUSINESS SUITE</p>
+          <h3 style={{ marginTop: 22 }}>{isRegister ? "Create Your Business Account" : "Secure Login"}</h3>
+          <p style={{ color: "#64748b", fontSize: 14, lineHeight: 1.5 }}>
+            {isRegister ? "Apna owner account banayein aur business setup shuru karein." : "Apna registered email aur password enter karein"}
           </p>
         </div>
 
-        <label style={{ display: "block", marginBottom: 7 }}>
-          Email Address
-        </label>
-        <input
-          type="email"
-          value={email}
-          onChange={event => setEmail(event.target.value)}
-          placeholder="Enter your email"
-          autoComplete="username"
-          required
-          style={{
-            width: "100%",
-            boxSizing: "border-box",
-            padding: 13,
-            border: "1px solid #cbd5e1",
-            borderRadius: 9,
-            marginBottom: 18
-          }}
-        />
+        {isRegister && <>
+          <label style={labelStyle}>Owner Name</label>
+          <input value={name} onChange={e => setName(e.target.value)} placeholder="Apna naam" autoComplete="name" minLength={2} required style={fieldStyle} />
+          <label style={labelStyle}>Business / Shop Name</label>
+          <input value={businessName} onChange={e => setBusinessName(e.target.value)} placeholder="Misal: HS Jewelers and cosmetics" minLength={2} maxLength={120} required style={fieldStyle} />
+        </>}
 
-        <label style={{ display: "block", marginBottom: 7 }}>
-          Password
-        </label>
+        <label style={labelStyle}>Email Address</label>
+        <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Enter your email" autoComplete="username" required style={fieldStyle} />
 
-        <div style={{ position: "relative", marginBottom: 20 }}>
-          <input
-            type={showPassword ? "text" : "password"}
-            value={password}
-            onChange={event => setPassword(event.target.value)}
-            placeholder="Enter password"
-            autoComplete="current-password"
-            required
-            style={{
-              width: "100%",
-              boxSizing: "border-box",
-              padding: 13,
-              paddingRight: 48,
-              border: "1px solid #cbd5e1",
-              borderRadius: 9
-            }}
-          />
-
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            aria-label="Show or hide password"
-            style={{
-              position: "absolute",
-              right: 10,
-              top: 9,
-              border: 0,
-              background: "transparent",
-              cursor: "pointer"
-            }}
-          >
+        <label style={labelStyle}>Password</label>
+        <div style={{ position: "relative", marginBottom: 16 }}>
+          <input type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder={isRegister ? "Kam az kam 8 characters" : "Enter password"} autoComplete={isRegister ? "new-password" : "current-password"} minLength={isRegister ? 8 : undefined} required style={{ ...fieldStyle, marginBottom: 0, paddingRight: 48 }} />
+          <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label="Show or hide password" style={{ position: "absolute", right: 10, top: 9, border: 0, background: "transparent", cursor: "pointer" }}>
             {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
           </button>
         </div>
 
-        {error && (
-          <p style={{
-            color: "#dc2626",
-            fontSize: 14,
-            lineHeight: 1.5
-          }}>
-            {error}
-          </p>
-        )}
+        {isRegister && <>
+          <label style={labelStyle}>Confirm Password</label>
+          <input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="Password dobara enter karein" autoComplete="new-password" minLength={8} required style={fieldStyle} />
+        </>}
 
-        <button
-          type="submit"
-          disabled={loading}
-          style={{
-            width: "100%",
-            padding: 14,
-            border: 0,
-            borderRadius: 9,
-            background: loading ? "#64748b" : "#0f172a",
-            color: "#fff",
-            fontWeight: 700,
-            cursor: loading ? "wait" : "pointer"
-          }}
-        >
-          {loading ? "Please wait..." : "Login"}
+        {error && <p role="alert" style={{ color: "#dc2626", fontSize: 14, lineHeight: 1.5 }}>{error}</p>}
+        {notice && <p role="status" style={{ color: "#166534", fontSize: 14, lineHeight: 1.5 }}>{notice}</p>}
+
+        <button type="submit" disabled={loading} style={{ width: "100%", padding: 14, border: 0, borderRadius: 9, background: loading ? "#64748b" : "#0f172a", color: "#fff", fontWeight: 700, cursor: loading ? "wait" : "pointer" }}>
+          {loading ? "Please wait..." : isRegister ? "Create Account" : "Login"}
         </button>
-
-        <p style={{
-          textAlign: "center",
-          color: "#64748b",
-          fontSize: 12,
-          marginTop: 22
-        }}>
-          <Store size={14} style={{ verticalAlign: "middle" }} />
-          {" "}Al Syed Group
+        <button type="button" onClick={() => { setMode(isRegister ? "login" : "register"); setError(""); setNotice(""); }} style={{ width: "100%", marginTop: 12, padding: 12, border: "1px solid #cbd5e1", borderRadius: 9, background: "#fff", color: "#0f172a", fontWeight: 600, cursor: "pointer" }}>
+          {isRegister ? <><LogIn size={15} style={{ verticalAlign: "middle" }} /> {" "}Already have an account? Login</> : <><UserPlus size={15} style={{ verticalAlign: "middle" }} /> {" "}New here? Create Business Account</>}
+        </button>
+        <p style={{ textAlign: "center", color: "#64748b", fontSize: 12, marginTop: 22 }}>
+          <Store size={14} style={{ verticalAlign: "middle" }} /> {" "}Al Syed Group
         </p>
       </form>
     </div>
   );
 }
+
+const labelStyle = { display: "block", marginBottom: 7 };
+const fieldStyle = { width: "100%", boxSizing: "border-box", padding: 13, border: "1px solid #cbd5e1", borderRadius: 9, marginBottom: 16 };

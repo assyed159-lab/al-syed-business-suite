@@ -99,3 +99,26 @@ The Backup & Restore screen now offers a separate **Supabase Cloud Export** for 
 - The export is limited to 100,000 records and 50 MB. Large businesses need a proper server-side backup/restore process.
 
 This is a draft GitHub change only. It does not create a paid Supabase feature, change the live database, or replace a proper restorable database backup.
+
+## Owner registration, trials, devices and subscription payment requests
+
+The following newer migrations are staged in the owner-onboarding/licensing feature branch and are **not applied to production**:
+
+1. `202612210045_owner_self_registration.sql` — provisions a new owner's group, business, memberships, Main Branch, PKR settings and a 14-day trial when an Auth signup explicitly uses the business-owner onboarding flow.
+2. `202612210046_business_device_licensing.sql` — records per-business browser/PWA device activations and enforces the subscription device limit through admin-controlled activation/deactivation RPCs.
+3. `202612210047_subscription_payment_requests.sql` — accepts PKR payment-reference submissions for Basic/Pro plan requests using JazzCash, Easypaisa or bank transfer.
+
+Apply these only after reviewing the existing migration chain and validating the exact schema/functions in a disposable staging project. The owner-registration migration depends on the existing group/business/branch/settings tables and membership helpers. Device licensing depends on the `business_subscriptions` table from migration 045. Payment requests depend on the business-admin helper and are intentionally read-only to business clients except for the validated submission RPC.
+
+**Important payment limitation:** payment-reference submission is not a payment gateway integration. Merchant credentials, verified payment instructions, plan prices and a trusted platform-side approval workflow are not configured. A payment request stays `pending`; never manually trust a customer-entered reference or allow a browser client to activate a paid subscription. Payment approval and subscription activation must be implemented in a trusted server-side operator workflow and verified against the actual JazzCash/Easypaisa/bank transaction before use.
+
+## Trusted subscription payment review (staged)
+
+Migration `202612210048_secure_subscription_review.sql` and Edge Function `review-subscription-payment` add a server-only review path:
+
+- The Edge Function verifies the caller's access token against Supabase Auth and requires the immutable `app_metadata.platform_admin = true` claim.
+- The database review RPC is executable only by `service_role`, checks the same trusted operator identity in `auth.users.raw_app_meta_data`, locks the payment row, and accepts only a still-pending request.
+- Approval requires the trusted operator to enter the independently verified transaction amount (which must match the submitted PKR amount), subscription period (1–3660 days), and device allowance (1–100). It activates the requested Basic/Pro plan and extends from the end of an existing active period; rejection never activates a plan.
+- Paid subscriptions now have explicit period start/end timestamps. Device activation rejects an expired paid period.
+
+This is **not ready for live use** until a trusted Al Syed Group platform operator is explicitly designated and receives `platform_admin=true` through a secure Auth Admin/service-role process. Never set this claim from browser metadata or business-owner membership. The operator must independently verify the actual JazzCash/Easypaisa/bank transaction before approving; this workflow does not connect to payment gateways or verify a reference automatically. Keep the function undeployed and migration unapplied until the operator identity, final plan prices, and payment verification procedure are approved.
