@@ -114,6 +114,7 @@ Deno.serve(async (req: Request) => {
     .select("id,business_id")
     .eq("id", branchId)
     .eq("business_id", businessId)
+    .eq("is_active", true)
     .maybeSingle();
   if (branchError || !branch) return json(404, { error: "Branch not found in this business." }, origin);
 
