@@ -607,3 +607,15 @@ Work these in order, checking current code and evidence before implementation.
 - Fixture update commit: `dc431b77c238d593a8cab8a143eea4794f08f98e`; regression test commit: `b8bc06e1ddd62685bd8a16ba884ebf8793e85ee9`.
 - CI for the latest negative-case test commit is pending. The previous baseline suite passed; do not claim the expanded matrix is verified until the new workflow finishes.
 - Production remains untouched; PR #13 remains draft/unmerged.
+
+
+### 2026-12-21 — Returns/exchanges authorization suite fully CI-verified
+
+- Expanded the new PostgreSQL suite with inactive-branch, cross-business branch ID and missing action-grant denial tests for both return and exchange RPCs. The fixture's authorization helper now checks the exact branch/business pair, branch active state and authenticated user's action grant.
+- All new negative cases passed, including a deliberately mismatched branch-permission fixture row. Rejected operations left no transaction records.
+- GitHub Actions for test commit `b8bc06e1ddd62685bd8a16ba884ebf8793e85ee9`: all eight required PR workflows completed successfully — Build, Migration Syntax, Cloud Stock Transfer, Business Settings RLS, Subscription Review PostgreSQL, Edge Function Type Check, POS/Purchase PostgreSQL (including returns/exchanges second job), and Cloud Backup Export.
+- The POS/Purchase workflow's two jobs both passed: existing POS/Purchase integration and the new sales-returns-exchanges PostgreSQL suite. Application tests and build output verification also passed.
+- Updated `docs/branch-permission-security-audit.md` with the new integration evidence; documentation commit: `89093594d5ccbe89eda42b4e6fe2b06d6ace95ad`.
+- Test commit: `b8bc06e1ddd62685bd8a16ba884ebf8793e85ee9`; latest branch head before this status update: `89093594d5ccbe89eda42b4e6fe2b06d6ace95ad`.
+- PR #13 remains open/draft/unmerged. No production migrations, grants, RLS, settings or business data changed. No merge or deployment.
+- Next: continue acceptance tests for cash register, customer credit, vouchers and subscription entitlements. Keep all production changes gated behind explicit owner approval.
