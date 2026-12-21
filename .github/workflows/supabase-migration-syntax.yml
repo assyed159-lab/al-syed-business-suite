@@ -1,0 +1,31 @@
+name: Supabase Migration Syntax Check
+
+on:
+  push:
+    branches:
+      - security/staff-module-permissions
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migration-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PostgreSQL parser
+        run: python -m pip install --disable-pip-version-check pglast
+
+      - name: Parse staff permission migration
+        run: python supabase/tests/validate_migration_syntax.py
