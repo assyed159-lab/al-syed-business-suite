@@ -159,7 +159,7 @@ export default function SuperAdminDashboard() {
     setSaving(true);
     setError("");
     setMessage("");
-    const registrationKey = "al-syed-suite:manual-registration:" + form.email.trim().toLowerCase();
+    const registrationKey = "al-syed-suite:manual-registration:" + encodeURIComponent(JSON.stringify(form));
     if (registrationRequestKey.current !== registrationKey) {
       registrationRequestKey.current = registrationKey;
       registrationRequestId.current = null;
@@ -193,7 +193,7 @@ export default function SuperAdminDashboard() {
 
   async function runShopAction(operation, extra = {}) {
     if (!selectedShop) return;
-    const key = selectedShop.business_id + ":" + operation;
+    const key = selectedShop.business_id + ":" + operation + ":" + encodeURIComponent(JSON.stringify(extra));
     const storageKey = "al-syed-suite:super-admin-action:" + key;
     if (!actionRequestIds.current.has(key)) {
       const ref = { current: null };
