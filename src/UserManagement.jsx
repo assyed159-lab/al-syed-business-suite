@@ -591,7 +591,7 @@ export default function UserManagement({ user, branches = [] }) {
 Yahan staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
         <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", fontSize: 13, lineHeight: 1.55 }}>
-          <strong>Legacy permission mode:</strong> Is cloud form mein abhi sirf generic view/create/edit/delete flags save hote hain. Ye Sales, Refund, Cash Approval ya Inventory jaise module-wise actions ko alag enforce nahi karta. Naya module permission catalogue abhi rollout nahi hua; sensitive access ke liye is form ko final security control na samjhein.
+          <strong>Permission rollout in progress:</strong> General view/create/edit/delete flags abhi existing branch-level RLS par apply hote hain. Inventory ke alag flags ab invitation record mein save honge, lekin database enforcement abhi deploy nahi hui. Jab tak enforcement release na ho, inventory checkboxes ko effective security restriction na samjhein.
         </div>
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
         <select value={cloudBranchId} onChange={event => setCloudBranchId(event.target.value)} style={{ ...inputStyle, marginBottom: 14 }}>
