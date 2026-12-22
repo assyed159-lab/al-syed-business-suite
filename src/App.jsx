@@ -27,9 +27,9 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
-import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
+import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
@@ -99,7 +99,10 @@ export default function App() {
   const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem("alsyed_suite_selected_branch") || "");
   const [branchLoadError, setBranchLoadError] = useState("");
   const [cloudProductCount, setCloudProductCount] = useState(null);
-  const [, setRefreshKey] = useState(0);
+  const [cloudDashboardData, setCloudDashboardData] = useState(null);
+  const [cloudDashboardStatus, setCloudDashboardStatus] = useState("loading");
+  const [cloudDashboardError, setCloudDashboardError] = useState("");
+  const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -170,6 +173,43 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    const offlineDashboard = !networkOnline || Boolean(user?.offline);
+    if (page !== "Dashboard") return () => { active = false; };
+    if (!user || offlineDashboard) {
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("offline");
+      setCloudDashboardError("");
+      return () => { active = false; };
+    }
+    if (!selectedBranchId) {
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("error");
+      setCloudDashboardError("Dashboard ke liye active branch available nahi.");
+      return () => { active = false; };
+    }
+    setCloudDashboardStatus("loading");
+    setCloudDashboardError("");
+    Promise.all([
+      getCloudBranchSales(selectedBranchId),
+      getCloudBranchSalesReturns(selectedBranchId),
+      getCloudBranchSalesExchanges(selectedBranchId),
+      getCloudBranchExpenses(selectedBranchId)
+    ]).then(([cloudSales, cloudReturns, cloudExchanges, cloudExpenses]) => {
+      if (!active) return;
+      const normalized = prepareCloudDashboardRecords({ sales: cloudSales, returns: cloudReturns, exchanges: cloudExchanges });
+      setCloudDashboardData({ ...normalized, expenses: Array.isArray(cloudExpenses) ? cloudExpenses : [] });
+      setCloudDashboardStatus("ready");
+    }).catch(error => {
+      if (!active) return;
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("error");
+      setCloudDashboardError(error?.message || "Cloud dashboard data load nahi ho saka.");
+    });
+    return () => { active = false; };
+  }, [user, page, networkOnline, selectedBranchId, dashboardRefreshKey]);
+
+  useEffect(() => {
+    let active = true;
     if (!user || user.offline || !selectedBranchId) {
       setCloudProductCount(null);
       return () => { active = false; };
@@ -235,15 +275,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const refreshData = () => setRefreshKey(value => value + 1);
-
-    window.addEventListener("salesUpdated", refreshData);
-    window.addEventListener("purchaseUpdated", refreshData);
-
-    return () => {
-      window.removeEventListener("salesUpdated", refreshData);
-      window.removeEventListener("purchaseUpdated", refreshData);
-    };
+    const refreshDashboard = () => setDashboardRefreshKey(value => value + 1);
+    const events = ["salesUpdated", "purchaseUpdated", "expensesUpdated", "returnsUpdated", "cashLedgerUpdated"];
+    events.forEach(eventName => window.addEventListener(eventName, refreshDashboard));
+    return () => events.forEach(eventName => window.removeEventListener(eventName, refreshDashboard));
   }, []);
 
   if (authLoading) {
@@ -264,10 +299,16 @@ export default function App() {
   }
 
   const branchIsDefault = branches.some(branch => branch.id === selectedBranchId && branch.is_default);
-  const sales = getBranchData("sales", selectedBranchId, [], branchIsDefault);
-  const expenses = getBranchData("expenses", selectedBranchId, [], branchIsDefault);
-  const salesReturns = getBranchData("sales_returns", selectedBranchId, [], branchIsDefault);
-  const salesExchanges = getBranchData("sales_exchanges", selectedBranchId, [], branchIsDefault);
+  const localSales = getBranchData("sales", selectedBranchId, [], branchIsDefault);
+  const localExpenses = getBranchData("expenses", selectedBranchId, [], branchIsDefault);
+  const localSalesReturns = getBranchData("sales_returns", selectedBranchId, [], branchIsDefault);
+  const localSalesExchanges = getBranchData("sales_exchanges", selectedBranchId, [], branchIsDefault);
+  const useLocalDashboard = !networkOnline || Boolean(user?.offline);
+  const dashboardDataReady = useLocalDashboard || cloudDashboardStatus === "ready";
+  const sales = useLocalDashboard ? localSales : (cloudDashboardData?.sales || []);
+  const expenses = useLocalDashboard ? localExpenses : (cloudDashboardData?.expenses || []);
+  const salesReturns = useLocalDashboard ? localSalesReturns : (cloudDashboardData?.returns || []);
+  const salesExchanges = useLocalDashboard ? localSalesExchanges : (cloudDashboardData?.exchanges || []);
 
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -455,8 +496,8 @@ export default function App() {
           fontSize: 12,
           lineHeight: 1.5
         }}>
-          <strong>Cloud status:</strong>{" "}
-          Inventory products aur stock history Supabase ke saath sync hoti hai. POS sales, purchases, expenses, customers, suppliers aur vouchers abhi browser-local hain aur doosre mobile/computer par automatically sync nahi hote. Cloud migration complete hone tak regular Backup banate rahein.
+          <strong>Cloud data status:</strong>{" "}
+          Online POS sales, purchases, expenses, customer profiles, supplier records, vouchers aur inventory ke cloud modules selected branch ke Supabase records use karte hain. Dashboard online selected branch ke cloud sales, returns, exchanges aur expenses se calculate hota hai. Kuch settings aur legacy browser records abhi device-local hain; browser backup Supabase database ka backup nahi hai.
         </div>
 
         {(!networkOnline || user?.offline) && (
@@ -528,6 +569,16 @@ export default function App() {
 
             <h3 className="section-title">Business Summary</h3>
 
+            {!dashboardDataReady ? (
+              <section className="panel" role="status" style={{ marginTop: 18 }}>
+                <h3>{cloudDashboardStatus === "loading" ? "Dashboard data loading..." : "Dashboard data unavailable"}</h3>
+                <p>{cloudDashboardStatus === "loading" ? "Selected branch ki sales, returns, exchanges aur expenses Supabase se load ho rahe hain." : cloudDashboardError}</p>
+                {cloudDashboardStatus === "error" && (
+                  <button type="button" onClick={() => setDashboardRefreshKey(value => value + 1)}>Retry Dashboard</button>
+                )}
+              </section>
+            ) : (
+              <>
             <section className="stats">
               {stats.map(([label, value]) => (
                 <div className="stat-card" key={label}>
@@ -619,6 +670,9 @@ export default function App() {
                 </p>
               </div>
             </section>
+
+              </>
+            )}
 
             <section className="panel" style={{ marginTop: 25 }}>
               <h3>Quick Actions</h3>
