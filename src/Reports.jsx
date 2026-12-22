@@ -22,7 +22,8 @@ import {
   getCloudBranchSalesReturns,
   getCloudBranchSalesExchanges,
   getCloudBranchPurchases,
-  getCloudBranchSupplierPayments
+  getCloudBranchSupplierPayments,
+  getCloudBusinessSettings
 } from "./supabase.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 import { calculatePaidRefundTotal, calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
@@ -124,6 +125,17 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
   const [cloudBusinessStatus, setCloudBusinessStatus] = useState("loading");
   const [cloudBusinessError, setCloudBusinessError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [businessName, setBusinessName] = useState("Al Syed Business");
+
+  useEffect(() => {
+    let active = true;
+    getCloudBusinessSettings()
+      .then(settings => {
+        if (active && settings?.businessName) setBusinessName(settings.businessName);
+      })
+      .catch(error => console.error("Report business name load failed:", error));
+    return () => { active = false; };
+  }, [branchId]);
 
   useEffect(() => {
     const refresh = () => setRefreshKey(value => value + 1);
@@ -548,7 +560,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
       return;
     }
     const message = buildWhatsAppBusinessReportMessage({
-      businessName: "Al Syed Business",
+      businessName,
       periodLabel,
       generatedAt: new Date(),
       metrics: {
@@ -573,7 +585,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
         cashOut: cloudLedgerStatus === "ready" ? cloudLedgerSummary.cashOut : null,
         cashNet: cloudLedgerStatus === "ready" ? cloudLedgerSummary.net : null
       },
-      cashLedgerStatus
+      cashLedgerStatus: cloudLedgerStatus
     });
     window.open(
       `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`,
