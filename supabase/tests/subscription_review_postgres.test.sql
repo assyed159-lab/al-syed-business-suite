@@ -292,6 +292,11 @@ begin
   select count(*) into v_payment_count from public.business_subscription_payments
   where business_id=v_business_id;
   if v_payment_count<>2 then raise exception 'Renewal replay duplicated the Easypaisa payment'; end if;
+  if not exists(select 1 from public.business_subscription_payments
+      where business_id=v_business_id and payment_method='easypaisa'
+        and payment_reference='EP-MAN-0001' and amount=10000 and status='approved') then
+    raise exception 'Easypaisa renewal payment was not recorded as approved';
+  end if;
 
   perform public.platform_admin_manage_shop_subscription(
     '70000000-0000-4000-8000-000000000004',
