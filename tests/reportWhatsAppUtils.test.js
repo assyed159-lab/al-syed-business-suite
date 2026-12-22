@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildWhatsAppBusinessReportMessage } from "../src/reportWhatsAppUtils.js";
+import { buildWhatsAppBusinessReportMessage, getStockAlertSnapshot } from "../src/reportWhatsAppUtils.js";
 
 test("WhatsApp business report includes financial totals, dues and business activity", () => {
   const message = buildWhatsAppBusinessReportMessage({
@@ -33,4 +33,22 @@ test("WhatsApp report does not fabricate cloud ledger totals when unavailable", 
   });
   assert.match(message, /Not available — cloud ledger did not finish loading/);
   assert.doesNotMatch(message, /Money in: Rs\. 0/);
+});
+
+test("stock alert snapshot separates out-of-stock and low-stock products", () => {
+  const snapshot = getStockAlertSnapshot([
+    { name: "Lipstick", quantity: 0, minimum_stock: 5 },
+    { name: "Face Wash", quantity: 3, minimum_stock: 5 },
+    { name: "Perfume", quantity: 12, minimum_stock: 5 }
+  ]);
+  assert.equal(snapshot.outOfStockCount, 1);
+  assert.equal(snapshot.lowStockCount, 1);
+  assert.deepEqual(snapshot.stockAlerts.map(item => item.name), ["Lipstick", "Face Wash"]);
+  const message = buildWhatsAppBusinessReportMessage({
+    metrics: snapshot,
+    cashLedgerStatus: "error"
+  });
+  assert.match(message, /Out of stock: 1/);
+  assert.match(message, /Below minimum stock: 1/);
+  assert.match(message, /Lipstick: 0 left/);
 });
