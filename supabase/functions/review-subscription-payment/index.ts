@@ -22,10 +22,13 @@ function json(body: unknown, status = 200, origin: string | null = null) {
 }
 
 function escapeHtml(value: unknown) {
-  return String(value ?? "").replace(/[&<>"']/g, character => ({
+  const entities: Record<string, string> = {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[character] || character));
+  };
+  return String(value ?? "").replace(/[&<>"']/g, character => entities[character] || character);
 }
+
+type ActivationEmailResult = { status: string; error?: string };
 
 async function sendOnlineActivationEmail(
   supabaseUrl: string,
