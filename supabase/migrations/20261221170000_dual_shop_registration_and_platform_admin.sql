@@ -155,8 +155,8 @@ begin
   if p_period_days is null or p_period_days < 1 or p_period_days > 3660 then
     raise exception 'Subscription duration must be between 1 and 3660 days';
   end if;
-  if p_payment_method is null or p_payment_method not in ('cash','bank','other') then
-    raise exception 'Payment method must be Cash, Bank Transfer or Other';
+  if p_payment_method is null or p_payment_method not in ('cash','jazzcash','easypaisa','bank','other') then
+    raise exception 'Payment method must be Cash, JazzCash, Easypaisa, Bank Transfer or Other';
   end if;
   if p_amount_received is null or p_amount_received <= 0 or p_amount_received > 9999999999.99 then
     raise exception 'Enter a valid amount received in PKR';
@@ -438,8 +438,8 @@ begin
     if p_amount is null or p_amount<=0 or p_amount>9999999999.99 then
       raise exception 'Enter a valid payment amount in PKR';
     end if;
-    if p_payment_method is null or p_payment_method not in ('cash','bank','other') then
-      raise exception 'Payment method must be Cash, Bank Transfer or Other';
+    if p_payment_method is null or p_payment_method not in ('cash','jazzcash','easypaisa','bank','other') then
+      raise exception 'Payment method must be Cash, JazzCash, Easypaisa, Bank Transfer or Other';
     end if;
     if pg_catalog.char_length(v_reference) not between 4 and 120 then
       raise exception 'Payment reference must be 4 to 120 characters';
