@@ -17,6 +17,31 @@ create unique index if not exists businesses_registration_request_id_uidx
   on public.businesses(registration_request_id)
   where registration_request_id is not null;
 
+create or replace function public.prevent_business_registration_source_tampering()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if (old.registration_source is distinct from new.registration_source
+      or old.registration_request_id is distinct from new.registration_request_id)
+     and coalesce(auth.jwt()->>'role','') <> 'service_role' then
+    raise exception 'Shop registration source is managed by the platform administrator';
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists businesses_registration_source_immutable
+  on public.businesses;
+create trigger businesses_registration_source_immutable
+before update of registration_source, registration_request_id
+on public.businesses
+for each row execute function public.prevent_business_registration_source_tampering();
+
+revoke all on function public.prevent_business_registration_source_tampering()
+  from public,anon,authenticated;
+
 alter table public.business_settings
   add column if not exists owner_name text,
   add column if not exists registration_notes text;
