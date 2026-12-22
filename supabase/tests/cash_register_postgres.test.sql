@@ -9,18 +9,21 @@ values ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-00000000
 
 insert into auth.users(id) values
  ('40000000-0000-4000-8000-000000000001'),
- ('40000000-0000-4000-8000-000000000002');
+ ('40000000-0000-4000-8000-000000000002'),
+ ('40000000-0000-4000-8000-000000000003');
 
 insert into public.test_business_members(business_id,user_id) values
  ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001'),
- ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002');
+ ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002'),
+ ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000003');
 
 insert into public.test_business_admins(business_id,user_id)
 values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002');
 
 insert into public.test_branch_permissions(business_id,branch_id,user_id,can_create) values
- ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',true),
- ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002',true);
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',true,true,true),
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002',true,true,true),
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000003',false,true,false);
 
 select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
 
@@ -317,3 +320,41 @@ end;
 $test$;
 
 select 'Cash register requests, approval ledger, opening balance and daily closing checks passed' as result;
+
+
+-- The final migration order must retain cash-in/cash-out-specific staff grants.
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000003',false);
+
+do $cash_staff_permissions$
+declare
+  v_result jsonb;
+  v_rejected boolean := false;
+begin
+  v_result := public.create_cash_register_request(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '80000000-0000-4000-8000-000000000005',
+    'cash_in',7,'Staff permitted cash in','Cash-in permission only'
+  );
+  if v_result->>'status'<>'pending' then
+    raise exception 'Staff with cash_register.request_cash_in could not submit cash in: %',v_result;
+  end if;
+
+  begin
+    perform public.create_cash_register_request(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '80000000-0000-4000-8000-000000000006',
+      'cash_out',7,'Staff denied cash out','Cash-in permission only'
+    );
+  exception when others then
+    if position('Branch create permission required' in sqlerrm)=0 then raise; end if;
+    v_rejected := true;
+  end;
+  if not v_rejected then
+    raise exception 'Staff without cash_register.request_cash_out submitted cash out';
+  end if;
+end
+$cash_staff_permissions$;
+
+select 'Cash request staff module permission checks passed' as result;
