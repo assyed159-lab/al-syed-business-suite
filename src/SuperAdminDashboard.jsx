@@ -520,9 +520,19 @@ export default function SuperAdminDashboard() {
                         </div>
                       )}
                       {selectedShop.registration_source === "online" && payment.status === "approved" && (
-                        <small style={{ color: payment.activation_email_sent_at ? "#047857" : payment.activation_email_error ? "#b91c1c" : "#64748b", textAlign: "right" }}>
-                          {payment.activation_email_sent_at ? "Welcome email sent" : payment.activation_email_error ? "Welcome email needs retry" : "Welcome email not confirmed"}
-                        </small>
+                        <div style={{ display: "grid", gap: 6, justifyItems: "end" }}>
+                          <small style={{ color: payment.activation_email_sent_at ? "#047857" : payment.activation_email_error ? "#b91c1c" : "#64748b", textAlign: "right" }}>
+                            {payment.activation_email_sent_at ? "Welcome email sent" : payment.activation_email_error ? "Welcome email needs retry" : "Welcome email not confirmed"}
+                          </small>
+                          {!payment.activation_email_sent_at && (
+                            <button
+                              type="button"
+                              disabled={!!busyAction}
+                              onClick={() => reviewPayment(payment, "approved")}
+                              style={{ ...secondary, padding: "7px 10px", fontSize: 11 }}
+                            >{busyAction === "payment-review:" + payment.id ? "Sending..." : "Retry Welcome Email"}</button>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
