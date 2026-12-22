@@ -1,0 +1,45 @@
+name: Support Tickets PostgreSQL RLS Check
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  support-tickets-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: support_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d support_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: support_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable PostgreSQL fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/support_tickets_postgres_fixture.sql
+
+      - name: Apply support tickets migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222120000_database_support_tickets.sql
+
+      - name: Verify support ticket RLS isolation and platform-admin access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/support_tickets_postgres.test.sql
