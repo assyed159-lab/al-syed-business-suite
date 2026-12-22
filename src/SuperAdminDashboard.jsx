@@ -172,8 +172,10 @@ export default function SuperAdminDashboard() {
         ? "Pehli admin request pehle hi complete ho chuki thi. Wohi result recover kar liya gaya."
         : "Shop subscription update aur audit record save ho gaya.");
       await load();
+      return true;
     } catch (err) {
       setError(err.message || "Shop management action complete nahi hui. Retry safe rahega.");
+      return false;
     } finally {
       setBusyAction("");
     }
@@ -181,7 +183,7 @@ export default function SuperAdminDashboard() {
 
   async function renewShop(event) {
     event.preventDefault();
-    await runShopAction("renew", {
+    const succeeded = await runShopAction("renew", {
       planCode: manage.planCode,
       periodDays: manage.periodDays,
       maxDevices: manage.maxDevices,
@@ -190,7 +192,7 @@ export default function SuperAdminDashboard() {
       paymentReference: manage.paymentReference,
       note: manage.note
     });
-    if (!error) {
+    if (succeeded) {
       setManage(current => ({ ...current, amount: "", paymentReference: "", note: "" }));
     }
   }
@@ -382,8 +384,19 @@ export default function SuperAdminDashboard() {
             <Field label="Admin Note" wide>
               <input maxLength={500} value={manage.note} onChange={e => updateManage("note", e.target.value)} style={field} placeholder="Optional renewal/payment note" />
             </Field>
-            <div style={{ gridColumn: "1 / -1" }}>
+            <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="submit" disabled={!!busyAction} style={{ ...primary, opacity: busyAction ? .65 : 1 }}>{busyAction === "renew" ? "Renewing..." : "Renew & Save Payment"}</button>
+              <button
+                type="button"
+                disabled={!!busyAction}
+                onClick={() => runShopAction("record_payment", {
+                  amount: manage.amount,
+                  paymentMethod: manage.paymentMethod,
+                  paymentReference: manage.paymentReference,
+                  note: manage.note
+                })}
+                style={secondary}
+              >{busyAction === "record_payment" ? "Recording..." : "Record Payment Only"}</button>
             </div>
           </form>
 
