@@ -327,6 +327,14 @@ Deno.serve(async (request) => {
       { ...payment, id: paymentId },
       String(payment.business_id)
     );
+    if (["not_configured", "failed", "sent_untracked"].includes(email.status)) {
+      await recordActivationEmailError(
+        supabaseUrl,
+        serviceRoleKey,
+        paymentId,
+        email.error || "Email sender is not configured yet."
+      );
+    }
     return json({ ...result, welcome_email_status: email.status, welcome_email_error: email.error || null }, 200, origin);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Welcome email could not be sent.";
