@@ -272,19 +272,29 @@ Deno.serve(async (req: Request) => {
     }
 
     const linkType = owner.email_confirmed_at ? "recovery" : "invite";
-    const { data: linkData, error: linkError } = await adminClient.auth.admin.generateLink({
-      type: linkType,
-      email: owner.email,
-      options: {
-        redirectTo,
-        data: {
-          full_name: owner.user_metadata?.full_name,
-          business_name: owner.user_metadata?.business_name,
-          onboarding_type: "manual_shop_owner",
-          manual_registration_request_id: owner.user_metadata?.manual_registration_request_id,
-        },
+    const linkOptions = {
+      redirectTo,
+      data: {
+        full_name: owner.user_metadata?.full_name,
+        business_name: owner.user_metadata?.business_name,
+        onboarding_type: "manual_shop_owner",
+        manual_registration_request_id: owner.user_metadata?.manual_registration_request_id,
       },
-    });
+    };
+    // Keep the discriminant literal in each call so Supabase's GenerateLinkParams
+    // union can type-check both invitation and recovery links correctly.
+    const linkResult = linkType === "recovery"
+      ? await adminClient.auth.admin.generateLink({
+          type: "recovery",
+          email: owner.email,
+          options: linkOptions,
+        })
+      : await adminClient.auth.admin.generateLink({
+          type: "invite",
+          email: owner.email,
+          options: linkOptions,
+        });
+    const { data: linkData, error: linkError } = linkResult;
     if (linkError || !linkData?.properties?.action_link) {
       return json(400, { error: linkError?.message || "Secure setup link could not be generated." }, origin);
     }
