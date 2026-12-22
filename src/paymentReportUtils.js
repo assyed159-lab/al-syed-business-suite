@@ -44,9 +44,10 @@ export function calculateReceivedForPeriod({ sales = [], returns = [], isInRange
  */
 export function calculateSalesPaymentDetailGap(sales = []) {
   return Number(sales.reduce((sum, sale) => {
+    if (!sale || typeof sale !== "object") return sum;
     const recorded = amount(sale.received ?? sale.payment);
     const detailed = (Array.isArray(sale.paymentHistory) ? sale.paymentHistory : [])
-      .reduce((total, payment) => total + amount(payment.amount), 0);
+      .reduce((total, payment) => total + amount(payment?.amount), 0);
     return sum + Math.max(0, recorded - detailed);
   }, 0).toFixed(2));
 }
