@@ -30,21 +30,15 @@ import { buildCashMovementLedger, summarizeCashMovementLedger } from "./cashMove
 import { getRecordDate, isInRange } from "./reportDateUtils.js";
 import { calculateCurrentCustomerOutstanding } from "./customerOutstandingReportUtils.js";
 import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
+import { buildCsv } from "./csvExportUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
     maximumFractionDigits: 2
   });
 
-function csvCell(value) {
-  const text = String(value ?? "");
-  return `"${text.replace(/"/g, '""')}"`;
-}
-
 function downloadCSV(rows, filename) {
-  const csv = "\uFEFF" + rows
-    .map(row => row.map(csvCell).join(","))
-    .join("\r\n");
+  const csv = buildCsv(rows);
 
   const blob = new Blob([csv], {
     type: "text/csv;charset=utf-8;"
