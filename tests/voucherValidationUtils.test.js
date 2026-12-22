@@ -38,6 +38,12 @@ test("date keys are strict calendar dates", () => {
   assert.equal(isValidDateKey("19-12-2026"), false);
   const local = new Date(2026, 11, 19, 0, 5);
   assert.equal(getLocalDateKey(local), "2026-12-19");
+  // Pakistan is UTC+5: the business date changes at 19:00 UTC, regardless
+  // of the computer/browser's configured timezone.
+  assert.equal(getLocalDateKey(new Date("2026-12-18T18:59:59.999Z")), "2026-12-18");
+  assert.equal(getLocalDateKey(new Date("2026-12-18T19:00:00.000Z")), "2026-12-19");
+  assert.equal(getLocalDateKey(new Date("2026-12-19T18:59:59.999Z")), "2026-12-19");
+  assert.equal(getLocalDateKey(new Date("2026-12-19T19:00:00.000Z")), "2026-12-20");
 });
 
 
