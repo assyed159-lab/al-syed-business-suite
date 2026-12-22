@@ -9,7 +9,7 @@ import {
   getCloudBranchSupplierPayments,
   getCloudCashLedgerEntries
 } from "./supabase.js";
-import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
+import { calculateReceivedForPeriod, calculateSalesPaymentDetailGap } from "./paymentReportUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -223,6 +223,7 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
     return summary;
   }, {});
   const purchasePaymentDetailGap = purchases.reduce((sum, item) => sum + Number(item.paymentDetailGap || 0), 0);
+  const salesPaymentDetailGap = calculateSalesPaymentDetailGap(sales);
 
   const allPurchaseDue = purchases.reduce(
     (sum, item) => sum + Number(item.remaining || 0), 0
@@ -284,6 +285,12 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
 
       {cloudStatus === "loading" && <p role="status">Cloud accounts data loading...</p>}
       {cloudStatus === "error" && <p role="alert" style={{ color: "#b91c1c" }}>Cloud accounts unavailable: {cloudError}</p>}
+      {cloudStatus === "ready" && salesPaymentDetailGap > 0.01 && (
+        <div role="status" style={{ padding: 14, border: "1px solid #f0d7a8", borderRadius: 10, background: "#fff8e9", color: "#805b1d" }}>
+          <strong>Sales receipts without payment detail: {money(salesPaymentDetailGap)}</strong>
+          <div>Yeh amount sales invoices mein received record hai, lekin matching cloud payment-event detail nahi mili. Isay cash, JazzCash, Easypaisa ya bank balance mein assume nahi kiya gaya aur cash ledger mein add nahi kiya gaya.</div>
+        </div>
+      )}
       {cloudStatus === "ready" && purchasePaymentDetailGap > 0.01 && (
         <div role="status" style={{ padding: 14, border: "1px solid #f0d7a8", borderRadius: 10, background: "#fff8e9", color: "#805b1d" }}>
           <strong>Earlier purchase payments without detail: {money(purchasePaymentDetailGap)}</strong>
