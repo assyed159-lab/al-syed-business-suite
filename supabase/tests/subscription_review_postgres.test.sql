@@ -3,13 +3,13 @@
 
 insert into auth.users(id,raw_user_meta_data,raw_app_meta_data)
 values
- ('40000000-0000-4000-8000-000000000001',
+ ('40000000-0000-4000-8000-000000000001','online-owner@example.test',
   '{"onboarding_type":"business_owner","full_name":"Test Owner","business_name":"Test Shop","group_name":"Al Syed Group"}'::jsonb,
   '{}'::jsonb),
- ('40000000-0000-4000-8000-000000000002',
+ ('40000000-0000-4000-8000-000000000002','platform-admin@example.test',
   '{"full_name":"Test Platform Reviewer"}'::jsonb,
   '{"platform_admin":true}'::jsonb),
- ('40000000-0000-4000-8000-000000000003',
+ ('40000000-0000-4000-8000-000000000003','staff@example.test',
   '{"full_name":"Test Staff"}'::jsonb,
   '{}'::jsonb);
 
@@ -51,6 +51,208 @@ begin
   if v_count <> 1 then raise exception 'Unexpected extra business was provisioned'; end if;
 end;
 $onboarding$;
+
+-- Manual shop registration uses a separate Auth invitation and the same core
+-- business, branch, membership, settings, subscription and payment tables.
+insert into auth.users(id,email,raw_user_meta_data,raw_app_meta_data)
+values (
+  '40000000-0000-4000-8000-000000000004',
+  'manual-owner@example.test',
+  jsonb_build_object(
+    'full_name','Manual Owner',
+    'business_name','Manual Test Shop',
+    'onboarding_type','manual_shop_owner',
+    'manual_registration_request_id','70000000-0000-4000-8000-000000000001'
+  ),
+  '{}'::jsonb
+);
+
+do $manual_registration$
+declare
+  v_result jsonb;
+  v_replay jsonb;
+  v_business_id uuid;
+  v_payment_id uuid;
+  v_list jsonb;
+  v_action jsonb;
+  v_renew_request uuid := '70000000-0000-4000-8000-000000000002';
+  v_payment_count integer;
+  v_audit_count integer;
+begin
+  if has_table_privilege('authenticated','public.platform_admin_audit_logs','SELECT')
+     or has_table_privilege('authenticated','public.platform_admin_audit_logs','INSERT') then
+    raise exception 'Authenticated users have direct access to platform admin audit logs';
+  end if;
+  if not has_table_privilege('service_role','public.platform_admin_audit_logs','INSERT') then
+    raise exception 'Service role cannot append platform admin audit logs';
+  end if;
+  if has_function_privilege('authenticated',
+    'public.platform_admin_register_shop(uuid,uuid,uuid,text,text,text,text,text,text,integer,text,numeric,text,text)','EXECUTE') then
+    raise exception 'Authenticated users can execute manual shop registration';
+  end if;
+
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+  v_result := public.platform_admin_register_shop(
+    '70000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000002',
+    '40000000-0000-4000-8000-000000000004',
+    'Manual Test Shop','Manual Owner','manual-owner@example.test',
+    '+923001234567','Main Road, Sahiwal',
+    'pro',90,'cash',15000,'CASH-MAN-0001','Offline registration received in cash'
+  );
+  if v_result->>'success'<>'true' or v_result->>'replayed'<>'false'
+     or v_result->>'registration_source'<>'manual' or v_result->>'status'<>'active' then
+    raise exception 'Manual registration did not create an active shop: %',v_result;
+  end if;
+  v_business_id := (v_result->>'business_id')::uuid;
+  v_payment_id := (v_result->>'payment_id')::uuid;
+
+  if not exists(select 1 from public.businesses
+      where id=v_business_id and registration_source='manual'
+        and registration_request_id='70000000-0000-4000-8000-000000000001') then
+    raise exception 'Manual registration source/request ID was not stored';
+  end if;
+  if not exists(select 1 from public.business_settings
+      where business_id=v_business_id and owner_name='Manual Owner'
+        and phone='+923001234567' and address='Main Road, Sahiwal'
+        and registration_notes='Offline registration received in cash') then
+    raise exception 'Manual owner contact or registration notes were not stored';
+  end if;
+  if not exists(select 1 from public.business_subscriptions
+      where business_id=v_business_id and plan_code='pro' and status='active'
+        and max_devices=1 and current_period_ends_at>now()+interval '89 days') then
+    raise exception 'Manual shop did not receive the paid subscription period';
+  end if;
+  if not exists(select 1 from public.business_subscription_payments
+      where id=v_payment_id and business_id=v_business_id and payment_method='cash'
+        and amount=15000 and payment_reference='CASH-MAN-0001' and status='approved'
+        and reviewed_by='40000000-0000-4000-8000-000000000002') then
+    raise exception 'Manual cash payment was not recorded as approved';
+  end if;
+  if not exists(select 1 from public.business_group_members
+      where group_id=(select group_id from public.businesses where id=v_business_id)
+        and user_id='40000000-0000-4000-8000-000000000004' and role='owner')
+     or not exists(select 1 from public.business_members
+      where business_id=v_business_id and user_id='40000000-0000-4000-8000-000000000004' and role='admin')
+     or not exists(select 1 from public.branches
+      where business_id=v_business_id and code='MAIN' and is_default and is_active) then
+    raise exception 'Manual owner membership or default branch was not provisioned';
+  end if;
+
+  v_replay := public.platform_admin_register_shop(
+    '70000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000002',
+    '40000000-0000-4000-8000-000000000004',
+    'Manual Test Shop','Manual Owner','manual-owner@example.test',
+    '+923001234567','Main Road, Sahiwal',
+    'pro',90,'cash',15000,'CASH-MAN-0001','Offline registration received in cash'
+  );
+  if v_replay->>'replayed'<>'true' or v_replay->>'business_id'<>v_business_id::text then
+    raise exception 'Manual registration retry did not return the original shop: %',v_replay;
+  end if;
+  select count(*) into v_payment_count from public.business_subscription_payments
+  where business_id=v_business_id;
+  if v_payment_count<>1 then raise exception 'Manual registration retry duplicated payment history'; end if;
+
+  begin
+    perform public.platform_admin_register_shop(
+      '70000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000002',
+      '40000000-0000-4000-8000-000000000004',
+      'Changed Shop Name','Manual Owner','manual-owner@example.test',
+      '+923001234567','Main Road, Sahiwal',
+      'pro',90,'cash',15000,'CASH-MAN-0001','Offline registration received in cash'
+    );
+    raise exception 'Manual registration request accepted changed payload';
+  exception when others then
+    if sqlerrm='Manual registration request accepted changed payload' then raise; end if;
+    if position('different details' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- Only a trusted platform admin can invoke the server-side registration RPC.
+  begin
+    perform public.platform_admin_register_shop(
+      '70000000-0000-4000-8000-000000000003',
+      '40000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000004',
+      'Not Allowed','Manual Owner','manual-owner@example.test',
+      '+923001234567','Main Road, Sahiwal','basic',30,'cash',1000,
+      'CASH-NOT-ALLOWED','Should be denied'
+    );
+    raise exception 'Non-platform user created a manual shop';
+  exception when others then
+    if sqlerrm='Non-platform user created a manual shop' then raise; end if;
+    if position('Super Admin access required' in sqlerrm)=0 then raise; end if;
+  end;
+
+  v_list := public.platform_admin_list_shops('40000000-0000-4000-8000-000000000002');
+  if jsonb_array_length(v_list)<>2
+     or not exists(select 1 from jsonb_array_elements(v_list) s
+       where s->>'business_id'=v_business_id::text and s->>'registration_source'='manual'
+         and s->>'owner_email'='manual-owner@example.test') then
+    raise exception 'Super Admin shop list did not show manual and online shops correctly: %',v_list;
+  end if;
+  if not exists(select 1 from jsonb_array_elements(v_list) s
+      where s->>'registration_source'='online' and s->>'shop_name'='Test Shop') then
+    raise exception 'Online self-registration source was not preserved';
+  end if;
+
+  -- Renewal + cash/bank payment are one atomic and idempotent admin action.
+  v_action := public.platform_admin_manage_shop_subscription(
+    '70000000-0000-4000-8000-000000000002',
+    '40000000-0000-4000-8000-000000000002',
+    v_business_id,'renew','pro',45,2,10000,'bank','BANK-MAN-0001','Renewal verified offline'
+  );
+  if v_action->>'success'<>'true' or v_action->>'replayed'<>'false' then
+    raise exception 'Manual subscription renewal failed: %',v_action;
+  end if;
+  v_replay := public.platform_admin_manage_shop_subscription(
+    '70000000-0000-4000-8000-000000000002',
+    '40000000-0000-4000-8000-000000000002',
+    v_business_id,'renew','pro',45,2,10000,'bank','BANK-MAN-0001','Renewal verified offline'
+  );
+  if v_replay->>'replayed'<>'true' then raise exception 'Renewal replay failed: %',v_replay; end if;
+  select count(*) into v_payment_count from public.business_subscription_payments
+  where business_id=v_business_id;
+  if v_payment_count<>2 then raise exception 'Renewal replay duplicated the bank payment'; end if;
+
+  perform public.platform_admin_manage_shop_subscription(
+    '70000000-0000-4000-8000-000000000004',
+    '40000000-0000-4000-8000-000000000002',
+    v_business_id,'suspend',null,null,null,null,null,null,'Owner requested suspension'
+  );
+  if (select status from public.business_subscriptions where business_id=v_business_id)<>'suspended' then
+    raise exception 'Super Admin could not suspend a shop';
+  end if;
+  perform public.platform_admin_manage_shop_subscription(
+    '70000000-0000-4000-8000-000000000005',
+    '40000000-0000-4000-8000-000000000002',
+    v_business_id,'activate',null,null,null,null,null,null,'Reactivated by Super Admin'
+  );
+  if (select status from public.business_subscriptions where business_id=v_business_id)<>'active' then
+    raise exception 'Super Admin could not reactivate a shop with a valid paid period';
+  end if;
+  perform public.platform_admin_manage_shop_subscription(
+    '70000000-0000-4000-8000-000000000006',
+    '40000000-0000-4000-8000-000000000002',
+    v_business_id,'change_plan','basic',null,null,null,null,null,'Plan adjusted'
+  );
+  if (select plan_code from public.business_subscriptions where business_id=v_business_id)<>'basic' then
+    raise exception 'Super Admin could not change a shop plan';
+  end if;
+  perform public.platform_admin_manage_shop_subscription(
+    '70000000-0000-4000-8000-000000000007',
+    '40000000-0000-4000-8000-000000000002',
+    v_business_id,'record_payment',null,null,null,500,'cash','CASH-MAN-0002','Additional offline payment'
+  );
+  select count(*) into v_payment_count from public.business_subscription_payments
+  where business_id=v_business_id;
+  if v_payment_count<>3 then raise exception 'Super Admin offline payment history is incomplete'; end if;
+  select count(*) into v_audit_count from public.platform_admin_audit_logs
+  where target_business_id=v_business_id;
+  if v_audit_count<>6 then raise exception 'Super Admin activity audit log is incomplete: %',v_audit_count; end if;
+end;
+$manual_registration$;
 
 do $subscription$
 declare
