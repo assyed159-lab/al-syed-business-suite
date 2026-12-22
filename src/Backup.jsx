@@ -5,6 +5,7 @@ import {
   makeBackup,
   makeCloudBackup,
   validateBackup,
+  analyzeLegacyBackup,
   downloadJSON,
   restoreBusinessData,
   MAX_FILE_SIZE
@@ -26,10 +27,12 @@ import {
 
 export default function Backup({ user }) {
   const fileRef = useRef(null);
+  const auditFileRef = useRef(null);
 
   const [backupInfo, setBackupInfo] = useState(null);
   const [cloudBackupInfo, setCloudBackupInfo] = useState(null);
   const [restoreData, setRestoreData] = useState(null);
+  const [legacyAudit, setLegacyAudit] = useState(null);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("info");
   const [busy, setBusy] = useState(false);
@@ -149,6 +152,31 @@ export default function Backup({ user }) {
       showMessage("File read nahi ho saki.", "error");
     };
 
+    reader.readAsText(file);
+  }
+
+
+  function handleLegacyAuditFile(event) {
+    setLegacyAudit(null);
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_SIZE) {
+      showMessage("Backup file 20 MB se bari hai.", "error");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        const report = analyzeLegacyBackup(parsed);
+        setLegacyAudit({ fileName: file.name, report });
+        showMessage("Legacy backup ka read-only inspection complete ho gaya. Koi data change nahi hua.", "success");
+      } catch (error) {
+        showMessage(error.message || "Is file ka safe inspection nahi ho saka.", "error");
+      }
+    };
+    reader.onerror = () => showMessage("File read nahi ho saki.", "error");
     reader.readAsText(file);
   }
 
