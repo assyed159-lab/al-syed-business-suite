@@ -34,6 +34,10 @@ A separate report calculation correction ensures cloud POS receipts are not redu
 
 No production business rows were changed during this audit.
 
+## Legacy browser backup inspection (in progress)
+
+A read-only dry-run analyzer is being added for validated local browser backup files. It reports key/section shapes, array record counts, branch-scoped versus unscoped sections, and possible duplicate/missing stable IDs. It does not write to localStorage or Supabase and does not infer cloud-table mappings. These indicators require owner review and are not sufficient to authorize import.
+
 ## Backup and data safety
 
 - Local browser backup and Supabase cloud export are separate files.
