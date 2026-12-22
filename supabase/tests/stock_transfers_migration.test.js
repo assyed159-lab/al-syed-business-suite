@@ -54,10 +54,11 @@ test("product-code advisory lock is acquired before either product row lock", ()
 test("source stock, destination stock and both stock movement entries are one transaction", () => {
   assert.match(migration, /set quantity = v_source_new/i);
   assert.match(migration, /set quantity = v_destination_new/i);
-  assert.equal((migration.match(/insert into public\\.stock_movements/gi) || []).length, 2);
-  assert.match(migration, /'system', v_source_previous, -p_quantity, v_source_new/i);
-  assert.match(migration, /'system', v_destination_previous, p_quantity, v_destination_new/i);
-  assert.match(migration, /insert into public\\.stock_transfers/i);
+  const transferFunction = migration.slice(migration.indexOf("create or replace function public.commit_stock_transfer"));
+  assert.equal((transferFunction.match(/insert into public\\.stock_movements/gi) || []).length, 2);
+  assert.match(transferFunction, /'system', v_source_previous, -p_quantity, v_source_new/i);
+  assert.match(transferFunction, /'system', v_destination_previous, p_quantity, v_destination_new/i);
+  assert.match(transferFunction, /insert into public\\.stock_transfers/i);
 });
 
 test("stock movement audit suppression is private and cannot be bypassed with client GUCs", () => {
