@@ -122,3 +122,18 @@ export function createRolePermissionDefaults(role) {
 
   return result;
 }
+
+
+// Preserve the legacy branch-level contract while storing the canonical
+// module/action document alongside it. Legacy flags are never copied into
+// module grants; missing or malformed module permissions fail closed.
+export function normalizeBranchPermissions(input) {
+  const source = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  const legacy = Object.fromEntries(
+    ["view", "create", "edit", "delete"].map(action => [action, source[action] === true])
+  );
+  return {
+    ...legacy,
+    ...normalizeModulePermissions(source)
+  };
+}
