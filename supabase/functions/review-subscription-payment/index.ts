@@ -21,6 +21,153 @@ function json(body: unknown, status = 200, origin: string | null = null) {
   });
 }
 
+function escapeHtml(value: unknown) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[character] || character));
+}
+
+async function sendOnlineActivationEmail(
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  payment: Record<string, unknown>,
+  businessId: string
+) {
+  const apiKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("ALSYED_FROM_EMAIL");
+  if (!apiKey || !from) return { status: "not_configured" };
+
+  const headers = {
+    apikey: serviceRoleKey,
+    Authorization: `Bearer ${serviceRoleKey}`,
+    "Content-Type": "application/json"
+  };
+  const businessResponse = await fetch(
+    `${supabaseUrl}/rest/v1/businesses?select=name,registration_source&id=eq.${encodeURIComponent(businessId)}&limit=1`,
+    { headers }
+  );
+  if (!businessResponse.ok) return { status: "failed", error: "Shop details could not be loaded for the welcome email." };
+  const businesses = await businessResponse.json();
+  const business = businesses?.[0];
+  if (!business) return { status: "failed", error: "Shop record was not found for the welcome email." };
+  if (business.registration_source === "manual") return { status: "not_applicable_manual_invitation" };
+
+  if (payment.activation_email_sent_at) return { status: "already_sent" };
+
+  const membershipResponse = await fetch(
+    `${supabaseUrl}/rest/v1/business_members?select=user_id&business_id=eq.${encodeURIComponent(businessId)}&role=eq.admin&order=created_at.asc&limit=1`,
+    { headers }
+  );
+  if (!membershipResponse.ok) return { status: "failed", error: "Shop owner account could not be loaded." };
+  const memberships = await membershipResponse.json();
+  const ownerId = memberships?.[0]?.user_id;
+  if (!ownerId) return { status: "failed", error: "Shop owner account was not found." };
+
+  const ownerResponse = await fetch(
+    `${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`,
+    { headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` } }
+  );
+  if (!ownerResponse.ok) return { status: "failed", error: "Shop owner email could not be loaded." };
+  const ownerPayload = await ownerResponse.json();
+  const owner = ownerPayload?.user || ownerPayload;
+  if (!owner?.email) return { status: "failed", error: "Shop owner email is missing." };
+
+  const subscriptionResponse = await fetch(
+    `${supabaseUrl}/rest/v1/business_subscriptions?select=plan_code,status,current_period_ends_at&business_id=eq.${encodeURIComponent(businessId)}&limit=1`,
+    { headers }
+  );
+  if (!subscriptionResponse.ok) return { status: "failed", error: "Active subscription details could not be loaded." };
+  const subscriptions = await subscriptionResponse.json();
+  const subscription = subscriptions?.[0];
+  if (!subscription || subscription.status !== "active") {
+    return { status: "failed", error: "The shop subscription is not active yet." };
+  }
+
+  const ownerName = escapeHtml(owner.user_metadata?.full_name || "Shop Owner");
+  const shopName = escapeHtml(business.name || owner.user_metadata?.business_name || "Your Shop");
+  const plan = escapeHtml(subscription.plan_code || payment.requested_plan || "active");
+  const expiry = subscription.current_period_ends_at
+    ? escapeHtml(new Date(subscription.current_period_ends_at).toLocaleDateString("en-PK", {
+      day: "2-digit", month: "long", year: "numeric"
+    }))
+    : "as shown in your dashboard";
+  const loginUrl = "https://assyed159-lab.github.io/al-syed-business-suite/";
+
+  const emailResponse = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": `al-syed-subscription-activation-${String(payment.id)}`
+    },
+    body: JSON.stringify({
+      from,
+      to: [owner.email],
+      subject: "Your Al Syed Business Suite subscription is active",
+      html: `
+        <div style="margin:0;padding:32px 12px;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a">
+          <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden">
+            <div style="padding:28px 32px;background:#0f172a;color:#fff">
+              <div style="font-size:12px;letter-spacing:2px;font-weight:bold;color:#99f6e4">AL SYED GROUP</div>
+              <h1 style="margin:10px 0 0;font-size:25px">Your shop is now active</h1>
+            </div>
+            <div style="padding:30px 32px">
+              <p>Assalam-o-Alaikum ${ownerName},</p>
+              <p>Your online payment has been verified and the subscription for <strong>${shopName}</strong> is now active.</p>
+              <p><strong>Plan:</strong> ${plan}<br/><strong>Valid until:</strong> ${expiry}</p>
+              <p>Sign in using the email address you registered with and the password you created during registration. No password is included in this email.</p>
+              <p style="margin:28px 0"><a href="${loginUrl}" style="display:inline-block;padding:14px 22px;border-radius:9px;background:#0f766e;color:#fff;text-decoration:none;font-weight:bold">Open My Business Suite</a></p>
+              <p style="font-size:13px;color:#64748b">Keep your password private. If you did not make this payment, contact Al Syed Group support.</p>
+            </div>
+            <div style="padding:18px 32px;background:#f8fafc;color:#64748b;font-size:12px">Al Syed Group · Al Syed Business Suite</div>
+          </div>
+        </div>
+      `
+    })
+  });
+  if (!emailResponse.ok) {
+    const detail = (await emailResponse.text()).slice(0, 400);
+    return { status: "failed", error: detail || "Email provider rejected the welcome email." };
+  }
+
+  const markResponse = await fetch(
+    `${supabaseUrl}/rest/v1/business_subscription_payments?id=eq.${encodeURIComponent(String(payment.id))}`,
+    {
+      method: "PATCH",
+      headers: { ...headers, Prefer: "return=minimal" },
+      body: JSON.stringify({
+        activation_email_sent_at: new Date().toISOString(),
+        activation_email_error: null
+      })
+    }
+  );
+  if (!markResponse.ok) return { status: "sent_untracked", error: "Email was sent but its delivery marker could not be saved." };
+  return { status: "sent" };
+}
+
+async function recordActivationEmailError(
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  paymentId: string,
+  message: string
+) {
+  try {
+    await fetch(
+      `${supabaseUrl}/rest/v1/business_subscription_payments?id=eq.${encodeURIComponent(paymentId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal"
+        },
+        body: JSON.stringify({ activation_email_error: message.slice(0, 500) })
+      }
+    );
+  } catch { /* payment activation must not be rolled back by email tracking */ }
+}
+
 Deno.serve(async (request) => {
   const origin = request.headers.get("Origin");
   if (!origin || !allowedOrigins.includes(origin)) {
@@ -95,38 +242,94 @@ Deno.serve(async (request) => {
     return json({ error: "Approval requires valid verified_amount, period_days and max_devices" }, 400, origin);
   }
 
-  let reviewResponse: Response;
-  try {
-    reviewResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/review_business_subscription_payment`, {
-      method: "POST",
+  const paymentLookupResponse = await fetch(
+    `${supabaseUrl}/rest/v1/business_subscription_payments?select=id,business_id,requested_plan,status,activation_email_sent_at&id=eq.${encodeURIComponent(paymentId)}&limit=1`,
+    {
       headers: {
         apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        p_payment_id: paymentId,
-        p_decision: decision,
-        p_reviewer_id: operator.id,
-        p_admin_note: adminNote,
-        p_verified_amount: decision === "approved" ? verifiedAmount : null,
-        p_period_days: decision === "approved" ? periodDays : null,
-        p_max_devices: decision === "approved" ? maxDevices : null
-      })
-    });
-  } catch {
-    return json({ error: "Payment review service is unavailable" }, 502, origin);
+        Authorization: `Bearer ${serviceRoleKey}`
+      }
+    }
+  );
+  if (!paymentLookupResponse.ok) return json({ error: "Payment request could not be loaded" }, 502, origin);
+  const paymentRows = await paymentLookupResponse.json();
+  const payment = paymentRows?.[0];
+  if (!payment) return json({ error: "Payment request not found" }, 404, origin);
+
+  let result: Record<string, unknown>;
+  if (payment.status === "pending") {
+    let reviewResponse: Response;
+    try {
+      reviewResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/review_business_subscription_payment`, {
+        method: "POST",
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          p_payment_id: paymentId,
+          p_decision: decision,
+          p_reviewer_id: operator.id,
+          p_admin_note: adminNote,
+          p_verified_amount: decision === "approved" ? verifiedAmount : null,
+          p_period_days: decision === "approved" ? periodDays : null,
+          p_max_devices: decision === "approved" ? maxDevices : null
+        })
+      });
+    } catch {
+      return json({ error: "Payment review service is unavailable" }, 502, origin);
+    }
+
+    const resultText = await reviewResponse.text();
+    let rpcResult: unknown = null;
+    try { rpcResult = resultText ? JSON.parse(resultText) : null; } catch { rpcResult = null; }
+    if (!reviewResponse.ok) {
+      const message = typeof (rpcResult as { message?: unknown })?.message === "string"
+        ? (rpcResult as { message: string }).message
+        : "Payment review could not be completed";
+      return json({ error: message }, reviewResponse.status >= 400 && reviewResponse.status < 500 ? 400 : 502, origin);
+    }
+    result = rpcResult as Record<string, unknown>;
+  } else if (payment.status === decision) {
+    const subscriptionResponse = await fetch(
+      `${supabaseUrl}/rest/v1/business_subscriptions?select=current_period_starts_at,current_period_ends_at&business_id=eq.${encodeURIComponent(String(payment.business_id))}&limit=1`,
+      {
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`
+        }
+      }
+    );
+    const subscriptions = subscriptionResponse.ok ? await subscriptionResponse.json() : [];
+    const subscription = subscriptions?.[0] || {};
+    result = {
+      success: true,
+      payment_id: paymentId,
+      business_id: payment.business_id,
+      status: payment.status,
+      period_starts_at: subscription.current_period_starts_at || null,
+      period_ends_at: subscription.current_period_ends_at || null,
+      replayed: true
+    };
+  } else {
+    return json({ error: "Payment request has already been reviewed with a different decision." }, 409, origin);
   }
 
-  const resultText = await reviewResponse.text();
-  let result: unknown = null;
-  try { result = resultText ? JSON.parse(resultText) : null; } catch { result = null; }
-  if (!reviewResponse.ok) {
-    const message = typeof (result as { message?: unknown })?.message === "string"
-      ? (result as { message: string }).message
-      : "Payment review could not be completed";
-    return json({ error: message }, reviewResponse.status >= 400 && reviewResponse.status < 500 ? 400 : 502, origin);
+  if (decision !== "approved" || result.status !== "approved") {
+    return json(result, 200, origin);
   }
 
-  return json(result, 200, origin);
-});
+  try {
+    const email = await sendOnlineActivationEmail(
+      supabaseUrl,
+      serviceRoleKey,
+      { ...payment, id: paymentId },
+      String(payment.business_id)
+    );
+    return json({ ...result, welcome_email_status: email.status, welcome_email_error: email.error || null }, 200, origin);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Welcome email could not be sent.";
+    await recordActivationEmailError(supabaseUrl, serviceRoleKey, paymentId, message);
+    return json({ ...result, welcome_email_status: "failed", welcome_email_error: message }, 200, origin);
+  }});
