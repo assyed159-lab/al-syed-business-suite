@@ -144,3 +144,11 @@ begin
 end; $$;
 revoke all on function public.assign_branch_staff_membership(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
 grant execute on function public.assign_branch_staff_membership(uuid,uuid,uuid,text,jsonb) to service_role;
+
+-- Product SELECT must use the same nested inventory.view grant as the UI.
+-- Replace the legacy restrictive policy (rather than adding a second AND gate),
+-- while preserving branch membership and business-admin checks in the helper.
+drop policy if exists "Branch members can view products" on public.products;
+create policy "Branch members can view products"
+ on public.products as restrictive for select
+ using (public.has_branch_module_access(business_id,branch_id,'inventory','view','view'));
