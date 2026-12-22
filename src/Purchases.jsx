@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { hasModulePermission } from "./permissionUtils.js";
 import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
+import { getPakistanBusinessDateKey } from "./voucherValidationUtils.js";
 import {
   getCloudSessionContext,
   createCloudIdempotencyKey,
@@ -81,14 +82,14 @@ export default function Purchases({ branchId = "", branchIsDefault = false, perm
     setPhone("");
     setAddress("");
     setInvoiceNo("");
-    setPurchaseDate(new Date().toISOString().slice(0, 10));
+    setPurchaseDate(getPakistanBusinessDateKey());
     setPaid("");
     setPurchasePaymentMethod("Cash");
     setSelectedProduct("");
     setQty("1");
     setPrice("");
     setPaymentAmount("");
-    setPaymentDate(new Date().toISOString().slice(0, 10));
+    setPaymentDate(getPakistanBusinessDateKey());
     setPaymentNote("");
     setSupplierPaymentMethod("Cash");
     return () => { active = false; };
@@ -98,7 +99,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false, perm
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
-  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
+  const [purchaseDate, setPurchaseDate] = useState(getPakistanBusinessDateKey());
   const [paid, setPaid] = useState("");
   const [purchasePaymentMethod, setPurchasePaymentMethod] = useState("Cash");
 
@@ -109,7 +110,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false, perm
 
   const [paymentSupplier, setPaymentSupplier] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
-  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paymentDate, setPaymentDate] = useState(getPakistanBusinessDateKey());
   const [paymentNote, setPaymentNote] = useState("");
   const [supplierPaymentMethod, setSupplierPaymentMethod] = useState("Cash");
 
