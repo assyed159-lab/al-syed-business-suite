@@ -58,6 +58,9 @@ jobs:
       - name: Restrict stock transfer RPC execution
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222111000_restrict_stock_transfer_rpc_execute.sql
 
+      - name: Add stock transfer foreign key indexes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222112000_stock_transfer_fk_indexes.sql
+
       - name: Run PostgreSQL stock transfer integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/stock_transfers_postgres.test.sql
 
