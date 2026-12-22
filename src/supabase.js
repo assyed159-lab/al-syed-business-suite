@@ -449,7 +449,7 @@ export async function restoreSession() {
     !saved?.access_token ||
     !saved?.refresh_token ||
     !saved?.user?.id ||
-    !saved?.business_id
+    (!saved?.business_id && saved?.is_platform_admin !== true)
   ) {
     return null;
   }
@@ -509,10 +509,22 @@ export async function restoreSession() {
   }
 
   try {
-    const profile = await getAuthorizedMembership(
-      auth.id,
-      saved.access_token
-    );
+    const isPlatformAdmin = auth.app_metadata?.platform_admin === true;
+    let profile;
+    try {
+      profile = await getAuthorizedMembership(auth.id, saved.access_token);
+    } catch (error) {
+      if (!isPlatformAdmin) throw error;
+      profile = {
+        id: auth.id,
+        role: "platform_admin",
+        business_id: null,
+        business_name: "",
+        group_id: null,
+        business_role: null,
+        group_role: null
+      };
+    }
 
     const restored = {
       ...saved,
@@ -523,11 +535,22 @@ export async function restoreSession() {
         app_metadata: auth.app_metadata || {}
       },
       email: auth.email || null,
-      is_platform_admin: auth.app_metadata?.platform_admin === true,
+      is_platform_admin: isPlatformAdmin,
       offline: false,
       session_status: "online"
     };
 
+    if (isPlatformAdmin && !profile.business_id) {
+      const platformSession = {
+        ...restored,
+        device_activation_status: "platform_admin",
+        device_activation_error: null,
+        device_session_token: null,
+        device_session_expires_at: null
+      };
+      saveSession(platformSession);
+      return platformSession;
+    }
     return await establishBusinessDeviceSession(restored);
   } catch (error) {
     if (isNetworkError(error)) {
