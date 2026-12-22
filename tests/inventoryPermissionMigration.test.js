@@ -23,6 +23,7 @@ test("product reads enforce the nested inventory.view permission",()=>{
  assert.match(sql,/create policy "Branch members can view products"[\s\S]*has_branch_module_access\(business_id,branch_id,'inventory','view','view'\)/);
 });
 
-test("manual stock adjustment suppresses generic trigger before writing its detailed movement",()=>{
- assert.match(sql,/set_config\('al_syed\.skip_stock_movement','true',true\)[\s\S]*update public\.products set quantity=target_new_quantity[\s\S]*insert into public\.stock_movements/);
+test("manual stock adjustment uses private transaction marker instead of client-settable GUC",()=>{
+ assert.match(sql,/insert into private\.stock_movement_suppressions\(transaction_id,product_id\)[\s\S]*pg_catalog\.txid_current\(\)[\s\S]*update public\.products set quantity=target_new_quantity[\s\S]*insert into public\.stock_movements/);
+ assert.doesNotMatch(sql,/set_config\(['"]al_syed\.skip_stock_movement/);
 });
