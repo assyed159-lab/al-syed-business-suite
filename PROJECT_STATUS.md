@@ -125,3 +125,15 @@ PR #33 merged to `main` as commit `885dde9cbf73ea2490da5467f12f8ea1fd68546c`.
 - No database schema or business-data changes were made.
 - All six PR checks passed: build, branch financial read RLS, business settings RLS, support tickets RLS, cloud backup export, and cloud stock transfer.
 - GitHub Pages build and deployment for this merge are running; verify their completion before describing the correction as live.
+
+
+## Inventory module server-side permission enforcement (draft PR)
+
+A new draft implementation is being prepared on branch `feature/inventory-server-permission-enforcement`.
+
+- Adds a database helper where an explicit nested `inventory` permission object overrides legacy flat flags; missing/false/non-boolean nested grants deny access. Legacy-only memberships retain their previous behavior as a compatibility fallback.
+- Applies server-side action checks to product create, product edit, product archive, and stock adjustment RPCs.
+- Extends trusted staff membership provisioning to validate and persist nested inventory grants.
+- Updates the staff invitation Edge Function to preserve only the supported inventory action booleans.
+- Adds migration contract tests and rollout documentation.
+- Not merged, not deployed, and not applied to production. Existing staff invitation behavior and production database remain unchanged until reviewed and approved.
