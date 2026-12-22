@@ -34,8 +34,6 @@ begin
  if public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','inventory','edit','edit') then
   raise exception 'Nested inventory.edit=false must override legacy edit=true';
  end if;
- select count(*) into v_before from public.products;
- if v_before<>1 then raise exception 'Inventory view grant should expose exactly one branch product, got %',v_before; end if;
  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
  select count(*) into v_before from public.stock_movements;
  v_result:=public.adjust_inventory_stock(
@@ -82,3 +80,16 @@ end;
 $audit$;
 
 select 'inventory permission PostgreSQL integration checks passed' as result;
+
+-- Exercise product SELECT RLS as the authenticated role, not the table owner.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $rls$
+declare v_count integer;
+begin
+ select count(*) into v_count from public.products;
+ if v_count<>1 then raise exception 'Inventory view grant should expose exactly one branch product, got %',v_count; end if;
+end;
+$rls$;
+commit;
