@@ -134,3 +134,12 @@ PR #33 merged to `main` as commit `885dde9cbf73ea2490da5467f12f8ea1fd68546c`.
 - Fixed the status-update transaction so it does not replace the IndexedDB request handler; marking a sale synced requires a confirmed server sale ID and invoice number.
 - No POS UI/checkout behavior, Supabase RPC/schema, Edge Functions, or live business data changed. Offline checkout remains disabled.
 - Detailed scope and remaining integration requirements: `docs/offline-pos-storage-foundation.md`.
+
+
+## Offline POS server replay compatibility review (2026-12-22)
+
+- Compared the offline envelope against the existing `commit_pos_sale` database RPC and its idempotency/ledger replay guards.
+- Confirmed the RPC already locks and validates current stock and uses a business-scoped idempotency key, but computes sale prices from the current catalog rather than the offline quoted unit price.
+- Confirmed the offline envelope is camelCase while the RPC payload is snake_case; a reviewed adapter is needed.
+- Recorded the price-drift, stale-stock, permission, stable-payload, and ambiguous-timeout requirements in `docs/OFFLINE_POS_SERVER_REPLAY_REVIEW.md`.
+- No Supabase migration or production database change was made. Offline checkout and replay remain disabled; online checkout remains unchanged.
