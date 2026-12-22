@@ -19,7 +19,7 @@ export default function SupportInbox() {
     try {
       const rows = await getPlatformSupportTickets();
       setTickets(rows);
-      setDrafts(Object.fromEntries(rows.map(row => [row.id, { status: row.status, adminNote: row.admin_note || "" }])));
+      setDrafts(Object.fromEntries(rows.map(row => [row.id, { status: row.status, adminNote: row.admin_reply || "" }])));
     } catch (err) {
       setError(err.message || "Support tickets load nahi ho sakin.");
     } finally {
@@ -62,7 +62,7 @@ export default function SupportInbox() {
       ) : (
         <div style={{ display: "grid", gap: 14 }}>
           {tickets.map(ticket => {
-            const draft = drafts[ticket.id] || { status: ticket.status, adminNote: ticket.admin_note || "" };
+            const draft = drafts[ticket.id] || { status: ticket.status, adminNote: ticket.admin_reply || "" };
             return (
               <article key={ticket.id} style={panel}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
@@ -81,7 +81,7 @@ export default function SupportInbox() {
                       <option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option>
                     </select>
                   </label>
-                  <label style={{ fontSize: 12, fontWeight: 700 }}>Internal admin note
+                  <label style={{ fontSize: 12, fontWeight: 700 }}>Support reply (visible to requester)
                     <textarea maxLength={5000} value={draft.adminNote} onChange={e => setDrafts(current => ({ ...current, [ticket.id]: { ...draft, adminNote: e.target.value } }))} rows={2} style={{ ...field, display: "block", marginTop: 6, resize: "vertical" }} />
                   </label>
                 </div>
