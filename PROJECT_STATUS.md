@@ -26,6 +26,14 @@ The app is a working web/PWA release, but it is **not yet a fully completed mult
 
 These are source-level implementation findings. Each feature still requires real-shop workflow testing with the correct branch, role, and live data before broad customer rollout.
 
+## Live accounting reconciliation audit (read-only, 2026-12-22)
+
+The production database currently contains 12 sales and 3 purchases, but the read-only audit found zero sale-payment rows, zero supplier-payment events, zero cash-ledger entries, and zero stock-movement rows. These existing records therefore do not yet have matching detailed payment/stock audit events. The Accounts screen now warns about sales receipts and purchase payments without matching payment detail; it does not invent payment methods or create cash-ledger entries. Historical cash balances and stock movement history must not be treated as fully reconciled until the owner-reviewed recovery process is completed.
+
+A separate report calculation correction ensures cloud POS receipts are not reduced by change a second time: cloud sales store the applied receipt after change has already been removed, while older browser-local sales may store tender received and still require change deduction. Automated regression tests cover both paths.
+
+No production business rows were changed during this audit.
+
 ## Backup and data safety
 
 - Local browser backup and Supabase cloud export are separate files.
