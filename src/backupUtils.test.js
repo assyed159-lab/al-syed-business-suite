@@ -51,3 +51,42 @@ test("cloud backup rejects invalid table payloads and missing business identity"
     /invalid record/
   );
 });
+
+
+test("legacy backup dry-run reports shapes, counts and possible ID conflicts without changing input", async () => {
+  const { makeBackup, analyzeLegacyBackup } = await import("./backupUtils.js");
+  const backup = makeBackup({
+    "alsyed_suite_sales": JSON.stringify([
+      { id: "sale-1", total: 100 },
+      { id: "sale-1", total: 200 },
+      { total: 50 }
+    ]),
+    "alsyed_suite_branch_branch-1_customers": JSON.stringify([
+      { _id: "customer-1", name: "A" }
+    ]),
+    "alsyed_suite_settings": JSON.stringify({ currency: "PKR" })
+  });
+  const before = JSON.stringify(backup);
+  const report = analyzeLegacyBackup(backup);
+
+  assert.equal(report.sectionCount, 3);
+  assert.equal(report.arraySectionCount, 2);
+  assert.equal(report.totalArrayRecords, 4);
+  assert.equal(report.duplicateStableIds, 1);
+  assert.equal(report.recordsWithoutStableId, 1);
+  assert.equal(report.branchScopedSections, 1);
+  assert.equal(report.legacyUnscopedSections, 2);
+  assert.equal(JSON.stringify(backup), before);
+  assert.ok(report.warnings.some(value => value.includes("Read-only")));
+});
+
+test("legacy backup dry-run rejects cloud exports and malformed backups", async () => {
+  const { analyzeLegacyBackup } = await import("./backupUtils.js");
+  assert.throws(() => analyzeLegacyBackup({
+    app: "Al Syed Business Suite",
+    format: CLOUD_BACKUP_FORMAT,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: { products: [] }
+  }), /Backup format valid nahi hai/);
+});
