@@ -21,16 +21,16 @@ function createStorage() {
 
 test("same cash payload reuses its retry key after a page reload", () => {
   const storage = createStorage();
-  const first = getOrCreatePersistentIdempotencyKey(storage, "cash_request:business:user:branch", "[payload]", () => firstKey, 1000);
-  const afterReload = getOrCreatePersistentIdempotencyKey(storage, "cash_request:business:user:branch", "[payload]", () => secondKey, 2000);
+  const first = getOrCreatePersistentIdempotencyKey(storage, "cash_request:business:user:branch", "[payload]", () => firstKey);
+  const afterReload = getOrCreatePersistentIdempotencyKey(storage, "cash_request:business:user:branch", "[payload]", () => secondKey);
   assert.equal(first, firstKey);
   assert.equal(afterReload, firstKey);
 });
 
 test("different operation scopes and payloads never share a stored retry key", () => {
   const storage = createStorage();
-  const cashRequest = getOrCreatePersistentIdempotencyKey(storage, "cash_request:business:user:branch", "[same]", () => firstKey, 1000);
-  const openingBalance = getOrCreatePersistentIdempotencyKey(storage, "cash_opening:business:user:branch", "[same]", () => secondKey, 1000);
+  const cashRequest = getOrCreatePersistentIdempotencyKey(storage, "cash_request:business:user:branch", "[same]", () => firstKey);
+  const openingBalance = getOrCreatePersistentIdempotencyKey(storage, "cash_opening:business:user:branch", "[same]", () => secondKey);
   assert.notEqual(cashRequest, openingBalance);
   assert.equal(storage.keys().length, 2);
 });
@@ -39,17 +39,30 @@ test("successful completion clears the stored key so a later intentional transac
   const storage = createStorage();
   const scope = "cash_request:business:user:branch";
   const payload = "[same]";
-  getOrCreatePersistentIdempotencyKey(storage, scope, payload, () => firstKey, 1000);
+  getOrCreatePersistentIdempotencyKey(storage, scope, payload, () => firstKey);
   clearPersistentIdempotencyKey(storage, scope, payload);
-  const next = getOrCreatePersistentIdempotencyKey(storage, scope, payload, () => secondKey, 2000);
+  const next = getOrCreatePersistentIdempotencyKey(storage, scope, payload, () => secondKey);
   assert.equal(next, secondKey);
 });
 
-test("expired or malformed retry records are replaced safely", () => {
+test("retry key remains available until the server confirms success", () => {
   const storage = createStorage();
   const scope = "cash_opening:business:user:branch";
   const payload = "[same]";
-  getOrCreatePersistentIdempotencyKey(storage, scope, payload, () => firstKey, 1000);
-  const expired = getOrCreatePersistentIdempotencyKey(storage, scope, payload, () => secondKey, 1000 + 24 * 60 * 60 * 1000 + 1);
-  assert.equal(expired, secondKey);
+  getOrCreatePersistentIdempotencyKey(storage, scope, payload, () => firstKey);
+  const savedKey = storage.keys()[0];
+  assert.ok(savedKey.startsWith("alsyed_suite_idempotency_v1:"));
+  assert.equal(storage.values.get(savedKey), JSON.stringify({ key: firstKey }));
+  const afterReload = getOrCreatePersistentIdempotencyKey(storage, scope, payload, () => secondKey);
+  assert.equal(afterReload, firstKey);
+});
+
+test("changed payload gets a distinct key and raw form data is not persisted", () => {
+  const storage = createStorage();
+  const scope = "cash_request:business:user:branch";
+  const original = getOrCreatePersistentIdempotencyKey(storage, scope, "[500, confidential note]", () => firstKey);
+  const changed = getOrCreatePersistentIdempotencyKey(storage, scope, "[500, corrected note]", () => secondKey);
+  assert.notEqual(original, changed);
+  const persisted = [...storage.values.values()].join(" ");
+  assert.doesNotMatch(persisted, /confidential note|corrected note/);
 });
