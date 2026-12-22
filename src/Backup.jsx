@@ -451,6 +451,68 @@ export default function Backup({ user }) {
           </p>
         </section>
 
+
+        <section style={{ ...cardStyle, gridColumn: "1 / -1" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+            <div style={{ width: 46, height: 46, borderRadius: 13, background: "#fffbeb", color: "#b45309", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <ShieldCheck size={24} />
+            </div>
+            <div>
+              <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>Legacy Backup Dry-Run</h2>
+              <p style={{ color: "#64748b", fontSize: 13, margin: "4px 0 0" }}>Purani local backup ko import kiye baghair inspect karein.</p>
+            </div>
+          </div>
+          <p style={{ color: "#64748b", fontSize: 14, lineHeight: 1.7 }}>
+            Apni purani Al Syed browser backup JSON file select karein. Report data sections, records, branch-scoped sections aur possible ID conflicts dikhayegi. Is inspection mein local data ya Supabase par koi write, delete ya overwrite nahi hota.
+          </p>
+          <input ref={auditFileRef} type="file" accept=".json,application/json" onChange={handleLegacyAuditFile} style={{ display: "none" }} />
+          <button onClick={() => auditFileRef.current?.click()} style={{ ...primaryButton, background: "linear-gradient(135deg,#92400e,#d97706)" }}>
+            <FileJson size={18} /> Inspect Local Backup (Read-only)
+          </button>
+          {legacyAudit && (
+            <div style={{ marginTop: 18, padding: 16, borderRadius: 12, background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+              <strong>{legacyAudit.fileName}</strong>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 12, marginTop: 14 }}>
+                {[
+                  ["Sections", legacyAudit.report.sectionCount],
+                  ["Array records", legacyAudit.report.totalArrayRecords],
+                  ["Possible duplicate IDs", legacyAudit.report.duplicateStableIds],
+                  ["Records without ID", legacyAudit.report.recordsWithoutStableId],
+                  ["Branch-scoped sections", legacyAudit.report.branchScopedSections],
+                  ["Unscoped sections", legacyAudit.report.legacyUnscopedSections]
+                ].map(([label, value]) => (
+                  <div key={label} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 10, padding: 12 }}>
+                    <div style={{ color: "#64748b", fontSize: 12 }}>{label}</div>
+                    <strong style={{ fontSize: 22 }}>{value}</strong>
+                  </div>
+                ))}
+              </div>
+              <div style={{ overflowX: "auto", marginTop: 16 }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, textAlign: "left" }}>
+                  <thead><tr style={{ background: "#e2e8f0" }}>
+                    {["Local key", "Shape", "Records", "Duplicate IDs", "Missing IDs", "Branch scope"].map(label => <th key={label} style={{ padding: 9 }}>{label}</th>)}
+                  </tr></thead>
+                  <tbody>
+                    {legacyAudit.report.sections.map(section => (
+                      <tr key={section.key} style={{ borderBottom: "1px solid #e2e8f0" }}>
+                        <td style={{ padding: 9, wordBreak: "break-all" }}>{section.key}</td>
+                        <td style={{ padding: 9 }}>{section.shape}</td>
+                        <td style={{ padding: 9 }}>{section.recordCount ?? "—"}</td>
+                        <td style={{ padding: 9 }}>{section.duplicateStableIds}</td>
+                        <td style={{ padding: 9 }}>{section.recordsWithoutStableId ?? "—"}</td>
+                        <td style={{ padding: 9 }}>{section.branchScoped ? "Yes" : "No / legacy"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <ul style={{ color: "#92400e", fontSize: 12, lineHeight: 1.7, marginTop: 14 }}>
+                {legacyAudit.report.warnings.map(warning => <li key={warning}>{warning}</li>)}
+              </ul>
+            </div>
+          )}
+        </section>
+
         <section style={cardStyle}>
           <div style={{
             width: 48,
