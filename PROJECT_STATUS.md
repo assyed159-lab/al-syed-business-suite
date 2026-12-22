@@ -1010,3 +1010,12 @@ Work these in order, checking current code and evidence before implementation.
 - Audited all three Edge Functions in the repository for service-role writes. `invite-branch-staff` verifies the Auth user, active business-device session and business-admin role, then calls the transactional membership-assignment RPC that revalidates the session. `admin-shop-management` and `review-subscription-payment` verify immutable `app_metadata.platform_admin=true` before privileged platform registration, subscription and billing-review operations. No additional Edge Function entrypoints were present. Future service-role operational writes must continue validating the original caller and active device session.
 - PR #13 remains open, draft and unmerged. No live Supabase migration, Edge Function deployment, Auth metadata update, customer invitation, production data/settings change, merge or Pages deployment was performed.
 - Continue integration acceptance and production-readiness review. Trusted platform-admin designation and external email configuration remain owner-only activation prerequisites; keep legacy recovery import preview-only.
+
+
+### 2026-12-22 — Cash register retry keys survive page reloads
+
+- End-to-end review found that Cash Register cash-in/cash-out requests and opening-balance entries kept idempotency keys only in React refs. If the server committed a transaction but the response was lost and the page reloaded, the retry key disappeared; resubmitting the same form could create a duplicate ledger movement.
+- Added `src/idempotencyUtils.js` to persist only a 128-bit opaque fingerprint-derived storage key and UUID in browser local storage. The submitted reason, notes, amount and payment reference are never written to storage. Records expire after 24 hours and are scoped by operation, business, user, branch and full payload.
+- Updated `src/CashRegister.jsx` to reuse the stored idempotency key for the same cash request/opening balance after reload, and clear it only after the server confirms success. Changed payloads use distinct keys.
+- Added `tests/idempotencyUtils.test.js` for reload reuse, operation-scope isolation, success cleanup and expiry.
+- Changes are on `integration/subscription-licensing-review`; no SQL migration or production data/settings changes were made. CI verification is pending.
