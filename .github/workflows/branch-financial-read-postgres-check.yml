@@ -1,0 +1,45 @@
+name: Branch-Scoped Financial Read RLS Check
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  branch-financial-read-rls:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: branch_read_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d branch_read_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: branch_read_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable PostgreSQL fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/branch_scoped_financial_read_fixture.sql
+
+      - name: Apply branch-scoped financial read policies
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222130000_restore_branch_scoped_financial_reads.sql
+
+      - name: Verify authorized reads and cross-branch isolation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/branch_scoped_financial_read.test.sql
