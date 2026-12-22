@@ -970,3 +970,12 @@ Work these in order, checking current code and evidence before implementation.
 - Added regression assertions covering platform-only sign-in, session restore and Super Admin routing.
 - Code commits: session creation `e93a0a63c4bd9edf3ad8d3dc5ae550c16d45185b`; dashboard routing `f074b5dfcf3fe9279b5af1d43ca11c248d045792`; test `f6044991af989995a7f4b0fc5056b931b08b00af`; restore-session fix `55b8988e9926c34571aacb46ada39c7160c9c4da`; restore test `7b85abd835175ece63499f9f37ec85f82005d4b0`.
 - This is code-only and does not designate or modify any live Auth account. CI for the updated branch is pending. PR #13 remains open/draft/unmerged.
+
+
+### 2026-12-22 — Platform-only Super Admin regression test fixed and CI passed
+
+- Followed up on the platform-only Super Admin session regression assertions. The first assertion edit exposed a literal escaped-newline syntax error in `tests/dualShopRegistration.test.js`; corrected it so the test file parses normally and asserts the current trusted `isPlatformAdmin` session variable.
+- Fix commit: `cbadda22765aef847cd070418a5291f792c8bceb` on `integration/subscription-licensing-review`.
+- All 8 PR workflow runs for this exact commit completed successfully: application build; POS/transaction PostgreSQL (sales/returns/exchanges, transaction, cash-register jobs); migration syntax; cloud backup export (including supplier-payment backup PostgreSQL); subscription onboarding/review PostgreSQL; cloud stock transfers; business settings PostgreSQL RLS; and Supabase Edge Function type check. No failed jobs remained.
+- PR #13 remains open, draft and unmerged. This was code/test-only work; no production migration, Edge Function deployment, Auth metadata change, customer invitation, production data/settings change, or Pages deployment was performed.
+- Next: continue code-level end-to-end review and verify the current branch state. Production activation still requires explicit owner-only approval for trusted platform-admin designation and external email/payment configuration.
