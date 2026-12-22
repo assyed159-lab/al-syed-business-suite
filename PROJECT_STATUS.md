@@ -911,3 +911,13 @@ Work these in order, checking current code and evidence before implementation.
 - For exact head `de16d8e94d77c42f533900c41ec60fc7ae91a009`, the latest 8 GitHub Actions workflow runs completed successfully: application build/tests, migration syntax, subscription PostgreSQL, POS/purchase PostgreSQL, business settings RLS, cloud stock transfer, cloud backup export and Supabase Edge Function type check. The commit check-runs also reported all listed checks successful.
 - No PR merge, production migration, Edge Function deployment, Auth metadata change, customer invitation, live Supabase setting change or Pages deployment was performed.
 - Next: continue reviewing the migration chain and integration acceptance gaps. Keep PR #13 draft/unmerged; production activation still requires explicit owner approval and the documented platform-owner setup.
+
+
+### 2026-12-21 — Manual registration retry hash collision hardened (CI pending)
+
+- A deeper review found that manual registration idempotency used a delimiter-joined text string before hashing. Because some fields are user-controlled and can contain the delimiter, two different payment-reference/notes combinations could produce the same joined string and incorrectly replay an earlier registration.
+- Updated `supabase/migrations/20261221170000_dual_shop_registration_and_platform_admin.sql` to hash a structured `jsonb_build_array(...)` representation instead. This preserves exact-retry behavior while making field boundaries unambiguous.
+- Added a PostgreSQL regression case in `supabase/tests/subscription_review_postgres.test.sql` that submits a changed payment reference containing the delimiter and expects the changed payload to be rejected.
+- Commits: migration fix `3971c4987032768e4107a3c664a5384868f9767c`; regression test `d55c12a9b57d712bf2ea3d50e8719681ff085930` (current branch head).
+- All 8 PR workflows and associated push-triggered PostgreSQL jobs have been queued for the current head. Do not mark the change verified until they finish successfully.
+- No production migration, live Supabase data/settings, Auth metadata, customer invitation, PR merge or deployment was performed. PR #13 remains open/draft/unmerged.
