@@ -193,9 +193,11 @@ async function completeSession(auth) {
     token_type: auth.token_type || "bearer",
     user: {
       id: auth.user.id,
-      email: auth.user.email || null
+      email: auth.user.email || null,
+      app_metadata: auth.user.app_metadata || {}
     },
     email: auth.user.email || null,
+    is_platform_admin: auth.user.app_metadata?.platform_admin === true,
     ...profile
   };
 
@@ -426,9 +428,11 @@ export async function restoreSession() {
       ...profile,
       user: {
         id: auth.id,
-        email: auth.email || null
+        email: auth.email || null,
+        app_metadata: auth.app_metadata || {}
       },
       email: auth.email || null,
+      is_platform_admin: auth.app_metadata?.platform_admin === true,
       offline: false,
       session_status: "online"
     };
@@ -959,6 +963,69 @@ export async function getBusinessSubscription() {
     session.access_token
   );
   return Array.isArray(rows) ? (rows[0] || null) : null;
+}
+
+async function callPlatformAdmin(action, payload = {}) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline) {
+    throw new Error("Super Admin action ke liye online login zaroori hai.");
+  }
+  if (session.is_platform_admin !== true) {
+    throw new Error("Is action ke liye trusted Super Admin access zaroori hai.");
+  }
+  return request(
+    "/functions/v1/admin-shop-management",
+    {
+      method: "POST",
+      body: JSON.stringify({ action, ...payload })
+    },
+    session.access_token
+  );
+}
+
+export async function getPlatformAdminShops() {
+  const result = await callPlatformAdmin("list");
+  return Array.isArray(result?.shops) ? result.shops : [];
+}
+
+export async function registerShopManually(payload) {
+  if (!payload?.requestId) throw new Error("Registration request ID missing hai.");
+  const result = await callPlatformAdmin("manual_register", {
+    request_id: payload.requestId,
+    shop_name: payload.shopName,
+    owner_name: payload.ownerName,
+    email: payload.email,
+    mobile: payload.mobile,
+    address: payload.address,
+    plan_code: payload.planCode,
+    period_days: Number(payload.periodDays),
+    payment_method: payload.paymentMethod,
+    amount_received: Number(payload.amountReceived),
+    payment_reference: payload.paymentReference,
+    registration_notes: payload.registrationNotes || ""
+  });
+  if (!result?.success || !result?.business_id || !result?.payment_id) {
+    throw new Error("Manual shop registration confirm nahi hui.");
+  }
+  return result;
+}
+
+export async function managePlatformShop(payload) {
+  if (!payload?.requestId || !payload?.businessId || !payload?.operation) {
+    throw new Error("Shop management request incomplete hai.");
+  }
+  return callPlatformAdmin("manage_shop", {
+    request_id: payload.requestId,
+    business_id: payload.businessId,
+    operation: payload.operation,
+    plan_code: payload.planCode ?? null,
+    period_days: payload.periodDays == null ? null : Number(payload.periodDays),
+    max_devices: payload.maxDevices == null ? null : Number(payload.maxDevices),
+    amount: payload.amount == null ? null : Number(payload.amount),
+    payment_method: payload.paymentMethod ?? null,
+    payment_reference: payload.paymentReference ?? null,
+    note: payload.note ?? null
+  });
 }
 
 
