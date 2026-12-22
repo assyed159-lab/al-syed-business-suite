@@ -179,6 +179,23 @@ begin
     if position('different details' in sqlerrm)=0 then raise; end if;
   end;
 
+  -- Delimiter characters in user fields must not create an idempotency-hash collision.
+  begin
+    perform public.platform_admin_register_shop(
+      '70000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000002',
+      '40000000-0000-4000-8000-000000000004',
+      'Manual Test Shop','Manual Owner','manual-owner@example.test',
+      '+923001234567','Main Road, Sahiwal',
+      'pro',90,'cash',15000,
+      'CASH-MAN-0001|Offline registration received in cash',null
+    );
+    raise exception 'Manual registration accepted a delimiter-collision payload';
+  exception when others then
+    if sqlerrm='Manual registration accepted a delimiter-collision payload' then raise; end if;
+    if position('different details' in sqlerrm)=0 then raise; end if;
+  end;
+
   -- Only a trusted platform admin can invoke the server-side registration RPC.
   begin
     perform public.platform_admin_register_shop(
