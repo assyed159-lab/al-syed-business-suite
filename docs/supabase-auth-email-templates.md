@@ -16,6 +16,7 @@ In Supabase Dashboard open **Authentication → Email Templates → Invite User*
     <div style="padding:30px 32px">
       <p style="font-size:16px">Assalam-o-Alaikum {{ .Data.full_name }},</p>
       <p>Your shop <strong>{{ .Data.business_name }}</strong> has been registered on Al Syed Business Suite.</p>
+      <p><strong>Subscription:</strong> {{ .Data.subscription_plan }} · {{ .Data.subscription_duration_days }} days</p>
       <p>To activate your owner login, securely set a password using the button below. This one-time invitation link is personal to your email address.</p>
       <p style="margin:28px 0">
         <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 22px;border-radius:9px;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:bold">Set My Password</a>
