@@ -134,6 +134,8 @@ test("platform-only Super Admin accounts can sign in without a tenant device lic
   assert.match(source, /const isPlatformAdmin = auth\.user\.app_metadata\?\.platform_admin === true/);
   assert.match(source, /A trusted platform administrator may be a platform-only account with no[\s\S]*?tenant membership/);
   assert.match(source, /isPlatformAdmin && !profile\.business_id[\s\S]*?device_activation_status: "platform_admin"/);
+  assert.match(source, /\(!saved\?\.business_id && saved\?\.is_platform_admin !== true\)/);
+  assert.match(source, /if \(isPlatformAdmin && !profile\.business_id\) \{[\s\S]*?saveSession\(platformSession\)/);
   assert.match(app, /user\.is_platform_admin && !user\.business_id[\s\S]*?setPage\("Super Admin"\)/);
   assert.match(app, /user\.is_platform_admin && !user\.business_id[\s\S]*?setBranches\(\[\]\)/);
 });
