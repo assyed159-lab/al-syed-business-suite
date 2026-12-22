@@ -254,6 +254,65 @@ export async function signUpBusinessOwner({ name, businessName, email, password 
 }
 
 
+export function consumeAuthActionFromUrl() {
+  if (typeof window === "undefined" || !window.location.hash) return null;
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const type = params.get("type");
+  const accessToken = params.get("access_token");
+  if (!["invite", "recovery", "signup"].includes(type) || !accessToken) return null;
+
+  const action = {
+    type,
+    accessToken,
+    refreshToken: params.get("refresh_token") || "",
+    expiresIn: Number(params.get("expires_in") || 3600)
+  };
+  window.history.replaceState(
+    window.history.state,
+    document.title,
+    window.location.pathname + window.location.search
+  );
+  return action;
+}
+
+export async function completeAuthRedirect(action) {
+  if (!action?.accessToken || action.type !== "signup") {
+    throw new Error("Email confirmation session valid nahi hai.");
+  }
+  const authUser = await request("/auth/v1/user", { method: "GET" }, action.accessToken);
+  if (!authUser?.id || !authUser?.email || !action.refreshToken) {
+    throw new Error("Email confirmation complete nahi hui. Dobara email link open karein.");
+  }
+  return completeSession({
+    access_token: action.accessToken,
+    refresh_token: action.refreshToken,
+    expires_in: action.expiresIn,
+    token_type: "bearer",
+    user: {
+      id: authUser.id,
+      email: authUser.email,
+      app_metadata: authUser.app_metadata || {}
+    }
+  });
+}
+
+export async function setPasswordFromAuthAction(action, password) {
+  if (!action?.accessToken || !["invite", "recovery"].includes(action.type)) {
+    throw new Error("Password setup link valid nahi hai ya expire ho chuka hai.");
+  }
+  if (String(password || "").length < 8) {
+    throw new Error("Password kam az kam 8 characters ka hona chahiye.");
+  }
+  const authUser = await request("/auth/v1/user", { method: "GET" }, action.accessToken);
+  if (!authUser?.email) throw new Error("Invitation account verify nahi ho saka.");
+  await request(
+    "/auth/v1/user",
+    { method: "PUT", body: JSON.stringify({ password }) },
+    action.accessToken
+  );
+  return signInWithEmail(authUser.email, password);
+}
+
 export async function signInWithEmail(email, password) {
   if (!email?.trim() || !password) {
     throw new Error("Email aur password dono zaroori hain.");
