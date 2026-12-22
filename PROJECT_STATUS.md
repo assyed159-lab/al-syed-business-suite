@@ -125,3 +125,10 @@ PR #33 merged to `main` as commit `885dde9cbf73ea2490da5467f12f8ea1fd68546c`.
 - No database schema or business-data changes were made.
 - All six PR checks passed: build, branch financial read RLS, business settings RLS, support tickets RLS, cloud backup export, and cloud stock transfer.
 - GitHub Pages build and deployment for this merge are running; verify their completion before describing the correction as live.
+
+## Offline POS readiness (2026-12-22)
+
+- Completed a read-only audit of the PWA cache configuration, session restoration, Dashboard offline fallback, POS checkout, cloud transaction RPC, and browser storage.
+- Full offline POS is not implemented: POS explicitly blocks offline checkout; no IndexedDB outbox was found. The PWA app shell and cached-session/dashboard fallback are partial offline support only.
+- Detailed findings, safe architecture sequence, test requirements, and production safety constraints are in `docs/offline-pos-readiness.md`.
+- No live business data, Supabase schema, or production checkout behavior was changed.
