@@ -591,7 +591,7 @@ export default function UserManagement({ user, branches = [] }) {
 Yahan staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
         <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", fontSize: 13, lineHeight: 1.55 }}>
-          <strong>Permission rollout in progress:</strong> General view/create/edit/delete flags abhi existing branch-level RLS par apply hote hain. Inventory ke alag flags ab invitation record mein save honge, lekin database enforcement abhi deploy nahi hui. Jab tak enforcement release na ho, inventory checkboxes ko effective security restriction na samjhein.
+          <strong>Inventory permissions are not active yet:</strong> General view/create/edit/delete flags hi abhi existing branch-level security par apply hote hain. Inventory ke checkboxes filhal sirf upcoming feature ka preview hain; current invitation service inhein save ya enforce nahi karti. Database rollout mukammal hone tak in par security ke liye bharosa na karein.
         </div>
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
         <select value={cloudBranchId} onChange={event => setCloudBranchId(event.target.value)} style={{ ...inputStyle, marginBottom: 14 }}>
