@@ -389,7 +389,13 @@ export default function SuperAdminDashboard() {
             ) : (
               <button type="button" disabled={!!busyAction} onClick={() => runShopAction("suspend", { note: "Suspended by Super Admin" })} style={{ ...secondary, background: "#991b1b" }}>{busyAction === "suspend" ? "Please wait..." : "Suspend Shop"}</button>
             )}
-            <button type="button" disabled={!!busyAction} onClick={() => runShopAction("change_plan", { planCode: manage.planCode, note: "Plan changed by Super Admin" })} style={secondary}>Change Plan to {manage.planCode.toUpperCase()}</button>
+            <button
+              type="button"
+              disabled={!!busyAction || selectedShop.subscription_status === "legacy_active"}
+              title={selectedShop.subscription_status === "legacy_active" ? "Legacy shop ke liye pehle paid renewal select karein." : ""}
+              onClick={() => runShopAction("change_plan", { planCode: manage.planCode, note: "Plan changed by Super Admin" })}
+              style={{ ...secondary, opacity: selectedShop.subscription_status === "legacy_active" ? .5 : 1 }}
+            >{selectedShop.subscription_status === "legacy_active" ? "Select Plan During Renewal" : "Change Plan to " + manage.planCode.toUpperCase()}</button>
           </div>
 
           <form onSubmit={renewShop} style={{ ...grid, marginTop: 18, paddingTop: 16, borderTop: "1px solid #e2e8f0" }}>
