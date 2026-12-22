@@ -324,7 +324,7 @@ begin
         u.email,
         u.email_confirmed_at,
         u.last_sign_in_at,
-        coalesce((u.raw_user_meta_data->>'manual_shop_setup_completed')::boolean,false) as manual_shop_setup_completed,
+        coalesce(u.raw_user_meta_data->>'manual_shop_setup_completed','false')='true' as manual_shop_setup_completed,
         u.raw_user_meta_data->>'full_name' as full_name
       from public.business_members bm
       left join auth.users u on u.id=bm.user_id
