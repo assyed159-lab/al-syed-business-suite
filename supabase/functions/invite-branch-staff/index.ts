@@ -70,8 +70,17 @@ Deno.serve(async (req: Request) => {
   if (!["staff", "manager", "admin"].includes(role)) return json(400, { error: "Invalid staff role." }, origin);
 
   const allowed = ["view", "create", "edit", "delete"];
-  const permissions: Record<string, boolean> = {};
+  const permissions: Record<string, unknown> = {};
   for (const key of allowed) permissions[key] = input.permissions?.[key] === true;
+
+  // Nested module grants are accepted only as literal booleans. Unknown keys are discarded.
+  const inventoryActions = ["view", "create", "edit", "delete", "adjust_stock"];
+  if (input.permissions?.inventory && typeof input.permissions.inventory === "object" && !Array.isArray(input.permissions.inventory)) {
+    const inventoryInput = input.permissions.inventory as Record<string, unknown>;
+    permissions.inventory = Object.fromEntries(
+      inventoryActions.map((key) => [key, inventoryInput[key] === true]),
+    );
+  }
 
   const callerClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
