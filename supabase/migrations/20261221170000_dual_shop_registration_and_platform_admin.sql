@@ -280,6 +280,7 @@ begin
         'created_at',b.created_at,'owner_user_id',owner_row.user_id,
         'owner_name',coalesce(bs.owner_name,owner_row.full_name,''),
         'owner_email',coalesce(owner_row.email,''),
+        'invitation_pending',coalesce((b.registration_source='manual' and owner_row.email_confirmed_at is null),false),
         'mobile',coalesce(bs.phone,''),'address',coalesce(bs.address,''),
         'registration_notes',coalesce(bs.registration_notes,''),
         'plan_code',coalesce(sub.plan_code,'legacy'),'subscription_status',coalesce(sub.status,'legacy_active'),
@@ -305,6 +306,7 @@ begin
     left join lateral (
       select bm.user_id,
         u.email,
+        u.email_confirmed_at,
         u.raw_user_meta_data->>'full_name' as full_name
       from public.business_members bm
       left join auth.users u on u.id=bm.user_id
