@@ -130,12 +130,12 @@ test("Super Admin navigation and manual registration UI are gated by trusted app
 });
 
 test("Super Admin manual registration and renewals accept JazzCash and Easypaisa", () => {
-  assert.equal((migration.match(/p_payment_method not in \\('cash','jazzcash','easypaisa','bank','other'\\)/g) || []).length, 2);
-  assert.match(edge, /\\["cash", "jazzcash", "easypaisa", "bank", "other"\\]/);
+  assert.equal(migration.split("p_payment_method not in ('cash','jazzcash','easypaisa','bank','other')").length - 1, 2);
+  assert.ok(edge.includes('if (!["cash", "jazzcash", "easypaisa", "bank", "other"].includes(paymentMethod))'));
   assert.equal((dashboard.match(/option value="jazzcash"/g) || []).length, 2);
   assert.equal((dashboard.match(/option value="easypaisa"/g) || []).length, 2);
-  assert.match(postgresTest, /payment_method='jazzcash'/i);
-  assert.match(postgresTest, /'easypaisa','EP-MAN-0001'/i);
+  assert.ok(postgresTest.includes("payment_method='jazzcash'"));
+  assert.ok(postgresTest.includes("'easypaisa','EP-MAN-0001'"));
 });
 
 test("Super Admin retries keep idempotency keys tied to the exact submitted payload", () => {
