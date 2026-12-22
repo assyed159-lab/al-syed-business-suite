@@ -10,20 +10,20 @@ BEGIN
 
   IF pg_catalog.strpos(v_definition, 'cash_register.request_cash_in') > 0
      AND pg_catalog.strpos(v_definition, 'cash_register.request_cash_out') > 0
-     AND v_definition !~ 'has_branch_access\\([^,]+,[[:space:]]*[^,]+,[[:space:]]*''create''\\)' THEN
+     AND v_definition !~ 'has_branch_access\([^,]+,[[:space:]]*[^,]+,[[:space:]]*''create''\)' THEN
     RETURN;
   END IF;
 
   v_definition := pg_catalog.regexp_replace(
     v_definition,
-    'has_branch_access\\(([^,]+),[[:space:]]*([^,]+),[[:space:]]*''create''\\)',
-    $replace$has_branch_access(\\1,\\2,case when p_transaction_type='cash_in' then 'cash_register.request_cash_in' else 'cash_register.request_cash_out' end)$replace$,
+    'has_branch_access\(([^,]+),[[:space:]]*([^,]+),[[:space:]]*''create''\)',
+    $replace$has_branch_access(\1,\2,case when p_transaction_type='cash_in' then 'cash_register.request_cash_in' else 'cash_register.request_cash_out' end)$replace$,
     'g'
   );
 
   IF pg_catalog.strpos(v_definition, 'cash_register.request_cash_in') = 0
      OR pg_catalog.strpos(v_definition, 'cash_register.request_cash_out') = 0
-     OR v_definition ~ 'has_branch_access\\([^,]+,[[:space:]]*[^,]+,[[:space:]]*''create''\\)' THEN
+     OR v_definition ~ 'has_branch_access\([^,]+,[[:space:]]*[^,]+,[[:space:]]*''create''\)' THEN
     RAISE EXCEPTION 'Could not restore cash-in/cash-out module permission checks';
   END IF;
 
