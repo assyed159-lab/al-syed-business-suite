@@ -9,6 +9,7 @@ import {
 
 import Login from "./Login.jsx";
 import ContactUs from "./ContactUs.jsx";
+import SupportInbox from "./SupportInbox.jsx";
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
 import Expenses from "./Expenses.jsx";
@@ -242,10 +243,12 @@ export default function App() {
   }
 
   const isAdmin = user?.role === "admin";
+  const isPlatformAdmin = user?.platform_admin === true;
 
   const allowedMenu = isAdmin
     ? menu
     : menu.filter(([, name]) => staffPages.includes(name));
+  const visibleMenu = isPlatformAdmin ? [...allowedMenu, [Mail, "Support Inbox"]] : allowedMenu;
 
   const selectPage = name => {
     if (!isAdmin && !staffPages.includes(name)) {
@@ -428,7 +431,7 @@ export default function App() {
 
         <p className="menu-label">MAIN MENU</p>
 
-        {allowedMenu.map(([Icon, name]) => (
+        {visibleMenu.map(([Icon, name]) => (
           <button
             key={name}
             className={`nav-item ${page === name ? "active" : ""}`}
@@ -551,7 +554,9 @@ export default function App() {
         ) : page === "Settings" && isAdmin ? (
           <SettingsPage />
         ) : page === "Contact Us" ? (
-          <ContactUs />
+          <ContactUs authenticated={Boolean(user && !user.offline)} />
+        ) : page === "Support Inbox" && isPlatformAdmin ? (
+          <SupportInbox />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
