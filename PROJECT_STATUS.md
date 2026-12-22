@@ -7,11 +7,11 @@
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
 **Active integration PR:** [#13 — Integration validation: complete Al Syed cloud business suite](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)  
-**PR #13 state:** Open, draft, unmerged; latest branch head `33d41c7d43b773e39acea85167ad930a249a72ea`.  
+**PR #13 state:** Open, draft, unmerged; latest branch head `97907502dd48c06542309e6d1436ed33fcf604d7`.  
 **Production branch hotfix PR:** [#14 — Restore main build by removing orphan cloud backup test](https://github.com/assyed159-lab/al-syed-business-suite/pull/14)  
 **PR #14 state:** Open, not merged; exact hotfix commit `e2b00cceb518a5ab048d2ddd413025b6082deb7c` has a successful Build workflow (tests, app build, output verification and artifact upload all passed).  
 **Latest integration code/test commit:** `32a12fad58ae8151869d9d55a12f6c18ff9c171e` (daily WhatsApp report backend and owner settings; all 8 required PR workflows passed on this exact code/test commit).  
-**Latest integration branch head:** `33d41c7d43b773e39acea85167ad930a249a72ea` (documentation/status additions after the verified code/test commit).  
+**Latest integration branch head:** `97907502dd48c06542309e6d1436ed33fcf604d7` (documentation/status additions after the verified code/test commit).  
 **Production main commit inspected:** `e69d10b023a3feb08c72f546a57c14131b5154a0`; its Build workflow failed because `src/cloudBackup.test.js` imports an integration-only export. PR #14 removes that orphan test from main; it has not yet been merged.  
 **Production Supabase:** project `aislofgcolnmkredddab` is active/healthy; migration history ends at `20261221065327` (migration 044). Newer integration migrations remain unapplied.  
 **Continuity documentation:** `PROJECT_STATUS.md`, `docs/daily-whatsapp-report-activation-checklist.md` and `docs/shop-pilot-acceptance-checklist.md` are committed on the active integration branch.
