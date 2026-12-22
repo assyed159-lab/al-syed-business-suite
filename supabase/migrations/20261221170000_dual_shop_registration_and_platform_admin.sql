@@ -23,6 +23,15 @@ language plpgsql
 set search_path = ''
 as $function$
 begin
+  if tg_op='INSERT' then
+    if coalesce(auth.jwt()->>'role','') <> 'service_role'
+       and (coalesce(new.registration_source,'online') <> 'online'
+         or new.registration_request_id is not null) then
+      raise exception 'Manual shop registration is managed by the platform administrator';
+    end if;
+    return new;
+  end if;
+
   if (old.registration_source is distinct from new.registration_source
       or old.registration_request_id is distinct from new.registration_request_id)
      and coalesce(auth.jwt()->>'role','') <> 'service_role' then
@@ -35,7 +44,7 @@ $function$;
 drop trigger if exists businesses_registration_source_immutable
   on public.businesses;
 create trigger businesses_registration_source_immutable
-before update of registration_source, registration_request_id
+before insert or update of registration_source, registration_request_id
 on public.businesses
 for each row execute function public.prevent_business_registration_source_tampering();
 
