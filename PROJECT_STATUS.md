@@ -114,3 +114,14 @@ PR #32 merged to `main` as commit `cda7b278246ab4d6ee442abb244c6c8a1330f821`.
 - All six PR checks passed: application build, branch financial read RLS, business settings RLS, support tickets RLS, cloud backup export, and cloud stock transfer.
 - No database migration or production business-data changes were required.
 - GitHub Pages deployment for the merge commit must be verified before describing this fix as live.
+
+
+## Dashboard customer count correction (merged 2026-12-22)
+
+PR #33 merged to `main` as commit `885dde9cbf73ea2490da5467f12f8ea1fd68546c`.
+
+- The online Dashboard now loads the registered customer count from the selected branch's cloud customer records, including customers who have not yet made a sale.
+- If the cloud count cannot be loaded, the metric displays `—` rather than a misleading partial count. Offline mode retains its local sales-history fallback.
+- No database schema or business-data changes were made.
+- All six PR checks passed: build, branch financial read RLS, business settings RLS, support tickets RLS, cloud backup export, and cloud stock transfer.
+- GitHub Pages build and deployment for this merge are running; verify their completion before describing the correction as live.
