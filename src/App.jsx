@@ -104,6 +104,7 @@ export default function App() {
   const [cloudDashboardStatus, setCloudDashboardStatus] = useState("loading");
   const [cloudDashboardError, setCloudDashboardError] = useState("");
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
+  const [cloudDataNoticeOpen, setCloudDataNoticeOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -475,7 +476,42 @@ export default function App() {
               {user.email || "Account"} ({isAdmin ? "Admin" : "Staff"})
             </span>
 
-            <Bell className="topbar-bell" size={22} />
+            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+              <button
+                type="button"
+                className="topbar-bell"
+                onClick={() => setCloudDataNoticeOpen(value => !value)}
+                aria-label="Cloud data information"
+                aria-expanded={cloudDataNoticeOpen}
+                title="Cloud data information"
+                style={{ border: 0, background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", padding: 6 }}
+              >
+                <Bell size={22} />
+              </button>
+              {cloudDataNoticeOpen && (
+                <div role="dialog" aria-label="Cloud data status" style={{
+                  position: "absolute",
+                  zIndex: 1000,
+                  top: "calc(100% + 12px)",
+                  right: 0,
+                  width: "min(360px, calc(100vw - 32px))",
+                  padding: 16,
+                  borderRadius: 12,
+                  background: "#fff",
+                  border: "1px solid #e2e8f0",
+                  boxShadow: "0 12px 32px rgba(15, 23, 42, 0.18)",
+                  color: "#334155",
+                  fontSize: 13,
+                  lineHeight: 1.55
+                }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
+                    <strong>Cloud Data Status</strong>
+                    <button type="button" onClick={() => setCloudDataNoticeOpen(false)} aria-label="Close cloud data information" style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: 18, lineHeight: 1 }}>×</button>
+                  </div>
+                  Online POS sales, purchases, expenses, customer profiles, supplier records, vouchers, inventory aur branch stock transfers ke cloud modules selected branch ke Supabase records use karte hain. Dashboard online selected branch ke cloud sales, returns, exchanges aur expenses se calculate hota hai. Kuch settings aur legacy browser records abhi device-local hain; browser backup Supabase database ka backup nahi hai.
+                </div>
+              )}
+            </div>
 
             <button
               className="logout-button"
@@ -545,20 +581,6 @@ export default function App() {
           <SupportInbox />
         ) : page === "Dashboard" ? (
           <>
-            <div role="status" style={{
-              margin: "14px 0 18px",
-              padding: "11px 15px",
-              borderRadius: 10,
-              background: "#fffbeb",
-              border: "1px solid #fde68a",
-              color: "#92400e",
-              fontSize: 12,
-              lineHeight: 1.5
-            }}>
-              <strong>Cloud data status:</strong>{" "}
-              Online POS sales, purchases, expenses, customer profiles, supplier records, vouchers, inventory aur branch stock transfers ke cloud modules selected branch ke Supabase records use karte hain. Dashboard online selected branch ke cloud sales, returns, exchanges aur expenses se calculate hota hai. Kuch settings aur legacy browser records abhi device-local hain; browser backup Supabase database ka backup nahi hai.
-            </div>
-
             <section className="welcome">
               <div>
                 <span>BUSINESS OVERVIEW</span>
