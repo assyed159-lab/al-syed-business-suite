@@ -1,0 +1,76 @@
+name: Cloud Stock Transfer Check
+
+on:
+  push:
+    branches:
+      - feature/cloud-stock-transfers-v2
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cloud-stock-transfers:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: suite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d suite_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: suite_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PostgreSQL parser
+        run: python -m pip install --disable-pip-version-check pglast
+
+      - name: Parse cloud stock transfer migration
+        run: python supabase/tests/validate_cloud_stock_transfers.py
+
+      - name: Prepare disposable PostgreSQL schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/stock_transfers_postgres_fixture.sql
+
+      - name: Execute cloud stock transfer migration on PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222110000_cloud_stock_transfers_atomic.sql
+
+      - name: Run PostgreSQL stock transfer integration tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/stock_transfers_postgres.test.sql
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run stock transfer regression tests
+        run: node --test supabase/tests/stock_transfers_migration.test.js
+
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run application tests
+        run: npm test
+
+      - name: Build application
+        run: npm run build
