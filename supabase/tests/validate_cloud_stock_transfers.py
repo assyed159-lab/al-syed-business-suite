@@ -14,6 +14,8 @@ required = [
     "products_business_branch_sku_unique",
     "public.stock_transfers",
     "public.commit_stock_transfer",
+    "revoke all on function public.commit_stock_transfer",
+    "grant execute on function public.commit_stock_transfer",
     "public.is_business_admin",
     "stock_transfers_business_idempotency_unique",
     "private.stock_movement_suppressions",
