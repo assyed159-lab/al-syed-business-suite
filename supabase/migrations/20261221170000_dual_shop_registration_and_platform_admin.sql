@@ -382,7 +382,23 @@ begin
   from public.business_subscriptions
   where business_id=p_business_id
   for update;
-  if not found then raise exception 'Shop subscription record not found'; end if;
+
+  if not found then
+    if v_action='suspend' then
+      -- A business without a subscription row is a grandfathered legacy shop.
+      -- Create an expired marker so entitlement guards suspend it; activation
+      -- later removes this marker and restores its original grandfathered state.
+      insert into public.business_subscriptions(
+        business_id,plan_code,status,trial_started_at,trial_ends_at,
+        current_period_starts_at,current_period_ends_at,max_devices,legacy_grandfathered
+      ) values (
+        p_business_id,'trial','suspended',now()-interval '1 second',now(),
+        null,null,1,true
+      ) returning * into v_sub;
+    elsif v_action not in ('renew','activate') then
+      raise exception 'Shop has no subscription record. Renew the shop before changing its plan or recording a payment';
+    end if;
+  end if;
 
   if v_action in ('renew','record_payment') then
     if p_amount is null or p_amount<=0 or p_amount>9999999999.99 then
@@ -421,11 +437,21 @@ begin
   end if;
 
   if v_action='renew' then
-    update public.business_subscriptions
-    set plan_code=p_plan_code,status='active',
-        current_period_starts_at=v_period_start,current_period_ends_at=v_period_end,
-        max_devices=coalesce(p_max_devices,max_devices),updated_at=now()
-    where business_id=p_business_id;
+    if v_sub.business_id is null then
+      insert into public.business_subscriptions(
+        business_id,plan_code,status,trial_started_at,trial_ends_at,
+        current_period_starts_at,current_period_ends_at,max_devices,legacy_grandfathered
+      ) values (
+        p_business_id,p_plan_code,'active',v_period_start,v_period_end,
+        v_period_start,v_period_end,coalesce(p_max_devices,1),false
+      );
+    else
+      update public.business_subscriptions
+      set plan_code=p_plan_code,status='active',
+          current_period_starts_at=v_period_start,current_period_ends_at=v_period_end,
+          max_devices=coalesce(p_max_devices,max_devices),legacy_grandfathered=false,updated_at=now()
+      where business_id=p_business_id;
+    end if;
   elsif v_action='change_plan' then
     if p_plan_code is null or p_plan_code not in ('basic','pro') then raise exception 'Choose Basic or Pro plan'; end if;
     update public.business_subscriptions
@@ -435,7 +461,12 @@ begin
     update public.business_subscriptions set status='suspended',updated_at=now()
     where business_id=p_business_id;
   elsif v_action='activate' then
-    if v_sub.current_period_ends_at>now() then
+    if v_sub.business_id is null then
+      -- No row means the legacy shop is already grandfathered and active.
+      null;
+    elsif v_sub.legacy_grandfathered then
+      delete from public.business_subscriptions where business_id=p_business_id;
+    elsif v_sub.current_period_ends_at>now() then
       update public.business_subscriptions set status='active',updated_at=now()
       where business_id=p_business_id;
     elsif v_sub.status='trialing' and v_sub.trial_ends_at>now() then
@@ -449,6 +480,13 @@ begin
   v_audit_details := jsonb_build_object(
     'payload_hash',v_payload_hash,'action',v_action,'business_id',p_business_id,
     'plan_code',coalesce(p_plan_code,v_sub.plan_code),'payment_id',v_payment_id,
+    'status',case when v_action='suspend' then 'suspended'
+      when v_action='activate' and v_sub.legacy_grandfathered then 'legacy_active'
+      when v_action='activate' and v_sub.business_id is null then 'legacy_active'
+      when v_action='activate' then coalesce(v_sub.status,'active')
+      when v_action='renew' then 'active'
+      else v_sub.status end,
+    'legacy_grandfathered',coalesce(v_sub.legacy_grandfathered,false),
     'period_starts_at',v_period_start,'period_ends_at',v_period_end,'note',v_note
   );
   insert into public.platform_admin_audit_logs(
