@@ -218,7 +218,8 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (auditLookupError) return json(400, { error: auditLookupError.message }, origin);
     if (existingAudit) {
-      if (existingAudit.action !== "manual_invitation_resent" || existingAudit.target_business_id !== businessId) {
+      if (!["manual_invitation_resent", "manual_password_setup_link_resent"].includes(existingAudit.action) ||
+          existingAudit.target_business_id !== businessId) {
         return json(409, { error: "Admin request ID was already used for another action." }, origin);
       }
       return json(200, { ...existingAudit.details, success: true, replayed: true }, origin);
@@ -248,36 +249,59 @@ Deno.serve(async (req: Request) => {
     const { data: ownerResponse, error: ownerError } = await adminClient.auth.admin.getUserById(membership.user_id);
     const owner = ownerResponse?.user;
     if (ownerError || !owner?.email) return json(404, { error: "Shop owner Auth account could not be found." }, origin);
-    if (owner.email_confirmed_at) {
-      return json(409, { error: "Owner invitation has already been accepted. The owner can sign in or use password recovery." }, origin);
+    if (owner.last_sign_in_at) {
+      return json(409, { error: "Owner has already signed in. No setup invitation is pending." }, origin);
     }
     if (owner.user_metadata?.onboarding_type !== "manual_shop_owner") {
-      return json(409, { error: "This account is not a pending manual shop invitation." }, origin);
+      return json(409, { error: "This account is not a manual shop owner invitation." }, origin);
     }
 
     const redirectTo = Deno.env.get("MANUAL_SHOP_INVITE_REDIRECT_URL") ||
       "https://assyed159-lab.github.io/al-syed-business-suite/";
-    const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
-      owner.email,
-      {
-        redirectTo,
-        data: owner.user_metadata || {},
-      },
-    );
-    if (inviteError) return json(400, { error: inviteError.message }, origin);
+    let invitationStatus: string;
+    let auditAction: string;
+    if (owner.email_confirmed_at) {
+      const { error: recoveryError } = await callerClient.auth.resetPasswordForEmail(
+        owner.email,
+        { redirectTo },
+      );
+      if (recoveryError) return json(400, { error: recoveryError.message }, origin);
+      invitationStatus = "password_setup_link_resent";
+      auditAction = "manual_password_setup_link_resent";
+    } else {
+      const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
+        owner.email,
+        {
+          redirectTo,
+          data: {
+            full_name: owner.user_metadata?.full_name,
+            business_name: owner.user_metadata?.business_name,
+            mobile: owner.user_metadata?.mobile,
+            address: owner.user_metadata?.address,
+            subscription_plan: owner.user_metadata?.subscription_plan,
+            subscription_duration_days: owner.user_metadata?.subscription_duration_days,
+            onboarding_type: "manual_shop_owner",
+            manual_registration_request_id: owner.user_metadata?.manual_registration_request_id,
+          },
+        },
+      );
+      if (inviteError) return json(400, { error: inviteError.message }, origin);
+      invitationStatus = "resent";
+      auditAction = "manual_invitation_resent";
+    }
 
     const details = {
       business_id: businessId,
       shop_name: business.name,
       owner_email: owner.email,
-      invitation_status: "resent",
+      invitation_status: invitationStatus,
     };
     const { error: auditInsertError } = await adminClient
       .from("platform_admin_audit_logs")
       .insert({
         request_id: requestId,
         actor_user_id: callerData.user.id,
-        action: "manual_invitation_resent",
+        action: auditAction,
         target_business_id: businessId,
         details,
       });
