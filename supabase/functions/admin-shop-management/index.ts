@@ -23,6 +23,13 @@ function json(status: number, body: Record<string, unknown>, origin: string | nu
   });
 }
 
+function escapeHtml(value: unknown) {
+  const entities: Record<string, string> = {
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  };
+  return String(value ?? "").replace(/[&<>"']/g, character => entities[character] || character);
+}
+
 function cleanText(value: unknown, max: number) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
@@ -258,38 +265,71 @@ Deno.serve(async (req: Request) => {
 
     const redirectTo = Deno.env.get("MANUAL_SHOP_INVITE_REDIRECT_URL") ||
       "https://assyed159-lab.github.io/al-syed-business-suite/";
-    let invitationStatus: string;
-    let auditAction: string;
-    if (owner.email_confirmed_at) {
-      const { error: recoveryError } = await callerClient.auth.resetPasswordForEmail(
-        owner.email,
-        { redirectTo },
-      );
-      if (recoveryError) return json(400, { error: recoveryError.message }, origin);
-      invitationStatus = "password_setup_link_resent";
-      auditAction = "manual_password_setup_link_resent";
-    } else {
-      const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
-        owner.email,
-        {
-          redirectTo,
-          data: {
-            full_name: owner.user_metadata?.full_name,
-            business_name: owner.user_metadata?.business_name,
-            mobile: owner.user_metadata?.mobile,
-            address: owner.user_metadata?.address,
-            subscription_plan: owner.user_metadata?.subscription_plan,
-            subscription_duration_days: owner.user_metadata?.subscription_duration_days,
-            onboarding_type: "manual_shop_owner",
-            manual_registration_request_id: owner.user_metadata?.manual_registration_request_id,
-          },
-        },
-      );
-      if (inviteError) return json(400, { error: inviteError.message }, origin);
-      invitationStatus = "resent";
-      auditAction = "manual_invitation_resent";
+    const resendKey = Deno.env.get("RESEND_API_KEY");
+    const from = Deno.env.get("ALSYED_FROM_EMAIL");
+    if (!resendKey || !from) {
+      return json(503, { error: "Secure invitation resend requires RESEND_API_KEY and AL SYED verified sender email secrets." }, origin);
     }
 
+    const linkType = owner.email_confirmed_at ? "recovery" : "invite";
+    const { data: linkData, error: linkError } = await adminClient.auth.admin.generateLink({
+      type: linkType,
+      email: owner.email,
+      options: {
+        redirectTo,
+        data: {
+          full_name: owner.user_metadata?.full_name,
+          business_name: owner.user_metadata?.business_name,
+          onboarding_type: "manual_shop_owner",
+          manual_registration_request_id: owner.user_metadata?.manual_registration_request_id,
+        },
+      },
+    });
+    if (linkError || !linkData?.properties?.action_link) {
+      return json(400, { error: linkError?.message || "Secure setup link could not be generated." }, origin);
+    }
+
+    const ownerName = escapeHtml(owner.user_metadata?.full_name || "Shop Owner");
+    const shopName = escapeHtml(business.name || "Your Shop");
+    const actionLabel = linkType === "recovery" ? "Set My Password" : "Accept Invitation & Set Password";
+    const emailResponse = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `al-syed-owner-setup-${businessId}-${requestId}`,
+      },
+      body: JSON.stringify({
+        from,
+        to: [owner.email],
+        subject: "Your Al Syed Business Suite secure account setup link",
+        html: `
+          <div style="margin:0;padding:32px 12px;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a">
+            <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden">
+              <div style="padding:28px 32px;background:#0f172a;color:#fff">
+                <div style="font-size:12px;letter-spacing:2px;font-weight:bold;color:#99f6e4">AL SYED GROUP</div>
+                <h1 style="margin:10px 0 0;font-size:25px">Complete your shop account setup</h1>
+              </div>
+              <div style="padding:30px 32px">
+                <p>Assalam-o-Alaikum ${ownerName},</p>
+                <p>Your shop <strong>${shopName}</strong> is registered on Al Syed Business Suite.</p>
+                <p>Use this secure one-time link to finish setting your personal password.</p>
+                <p style="margin:28px 0"><a href="${linkData.properties.action_link}" style="display:inline-block;padding:14px 22px;border-radius:9px;background:#0f766e;color:#fff;text-decoration:none;font-weight:bold">${actionLabel}</a></p>
+                <p style="font-size:13px;color:#64748b">Never share this link or your password. If you did not expect this message, ignore it.</p>
+              </div>
+              <div style="padding:18px 32px;background:#f8fafc;color:#64748b;font-size:12px">Al Syed Group · Al Syed Business Suite</div>
+            </div>
+          </div>
+        `,
+      }),
+    });
+    if (!emailResponse.ok) {
+      const detail = (await emailResponse.text()).slice(0, 300);
+      return json(502, { error: detail || "Invitation email provider could not send the setup link." }, origin);
+    }
+
+    const invitationStatus = linkType === "recovery" ? "password_setup_link_resent" : "resent";
+    const auditAction = linkType === "recovery" ? "manual_password_setup_link_resent" : "manual_invitation_resent";
     const details = {
       business_id: businessId,
       shop_name: business.name,
