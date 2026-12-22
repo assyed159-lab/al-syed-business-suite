@@ -85,6 +85,8 @@ begin
  v_change:=target_new_quantity-v_previous;
  if v_change=0 then raise exception 'New quantity is the same as current stock'; end if;
  if target_movement_type='addition' and v_change<=0 then raise exception 'Stock addition must increase quantity'; end if;
+ -- The generic stock trigger must not create a second row; this RPC writes the audited movement below.
+ perform set_config('al_syed.skip_stock_movement','true',true);
  update public.products set quantity=target_new_quantity,updated_at=now() where id=target_product_id and business_id=target_business_id and branch_id=target_branch_id;
  insert into public.stock_movements(business_id,branch_id,product_id,product_name,product_code,movement_type,previous_quantity,quantity_change,new_quantity,reason,idempotency_key,created_by)
  values(target_business_id,target_branch_id,v_product.id,v_product.name,v_product.code,target_movement_type,v_previous,v_change,target_new_quantity,v_reason,target_idempotency_key,auth.uid()) returning * into v_existing;
