@@ -109,7 +109,7 @@ begin
  if p_business_id is null or p_branch_id is null or p_user_id is null then raise exception 'Business, branch and user are required'; end if;
  if p_role not in ('admin','manager','staff') then raise exception 'Invalid branch role'; end if;
  if coalesce(jsonb_typeof(p_permissions),'')<>'object' then raise exception 'Permissions must be a JSON object'; end if;
- if exists(select 1 from jsonb_each(p_permissions) e where e.key not in ('view','create','edit','delete','inventory') and jsonb_typeof(e.value)<>'boolean') then
+ if exists(select 1 from jsonb_each(p_permissions) e where e.key not in ('view','create','edit','delete','inventory')) then
    raise exception 'Invalid permission document';
  end if;
  if exists(select 1 from jsonb_each(p_permissions) e where e.key in ('view','create','edit','delete') and jsonb_typeof(e.value)<>'boolean') then
