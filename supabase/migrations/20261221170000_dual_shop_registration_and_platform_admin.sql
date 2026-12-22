@@ -236,9 +236,11 @@ begin
       'payload_hash',v_payload_hash,'business_id',v_business_id,
       'group_id',v_group_id,'owner_user_id',p_owner_user_id,
       'owner_email',p_email,'shop_name',p_shop_name,'owner_name',p_owner_name,
+      'mobile',p_mobile,'address',p_address,'registration_notes',v_notes,
       'registration_source','manual','plan_code',p_plan_code,'status','active',
-      'period_days',p_period_days,'payment_id',v_payment_id,
-      'branch_id',v_branch_id,'period_starts_at',v_now,
+      'period_days',p_period_days,'payment_method',p_payment_method,
+      'amount_received',p_amount_received,'payment_reference',p_payment_reference,
+      'payment_id',v_payment_id,'branch_id',v_branch_id,'period_starts_at',v_now,
       'period_ends_at',v_now+pg_catalog.make_interval(days=>p_period_days)
     )
   );
@@ -480,6 +482,8 @@ begin
   v_audit_details := jsonb_build_object(
     'payload_hash',v_payload_hash,'action',v_action,'business_id',p_business_id,
     'plan_code',coalesce(p_plan_code,v_sub.plan_code),'payment_id',v_payment_id,
+    'amount',p_amount,'payment_method',p_payment_method,'payment_reference',v_reference,
+    'max_devices',coalesce(p_max_devices,v_sub.max_devices),
     'status',case when v_action='suspend' then 'suspended'
       when v_action='activate' and v_sub.legacy_grandfathered then 'legacy_active'
       when v_action='activate' and v_sub.business_id is null then 'legacy_active'
