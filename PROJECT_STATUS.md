@@ -946,3 +946,11 @@ Work these in order, checking current code and evidence before implementation.
 - All 11 distinct required PR checks completed successfully: application build, migration syntax, subscription PostgreSQL, POS/transaction PostgreSQL, cash-register PostgreSQL, sales/returns/exchanges PostgreSQL, supplier-payment backup PostgreSQL, cloud backup export, cloud stock transfers, business settings RLS, and Supabase Edge Function type check. Duplicate push-triggered checks also completed successfully.
 - Latest integration branch head: `cb33cb15f07c5b84eafd8ebabd462d84553508c2`. PR #13 remains open, draft and unmerged.
 - No production migration, Edge Function deployment, Auth metadata change, customer invitation, production data/settings change, PR merge or Pages deployment was performed.
+
+### 2026-12-21 — Super Admin audit evidence made append-only (CI pending)
+
+- Security review found that `platform_admin_audit_logs` was described as append-only but the migration granted the service role all table privileges, including UPDATE, DELETE and TRUNCATE.
+- Tightened the migration to grant the service role only SELECT and INSERT on the audit table. Public, anon and authenticated roles remain fully revoked. The service role can still read audit entries for idempotent retries and append new audit events, but cannot rewrite or erase the records through its API role.
+- Added PostgreSQL privilege regression assertions for SELECT/INSERT availability and UPDATE/DELETE/TRUNCATE denial.
+- Migration commit: `902a67d74a27edffab20783db8b64d2d3616a769`; test and current branch head: `8cbb3049010bec8e52a9ac969cb1dadecb653b17`.
+- CI had not started reporting check-runs at this checkpoint; verification is pending. PR #13 remains open/draft/unmerged. No production migration or deployment was performed.
