@@ -199,7 +199,8 @@ begin
   if jsonb_array_length(v_list)<>2
      or not exists(select 1 from jsonb_array_elements(v_list) s
        where s->>'business_id'=v_business_id::text and s->>'registration_source'='manual'
-         and s->>'owner_email'='manual-owner@example.test') then
+         and s->>'owner_email'='manual-owner@example.test'
+         and s->>'invitation_pending'='true') then
     raise exception 'Super Admin shop list did not show manual and online shops correctly: %',v_list;
   end if;
   if not exists(select 1 from jsonb_array_elements(v_list) s
