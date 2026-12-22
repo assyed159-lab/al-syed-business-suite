@@ -217,6 +217,21 @@ begin
     if sqlerrm='Business owner changed the trusted registration source' then raise; end if;
     if position('managed by the platform administrator' in sqlerrm)=0 then raise; end if;
   end;
+  begin
+    insert into public.businesses(name,group_id,registration_source,registration_request_id)
+    values (
+      'Forged Manual Shop',
+      (select id from public.business_groups limit 1),
+      'manual',
+      '70000000-0000-4000-8000-000000000099'
+    );
+    raise exception 'Business owner inserted a forged manual shop';
+  exception when others then
+    if sqlerrm='Business owner inserted a forged manual shop' then raise; end if;
+    if position('managed by the platform administrator' in sqlerrm)=0 then
+      if position('Manual shop registration is managed by the platform administrator' in sqlerrm)=0 then raise; end if;
+    end if;
+  end;
   perform set_config('request.jwt.claims','{"role":"service_role"}',false);
 
   -- Renewal + cash/bank payment are one atomic and idempotent admin action.
