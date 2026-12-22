@@ -31,8 +31,8 @@ missing.extend(token for token in [
     "grant execute on function public.commit_stock_transfer"
 ] if token not in permission_sql)
 missing.extend(token for token in [
-    "stock_transfers_source_branch_fk_idx",
-    "stock_transfers_destination_branch_fk_idx",
+    "stock_transfers_source_branch_idx",
+    "stock_transfers_destination_branch_idx",
     "stock_transfers_source_product_fk_idx",
     "stock_transfers_destination_product_fk_idx"
 ] if token not in index_sql)
