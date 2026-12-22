@@ -75,7 +75,7 @@ test("the existing online owner signup remains enabled and marked online by data
   assert.match(client, /export async function signUpBusinessOwner/);
   assert.match(client, /onboarding_type:\s*"business_owner"/);
   assert.match(login, /signUpBusinessOwner/);
-  assert.match(postgresTest, /registration_source='online'/i);
+  assert.match(postgresTest, /registration_source'='online'/i);
 });
 
 test("invitation and signup redirects provide password setup and confirmation handling", () => {
