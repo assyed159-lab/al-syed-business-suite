@@ -11,4 +11,6 @@ test("business reports expose WhatsApp sharing with cloud-backed report context"
   assert.match(reports, /cashLedgerStatus: cloudLedgerStatus/);
   assert.match(reports, /Share WhatsApp Report/);
   assert.match(reports, /getCloudBusinessSettings\(\)/);
+  assert.match(reports, /getCloudBranchProducts\(branchId\)/);
+  assert.match(reports, /getStockAlertSnapshot\(products\)/);
 });
