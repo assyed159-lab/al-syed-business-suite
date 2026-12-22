@@ -305,7 +305,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    if (!user || user.offline || !selectedBranchId || !networkOnline) {
+    if (!user || user.offline || !selectedBranchId || !networkOnline || page !== "Dashboard") {
       setCloudCustomerCount(null);
       return () => { active = false; };
     }
@@ -319,12 +319,8 @@ export default function App() {
       }
     };
     loadCustomerCount();
-    window.addEventListener("customerUpdated", loadCustomerCount);
-    return () => {
-      active = false;
-      window.removeEventListener("customerUpdated", loadCustomerCount);
-    };
-  }, [user, selectedBranchId, networkOnline, dashboardRefreshKey]);
+    return () => { active = false; };
+  }, [user, selectedBranchId, networkOnline, dashboardRefreshKey, page]);
 
   const branchIsDefault = branches.some(branch => branch.id === selectedBranchId && branch.is_default);
   const localSales = getBranchData("sales", selectedBranchId, [], branchIsDefault);
