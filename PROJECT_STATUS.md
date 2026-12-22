@@ -1093,3 +1093,13 @@ Work these in order, checking current code and evidence before implementation.
 - Verification: pushed to the integration branch; GitHub Actions for the resulting commit must be checked before calling the change verified.
 - Production impact: none. No live Supabase SQL, business records, deployment or merge was performed.
 - Next: continue safe archive import design only after a real owner archive is available for schema reconciliation; otherwise continue the remaining storage isolation and end-to-end acceptance work.
+
+
+### 2026-12-22 — Daily WhatsApp report backend foundation added (not activated)
+- Added business-admin-controlled report settings with recipient phone, daily send time and fixed `Asia/Karachi` timezone. Settings RLS is scoped to the matching business admin; delivery history is read-only to that admin and all delivery writes are service-role-only.
+- Added a service-role-only atomic claim RPC and a unique business/date delivery record. The claim supports bounded retries and prevents duplicate sends when scheduler invocations overlap.
+- Added a server-side Edge Function that reads each enabled business's cloud sales, customer dues, gross profit, expenses, purchases, supplier payments, returns, inventory alerts and cash ledger; it sends a one-variable approved WhatsApp template and records provider message IDs/status. Service-role and Meta tokens are never stored in frontend code or SQL.
+- Added pure utility tests for Pakistan local-time scheduling, report contents, unavailable cash ledger handling and Meta template payload validation.
+- This backend is intentionally not active yet: the current project has Vault and `pg_cron` available as extension options, but `pg_cron` is not installed and `pg_net` is not enabled. No extension was installed, no migration applied, no Edge Function deployed, and no WhatsApp message sent.
+- Activation still requires an approved Meta WhatsApp Business sender, a template approved for daily report delivery, and owner-provided sender secrets; a later migration will configure the scheduler securely using Vault after the sender is ready.
+- Implementation commit: pending CI verification.
