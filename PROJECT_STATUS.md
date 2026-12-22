@@ -2,17 +2,17 @@
 
 > **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (device-session security, stock transfers, cloud backup and daily cash-close retry all verified)  
+**Last updated:** 2026-12-21 (dual shop registration review, Supabase Edge Function type fix and latest CI verified)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
 **Active pull request:** [#13 — Integration validation: complete Al Syed cloud business suite](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)  
 **PR state:** Open, draft, not merged  
 **Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
-**Latest application implementation commit:** `34a26746bc39cd3a502460ced997079a9965e852` (show original daily closing report on safe retry)  
-**Latest verified code/test commit:** `b64f344f055d66989a63dc312908d9d44946aef8` (daily cash closing exact-retry idempotency; 15/15 check-runs passed)  
+**Latest application implementation commit:** `34a26746bc39cd3a502460ced997079a9965e852` (show original daily closing report on safe retry; dual shop UI already present)  
+**Latest verified code/test commit:** `de16d8e94d77c42f533900c41ec60fc7ae91a009` (Supabase admin invitation/recovery link type fix; latest CI passed)  
 **Latest device licensing review documentation commit:** `ccc58407b3ac665a72a19ac8fa8e3b33da6a9ce6`  
-**Latest branch head before this status update:** `b64f344f055d66989a63dc312908d9d44946aef8`  
+**Latest branch head before this status update:** `de16d8e94d77c42f533900c41ec60fc7ae91a009`  
 **Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
 **Latest branch permission security audit commit:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
 **Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
@@ -897,3 +897,17 @@ Work these in order, checking current code and evidence before implementation.
 - Relevant commits: migration `2b00fd0b610f23a581ef22124ebade4508a890ce`; PostgreSQL tests `b64f344f055d66989a63dc312908d9d44946aef8`; workflow `1adde2fe45706d09281b61ec970407fad7b3a4cd`; UI `34a26746bc39cd3a502460ced997079a9965e852`.
 - Exact code head `b64f344f055d66989a63dc312908d9d44946aef8`: **15/15 check-runs passed, 0 pending, 0 failed**. The cash-register PostgreSQL job applied the new migration and passed the expanded daily-closing replay tests. The full POS/purchase, returns/exchanges, subscription, backup, stock-transfer, settings, migration, Edge Function and build checks also passed.
 - Production database, business data, settings and migration history remain untouched. PR #13 remains open, draft and unmerged.
+
+
+### 2026-12-21 — Dual shop registration and latest integration CI verified
+
+- Reviewed the existing dual registration implementation on `integration/subscription-licensing-review`. It is already present; do not rebuild or duplicate it.
+- The online owner signup remains enabled and provisions shops with `registration_source='online'`. Super Admin manual registration is available in `src/SuperAdminDashboard.jsx` and provisions the owner, group, business, Main Branch, PKR settings, paid subscription, approved offline payment and audit event through a privileged server-side workflow.
+- The manual registration UI includes shop name, owner name, email, mobile, address, plan, duration, offline payment details and notes. Owner invitation is a secure one-time setup flow; no permanent password is emailed.
+- Migration: `supabase/migrations/20261221170000_dual_shop_registration_and_platform_admin.sql`. It protects registration source from browser tampering, restricts platform-admin RPCs, makes retries idempotent, and audits manual registration and subscription management.
+- Regression coverage: `tests/dualShopRegistration.test.js` plus manual/online provisioning, access isolation, payment recording, retry, invitation and subscription-management assertions in `supabase/tests/subscription_review_postgres.test.sql`.
+- Activation prerequisites are documented in `docs/dual-shop-registration-activation-checklist.md`: trusted platform-admin designation in immutable Auth app metadata, allowed redirect URL, SMTP/Auth email setup, Resend secrets, and approved deployment/migration steps. The production project currently has no designated platform-admin account according to the last read-only audit. Do not activate the feature in production until the owner explicitly authorizes the setup.
+- Fixed a CI TypeScript error in `supabase/functions/admin-shop-management/index.ts`: Supabase `generateLink` calls now use explicit `"recovery"` and `"invite"` discriminants so the SDK's `GenerateLinkParams` union type-checks. Commit: `de16d8e94d77c42f533900c41ec60fc7ae91a009`.
+- For exact head `de16d8e94d77c42f533900c41ec60fc7ae91a009`, the latest 8 GitHub Actions workflow runs completed successfully: application build/tests, migration syntax, subscription PostgreSQL, POS/purchase PostgreSQL, business settings RLS, cloud stock transfer, cloud backup export and Supabase Edge Function type check. The commit check-runs also reported all listed checks successful.
+- No PR merge, production migration, Edge Function deployment, Auth metadata change, customer invitation, live Supabase setting change or Pages deployment was performed.
+- Next: continue reviewing the migration chain and integration acceptance gaps. Keep PR #13 draft/unmerged; production activation still requires explicit owner approval and the documented platform-owner setup.
