@@ -55,6 +55,9 @@ jobs:
       - name: Execute cloud stock transfer migration on PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222110000_cloud_stock_transfers_atomic.sql
 
+      - name: Restrict stock transfer RPC execution
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222111000_restrict_stock_transfer_rpc_execute.sql
+
       - name: Run PostgreSQL stock transfer integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/stock_transfers_postgres.test.sql
 
