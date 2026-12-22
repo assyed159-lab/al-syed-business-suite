@@ -32,7 +32,7 @@ async function sendOnlineActivationEmail(
   serviceRoleKey: string,
   payment: Record<string, unknown>,
   businessId: string
-) {
+): Promise<ActivationEmailResult> {
   const apiKey = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("ALSYED_FROM_EMAIL");
   if (!apiKey || !from) return { status: "not_configured" };
