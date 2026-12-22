@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   getPlatformAdminShops,
   registerShopManually,
-  managePlatformShop
+  managePlatformShop,
+  reviewPlatformSubscriptionPayment
 } from "./supabase.js";
 
 const panel = {
@@ -241,6 +242,39 @@ export default function SuperAdminDashboard() {
     }
   }
 
+  async function reviewPayment(payment, decision) {
+    const key = "payment-review:" + payment.id;
+    setBusyAction(key);
+    setError("");
+    setMessage("");
+    try {
+      const result = await reviewPlatformSubscriptionPayment({
+        paymentId: payment.id,
+        decision,
+        verifiedAmount: payment.amount,
+        periodDays: manage.periodDays,
+        maxDevices: manage.maxDevices,
+        adminNote: manage.note || (decision === "approved" ? "Payment verified by Super Admin" : "Payment rejected by Super Admin")
+      });
+      if (decision === "rejected") {
+        setMessage("Online payment request reject kar di gayi.");
+      } else if (result.welcome_email_status === "sent" || result.welcome_email_status === "already_sent") {
+        setMessage("Payment verify ho gayi, subscription active hai aur owner ko welcome email bhej di gayi.");
+      } else if (result.welcome_email_status === "not_configured") {
+        setMessage("Payment verify ho gayi aur subscription active hai. Welcome email ke liye Resend email settings abhi configure nahi hain.");
+      } else if (result.welcome_email_status === "failed" || result.welcome_email_status === "sent_untracked") {
+        setMessage("Payment aur subscription activate ho gaye, lekin welcome email issue hua: " + (result.welcome_email_error || "Email status check karein."));
+      } else {
+        setMessage("Payment review complete ho gayi aur subscription update ho gaya.");
+      }
+      await load();
+    } catch (err) {
+      setError(err.message || "Online payment review complete nahi ho saki.");
+    } finally {
+      setBusyAction("");
+    }
+  }
+
   const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12 };
 
   return (
@@ -467,7 +501,30 @@ export default function SuperAdminDashboard() {
                       <div style={{ color: "#64748b", fontSize: 12 }}>{methodName(payment.payment_method)} · Ref: {payment.payment_reference}</div>
                       <small style={{ color: "#64748b" }}>{date(payment.created_at)}</small>
                     </div>
-                    <Status value={payment.status} />
+                    <div style={{ display: "grid", gap: 8, justifyItems: "end" }}>
+                      <Status value={payment.status} />
+                      {selectedShop.registration_source === "online" && payment.status === "pending" && (
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "end" }}>
+                          <button
+                            type="button"
+                            disabled={!!busyAction}
+                            onClick={() => reviewPayment(payment, "approved")}
+                            style={{ ...primary, padding: "7px 10px", fontSize: 11 }}
+                          >{busyAction === "payment-review:" + payment.id ? "Reviewing..." : "Verify & Activate"}</button>
+                          <button
+                            type="button"
+                            disabled={!!busyAction}
+                            onClick={() => reviewPayment(payment, "rejected")}
+                            style={{ ...secondary, padding: "7px 10px", fontSize: 11, background: "#991b1b" }}
+                          >Reject</button>
+                        </div>
+                      )}
+                      {selectedShop.registration_source === "online" && payment.status === "approved" && (
+                        <small style={{ color: payment.activation_email_sent_at ? "#047857" : payment.activation_email_error ? "#b91c1c" : "#64748b", textAlign: "right" }}>
+                          {payment.activation_email_sent_at ? "Welcome email sent" : payment.activation_email_error ? "Welcome email needs retry" : "Welcome email not confirmed"}
+                        </small>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
