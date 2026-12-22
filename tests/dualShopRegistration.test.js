@@ -71,7 +71,9 @@ test("Edge Function never trusts browser-supplied roles or exposes the service r
   assert.match(edge, /callerData\.user\.app_metadata\?\.platform_admin !== true/);
   assert.match(edge, /Deno\.env\.get\("SUPABASE_SERVICE_ROLE_KEY"\)/);
   assert.match(edge, /auth\.admin\.inviteUserByEmail/);
-  assert.match(edge, /resetPasswordForEmail/);
+  assert.match(edge, /auth\.admin\.generateLink/);
+  assert.match(edge, /api\.resend\.com\/emails/);
+  assert.match(edge, /RESEND_API_KEY/);
   assert.match(edge, /manual_invitation_resent/);
   assert.match(edge, /platform_admin_register_shop/);
   assert.match(edge, /platform_admin_manage_shop_subscription/);
