@@ -37,7 +37,7 @@ async function findMatchingPendingInvite(adminClient: any, email: string, reques
     const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) throw error;
     const users = data?.users || [];
-    const match = users.find((user) =>
+    const match = users.find((user: any) =>
       String(user.email || "").toLowerCase() === email &&
       user.user_metadata?.onboarding_type === "manual_shop_owner" &&
       user.user_metadata?.manual_registration_request_id === requestId
