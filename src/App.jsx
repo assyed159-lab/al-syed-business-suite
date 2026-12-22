@@ -28,7 +28,7 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
 import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
 
@@ -100,6 +100,7 @@ export default function App() {
   const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem("alsyed_suite_selected_branch") || "");
   const [branchLoadError, setBranchLoadError] = useState("");
   const [cloudProductCount, setCloudProductCount] = useState(null);
+  const [cloudCustomerCount, setCloudCustomerCount] = useState(null);
   const [cloudDashboardData, setCloudDashboardData] = useState(null);
   const [cloudDashboardStatus, setCloudDashboardStatus] = useState("loading");
   const [cloudDashboardError, setCloudDashboardError] = useState("");
@@ -302,6 +303,25 @@ export default function App() {
     return <Login onLogin={setUser} />;
   }
 
+  useEffect(() => {
+    let active = true;
+    if (!user || user.offline || !selectedBranchId || !networkOnline || page !== "Dashboard") {
+      setCloudCustomerCount(null);
+      return () => { active = false; };
+    }
+    const loadCustomerCount = async () => {
+      try {
+        const customers = await getCloudBranchCustomers(selectedBranchId);
+        if (active) setCloudCustomerCount(Array.isArray(customers) ? customers.length : 0);
+      } catch (error) {
+        console.warn("Dashboard customer count could not be loaded.", error);
+        if (active) setCloudCustomerCount(null);
+      }
+    };
+    loadCustomerCount();
+    return () => { active = false; };
+  }, [user, selectedBranchId, networkOnline, dashboardRefreshKey, page]);
+
   const branchIsDefault = branches.some(branch => branch.id === selectedBranchId && branch.is_default);
   const localSales = getBranchData("sales", selectedBranchId, [], branchIsDefault);
   const localExpenses = getBranchData("expenses", selectedBranchId, [], branchIsDefault);
@@ -368,9 +388,14 @@ export default function App() {
 
   const totalOrders = sales.length;
 
-  const totalCustomers = new Set(
+  const localCustomerCount = new Set(
     sales.map(s => s.customer?.trim()).filter(Boolean)
   ).size;
+  // Online dashboard counts actual branch customer records, including customers
+  // who have not made a sale yet. Offline fallback can only count sale history.
+  const totalCustomers = useLocalDashboard
+    ? localCustomerCount
+    : (cloudCustomerCount === null ? "—" : cloudCustomerCount);
 
   const netDifference = currentNetProfit - lastNetProfit;
 
