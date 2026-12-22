@@ -107,13 +107,13 @@ begin
      or pg_catalog.char_length(p_address) not between 3 and 500 then
     raise exception 'Shop, owner, email, mobile and address details are required and must be valid';
   end if;
-  if p_plan_code not in ('basic','pro') then
+  if p_plan_code is null or p_plan_code not in ('basic','pro') then
     raise exception 'Choose a valid paid subscription plan';
   end if;
   if p_period_days is null or p_period_days < 1 or p_period_days > 3660 then
     raise exception 'Subscription duration must be between 1 and 3660 days';
   end if;
-  if p_payment_method not in ('cash','bank','other') then
+  if p_payment_method is null or p_payment_method not in ('cash','bank','other') then
     raise exception 'Payment method must be Cash, Bank Transfer or Other';
   end if;
   if p_amount_received is null or p_amount_received <= 0 or p_amount_received > 999999999999 then
@@ -360,7 +360,7 @@ begin
     if p_amount is null or p_amount<=0 or p_amount>999999999999 then
       raise exception 'Enter a valid payment amount in PKR';
     end if;
-    if p_payment_method not in ('cash','bank','other') then
+    if p_payment_method is null or p_payment_method not in ('cash','bank','other') then
       raise exception 'Payment method must be Cash, Bank Transfer or Other';
     end if;
     if pg_catalog.char_length(v_reference) not between 4 and 120 then
@@ -369,7 +369,7 @@ begin
   end if;
 
   if v_action='renew' then
-    if p_plan_code not in ('basic','pro') or p_period_days is null
+    if p_plan_code is null or p_plan_code not in ('basic','pro') or p_period_days is null
        or p_period_days<1 or p_period_days>3660 then
       raise exception 'Renewal requires a valid plan and duration between 1 and 3660 days';
     end if;
@@ -399,7 +399,7 @@ begin
         max_devices=coalesce(p_max_devices,max_devices),updated_at=now()
     where business_id=p_business_id;
   elsif v_action='change_plan' then
-    if p_plan_code not in ('basic','pro') then raise exception 'Choose Basic or Pro plan'; end if;
+    if p_plan_code is null or p_plan_code not in ('basic','pro') then raise exception 'Choose Basic or Pro plan'; end if;
     update public.business_subscriptions
     set plan_code=p_plan_code,updated_at=now()
     where business_id=p_business_id;
