@@ -130,6 +130,7 @@ PR #33 merged to `main` as commit `885dde9cbf73ea2490da5467f12f8ea1fd68546c`.
 
 - Added an isolated IndexedDB foundation on `feature/offline-pos-storage-foundation`: branch-scoped snapshot storage, durable outbox primitives, validated versioned sale envelopes, and retry classification.
 - Added unit tests for sale-envelope validation and transient/permanent sync error classification.
+- Added controlled IndexedDB integration tests for snapshots, branch isolation, duplicate IDs, outbox counts, attempt tracking, and server-confirmed synced state.
 - Fixed the status-update transaction so it does not replace the IndexedDB request handler; marking a sale synced requires a confirmed server sale ID and invoice number.
 - No POS UI/checkout behavior, Supabase RPC/schema, Edge Functions, or live business data changed. Offline checkout remains disabled.
 - Detailed scope and remaining integration requirements: `docs/offline-pos-storage-foundation.md`.
