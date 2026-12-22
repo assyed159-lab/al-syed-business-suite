@@ -340,7 +340,7 @@ export default function App() {
   }
 
   const isAdmin = user?.role === "admin";
-  const isPlatformAdmin = user?.is_platform_admin === true;
+  const isPlatformAdmin = user?.is_platform_admin === true && !user?.offline;
   const activationBlocked = user?.device_activation_status === "blocked";
   const subscriptionExpired = isBusinessSubscriptionExpired(businessSubscription);
   const accessRestricted = activationBlocked || subscriptionExpired;
