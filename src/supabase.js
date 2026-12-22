@@ -1073,6 +1073,12 @@ export async function managePlatformShop(payload) {
   if (!payload?.requestId || !payload?.businessId || !payload?.operation) {
     throw new Error("Shop management request incomplete hai.");
   }
+  if (payload.operation === "resend_invitation") {
+    return callPlatformAdmin("resend_invitation", {
+      request_id: payload.requestId,
+      business_id: payload.businessId
+    });
+  }
   return callPlatformAdmin("manage_shop", {
     request_id: payload.requestId,
     business_id: payload.businessId,
