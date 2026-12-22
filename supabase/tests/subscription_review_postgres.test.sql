@@ -308,6 +308,21 @@ begin
   end if;
   insert into public.sales(business_id,total) values (v_legacy_business_id,10);
 
+  -- Payment-only recording on a grandfathered shop does not create or activate a subscription.
+  v_action := public.platform_admin_manage_shop_subscription(
+    '70000000-0000-4000-8000-000000000011',
+    '40000000-0000-4000-8000-000000000002',
+    v_legacy_business_id,'record_payment','basic',null,null,1000,'cash',
+    'LEGACY-PAY-ONLY-01','Offline payment recorded without renewal'
+  );
+  if v_action->>'success'<>'true'
+     or exists(select 1 from public.business_subscriptions where business_id=v_legacy_business_id)
+     or not exists(select 1 from public.business_subscription_payments
+       where business_id=v_legacy_business_id and payment_reference='LEGACY-PAY-ONLY-01'
+         and status='approved') then
+    raise exception 'Payment-only recording changed legacy entitlement or missed its payment row: %',v_action;
+  end if;
+
   -- A first paid renewal for a grandfathered shop creates its subscription row.
   v_action := public.platform_admin_manage_shop_subscription(
     '70000000-0000-4000-8000-000000000010',
