@@ -2012,6 +2012,20 @@ export async function createSupportTicket({ name, contact, subject, message }) {
   return rows[0];
 }
 
+export async function getMySupportTickets() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.user?.id || !session?.business_id || session.offline) {
+    throw new Error("Apni support tickets dekhne ke liye online login zaroori hai.");
+  }
+  const rows = await request(
+    "/rest/v1/support_tickets?select=id,subject,message,status,admin_reply,created_at,updated_at&order=created_at.desc&limit=50",
+    {},
+    session.access_token
+  );
+  if (!Array.isArray(rows)) throw new Error("Aapki support tickets ka response durust nahi.");
+  return rows;
+}
+
 export async function getPlatformSupportTickets() {
   const session = getCurrentSession();
   if (!session?.access_token || session.offline || session.platform_admin !== true) {
