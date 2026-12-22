@@ -416,6 +416,105 @@ function getCurrentSession() {
   }
 }
 
+function mapCloudBusinessSettings(row) {
+  if (!row) return null;
+  return {
+    businessName: row.business_name || "",
+    phone: row.phone ?? "",
+    address: row.address ?? "",
+    currency: row.currency || "PKR",
+    dateFormat: row.date_format || "DD/MM/YYYY",
+    invoiceFooter: row.invoice_footer ?? null,
+    receiptMessage: row.receipt_message ?? null
+  };
+}
+
+export async function getCloudBusinessSettings() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Business settings cloud se load karne ke liye online login zaroori hai.");
+  }
+  const rows = await request(
+    `/rest/v1/business_settings?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {},
+    session.access_token
+  );
+  if (!Array.isArray(rows)) {
+    throw new Error("Business settings ka cloud response durust nahi.");
+  }
+  if (rows[0]) return mapCloudBusinessSettings(rows[0]);
+
+  const businessRows = await request(
+    `/rest/v1/businesses?select=name&id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {},
+    session.access_token
+  );
+  return {
+    businessName: Array.isArray(businessRows) ? (businessRows[0]?.name || "") : "",
+    phone: "",
+    address: "",
+    currency: "PKR",
+    dateFormat: "DD/MM/YYYY",
+    invoiceFooter: null,
+    receiptMessage: null
+  };
+}
+
+export async function saveCloudBusinessSettings(settings) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Business settings save karne ke liye online login zaroori hai.");
+  }
+  if (!["admin", "owner"].includes(String(session.business_role || "").toLowerCase())) {
+    throw new Error("Business settings sirf business admin update kar sakta hai.");
+  }
+
+  const businessName = String(settings?.businessName || "").trim();
+  const phone = String(settings?.phone || "").trim();
+  const address = String(settings?.address || "").trim();
+  const currency = String(settings?.currency || "PKR").trim().toUpperCase();
+  const dateFormat = String(settings?.dateFormat || "DD/MM/YYYY").trim();
+  const invoiceFooter = String(settings?.invoiceFooter || "").trim();
+  const receiptMessage = String(settings?.receiptMessage || "").trim();
+
+  if (!businessName || businessName.length > 150) {
+    throw new Error("Business name 1 se 150 characters ka hona chahiye.");
+  }
+  if (phone.length > 50 || address.length > 1000 || invoiceFooter.length > 1000 || receiptMessage.length > 1000) {
+    throw new Error("Phone, address ya invoice message ki length limit se zyada hai.");
+  }
+  if (!["PKR", "USD", "AED", "SAR", "GBP"].includes(currency)) {
+    throw new Error("Selected currency supported nahi hai.");
+  }
+  if (!["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"].includes(dateFormat)) {
+    throw new Error("Selected date format supported nahi hai.");
+  }
+
+  const rows = await request(
+    "/rest/v1/business_settings?on_conflict=business_id",
+    {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({
+        business_id: session.business_id,
+        business_name: businessName,
+        phone,
+        address,
+        currency,
+        date_format: dateFormat,
+        invoice_footer: invoiceFooter,
+        receipt_message: receiptMessage,
+        updated_at: new Date().toISOString()
+      })
+    },
+    session.access_token
+  );
+  if (!Array.isArray(rows) || !rows[0]?.business_id) {
+    throw new Error("Business settings cloud database mein confirm nahi ho sakin.");
+  }
+  return mapCloudBusinessSettings(rows[0]);
+}
+
 export async function getCashRegisterTransactions(branchId = "") {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id) {
