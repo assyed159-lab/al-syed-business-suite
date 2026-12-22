@@ -425,6 +425,7 @@ export default function SuperAdminDashboard() {
                 type="button"
                 disabled={!!busyAction}
                 onClick={() => runShopAction("record_payment", {
+                  planCode: manage.planCode,
                   amount: manage.amount,
                   paymentMethod: manage.paymentMethod,
                   paymentReference: manage.paymentReference,
