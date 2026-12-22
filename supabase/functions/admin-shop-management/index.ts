@@ -136,6 +136,8 @@ Deno.serve(async (req: Request) => {
           business_name: shopName,
           mobile,
           address,
+          subscription_plan: planCode,
+          subscription_duration_days: periodDays,
           onboarding_type: "manual_shop_owner",
           manual_registration_request_id: requestId,
         },
