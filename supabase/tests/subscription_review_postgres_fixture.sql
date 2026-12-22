@@ -68,6 +68,10 @@ create table public.branches (
 create table public.business_settings (
   business_id uuid primary key references public.businesses(id),
   business_name text,
+  owner_name text,
+  phone text,
+  address text,
+  registration_notes text,
   currency text,
   date_format text,
   invoice_footer text,
