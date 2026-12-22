@@ -294,7 +294,7 @@ begin
         'owner_name',coalesce(bs.owner_name,owner_row.full_name,''),
         'owner_email',coalesce(owner_row.email,''),
         'owner_email_confirmed_at',owner_row.email_confirmed_at,
-        'invitation_pending',coalesce((b.registration_source='manual' and owner_row.last_sign_in_at is null),false),
+        'invitation_pending',coalesce((b.registration_source='manual' and owner_row.manual_shop_setup_completed is not true),false),
         'mobile',coalesce(bs.phone,''),'address',coalesce(bs.address,''),
         'registration_notes',coalesce(bs.registration_notes,''),
         'plan_code',coalesce(sub.plan_code,'legacy'),'subscription_status',coalesce(sub.status,'legacy_active'),
@@ -324,6 +324,7 @@ begin
         u.email,
         u.email_confirmed_at,
         u.last_sign_in_at,
+        coalesce((u.raw_user_meta_data->>'manual_shop_setup_completed')::boolean,false) as manual_shop_setup_completed,
         u.raw_user_meta_data->>'full_name' as full_name
       from public.business_members bm
       left join auth.users u on u.id=bm.user_id
