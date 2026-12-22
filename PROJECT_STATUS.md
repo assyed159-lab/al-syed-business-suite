@@ -1116,3 +1116,16 @@ Work these in order, checking current code and evidence before implementation.
 - Added Deno type-check coverage for `daily-whatsapp-report` to both the application build workflow and the dedicated Edge Function workflow so future changes cannot bypass its type check.
 - Tightened the delivery-claim SQL to use an explicit conflict-row alias for portable PostgreSQL `ON CONFLICT DO UPDATE` references.
 - CI is running for the feature branch; no production deployment or database change has been made.
+
+
+### 2026-12-22 — Daily WhatsApp report backend and owner settings verified
+- Complete draft feature now includes: business-admin settings UI (recipient, enable/disable, Pakistan send time), authenticated business-scoped Supabase settings helpers, an RLS-protected settings table, service-role-only delivery history and atomic per-business/per-day claim RPC, plus the server-side WhatsApp Cloud API template sender.
+- Report aggregates all branches for a business and includes daily sales, ledger receipts (with invoice-received fallback only when ledger is unavailable), customer dues, gross/net profit, expenses, purchases, supplier payments, returns/refunds, active-product stock alerts and cloud cash-ledger movement.
+- Retry behavior is bounded to three attempts with a five-minute delay after provider or report errors. The unique business/date key prevents duplicate sends for overlapping scheduler calls.
+- Added pure utility tests and Reports-screen/Supabase-helper integration assertions.
+- Extended both build and Edge Function CI workflows to run `deno check --no-lock supabase/functions/daily-whatsapp-report/index.ts`.
+- Exact implementation/test commit: `32a12fad58ae8151869d9d55a12f6c18ff9c171e` on `integration/subscription-licensing-review`.
+- All 8 PR workflows passed on that exact implementation/test commit: application build/tests, migration syntax, Supabase Edge Function type check, business settings RLS, subscription onboarding/review, POS/purchase PostgreSQL integration, cloud stock transfers and cloud backup export.
+- Read-only inspection of the connected Supabase project: Vault is installed; `pg_cron` and `pg_net` are available but not installed. No extension was installed and no schedule was created.
+- Not active yet: migration remains in the draft PR; Edge Function has not been deployed; Meta sender credentials and approved daily-report template are not configured; no WhatsApp message has been sent.
+- No live schema/data/settings change, Edge Function deployment, PR merge or Pages deployment was performed. PR #13 remains open, draft and unmerged.
