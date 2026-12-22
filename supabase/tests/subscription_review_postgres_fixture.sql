@@ -8,6 +8,7 @@ create role service_role nologin;
 create schema auth;
 create table auth.users (
   id uuid primary key,
+  email text unique,
   raw_user_meta_data jsonb not null default '{}'::jsonb,
   raw_app_meta_data jsonb not null default '{}'::jsonb
 );
@@ -37,19 +38,22 @@ create table public.business_groups (
 create table public.businesses (
   id uuid primary key default gen_random_uuid(),
   name text not null,
-  group_id uuid not null references public.business_groups(id)
+  group_id uuid not null references public.business_groups(id),
+  created_at timestamptz not null default now()
 );
 create table public.business_group_members (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references public.business_groups(id),
   user_id uuid not null references auth.users(id),
-  role text not null
+  role text not null,
+  created_at timestamptz not null default now()
 );
 create table public.business_members (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id),
   user_id uuid not null references auth.users(id),
   role text not null,
+  created_at timestamptz not null default now(),
   unique (business_id,user_id)
 );
 create table public.branches (
