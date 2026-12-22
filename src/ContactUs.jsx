@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowLeft, MapPin, Phone, Mail, MessageCircle, Send } from "lucide-react";
-import { createSupportTicket } from "./supabase.js";
+import { createSupportTicket, getMySupportTickets } from "./supabase.js";
 
 const CONTACT = {
   phone: "03257967143",
@@ -13,6 +13,20 @@ export default function ContactUs({ onBack, authenticated = false }) {
   const [form, setForm] = useState({ name: "", contact: "", subject: "", message: "" });
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [tickets, setTickets] = useState([]);
+  const [ticketsLoading, setTicketsLoading] = useState(false);
+  const [ticketsError, setTicketsError] = useState("");
+
+  useEffect(() => {
+    if (!authenticated) return;
+    let active = true;
+    setTicketsLoading(true);
+    getMySupportTickets()
+      .then(rows => { if (active) setTickets(rows); })
+      .catch(error => { if (active) setTicketsError(error.message || "Support history load nahi ho saki."); })
+      .finally(() => { if (active) setTicketsLoading(false); });
+    return () => { active = false; };
+  }, [authenticated]);
 
   function update(field, value) {
     setForm(current => ({ ...current, [field]: value }));
@@ -25,6 +39,7 @@ export default function ContactUs({ onBack, authenticated = false }) {
       setLoading(true);
       try {
         const ticket = await createSupportTicket(form);
+        setTickets(current => [ticket, ...current].slice(0, 50));
         setFeedback({ type: "success", text: `Aapki support ticket submit ho gayi. Ticket ID: ${ticket.id}` });
         setForm({ name: "", contact: "", subject: "", message: "" });
       } catch (error) {
@@ -130,6 +145,26 @@ export default function ContactUs({ onBack, authenticated = false }) {
           </div>
         </div>
       </div>
+      {authenticated && (
+        <div style={{ ...card, marginTop: 18 }}>
+          <h2 style={{ marginTop: 0, color: "#17243a" }}>My Support Tickets</h2>
+          {ticketsLoading ? <p style={{ color: "#64748b" }}>Support history load ho rahi hai...</p> : ticketsError ? <p role="alert" style={{ color: "#b91c1c" }}>{ticketsError}</p> : tickets.length === 0 ? <p style={{ color: "#64748b" }}>Abhi koi support ticket submit nahi ki.</p> : (
+            <div style={{ display: "grid", gap: 12 }}>
+              {tickets.map(ticket => (
+                <article key={ticket.id} style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: 13 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                    <strong style={{ color: "#17243a" }}>{ticket.subject}</strong>
+                    <span style={{ fontSize: 12, color: ticket.status === "resolved" ? "#15803d" : "#64748b" }}>{ticket.status.replace("_", " ")}</span>
+                  </div>
+                  <p style={{ whiteSpace: "pre-wrap", color: "#475569", lineHeight: 1.5, fontSize: 13 }}>{ticket.message}</p>
+                  {ticket.admin_reply && <div style={{ background: "#f0f9ff", borderRadius: 8, padding: 11, color: "#0c4a6e", fontSize: 13 }}><strong>Support reply</strong><p style={{ whiteSpace: "pre-wrap", margin: "5px 0 0" }}>{ticket.admin_reply}</p></div>}
+                  <small style={{ color: "#94a3b8" }}>Ticket ID: {ticket.id} · {new Date(ticket.created_at).toLocaleString()}</small>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
