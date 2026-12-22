@@ -307,7 +307,13 @@ export async function setPasswordFromAuthAction(action, password) {
   if (!authUser?.email) throw new Error("Invitation account verify nahi ho saka.");
   await request(
     "/auth/v1/user",
-    { method: "PUT", body: JSON.stringify({ password }) },
+    {
+      method: "PUT",
+      body: JSON.stringify({
+        password,
+        data: { manual_shop_setup_completed: true }
+      })
+    },
     action.accessToken
   );
   return signInWithEmail(authUser.email, password);
