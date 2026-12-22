@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { ShieldCheck, Store, Eye, EyeOff } from "lucide-react";
 import { signInWithEmail } from "./supabase.js";
+import ContactUs from "./ContactUs.jsx";
 
 export default function Login({ onLogin }) {
   const [email, setEmail] = useState("");
@@ -9,6 +10,7 @@ export default function Login({ onLogin }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showContact, setShowContact] = useState(false);
 
   async function handleLogin(event) {
     event.preventDefault();
@@ -23,6 +25,16 @@ export default function Login({ onLogin }) {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (showContact) {
+    return (
+      <div style={{ minHeight: "100vh", padding: 20, background: "#f4f6fa" }}>
+        <div style={{ maxWidth: 1050, margin: "0 auto" }}>
+          <ContactUs onBack={() => setShowContact(false)} />
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -152,11 +164,28 @@ export default function Login({ onLogin }) {
           {loading ? "Please wait..." : "Login"}
         </button>
 
+        <button
+          type="button"
+          onClick={() => setShowContact(true)}
+          style={{
+            width: "100%",
+            marginTop: 12,
+            padding: 11,
+            border: "1px solid #dce3ed",
+            borderRadius: 9,
+            background: "#fff",
+            color: "#17243a",
+            cursor: "pointer"
+          }}
+        >
+          Contact Us / Support
+        </button>
+
         <p style={{
           textAlign: "center",
           color: "#64748b",
           fontSize: 12,
-          marginTop: 22
+          marginTop: 18
         }}>
           <Store size={14} style={{ verticalAlign: "middle" }} />
           {" "}Al Syed Group
