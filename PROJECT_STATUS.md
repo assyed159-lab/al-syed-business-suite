@@ -125,3 +125,11 @@ PR #33 merged to `main` as commit `885dde9cbf73ea2490da5467f12f8ea1fd68546c`.
 - No database schema or business-data changes were made.
 - All six PR checks passed: build, branch financial read RLS, business settings RLS, support tickets RLS, cloud backup export, and cloud stock transfer.
 - GitHub Pages build and deployment for this merge are running; verify their completion before describing the correction as live.
+
+## Offline POS storage foundation (2026-12-22)
+
+- Added an isolated IndexedDB foundation on `feature/offline-pos-storage-foundation`: branch-scoped snapshot storage, durable outbox primitives, validated versioned sale envelopes, and retry classification.
+- Added unit tests for sale-envelope validation and transient/permanent sync error classification.
+- Fixed the status-update transaction so it does not replace the IndexedDB request handler; marking a sale synced requires a confirmed server sale ID and invoice number.
+- No POS UI/checkout behavior, Supabase RPC/schema, Edge Functions, or live business data changed. Offline checkout remains disabled.
+- Detailed scope and remaining integration requirements: `docs/offline-pos-storage-foundation.md`.
