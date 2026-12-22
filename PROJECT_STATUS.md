@@ -38,12 +38,31 @@ These are source-level implementation findings. Each feature still requires real
 
 1. **Legacy data migration:** Provide a safe dry-run importer with duplicate/conflict reporting and reconciliation before migrating older browser-local sales, purchases, customers, invoices, and other records.
 2. **SaaS onboarding and Super Admin:** Complete and security-review customer self-registration, Super Admin manual/offline shop registration, shop management, and first-business onboarding.
-3. **Subscriptions and device licensing:** Payment verification, subscription activation, device binding, and license enforcement remain gated. Do not deploy or enable payment-review code until the trusted platform-admin identity and payment-verification controls are formally approved.
+3. **Subscriptions and device licensing:** The draft integration also contains device activation, subscription payment requests, and trusted server-side payment review. These remain gated. Do not deploy or enable payment-review code until the trusted platform-admin identity and payment-verification controls are formally approved.
 4. **Support inbox:** Contact Us currently provides phone, WhatsApp, and email links; the form prepares a WhatsApp message. It is not yet a database-backed ticket inbox for Super Admin.
 5. **Device-local preferences:** Some legacy invoice/print preferences and cached settings remain browser-local; distinguish per-device preferences from business-wide settings and migrate only what should sync.
 6. **Social and AI automation:** Facebook/Instagram publishing workflows, TikTok integration, AI promotions, AI business assistant, and scheduled WhatsApp reports need separate implementation and external account authorization.
 7. **Native Android distribution:** The current release is a web/PWA experience; a Play Store-ready Android package and release process are not yet verified.
 8. **Final shop acceptance:** Run an end-to-end acceptance checklist with real products, barcode scanning, cash/JazzCash/Easypaisa, returns, purchase payments, branch switching, staff permissions, and backup recovery.
+
+## Production activation prerequisites for dual shop registration
+
+The implementation is in draft PR #13 and must remain inactive until the platform owner completes these external setup steps:
+
+- Designate the correct Supabase Auth account by setting immutable `app_metadata.platform_admin=true`; never use user-editable user metadata.
+- Add the production GitHub Pages URL to Supabase Auth allowed redirect URLs.
+- Configure a verified SMTP sender for owner invitations and password setup.
+- Configure the Resend API key and verified sender address as Supabase Edge Function secrets.
+- Approve the exact production migration and Edge Function deployment window.
+- Verify offline payment evidence manually before marking a manual registration or online payment as active.
+
+The implementation's activation checklist is in `docs/dual-shop-registration-activation-checklist.md` on PR #13.
+
+## Live Supabase security observations (read-only, 2026-12-22)
+
+- Supabase Auth leaked-password protection is currently disabled; enable it before opening public owner registration.
+- The security advisor reports 33 SECURITY DEFINER functions executable by authenticated users. The sampled operational RPCs require `auth.uid()` and branch/business permission checks; the live privilege query found no anonymous EXECUTE on these functions. Continue reviewing the full set rather than treating the advisor warning as automatically harmless.
+- The advisor reports two RLS-enabled tables without policies: `business_transaction_requests` (private idempotency registry) and legacy `supplier_payments` (direct client SELECT is intentionally revoked; backup export uses a narrow admin RPC). Preserve these boundaries.
 
 ## Security and deployment rules
 
