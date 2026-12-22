@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateVoucher, getLocalDateKey, isValidDateKey, isVoucherUnusedForDeletion } from "../src/voucherValidationUtils.js";
+import { evaluateVoucher, getLocalDateKey, getPakistanBusinessDateKey, isValidDateKey, isVoucherUnusedForDeletion } from "../src/voucherValidationUtils.js";
 
 const today = "2026-12-19";
 
@@ -44,6 +44,7 @@ test("date keys are strict calendar dates", () => {
   assert.equal(getLocalDateKey(new Date("2026-12-18T19:00:00.000Z")), "2026-12-19");
   assert.equal(getLocalDateKey(new Date("2026-12-19T18:59:59.999Z")), "2026-12-19");
   assert.equal(getLocalDateKey(new Date("2026-12-19T19:00:00.000Z")), "2026-12-20");
+  assert.equal(getPakistanBusinessDateKey(new Date("2026-12-19T19:00:00.000Z")), "2026-12-20");
 });
 
 
