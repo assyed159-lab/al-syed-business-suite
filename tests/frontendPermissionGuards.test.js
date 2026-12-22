@@ -39,7 +39,9 @@ test("supplier mutation handlers recheck create, edit, delete and payment grants
 test("cash register handlers enforce request-specific, delegated close-day and admin-only permissions", () => {
   assert.match(cashRegister, /async function submitRequest\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(type === "cash_in" \? !canRequestCashIn : !canRequestCashOut\) return;/);
   assert.match(cashRegister, /async function review\(row, status\)\s*\{\s*if \(!isAdmin\) return;/);
-  assert.match(cashRegister, /const canCloseDay = isAdmin \|\| hasModulePermission\(permissions, "cash_register", "close_day"\)/);\n  assert.match(cashRegister, /async function submitDailyClosing\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(!canCloseDay\) return;/);\n  assert.match(cashRegister, /\{canCloseDay && \([\s\S]*?Daily Closing & Variance/);
+  assert.match(cashRegister, /const canCloseDay = isAdmin \|\| hasModulePermission\(permissions, "cash_register", "close_day"\)/);
+  assert.match(cashRegister, /async function submitDailyClosing\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(!canCloseDay\) return;/);
+  assert.match(cashRegister, /\{canCloseDay && \([\s\S]*?Daily Closing & Variance/);
   assert.match(cashRegister, /async function submitOpeningBalance\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(!isAdmin\) return;/);
 });
 
