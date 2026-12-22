@@ -33,8 +33,8 @@ declare
   v_after integer;
 begin
   -- Every transfer foreign key has a supporting index.
-  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='stock_transfers_source_branch_fk_idx')
-     or not exists (select 1 from pg_indexes where schemaname='public' and indexname='stock_transfers_destination_branch_fk_idx')
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='stock_transfers_source_branch_idx')
+     or not exists (select 1 from pg_indexes where schemaname='public' and indexname='stock_transfers_destination_branch_idx')
      or not exists (select 1 from pg_indexes where schemaname='public' and indexname='stock_transfers_source_product_fk_idx')
      or not exists (select 1 from pg_indexes where schemaname='public' and indexname='stock_transfers_destination_product_fk_idx') then
     raise exception 'Stock transfer foreign key indexes are missing';
