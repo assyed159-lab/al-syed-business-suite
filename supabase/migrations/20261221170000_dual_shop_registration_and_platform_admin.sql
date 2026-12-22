@@ -407,10 +407,6 @@ begin
   end if;
 
   if v_action in ('renew','record_payment') then
-    end if;
-  end if;
-
-  if v_action in ('renew','record_payment') then
     if p_amount is null or p_amount<=0 or p_amount>9999999999.99 then
       raise exception 'Enter a valid payment amount in PKR';
     end if;
