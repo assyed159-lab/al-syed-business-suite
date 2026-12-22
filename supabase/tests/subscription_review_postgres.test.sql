@@ -197,6 +197,18 @@ begin
     raise exception 'Online self-registration source was not preserved';
   end if;
 
+  -- A shop-side authenticated request cannot forge its registration source or request ID.
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  begin
+    update public.businesses set registration_source='manual'
+    where name='Test Shop';
+    raise exception 'Business owner changed the trusted registration source';
+  exception when others then
+    if sqlerrm='Business owner changed the trusted registration source' then raise; end if;
+    if position('managed by the platform administrator' in sqlerrm)=0 then raise; end if;
+  end;
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+
   -- Renewal + cash/bank payment are one atomic and idempotent admin action.
   v_action := public.platform_admin_manage_shop_subscription(
     '70000000-0000-4000-8000-000000000002',
