@@ -88,12 +88,7 @@ async function sendOnlineActivationEmail(
 
   const ownerName = escapeHtml(owner.user_metadata?.full_name || "Shop Owner");
   const shopName = escapeHtml(business.name || owner.user_metadata?.business_name || "Your Shop");
-  const plan = escapeHtml(subscription.plan_code || payment.requested_plan || "active");
-  const expiry = subscription.current_period_ends_at
-    ? escapeHtml(new Date(subscription.current_period_ends_at).toLocaleDateString("en-PK", {
-      day: "2-digit", month: "long", year: "numeric"
-    }))
-    : "as shown in your dashboard";
+  const plan = escapeHtml(payment.requested_plan || subscription.plan_code || "active");
   const loginUrl = "https://assyed159-lab.github.io/al-syed-business-suite/";
 
   const emailResponse = await fetch("https://api.resend.com/emails", {
@@ -117,7 +112,8 @@ async function sendOnlineActivationEmail(
             <div style="padding:30px 32px">
               <p>Assalam-o-Alaikum ${ownerName},</p>
               <p>Your online payment has been verified and the subscription for <strong>${shopName}</strong> is now active.</p>
-              <p><strong>Plan:</strong> ${plan}<br/><strong>Valid until:</strong> ${expiry}</p>
+              <p><strong>Plan:</strong> ${plan}</p>
+              <p>You can view your subscription expiry and shop details in your dashboard.
               <p>Sign in using the email address you registered with and the password you created during registration. No password is included in this email.</p>
               <p style="margin:28px 0"><a href="${loginUrl}" style="display:inline-block;padding:14px 22px;border-radius:9px;background:#0f766e;color:#fff;text-decoration:none;font-weight:bold">Open My Business Suite</a></p>
               <p style="font-size:13px;color:#64748b">Keep your password private. If you did not make this payment, contact Al Syed Group support.</p>
