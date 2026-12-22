@@ -129,6 +129,15 @@ test("Super Admin navigation and manual registration UI are gated by trusted app
   ]) assert.ok(dashboard.includes(label), "Missing registration field: " + label);
 });
 
+test("Super Admin manual registration and renewals accept JazzCash and Easypaisa", () => {
+  assert.equal((migration.match(/p_payment_method not in \\('cash','jazzcash','easypaisa','bank','other'\\)/g) || []).length, 2);
+  assert.match(edge, /\\["cash", "jazzcash", "easypaisa", "bank", "other"\\]/);
+  assert.equal((dashboard.match(/option value="jazzcash"/g) || []).length, 2);
+  assert.equal((dashboard.match(/option value="easypaisa"/g) || []).length, 2);
+  assert.match(postgresTest, /payment_method='jazzcash'/i);
+  assert.match(postgresTest, /'easypaisa','EP-MAN-0001'/i);
+});
+
 test("Super Admin retries keep idempotency keys tied to the exact submitted payload", () => {
   assert.ok(dashboard.includes('const registrationKey = "al-syed-suite:manual-registration:" + requestFingerprint(form);'));
   assert.ok(dashboard.includes('const key = selectedShop.business_id + ":" + operation + ":" + requestFingerprint(extra);'));
