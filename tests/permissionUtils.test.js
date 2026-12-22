@@ -115,3 +115,46 @@ test("legacy-only branch permission documents do not grant module actions", () =
   assert.equal(hasModulePermission(permissions, "inventory", "edit"), false);
   assert.equal(hasModulePermission(permissions, "sales", "create"), false);
 });
+
+
+test("branch normalization rejects unknown modules, unknown actions, and non-boolean grants", () => {
+  const permissions = normalizeBranchPermissions({
+    view: true,
+    inventory: {
+      view: true,
+      adjust_stock: "true",
+      transfer_stock: true
+    },
+    unknown_module: { view: true },
+    __proto__: { admin: true }
+  });
+  assert.equal(permissions.view, true);
+  assert.equal(hasModulePermission(permissions, "inventory", "view"), true);
+  assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "transfer_stock"), false);
+  assert.equal(hasModulePermission(permissions, "unknown_module", "view"), false);
+});
+
+test("explicit nested inventory deny remains distinct from legacy allow", () => {
+  const permissions = normalizeBranchPermissions({
+    view: true,
+    create: true,
+    edit: true,
+    delete: true,
+    inventory: { view: false, create: false, edit: false, delete: false, adjust_stock: false }
+  });
+  assert.equal(permissions.view, true);
+  for (const action of PERMISSION_CATALOG.inventory) {
+    assert.equal(hasModulePermission(permissions, "inventory", action), false);
+  }
+});
+
+test("malformed branch permission input preserves no accidental grants", () => {
+  for (const input of [null, [], "invalid", 42]) {
+    const permissions = normalizeBranchPermissions(input);
+    for (const action of ["view", "create", "edit", "delete"]) {
+      assert.equal(permissions[action], false);
+    }
+    assert.deepEqual(listGrantedPermissions(permissions), []);
+  }
+});
