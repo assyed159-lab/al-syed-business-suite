@@ -41,7 +41,12 @@ test("offline sale envelope rejects invalid product quantities and prices", () =
   assert.throws(() => createOfflineSaleEnvelope({ ...validSale, items: [{ productId: "p1", quantity: 1, unitPrice: -1 }] }, { id: uuid }));
 });
 
-test("offline sale envelope accepts fractional jewelry quantities and verifies line totals", () => {\n  const sale = createOfflineSaleEnvelope({ ...validSale, items: [{ productId: "gold-1", quantity: 1.25, unitPrice: 160 }], subtotal: 200 }, { id: uuid });\n  assert.equal(sale.sale.items[0].quantity, 1.25);\n});\n\ntest("offline sale envelope rejects unsupported payment methods and non-UUID identifiers", () => {
+test("offline sale envelope accepts fractional jewelry quantities and verifies line totals", () => {
+  const sale = createOfflineSaleEnvelope({ ...validSale, items: [{ productId: "gold-1", quantity: 1.25, unitPrice: 160 }], subtotal: 200 }, { id: uuid });
+  assert.equal(sale.sale.items[0].quantity, 1.25);
+});
+
+test("offline sale envelope rejects unsupported payment methods and non-UUID identifiers", () => {
   assert.throws(() => createOfflineSaleEnvelope(validSale, { id: "not-a-uuid" }));
   assert.throws(() => createOfflineSaleEnvelope({ ...validSale, paymentMethod: "crypto" }, { id: uuid }));
 });
