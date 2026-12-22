@@ -212,7 +212,9 @@ export default function SuperAdminDashboard() {
       try { window.sessionStorage.removeItem(storageKey); } catch { /* storage may be unavailable */ }
       setMessage(result.replayed
         ? "Pehli admin request pehle hi complete ho chuki thi. Wohi result recover kar liya gaya."
-        : "Shop subscription update aur audit record save ho gaya.");
+        : operation === "resend_invitation"
+          ? "Owner ka naya secure password-setup invitation bhej diya gaya."
+          : "Shop subscription update aur audit record save ho gaya.");
       await load();
       return true;
     } catch (err) {
@@ -395,6 +397,11 @@ export default function SuperAdminDashboard() {
               <button type="button" disabled={!!busyAction} onClick={() => runShopAction("activate", { note: "Reactivated by Super Admin" })} style={secondary}>{busyAction === "activate" ? "Please wait..." : "Activate Shop"}</button>
             ) : (
               <button type="button" disabled={!!busyAction} onClick={() => runShopAction("suspend", { note: "Suspended by Super Admin" })} style={{ ...secondary, background: "#991b1b" }}>{busyAction === "suspend" ? "Please wait..." : "Suspend Shop"}</button>
+            )}
+            {selectedShop.registration_source === "manual" && selectedShop.invitation_pending && (
+              <button type="button" disabled={!!busyAction} onClick={() => runShopAction("resend_invitation")} style={secondary}>
+                {busyAction === "resend_invitation" ? "Sending..." : "Resend Owner Invitation"}
+              </button>
             )}
             <button
               type="button"
