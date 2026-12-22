@@ -5,7 +5,7 @@ const CONTACT = {
   phone: "03257967143",
   whatsapp: "923257967143",
   email: "alsyedbusinesssuite@gmail.com",
-  address: "Feathy Pur Majed Gold Palaza"
+  address: "Fatehpur, Majid Gold Plaza"
 };
 
 export default function ContactUs({ onBack }) {
