@@ -122,7 +122,7 @@ Deno.serve(async (req: Request) => {
     if (!["basic", "pro"].includes(planCode)) return json(400, { error: "Choose Basic or Pro subscription plan." }, origin);
     if (!Number.isInteger(periodDays) || periodDays < 1 || periodDays > 3660) return json(400, { error: "Subscription duration must be 1 to 3660 days." }, origin);
     if (!["cash", "bank", "other"].includes(paymentMethod)) return json(400, { error: "Choose Cash, Bank Transfer or Other." }, origin);
-    if (!Number.isFinite(amountReceived) || amountReceived <= 0 || amountReceived > 999999999999) return json(400, { error: "Enter a valid amount received in PKR." }, origin);
+    if (!Number.isFinite(amountReceived) || amountReceived <= 0 || amountReceived > 9999999999.99) return json(400, { error: "Enter a valid amount received in PKR." }, origin);
     if (paymentReference.length < 4) return json(400, { error: "Payment reference must contain at least 4 characters." }, origin);
 
     const redirectTo = Deno.env.get("MANUAL_SHOP_INVITE_REDIRECT_URL") ||
