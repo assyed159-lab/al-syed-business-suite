@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateReceivedForPeriod } from "../src/paymentReportUtils.js";
+import { calculateReceivedForPeriod, calculateSalesPaymentDetailGap } from "../src/paymentReportUtils.js";
 
 const inRange = (start, end) => record => {
   const value = new Date(record.date || record.createdAt).getTime();
@@ -72,4 +72,58 @@ test("original change remains excluded after a return resets the live change fie
     isInRange: inRange(Date.parse("2026-12-01"), Date.parse("2026-12-02"))
   });
   assert.equal(result, 500);
+});
+
+
+test("cloud POS receipt is not reduced by change a second time", () => {
+  const sales = [{
+    id: "INV-CLOUD-1",
+    cloudSaleId: "cloud-sale-1",
+    date: "2026-12-01T10:00:00.000Z",
+    received: 1500,
+    change: 500,
+    paymentHistory: []
+  }];
+  const result = calculateReceivedForPeriod({
+    sales,
+    returns: [],
+    isInRange: inRange(Date.parse("2026-12-01"), Date.parse("2026-12-02"))
+  });
+  assert.equal(result, 1500);
+});
+
+test("cloud POS receipt with payment detail is counted once", () => {
+  const sales = [{
+    id: "INV-CLOUD-2",
+    cloudSaleId: "cloud-sale-2",
+    date: "2026-12-01T10:00:00.000Z",
+    received: 1500,
+    change: 500,
+    paymentHistory: [{ amount: 1500, date: "2026-12-01T10:00:00.000Z" }]
+  }];
+  const result = calculateReceivedForPeriod({
+    sales,
+    returns: [],
+    isInRange: inRange(Date.parse("2026-12-01"), Date.parse("2026-12-02"))
+  });
+  assert.equal(result, 1500);
+});
+
+test("sales payment detail gap reports only unmatched recorded receipts", () => {
+  const sales = [
+    { received: 1500, paymentHistory: [] },
+    { received: 900, paymentHistory: [{ amount: 900 }] },
+    { received: 700, paymentHistory: [{ amount: 200 }] },
+    { received: 0, paymentHistory: [] },
+    { received: 50, paymentHistory: [{ amount: 75 }] }
+  ];
+  assert.equal(calculateSalesPaymentDetailGap(sales), 2000);
+});
+
+test("sales payment detail gap safely handles absent and invalid payment history", () => {
+  assert.equal(calculateSalesPaymentDetailGap([
+    { received: 100 },
+    { received: "bad", paymentHistory: [{ amount: "bad" }] },
+    null
+  ]), 100);
 });
