@@ -155,6 +155,9 @@ async function recordActivationEmailError(
   message: string
 ) {
   try {
+    const safeMessage = message.toLowerCase().includes("not configured")
+      ? "Email sender is not configured."
+      : "Activation email delivery failed. Retry after checking sender configuration.";
     await fetch(
       `${supabaseUrl}/rest/v1/business_subscription_payments?id=eq.${encodeURIComponent(paymentId)}`,
       {
@@ -165,7 +168,7 @@ async function recordActivationEmailError(
           "Content-Type": "application/json",
           Prefer: "return=minimal"
         },
-        body: JSON.stringify({ activation_email_error: message.slice(0, 500) })
+        body: JSON.stringify({ activation_email_error: safeMessage })
       }
     );
   } catch { /* payment activation must not be rolled back by email tracking */ }
