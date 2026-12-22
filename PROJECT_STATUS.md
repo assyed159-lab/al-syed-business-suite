@@ -1129,3 +1129,15 @@ Work these in order, checking current code and evidence before implementation.
 - Read-only inspection of the connected Supabase project: Vault is installed; `pg_cron` and `pg_net` are available but not installed. No extension was installed and no schedule was created.
 - Not active yet: migration remains in the draft PR; Edge Function has not been deployed; Meta sender credentials and approved daily-report template are not configured; no WhatsApp message has been sent.
 - No live schema/data/settings change, Edge Function deployment, PR merge or Pages deployment was performed. PR #13 remains open, draft and unmerged.
+
+
+### 2026-12-22 — Release readiness recheck and production-branch build hotfix
+
+- Rechecked PR #13 head `f0d55c513f4ab4d410111f1301f53e979186a9f0`: all 8 required PR workflows completed successfully (Build, Migration Syntax, Edge Function Type Check, Business Settings RLS, Subscription Onboarding/Review, POS/Purchase PostgreSQL, Cloud Stock Transfer and Cloud Backup Export).
+- Read-only Supabase check: project `aislofgcolnmkredddab` is `ACTIVE_HEALTHY`; production migration history currently ends at `20261221065327` (migration 044). The integration branch's newer migrations remain unapplied.
+- Read-only extension/function check: Vault is installed; `pg_cron` and `pg_net` are available but not installed. Only `invite-branch-staff` is currently listed as deployed; `daily-whatsapp-report`, `admin-shop-management` and `review-subscription-payment` are not listed as active functions.
+- Found a separate production-branch CI issue: main commit `e69d10b023a3feb08c72f546a57c14131b5154a0` has a failing Build workflow because `src/cloudBackup.test.js` imports `getCloudBusinessBackup`, which is implemented only in the integration branch. The same Build run reports 149 tests passed and one module-load failure; app build step was skipped. A separate Deploy workflow on that main commit reported success, but that does not make the failed build acceptable.
+- Created hotfix PR #14, `hotfix/remove-orphan-cloud-backup-test`, deleting only the orphaned test from main. The full cloud-backup feature and test remain together in PR #13. PR #14 is open and unmerged; its workflow checks have not yet appeared in the Actions response.
+- Added `docs/daily-whatsapp-report-activation-checklist.md` covering approved Meta template, secure secrets, Vault, scheduler, one-recipient test and rollback. No secrets or credentials were added.
+- No production database, Auth metadata, Edge Function, extension, scheduler, business data, PR merge or deployment was changed.
+- Release gate: do not merge PR #13 or apply its migrations until the owner explicitly approves production activation and the platform Super Admin, Auth redirect/SMTP and payment verification controls are ready. Do not tell shops that subscriptions/manual registration or automatic WhatsApp delivery are live yet.
