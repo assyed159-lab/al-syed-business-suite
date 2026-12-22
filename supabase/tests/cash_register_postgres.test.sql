@@ -1,5 +1,5 @@
 -- PostgreSQL integration tests for cash requests, approval ledger, opening balance and daily close.
--- Run only after cash_register_postgres_fixture.sql and migrations 018, 008-012, 1300.
+-- Run only after the cash register fixture and migrations 018, 008-012, 1300, 1350 and 1600.
 
 insert into public.businesses(id)
 values ('10000000-0000-4000-8000-000000000001');
@@ -20,7 +20,7 @@ insert into public.test_business_members(business_id,user_id) values
 insert into public.test_business_admins(business_id,user_id)
 values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002');
 
-insert into public.test_branch_permissions(business_id,branch_id,user_id,can_create) values
+insert into public.test_branch_permissions(business_id,branch_id,user_id,can_create,can_cash_in,can_cash_out) values
  ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',true,true,true),
  ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002',true,true,true),
  ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000003',false,true,false);
