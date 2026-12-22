@@ -352,7 +352,7 @@ export default function SuperAdminDashboard() {
           </Field>
           <Field label="Payment Method">
             <select value={form.paymentMethod} onChange={e => updateForm("paymentMethod", e.target.value)} style={field}>
-              <option value="cash">Cash</option>
+              <option value="cash">Cash</option><option value="jazzcash">JazzCash</option><option value="easypaisa">Easypaisa</option>
               <option value="bank">Bank Transfer</option>
               <option value="other">Other</option>
             </select>
@@ -477,7 +477,7 @@ export default function SuperAdminDashboard() {
             </Field>
             <Field label="Payment Method">
               <select value={manage.paymentMethod} onChange={e => updateManage("paymentMethod", e.target.value)} style={field}>
-                <option value="cash">Cash</option><option value="bank">Bank Transfer</option><option value="other">Other</option>
+                <option value="cash">Cash</option><option value="jazzcash">JazzCash</option><option value="easypaisa">Easypaisa</option><option value="bank">Bank Transfer</option><option value="other">Other</option>
               </select>
             </Field>
             <Field label="Payment Reference">
