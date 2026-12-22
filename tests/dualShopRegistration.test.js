@@ -129,6 +129,11 @@ test("Super Admin navigation and manual registration UI are gated by trusted app
   ]) assert.ok(dashboard.includes(label), "Missing registration field: " + label);
 });
 
+test("Super Admin retries keep idempotency keys tied to the exact submitted payload", () => {
+  assert.match(dashboard, /al-syed-suite:manual-registration:" \\+ encodeURIComponent\\(JSON\\.stringify\\(form\\)\\)/);
+  assert.match(dashboard, /selectedShop\\.business_id \\+ ":" \\+ operation \\+ ":" \\+ encodeURIComponent\\(JSON\\.stringify\\(extra\\)\\)/);
+});
+
 test("platform-only Super Admin accounts can sign in without a tenant device license", async () => {
   const source = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
   const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
