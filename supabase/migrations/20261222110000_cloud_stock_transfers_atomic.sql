@@ -386,7 +386,6 @@ begin
       where p.business_id = p_business_id
         and p.branch_id = p_destination_branch_id
         and lower(p.barcode) = lower(v_source.barcode)
-        and p.is_active = true
     ) then
       raise exception 'Destination branch already uses this barcode for a different item code';
     end if;
@@ -395,7 +394,6 @@ begin
       where p.business_id = p_business_id
         and p.branch_id = p_destination_branch_id
         and lower(p.sku) = lower(v_source.sku)
-        and p.is_active = true
     ) then
       raise exception 'Destination branch already uses this SKU for a different item code';
     end if;
