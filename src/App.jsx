@@ -172,7 +172,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     setBusinessSubscription(null);
-    if (!user || user.offline) return () => { active = false; };
+    if (!user || user.offline || (user.is_platform_admin && !user.business_id)) return () => { active = false; };
     const refreshEntitlements = async () => {
       if (!navigator.onLine) return;
       try {
@@ -214,6 +214,13 @@ export default function App() {
   useEffect(() => {
     let active = true;
     if (!user || user.offline) return () => { active = false; };
+    if (user.is_platform_admin && !user.business_id) {
+      setBranches([]);
+      setSelectedBranchId("");
+      localStorage.removeItem("alsyed_suite_selected_branch");
+      setBranchLoadError("");
+      return () => { active = false; };
+    }
     getBusinessBranches()
       .then(rows => {
         if (!active) return;
@@ -349,6 +356,12 @@ export default function App() {
     if (nextId) localStorage.setItem("alsyed_suite_selected_branch", nextId);
     else localStorage.removeItem("alsyed_suite_selected_branch");
   }
+
+  useEffect(() => {
+    if (user?.is_platform_admin && !user?.business_id) {
+      setPage("Super Admin");
+    }
+  }, [user?.is_platform_admin, user?.business_id]);
 
   const isAdmin = user?.role === "admin";
   const isPlatformAdmin = user?.is_platform_admin === true && !user?.offline;
