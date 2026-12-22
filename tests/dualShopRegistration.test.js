@@ -127,3 +127,13 @@ test("Super Admin navigation and manual registration UI are gated by trusted app
     "Payment Method", "Amount Received (PKR)", "Payment Reference", "Registration Notes"
   ]) assert.ok(dashboard.includes(label), "Missing registration field: " + label);
 });
+
+test("platform-only Super Admin accounts can sign in without a tenant device license", async () => {
+  const source = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
+  const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+  assert.match(source, /const isPlatformAdmin = auth\.user\.app_metadata\?\.platform_admin === true/);
+  assert.match(source, /A trusted platform administrator may be a platform-only account with no[\s\S]*?tenant membership/);
+  assert.match(source, /isPlatformAdmin && !profile\.business_id[\s\S]*?device_activation_status: "platform_admin"/);
+  assert.match(app, /user\.is_platform_admin && !user\.business_id[\s\S]*?setPage\("Super Admin"\)/);
+  assert.match(app, /user\.is_platform_admin && !user\.business_id[\s\S]*?setBranches\(\[\]\)/);
+});
