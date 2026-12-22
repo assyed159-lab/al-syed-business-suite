@@ -1058,3 +1058,14 @@ Work these in order, checking current code and evidence before implementation.
 - Subscription entitlement audit confirmed new online registrations receive the 14-day trial, manual registration creates the paid subscription, billing/recovery tables remain available after expiry, and the operational write guard covers the core business tables. Stock transfer writes remain blocked by guarded product/stock movement updates even though the transfer request table is RPC-only.
 - No production Supabase migration, production data/settings change, Edge Function deployment, PR merge or Pages deployment was performed. PR #13 remains open, draft and unmerged.
 - Next: continue remaining production-readiness and authorization review; production-only platform-admin designation, Auth redirects/email delivery configuration and approved Edge Function deployment remain owner-controlled release prerequisites.
+
+
+### 2026-12-22 — Pakistan business date applied to accounting form defaults
+
+- Exported the shared `getPakistanBusinessDateKey()` helper from `src/voucherValidationUtils.js` while retaining the existing `getLocalDateKey()` alias for current voucher consumers.
+- Updated `src/Expenses.jsx` so expense date defaults and post-save reset use the Pakistan business date, not UTC's date.
+- Updated `src/Purchases.jsx` so purchase date and supplier-payment date defaults and resets use the same `Asia/Karachi` business date.
+- Added `tests/pakistanBusinessDateUsage.test.js` and expanded `tests/voucherValidationUtils.test.js` to verify the UTC-to-Pakistan midnight boundary and accounting form usage.
+- Exact code/test head: `c4a89d705e7c03e658969d20453e717be5ba80be` on `integration/subscription-licensing-review`.
+- GitHub Actions for exact head `c4a89d705e7c03e658969d20453e717be5ba80be`: all 8 distinct required workflows succeeded — application build, migration syntax/PostgreSQL, POS/Purchase/Returns/Exchanges/Cash Register PostgreSQL, cloud stock transfers, subscription/device/registration PostgreSQL, cloud backup export, business settings RLS and Supabase Edge Function type check.
+- No production Supabase migration, production data/settings change, Edge Function deployment, PR merge or Pages deployment was performed. PR #13 remains open, draft and unmerged.
