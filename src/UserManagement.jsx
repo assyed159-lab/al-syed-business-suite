@@ -622,10 +622,9 @@ Yahan staff ka email enter karein. Al Syed Business Suite Supabase Auth invitati
                 <input
                   type="checkbox"
                   checked={cloudPermissions.inventory?.[permission] === true}
-                  onChange={event => setCloudPermissions(current => ({
-                    ...current,
-                    inventory: { ...(current.inventory || {}), [permission]: event.target.checked }
-                  }))}
+                  disabled
+                  aria-label={`Preview only: Inventory ${permission}`}
+                  title="Inventory permissions will become editable after server-side enforcement is released."
                 />
                 {permission === "adjust_stock" ? "Adjust Stock" : permission[0].toUpperCase() + permission.slice(1)}
               </label>
