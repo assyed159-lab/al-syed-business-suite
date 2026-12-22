@@ -60,6 +60,19 @@ function makeRequestId() {
   throw new Error("Secure request ID generate nahi ho saka. Updated browser use karein.");
 }
 
+function requestFingerprint(value) {
+  const input = JSON.stringify(value);
+  const seeds = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35];
+  const multipliers = [0x01000193, 0x85ebca6b, 0xc2b2ae35, 0x27d4eb2f];
+  return seeds.map((seed, index) => {
+    let hash = seed;
+    for (let i = 0; i < input.length; i += 1) {
+      hash = Math.imul(hash ^ input.charCodeAt(i), multipliers[index]);
+    }
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }).join("");
+}
+
 function getStableRequestId(storageKey, fallbackRef) {
   if (fallbackRef.current) return fallbackRef.current;
   try {
@@ -159,7 +172,7 @@ export default function SuperAdminDashboard() {
     setSaving(true);
     setError("");
     setMessage("");
-    const registrationKey = "al-syed-suite:manual-registration:" + encodeURIComponent(JSON.stringify(form));
+    const registrationKey = "al-syed-suite:manual-registration:" + requestFingerprint(form);
     if (registrationRequestKey.current !== registrationKey) {
       registrationRequestKey.current = registrationKey;
       registrationRequestId.current = null;
@@ -193,7 +206,7 @@ export default function SuperAdminDashboard() {
 
   async function runShopAction(operation, extra = {}) {
     if (!selectedShop) return;
-    const key = selectedShop.business_id + ":" + operation + ":" + encodeURIComponent(JSON.stringify(extra));
+    const key = selectedShop.business_id + ":" + operation + ":" + requestFingerprint(extra);
     const storageKey = "al-syed-suite:super-admin-action:" + key;
     if (!actionRequestIds.current.has(key)) {
       const ref = { current: null };
