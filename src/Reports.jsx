@@ -24,7 +24,9 @@ import {
   getCloudBranchPurchases,
   getCloudBranchSupplierPayments,
   getCloudBranchProducts,
-  getCloudBusinessSettings
+  getCloudBusinessSettings,
+  getDailyWhatsAppReportSettings,
+  saveDailyWhatsAppReportSettings
 } from "./supabase.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 import { calculatePaidRefundTotal, calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
@@ -128,6 +130,44 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
   const [cloudBusinessError, setCloudBusinessError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [businessName, setBusinessName] = useState("Al Syed Business");
+  const [dailyReportSettingsVisible, setDailyReportSettingsVisible] = useState(false);
+  const [dailyReportSettings, setDailyReportSettings] = useState({ recipientPhone: "", enabled: false, sendTime: "21:00" });
+  const [dailyReportSettingsBusy, setDailyReportSettingsBusy] = useState(false);
+  const [dailyReportSettingsStatus, setDailyReportSettingsStatus] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getDailyWhatsAppReportSettings()
+      .then(settings => {
+        if (!active || !settings) return;
+        setDailyReportSettingsVisible(true);
+        setDailyReportSettings({ recipientPhone: settings.recipientPhone, enabled: settings.enabled, sendTime: settings.sendTime });
+      })
+      .catch(error => {
+        if (active) setDailyReportSettingsStatus(error?.message || "Daily report settings load nahi ho sakin.");
+      });
+    return () => { active = false; };
+  }, [branchId]);
+
+  const handleSaveDailyReportSettings = async () => {
+    setDailyReportSettingsBusy(true);
+    setDailyReportSettingsStatus("");
+    try {
+      const saved = await saveDailyWhatsAppReportSettings(dailyReportSettings);
+      if (saved) setDailyReportSettings({
+        recipientPhone: saved.recipient_phone || dailyReportSettings.recipientPhone,
+        enabled: saved.enabled === true,
+        sendTime: String(saved.send_time || dailyReportSettings.sendTime).slice(0, 5)
+      });
+      setDailyReportSettingsStatus(dailyReportSettings.enabled
+        ? "Daily report schedule save ho gaya. Automatic delivery tab shuru hogi jab platform WhatsApp sender aur scheduler activate honge."
+        : "Daily WhatsApp report schedule band kar diya gaya hai.");
+    } catch (error) {
+      setDailyReportSettingsStatus(error?.message || "Settings save nahi ho sakin.");
+    } finally {
+      setDailyReportSettingsBusy(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -777,6 +817,38 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
         </div>
         )}
       </section>
+
+      {dailyReportSettingsVisible && (
+        <section className="panel">
+          <h3 style={{ marginTop: 0 }}>Automatic Daily WhatsApp Report</h3>
+          <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 13 }}>
+            Owner ke WhatsApp par tamam active branches ka consolidated daily report. Time Pakistan Standard Time (Asia/Karachi) ke mutabiq hai.
+          </p>
+          <label style={{ display: "block", marginBottom: 6 }}>Owner WhatsApp Number</label>
+          <input type="tel" value={dailyReportSettings.recipientPhone}
+            onChange={event => setDailyReportSettings(current => ({ ...current, recipientPhone: event.target.value }))}
+            placeholder="03XXXXXXXXX ya 923XXXXXXXXX"
+            style={{ width: "100%", maxWidth: 420, padding: 11, borderRadius: 8, border: "1px solid var(--border-color, #d1d5db)", background: "var(--card-bg, #fff)", color: "inherit" }} />
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, marginTop: 12 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input type="checkbox" checked={dailyReportSettings.enabled}
+                onChange={event => setDailyReportSettings(current => ({ ...current, enabled: event.target.checked }))} />
+              Enable daily report
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              Send time (Pakistan)
+              <input type="time" value={dailyReportSettings.sendTime}
+                onChange={event => setDailyReportSettings(current => ({ ...current, sendTime: event.target.value }))}
+                style={{ padding: 9, borderRadius: 8, border: "1px solid var(--border-color, #d1d5db)", background: "var(--card-bg, #fff)", color: "inherit" }} />
+            </label>
+            <button type="button" onClick={handleSaveDailyReportSettings} disabled={dailyReportSettingsBusy}
+              style={{ padding: "10px 16px", border: 0, borderRadius: 8, background: "#2563eb", color: "#fff", cursor: dailyReportSettingsBusy ? "wait" : "pointer", opacity: dailyReportSettingsBusy ? 0.65 : 1, fontWeight: 600 }}>
+              {dailyReportSettingsBusy ? "Saving..." : "Save Daily Report Settings"}
+            </button>
+          </div>
+          {dailyReportSettingsStatus && <p role="status" style={{ marginBottom: 0, fontSize: 13, color: "var(--text-secondary, #64748b)" }}>{dailyReportSettingsStatus}</p>}
+        </section>
+      )}
 
       <section style={{
         display: "grid",

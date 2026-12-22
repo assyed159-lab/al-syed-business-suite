@@ -1103,3 +1103,10 @@ Work these in order, checking current code and evidence before implementation.
 - This backend is intentionally not active yet: the current project has Vault and `pg_cron` available as extension options, but `pg_cron` is not installed and `pg_net` is not enabled. No extension was installed, no migration applied, no Edge Function deployed, and no WhatsApp message sent.
 - Activation still requires an approved Meta WhatsApp Business sender, a template approved for daily report delivery, and owner-provided sender secrets; a later migration will configure the scheduler securely using Vault after the sender is ready.
 - Implementation commit: pending CI verification.
+
+
+### 2026-12-22 — Daily WhatsApp report owner settings UI added
+- Added Reports-screen controls for a business admin to save the owner's WhatsApp number, enable/disable daily delivery and choose a send time in Pakistan time.
+- Added authenticated Supabase helpers; the browser never handles Meta access tokens or sender credentials. The server-side sender uses an approved WhatsApp template.
+- The UI explicitly states that saving a schedule does not activate delivery until platform sender credentials, an approved template and the secure scheduler are configured.
+- Draft branch only: migration is not applied to live Supabase, and no Edge Function is deployed or scheduled.

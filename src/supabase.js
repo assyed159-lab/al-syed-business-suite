@@ -835,6 +835,56 @@ function mapCloudBusinessSettings(row) {
   };
 }
 
+
+export async function getDailyWhatsAppReportSettings() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Daily WhatsApp report settings ke liye online login zaroori hai.");
+  }
+  if (!["admin", "owner"].includes(String(session.business_role || "").toLowerCase())) return null;
+  const rows = await request(
+    `/rest/v1/whatsapp_daily_report_settings?select=business_id,recipient_phone,enabled,send_time,timezone&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {}, session.access_token
+  );
+  const row = Array.isArray(rows) ? rows[0] : null;
+  return row ? {
+    recipientPhone: row.recipient_phone || "",
+    enabled: row.enabled === true,
+    sendTime: String(row.send_time || "21:00").slice(0, 5),
+    timezone: row.timezone || "Asia/Karachi"
+  } : { recipientPhone: "", enabled: false, sendTime: "21:00", timezone: "Asia/Karachi" };
+}
+
+export async function saveDailyWhatsAppReportSettings(settings) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Daily WhatsApp report settings save karne ke liye online login zaroori hai.");
+  }
+  if (!["admin", "owner"].includes(String(session.business_role || "").toLowerCase())) {
+    throw new Error("Daily WhatsApp report sirf business admin configure kar sakta hai.");
+  }
+  let recipientPhone = String(settings?.recipientPhone || "").replace(/\\D/g, "");
+  if (recipientPhone.startsWith("00")) recipientPhone = recipientPhone.slice(2);
+  if (recipientPhone.startsWith("0")) recipientPhone = "92" + recipientPhone.slice(1);
+  else if (recipientPhone.length === 10 && recipientPhone.startsWith("3")) recipientPhone = "92" + recipientPhone;
+  if (!/^\\d{8,15}$/.test(recipientPhone)) throw new Error("Valid WhatsApp number enter karein, misal: 923001234567.");
+  const sendTime = String(settings?.sendTime || "").trim();
+  if (!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(sendTime)) throw new Error("Daily report ka send time durust select karein.");
+  const rows = await request("/rest/v1/whatsapp_daily_report_settings?on_conflict=business_id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+    body: JSON.stringify({
+      business_id: session.business_id,
+      recipient_phone: recipientPhone,
+      enabled: settings?.enabled === true,
+      send_time: sendTime + ":00",
+      timezone: "Asia/Karachi",
+      updated_at: new Date().toISOString()
+    })
+  }, session.access_token);
+  return Array.isArray(rows) ? rows[0] : null;
+}
+
 export async function getCloudBusinessSettings() {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline) {
