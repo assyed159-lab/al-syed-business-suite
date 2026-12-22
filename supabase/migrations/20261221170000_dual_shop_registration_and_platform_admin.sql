@@ -205,11 +205,13 @@ begin
   ) values (
     p_request_id,p_actor_user_id,'manual_shop_registered',v_business_id,
     jsonb_build_object(
-      'payload_hash',v_payload_hash,'owner_user_id',p_owner_user_id,
+      'payload_hash',v_payload_hash,'business_id',v_business_id,
+      'group_id',v_group_id,'owner_user_id',p_owner_user_id,
       'owner_email',p_email,'shop_name',p_shop_name,'owner_name',p_owner_name,
-      'registration_source','manual','plan_code',p_plan_code,
+      'registration_source','manual','plan_code',p_plan_code,'status','active',
       'period_days',p_period_days,'payment_id',v_payment_id,
-      'branch_id',v_branch_id
+      'branch_id',v_branch_id,'period_starts_at',v_now,
+      'period_ends_at',v_now+pg_catalog.make_interval(days=>p_period_days)
     )
   );
 
