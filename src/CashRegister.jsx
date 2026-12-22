@@ -35,6 +35,7 @@ export default function CashRegister({ user, branchId = "", permissions = null }
   const canRequestCashIn = isAdmin || hasModulePermission(permissions, "cash_register", "request_cash_in");
   const canRequestCashOut = isAdmin || hasModulePermission(permissions, "cash_register", "request_cash_out");
   const canRequestCash = canRequestCashIn || canRequestCashOut;
+  const canCloseDay = isAdmin || hasModulePermission(permissions, "cash_register", "close_day");
   const [rows, setRows] = useState([]);
   const [ledgerSummary, setLedgerSummary] = useState(null);
   const [closingHistory, setClosingHistory] = useState([]);
@@ -165,7 +166,7 @@ export default function CashRegister({ user, branchId = "", permissions = null }
 
   async function submitDailyClosing(event) {
     event.preventDefault();
-    if (!isAdmin) return;
+    if (!canCloseDay) return;
     setBusy(true); setError(""); setMessage(""); setClosingResult(null);
     try {
       const result = await closeCashRegisterDay({
@@ -270,7 +271,7 @@ export default function CashRegister({ user, branchId = "", permissions = null }
         </form>
       )}
 
-      {isAdmin && (
+      {canCloseDay && (
         <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
           <h3 style={{ margin: "0 0 6px" }}>Daily Closing & Variance</h3>
           <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Har account ka actual counted balance enter karein. System balance ledger se compare hoga; closing report ledger mein koi cash movement add nahi karti.</p>
