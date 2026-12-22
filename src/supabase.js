@@ -516,6 +516,104 @@ export async function saveCloudBusinessSettings(settings) {
   return mapCloudBusinessSettings(rows[0]);
 }
 
+const CLOUD_BACKUP_TABLES = [
+  { table: "businesses", scope: "business", filter: "id", order: "id.asc" },
+  { table: "business_members", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "branch_memberships", scope: "business", filter: "business_id", order: "branch_id.asc,user_id.asc" },
+  { table: "branches", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "business_settings", scope: "business", filter: "business_id", order: "business_id.asc" },
+  { table: "cash_ledger_entries", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "cash_register_closings", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "cash_register_transactions", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "customer_store_credit_transactions", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "customer_store_credits", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "customers", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "expenses", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "product_categories", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "products", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "purchase_items", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "purchases", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sale_items", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sale_payments", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sales", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sales_exchange_items", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sales_exchanges", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sales_return_items", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "sales_returns", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "stock_movements", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "stock_transfers", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "supplier_payment_allocations", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "supplier_payment_events", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "supplier_payments", scope: "business", filter: "business_id", order: "id.asc", rpc: "export_legacy_supplier_payments_for_backup" },
+  { table: "suppliers", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "voucher_redemptions", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "vouchers", scope: "business", filter: "business_id", order: "id.asc" }
+];
+
+export async function getCloudBusinessBackup() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Cloud backup ke liye online Supabase login zaroori hai.");
+  }
+  requireBusinessAdminSession(session);
+
+  const data = {};
+  let totalRecords = 0;
+  const pageSize = 500;
+  const maxPagesPerTable = 100;
+  const maxTotalRecords = 100000;
+
+  for (const config of CLOUD_BACKUP_TABLES) {
+    const filterValue = session.business_id;
+    const rows = [];
+    for (let page = 0; page <= maxPagesPerTable; page += 1) {
+      const offset = page * pageSize;
+      const requestLimit = page === maxPagesPerTable ? 1 : pageSize;
+      const path = config.rpc
+        ? `/rest/v1/rpc/${config.rpc}`
+        : `/rest/v1/${config.table}?select=*&${config.filter}=eq.${encodeURIComponent(filterValue)}&order=${config.order}&limit=${requestLimit}&offset=${offset}`;
+      const options = config.rpc
+        ? {
+            method: "POST",
+            body: JSON.stringify({
+              p_business_id: filterValue,
+              p_limit: requestLimit,
+              p_offset: offset
+            })
+          }
+        : {};
+      const result = await request(path, options, session.access_token);
+      if (!Array.isArray(result)) {
+        throw new Error(`Cloud backup table ${config.table} se valid records nahi mile.`);
+      }
+      if (page === maxPagesPerTable) {
+        if (result.length > 0) {
+          throw new Error(`Cloud backup table ${config.table} 50,000 records se bari hai; export safely complete nahi ho saka.`);
+        }
+        break;
+      }
+      rows.push(...result);
+      totalRecords += result.length;
+      if (totalRecords > maxTotalRecords) {
+        throw new Error("Cloud backup mein 100,000 se zyada records hain. Isay chhote business exports mein divide karna hoga.");
+      }
+      if (result.length < pageSize) break;
+    }
+    data[config.table] = rows;
+  }
+
+  return {
+    business: {
+      id: session.business_id,
+      name: session.business_name || "Al Syed Business",
+      groupId: session.group_id || null
+    },
+    data,
+    exportedAt: new Date().toISOString(),
+    totalRecords
+  };
+}
+
 export async function getCashRegisterTransactions(branchId = "") {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id) {
