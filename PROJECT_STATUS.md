@@ -962,3 +962,11 @@ Work these in order, checking current code and evidence before implementation.
 - Corrected a missing closing paragraph tag in the online subscription activation email HTML.
 - Audit migration commit: `902a67d74a27edffab20783db8b64d2d3616a769`; privilege test commit: `8cbb3049010bec8e52a9ac969cb1dadecb653b17`; responsive UI commit: `201f943227a631be4980185ea5606d3e9a3e67aa`; email markup commit: `0442fccf171a7e0f93fc53dd4927c371a71d7e69`.
 - Latest CI is running on the updated integration branch. Keep PR #13 open/draft/unmerged and do not deploy or apply the migration to production before the required owner approval.
+
+### 2026-12-21 — Platform-only Super Admin login and session restoration added (CI pending)
+
+- Found an architectural gap: trusted platform administrators were still required to have a tenant business membership and device activation to sign in. That would prevent a dedicated platform-owner account from operating Super Admin independently of any customer shop.
+- Updated session creation and restoration so an Auth account with immutable `app_metadata.platform_admin=true` can use a platform-only session when it has no tenant membership. Such a session does not consume a customer shop's device license, is persisted and revalidated after refresh, and routes directly to the Super Admin Dashboard. Ordinary users still require an authorized business membership and the existing device controls.
+- Added regression assertions covering platform-only sign-in, session restore and Super Admin routing.
+- Code commits: session creation `e93a0a63c4bd9edf3ad8d3dc5ae550c16d45185b`; dashboard routing `f074b5dfcf3fe9279b5af1d43ca11c248d045792`; test `f6044991af989995a7f4b0fc5056b931b08b00af`; restore-session fix `55b8988e9926c34571aacb46ada39c7160c9c4da`; restore test `7b85abd835175ece63499f9f37ec85f82005d4b0`.
+- This is code-only and does not designate or modify any live Auth account. CI for the updated branch is pending. PR #13 remains open/draft/unmerged.
