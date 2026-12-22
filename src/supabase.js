@@ -180,6 +180,7 @@ async function completeSession(auth) {
       email: auth.user.email || null
     },
     email: auth.user.email || null,
+    platform_admin: auth.user.app_metadata?.platform_admin === true,
     ...profile
   };
 
@@ -367,6 +368,7 @@ export async function restoreSession() {
         email: auth.email || null
       },
       email: auth.email || null,
+      platform_admin: auth.app_metadata?.platform_admin === true,
       offline: false,
       session_status: "online"
     };
@@ -1979,3 +1981,69 @@ export async function deleteCloudInventoryCategory(name) {
 
 
 
+
+
+// Support tickets are business-scoped for submitters and platform-admin-only for
+// cross-business administration. PostgreSQL RLS is the final authorization layer.
+export async function createSupportTicket({ name, contact, subject, message }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.user?.id || !session?.business_id || session.offline) {
+    throw new Error("Support ticket submit karne ke liye online business login zaroori hai.");
+  }
+  const payload = {
+    business_id: session.business_id,
+    created_by: session.user.id,
+    requester_name: String(name || "").trim(),
+    requester_contact: String(contact || "").trim(),
+    subject: String(subject || "General inquiry").trim() || "General inquiry",
+    message: String(message || "").trim()
+  };
+  if (!payload.requester_name || payload.requester_name.length > 120) throw new Error("Name 1 se 120 characters ka hona chahiye.");
+  if (payload.requester_contact.length < 3 || payload.requester_contact.length > 160) throw new Error("Phone/email 3 se 160 characters ka hona chahiye.");
+  if (!payload.subject || payload.subject.length > 160) throw new Error("Subject 1 se 160 characters ka hona chahiye.");
+  if (!payload.message || payload.message.length > 5000) throw new Error("Message 1 se 5000 characters ka hona chahiye.");
+
+  const rows = await request("/rest/v1/support_tickets", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(payload)
+  }, session.access_token);
+  if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("Support ticket database mein save confirm nahi hui.");
+  return rows[0];
+}
+
+export async function getPlatformSupportTickets() {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Support Inbox sirf verified platform admin ke liye available hai.");
+  }
+  const rows = await request(
+    "/rest/v1/support_tickets?select=id,business_id,created_by,requester_name,requester_contact,subject,message,status,admin_note,created_at,updated_at&order=created_at.desc&limit=200",
+    {},
+    session.access_token
+  );
+  if (!Array.isArray(rows)) throw new Error("Support tickets ka response durust nahi.");
+  return rows;
+}
+
+export async function updatePlatformSupportTicket({ ticketId, status, adminNote }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Support ticket update sirf verified platform admin kar sakta hai.");
+  }
+  if (!ticketId) throw new Error("Ticket ID missing hai.");
+  if (!["open", "in_progress", "resolved"].includes(status)) throw new Error("Ticket status durust nahi.");
+  const note = String(adminNote || "").trim();
+  if (note.length > 5000) throw new Error("Admin note 5000 characters se zyada nahi ho sakta.");
+  const rows = await request(
+    `/rest/v1/support_tickets?id=eq.${encodeURIComponent(ticketId)}`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ status, admin_note: note || null, updated_at: new Date().toISOString() })
+    },
+    session.access_token
+  );
+  if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("Ticket update nahi hui. Platform admin permission check karein.");
+  return rows[0];
+}
