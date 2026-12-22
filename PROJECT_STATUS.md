@@ -88,6 +88,6 @@ The implementation's activation checklist is in `docs/dual-shop-registration-act
 
 1. Finish the remaining cloud/data migration and role/permission verification without changing live business data.
 2. Complete the Super Admin manual shop registration and owner onboarding behind a secure authorization boundary.
-3. Complete support ticket management.
-4. Finish subscription/device licensing only after platform-admin and payment verification controls are approved.
+3. Complete the staff module/action permission rollout only after the stale draft is safely rebased onto current `main`, its full combined CI passes, the live schema and migration order are revalidated, and the required production rollout approval is obtained.
+4. Finish subscription/device licensing only after platform-admin identity, SMTP/email delivery, and payment verification controls are approved.
 5. Complete social/AI integrations and final shop acceptance testing.
