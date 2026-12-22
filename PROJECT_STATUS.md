@@ -38,13 +38,13 @@ No production business rows were changed during this audit.
 
 - Local browser backup and Supabase cloud export are separate files.
 - Cloud export is an archive; it is **not** a one-click restore into Supabase.
-- Legacy browser-local records are not automatically imported into cloud tables.
+- Legacy browser-local records are not automatically imported into cloud tables. Backup & Restore now provides a separate unassigned Legacy Recovery Archive and local data-quality preview; it does not assign a business/branch or import any rows.
 - Do not delete old browser data or treat an empty cloud list as proof that old local records were migrated.
 - Keep a local backup and cloud export before any data migration or production cutover.
 
 ## Current limitations and unfinished product work
 
-1. **Legacy data migration:** Provide a safe dry-run importer with duplicate/conflict reporting and reconciliation before migrating older browser-local sales, purchases, customers, invoices, and other records.
+1. **Legacy data migration:** The local archive export and data-quality preview are implemented. A server-side stage/analyze/resolve/commit importer with duplicate/conflict review and a historical payment policy is still pending; do not import legacy rows or fabricate cash/stock ledger events.
 2. **SaaS onboarding and Super Admin:** Complete and security-review customer self-registration, Super Admin manual/offline shop registration, shop management, and first-business onboarding.
 3. **Subscriptions and device licensing:** The draft integration also contains device activation, subscription payment requests, and trusted server-side payment review. These remain gated. Do not deploy or enable payment-review code until the trusted platform-admin identity and payment-verification controls are formally approved.
 4. **Support inbox:** Contact Us currently provides phone, WhatsApp, and email links; the form prepares a WhatsApp message. It is not yet a database-backed ticket inbox for Super Admin.
@@ -82,7 +82,7 @@ The implementation's activation checklist is in `docs/dual-shop-registration-act
 
 ## Next work sequence
 
-1. Finish the remaining cloud/data migration and role/permission verification without changing live business data.
+1. Complete the server-side legacy recovery staging/import design and its full disposable PostgreSQL test matrix without changing live business data.
 2. Complete the Super Admin manual shop registration and owner onboarding behind a secure authorization boundary.
 3. Complete support ticket management.
 4. Finish subscription/device licensing only after platform-admin and payment verification controls are approved.
