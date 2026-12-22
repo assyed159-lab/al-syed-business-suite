@@ -5,6 +5,10 @@ import {
   makeBackup,
   validateBackup,
   isBackupKey,
+  isLegacyRecoveryKey,
+  collectLegacyRecoveryData,
+  makeLegacyRecoveryBackup,
+  validateLegacyRecoveryArchive,
   MAX_FILE_SIZE
 } from "../src/backupUtils.js";
 
@@ -194,4 +198,99 @@ test("restore reports when rollback itself cannot complete", async () => {
   assert.equal(result.rollbackSucceeded, false);
   assert.equal(result.error, "Incoming write failed");
   assert.equal(result.rollbackError, "Rollback cleanup failed");
+});
+
+
+test("business backups exclude device-local preferences and transient settings caches", () => {
+  const storage = createStorage({
+    alsyed_suite_products: JSON.stringify([{ id: "p1" }]),
+    alsyed_suite_selected_branch: "branch-a",
+    alsyed_suite_invoice_settings: JSON.stringify({ paper: "A4" }),
+    alsyed_suite_device_business_a: "device-id",
+    alsyed_suite_business_settings_business_a: JSON.stringify({ name: "cached" })
+  });
+  assert.deepEqual(collectBusinessData(storage), {
+    alsyed_suite_products: JSON.stringify([{ id: "p1" }])
+  });
+  for (const key of [
+    "alsyed_suite_selected_branch",
+    "alsyed_suite_invoice_settings",
+    "alsyed_suite_device_business_a",
+    "alsyed_suite_business_settings_business_a"
+  ]) assert.equal(isBackupKey(key), false);
+});
+
+test("legacy recovery archive collects only unscoped non-secret browser records", () => {
+  const storage = createStorage({
+    alsyed_suite_products: JSON.stringify([{ id: "p1" }]),
+    alsyed_suite_customers: "malformed-but-preserved",
+    alsyed_suite_sales: JSON.stringify([{ id: "s1" }]),
+    alsyed_suite_branch_branch_a_products: JSON.stringify([{ id: "branch-p1" }]),
+    alsyed_suite_users: JSON.stringify([{ password: "secret" }]),
+    alsyed_suite_session: "session-secret",
+    alsyed_suite_supabase_session: JSON.stringify({ access_token: "secret" }),
+    alsyed_suite_selected_branch: "branch-a",
+    alsyed_suite_invoice_settings: JSON.stringify({ paper: "A4" }),
+    alsyed_suite_device_business_a: "device-id",
+    alsyed_suite_business_settings_business_a: JSON.stringify({ name: "cached" }),
+    unrelated: "leave-alone"
+  });
+  assert.deepEqual(collectLegacyRecoveryData(storage), {
+    alsyed_suite_products: JSON.stringify([{ id: "p1" }]),
+    alsyed_suite_customers: "malformed-but-preserved",
+    alsyed_suite_sales: JSON.stringify([{ id: "s1" }])
+  });
+  assert.equal(isLegacyRecoveryKey("alsyed_suite_branch_branch_a_products"), false);
+  assert.equal(isLegacyRecoveryKey("alsyed_suite_products"), true);
+});
+
+test("legacy recovery archive remains unassigned and previews malformed JSON without modifying source", () => {
+  const raw = "not-json";
+  const archive = makeLegacyRecoveryBackup({
+    alsyed_suite_products: JSON.stringify([{ id: "p1" }]),
+    alsyed_suite_customers: raw
+  }, new Date("2026-12-21T00:00:00.000Z"));
+  const preview = validateLegacyRecoveryArchive(archive);
+  assert.equal(archive.scope, "unassigned-legacy-local-data");
+  assert.equal(archive.requiresOwnerReview, true);
+  assert.equal(archive.recordCount, 2);
+  assert.equal(preview.sectionCount, 2);
+  assert.equal(preview.validSections, 1);
+  assert.equal(preview.invalidSections, 1);
+  assert.equal(archive.data.alsyed_suite_customers, raw);
+});
+
+test("legacy recovery archive rejects protected keys, branch keys and incorrect metadata", () => {
+  assert.throws(() => makeLegacyRecoveryBackup({
+    alsyed_suite_session: "secret"
+  }), /invalid ya protected/);
+  assert.throws(() => makeLegacyRecoveryBackup({
+    alsyed_suite_branch_branch_a_sales: "[]"
+  }), /invalid ya protected/);
+  const valid = makeLegacyRecoveryBackup({});
+  assert.throws(() => validateLegacyRecoveryArchive({
+    ...valid,
+    requiresOwnerReview: false
+  }), /format valid nahi/);
+});
+
+test("local restore preserves device-local preferences and transient cloud cache", async () => {
+  const { restoreBusinessData } = await import("../src/backupUtils.js");
+  const storage = createStorage({
+    alsyed_suite_products: JSON.stringify([{ id: "old" }]),
+    alsyed_suite_selected_branch: "branch-a",
+    alsyed_suite_invoice_settings: JSON.stringify({ paper: "A4" }),
+    alsyed_suite_device_business_a: "device-id",
+    alsyed_suite_business_settings_business_a: JSON.stringify({ name: "cached" })
+  });
+  const backup = makeBackup({
+    alsyed_suite_products: JSON.stringify([{ id: "new" }])
+  });
+  const result = restoreBusinessData(backup, storage);
+  assert.equal(result.success, true);
+  assert.deepEqual(JSON.parse(storage.getItem("alsyed_suite_products")), [{ id: "new" }]);
+  assert.equal(storage.getItem("alsyed_suite_selected_branch"), "branch-a");
+  assert.equal(storage.getItem("alsyed_suite_invoice_settings"), JSON.stringify({ paper: "A4" }));
+  assert.equal(storage.getItem("alsyed_suite_device_business_a"), "device-id");
+  assert.equal(storage.getItem("alsyed_suite_business_settings_business_a"), JSON.stringify({ name: "cached" }));
 });
