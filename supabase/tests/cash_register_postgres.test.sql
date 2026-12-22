@@ -10,20 +10,23 @@ values ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-00000000
 insert into auth.users(id) values
  ('40000000-0000-4000-8000-000000000001'),
  ('40000000-0000-4000-8000-000000000002'),
- ('40000000-0000-4000-8000-000000000003');
+ ('40000000-0000-4000-8000-000000000003'),
+ ('40000000-0000-4000-8000-000000000004');
 
 insert into public.test_business_members(business_id,user_id) values
  ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001'),
  ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002'),
- ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000003');
+ ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000003'),
+ ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004');
 
 insert into public.test_business_admins(business_id,user_id)
 values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002');
 
-insert into public.test_branch_permissions(business_id,branch_id,user_id,can_create,can_cash_in,can_cash_out) values
- ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',true,true,true),
- ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002',true,true,true),
- ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000003',false,true,false);
+insert into public.test_branch_permissions(business_id,branch_id,user_id,can_create,can_cash_in,can_cash_out,can_close_day) values
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',true,true,true,false),
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002',true,true,true,true),
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000003',false,true,false,true),
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004',false,false,false,false);
 
 select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
 
@@ -358,3 +361,52 @@ end
 $cash_staff_permissions$;
 
 select 'Cash request staff module permission checks passed' as result;
+
+
+-- A staff member explicitly granted close_day may close the register; another may not.
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000003',false);
+
+do $cash_close_staff_permission$
+declare
+  v_result jsonb;
+  v_closing_date date := (pg_catalog.now() at time zone 'Asia/Karachi')::date;
+begin
+  v_result := public.close_cash_register_day(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    v_closing_date - 1,
+    '{"cash":0}'::jsonb,
+    'Delegated staff close'
+  );
+  if v_result->>'success'<>'true' or v_result->>'replayed'<>'false' then
+    raise exception 'Staff with cash_register.close_day could not close the register: %',v_result;
+  end if;
+end
+$cash_close_staff_permission$;
+
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000004',false);
+
+do $cash_close_staff_denied$
+declare
+  v_rejected boolean := false;
+  v_closing_date date := (pg_catalog.now() at time zone 'Asia/Karachi')::date;
+begin
+  begin
+    perform public.close_cash_register_day(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      v_closing_date - 2,
+      '{"cash":0}'::jsonb,
+      'Unauthorized staff close'
+    );
+  exception when others then
+    if position('Cash register close permission required' in sqlerrm)=0 then raise; end if;
+    v_rejected := true;
+  end;
+  if not v_rejected then
+    raise exception 'Staff without cash_register.close_day closed the register';
+  end if;
+end
+$cash_close_staff_denied$;
+
+select 'Delegated cash closing permission checks passed' as result;
