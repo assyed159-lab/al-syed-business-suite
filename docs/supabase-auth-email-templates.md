@@ -4,7 +4,7 @@ The application sends owner invitations through Supabase Auth. No permanent pass
 
 ## 1. Invite User template (manual registration and invited staff)
 
-In Supabase Dashboard open **Authentication → Email Templates → Invite User** and use this HTML body:
+First configure a custom SMTP sender if this project is on the Free plan and was created on or after June 3, 2026; Supabase restricts editing hosted email templates on those projects while built-in email delivery is enabled. Then open **Authentication → Email Templates → Invite User** and use this HTML body. Suggested subject: **Your Al Syed Business Suite shop account is ready**.
 
 ```html
 <div style="margin:0;padding:32px 12px;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a">
@@ -33,7 +33,7 @@ In Supabase Dashboard open **Authentication → Email Templates → Invite User*
 
 ## 2. Confirm Signup template (online self-registration)
 
-In **Authentication → Email Templates → Confirm signup**, use this body so online owner registration keeps a matching welcome/confirmation message:
+In **Authentication → Email Templates → Confirm signup**, use this body so online owner registration keeps a matching welcome/confirmation message. Suggested subject: **Confirm your Al Syed Business Suite account**.
 
 ```html
 <div style="margin:0;padding:32px 12px;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a">
@@ -60,6 +60,7 @@ In **Authentication → Email Templates → Confirm signup**, use this body so o
 
 - Supabase Auth must have the GitHub Pages application URL in its allowed redirect URLs:
   `https://assyed159-lab.github.io/al-syed-business-suite/`
-- For reliable customer delivery and branded sender details, configure a custom SMTP provider in **Authentication → SMTP Settings**. The built-in Supabase mail service has restrictive production sending limits.
+- Configure a custom SMTP provider in **Authentication → SMTP Settings** before customer launch. On Free projects created on or after June 3, 2026, custom SMTP (or an Auth Send Email hook / plan upgrade) is also required to edit hosted templates. The built-in Supabase mail service has restrictive production sending limits.
+- Supabase invitation links expire after the project's Email OTP Expiration setting (one hour by default). Owners should open the invitation promptly; the Super Admin may resend an invitation if the link expires.
 - Keep `SUPABASE_SERVICE_ROLE_KEY` only in Supabase Edge Function secrets. Never add it to Vite environment variables or browser code.
 - The Edge Function sets the invitation redirect URL to the app URL unless `MANUAL_SHOP_INVITE_REDIRECT_URL` is configured as an Edge Function secret.
