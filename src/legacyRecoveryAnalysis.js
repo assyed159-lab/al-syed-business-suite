@@ -22,6 +22,15 @@ function numberValue(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function normalizePhoneForComparison(value) {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("00")) return digits.slice(2);
+  if (digits.startsWith("0")) return "92" + digits.slice(1);
+  if (digits.length === 10 && digits.startsWith("3")) return "92" + digits;
+  return digits;
+}
+
 function addIssue(section, severity, code, message, recordIndex = null) {
   section.issues.push({ severity, code, message, recordIndex });
 }
@@ -117,6 +126,7 @@ function analyzeProducts(section) {
 
 function analyzeCustomers(section) {
   const ids = new Map();
+  const phones = new Map();
   section.records.forEach((customer, index) => {
     if (!isRecord(customer)) {
       addIssue(section, "blocking", "invalid_customer", "Customer record object nahi hai.", index + 1);
@@ -136,6 +146,9 @@ function analyzeCustomers(section) {
 
     if (customer.phone !== undefined && customer.phone !== null && typeof customer.phone !== "string") {
       addIssue(section, "review", "customer_phone_invalid", "Customer phone text format mein nahi hai.", index + 1);
+    } else if (hasText(customer.phone)) {
+      const phone = normalizePhoneForComparison(customer.phone);
+      if (phone) phones.set(phone, [...(phones.get(phone) || []), index + 1]);
     }
     if (hasText(customer.membership) && !MEMBERSHIPS.has(customer.membership.trim().toLowerCase())) {
       addIssue(section, "review", "membership_unmapped", `Membership "${customer.membership}" cloud membership options mein confirm nahi.`, index + 1);
@@ -147,7 +160,13 @@ function analyzeCustomers(section) {
       addIssue(section, "blocking", "duplicate_customer_id", `Legacy customer ID "${id}" duplicate hai (records ${indexes.join(", ")}).`);
     }
   }
+  for (const [phone, indexes] of phones) {
+    if (indexes.length > 1) {
+      addIssue(section, "blocking", "duplicate_customer_phone", `Customer phone "${phone}" multiple records mein hai (records ${indexes.join(", ")}); cloud customer matching conflict ho sakti hai.`);
+    }
+  }
   section.customerIds = ids;
+  section.customerPhones = phones;
   return section;
 }
 

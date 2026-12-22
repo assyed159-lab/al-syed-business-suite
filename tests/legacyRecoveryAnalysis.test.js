@@ -113,3 +113,26 @@ test("negative historical profit is allowed because a genuine sale can be a loss
   assert.equal(result.blockingIssues, 0);
   assert.equal(result.canProceedToOwnerReview, true);
 });
+
+test("legacy archive analysis blocks duplicate customer phones even when formatting differs", () => {
+  const result = analyzeLegacyRecoveryArchive(archive({
+    customers: [
+      customer({ id: "customer-a", phone: "0300-1234567" }),
+      customer({ id: "customer-b", phone: "+92 300 1234567" })
+    ]
+  }));
+
+  assert.ok(result.issues.some(issue => issue.code === "duplicate_customer_phone"));
+  assert.equal(result.canProceedToOwnerReview, false);
+});
+
+test("legacy archive analysis ignores blank customer phones when checking duplicates", () => {
+  const result = analyzeLegacyRecoveryArchive(archive({
+    customers: [
+      customer({ id: "customer-a", phone: "" }),
+      customer({ id: "customer-b", phone: "" })
+    ]
+  }));
+
+  assert.equal(result.issues.some(issue => issue.code === "duplicate_customer_phone"), false);
+});

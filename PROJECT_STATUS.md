@@ -1082,3 +1082,14 @@ Work these in order, checking current code and evidence before implementation.
 - GitHub Actions for exact code/test head: all 8 distinct required workflows succeeded — application build (including application tests and production build verification), migration syntax/PostgreSQL, POS/Purchase/Returns/Exchanges/Cash Register PostgreSQL, cloud stock transfers, subscription/device/registration PostgreSQL, cloud backup export, business settings RLS and Supabase Edge Function type check.
 - This is owner-initiated WhatsApp sharing, not unattended scheduled delivery. Automatic daily sending still needs an approved WhatsApp Business Cloud API sender, owner recipient configuration and scheduled server-side delivery; no external credentials or production messaging settings were changed.
 - No production migration, production data/settings change, Edge Function deployment, PR merge or Pages deployment was performed. PR #13 remains open, draft and unmerged.
+
+
+### 2026-12-22 — Legacy customer duplicate-phone detection hardened
+- Improved the local-only legacy archive quality analyzer to normalize phone digits before comparing customer records. Pakistan local formats such as `0300-1234567` and `+92 300 1234567` are treated as the same number.
+- Duplicate normalized customer phones are now blocking findings because the current cloud customer-profile workflow prevents duplicate phone profiles in a branch; this avoids presenting an archive as ready when its customer rows would conflict.
+- Blank phone values are ignored; missing phone numbers remain allowed and are not guessed.
+- Added regression tests for differently formatted duplicate numbers and blank phone fields.
+- Files: `src/legacyRecoveryAnalysis.js`, `tests/legacyRecoveryAnalysis.test.js`.
+- Verification: pushed to the integration branch; GitHub Actions for the resulting commit must be checked before calling the change verified.
+- Production impact: none. No live Supabase SQL, business records, deployment or merge was performed.
+- Next: continue safe archive import design only after a real owner archive is available for schema reconciliation; otherwise continue the remaining storage isolation and end-to-end acceptance work.
