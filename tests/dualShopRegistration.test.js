@@ -6,6 +6,7 @@ const migration = await readFile(new URL("../supabase/migrations/20261221170000_
 const fixture = await readFile(new URL("../supabase/tests/subscription_review_postgres_fixture.sql", import.meta.url), "utf8");
 const postgresTest = await readFile(new URL("../supabase/tests/subscription_review_postgres.test.sql", import.meta.url), "utf8");
 const edge = await readFile(new URL("../supabase/functions/admin-shop-management/index.ts", import.meta.url), "utf8");
+const paymentReview = await readFile(new URL("../supabase/functions/review-subscription-payment/index.ts", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const login = await readFile(new URL("../src/Login.jsx", import.meta.url), "utf8");
@@ -34,6 +35,8 @@ test("manual shop provisioning is idempotent, privileged and auditable", () => {
     "public.business_subscriptions",
     "public.business_subscription_payments",
     "platform_admin_audit_logs",
+    "activation_email_sent_at",
+    "activation_email_error",
     "payload_hash",
     "'manual'"
   ]) assert.ok(migration.includes(expected), "Missing manual registration safeguard: " + expected);
@@ -72,6 +75,13 @@ test("Edge Function never trusts browser-supplied roles or exposes the service r
   assert.match(edge, /manual_invitation_resent/);
   assert.match(edge, /platform_admin_register_shop/);
   assert.match(edge, /platform_admin_manage_shop_subscription/);
+  assert.match(paymentReview, /review_business_subscription_payment/);
+  assert.match(paymentReview, /api\.resend\.com\/emails/);
+  assert.match(paymentReview, /RESEND_API_KEY/);
+  assert.match(paymentReview, /ALSYED_FROM_EMAIL/);
+  assert.match(paymentReview, /activation_email_sent_at/);
+  assert.match(client, /reviewPlatformSubscriptionPayment/);
+  assert.match(dashboard, /Verify & Activate/);
   assert.doesNotMatch(client, /SUPABASE_SERVICE_ROLE_KEY|service_role/i);
 });
 
