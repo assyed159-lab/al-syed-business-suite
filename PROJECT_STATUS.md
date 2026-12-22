@@ -1,21 +1,21 @@
 # Al Syed Business Suite — Project Status & Continuity
 
-> **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
+> **Purpose:** This file is the durable handover record for future ChatGPT sessions and human contributors. Read this entire file and inspect the latest GitHub code before making any change. Continue from the recorded working point; do not restart the project or repeat completed work.
 
-**Last updated:** 2026-12-21 (dual shop registration review, Supabase Edge Function type fix and latest CI verified)  
+**Last updated:** 2026-12-22 (release readiness, main build hotfix, WhatsApp activation and shop pilot checklists)  
 **Repository:** https://github.com/assyed159-lab/al-syed-business-suite  
 **Default branch:** `main`  
 **Active development branch:** `integration/subscription-licensing-review`  
-**Active pull request:** [#13 — Integration validation: complete Al Syed cloud business suite](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)  
-**PR state:** Open, draft, not merged  
-**Continuity documentation:** `PROJECT_STATUS.md` and the README pointer are committed on the active integration branch; fetch the live branch head at the start of each session.  
-**Latest application implementation commit:** `34a26746bc39cd3a502460ced997079a9965e852` (show original daily closing report on safe retry; dual shop UI already present)  
-**Latest verified code/test commit:** `de16d8e94d77c42f533900c41ec60fc7ae91a009` (Supabase admin invitation/recovery link type fix; latest CI passed)  
-**Latest device licensing review documentation commit:** `ccc58407b3ac665a72a19ac8fa8e3b33da6a9ce6`  
-**Latest branch head before this status update:** `de16d8e94d77c42f533900c41ec60fc7ae91a009`  
-**Latest recovery audit commit:** `6c2966c38580265ac77b56f304a2df50ddaab6dd`  
-**Latest branch permission security audit commit:** `3e3e671d733929ac2489e4dfa9d18b05335ffd95`  
-**Main branch commit inspected for this update:** `e69d10b023a3feb08c72f546a57c14131b5154a0`
+**Active integration PR:** [#13 — Integration validation: complete Al Syed cloud business suite](https://github.com/assyed159-lab/al-syed-business-suite/pull/13)  
+**PR #13 state:** Open, draft, unmerged; latest branch head `33d41c7d43b773e39acea85167ad930a249a72ea`.  
+**Production branch hotfix PR:** [#14 — Restore main build by removing orphan cloud backup test](https://github.com/assyed159-lab/al-syed-business-suite/pull/14)  
+**PR #14 state:** Open, not merged; exact hotfix commit `e2b00cceb518a5ab048d2ddd413025b6082deb7c` has a successful Build workflow (tests, app build, output verification and artifact upload all passed).  
+**Latest integration code/test commit:** `32a12fad58ae8151869d9d55a12f6c18ff9c171e` (daily WhatsApp report backend and owner settings; all 8 required PR workflows passed on this exact code/test commit).  
+**Latest integration branch head:** `33d41c7d43b773e39acea85167ad930a249a72ea` (documentation/status additions after the verified code/test commit).  
+**Production main commit inspected:** `e69d10b023a3feb08c72f546a57c14131b5154a0`; its Build workflow failed because `src/cloudBackup.test.js` imports an integration-only export. PR #14 removes that orphan test from main; it has not yet been merged.  
+**Production Supabase:** project `aislofgcolnmkredddab` is active/healthy; migration history ends at `20261221065327` (migration 044). Newer integration migrations remain unapplied.  
+**Continuity documentation:** `PROJECT_STATUS.md`, `docs/daily-whatsapp-report-activation-checklist.md` and `docs/shop-pilot-acceptance-checklist.md` are committed on the active integration branch.
+
 
 ---
 
