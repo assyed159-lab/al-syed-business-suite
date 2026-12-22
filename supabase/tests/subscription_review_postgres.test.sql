@@ -78,6 +78,7 @@ declare
   v_renew_request uuid := '70000000-0000-4000-8000-000000000002';
   v_payment_count integer;
   v_audit_count integer;
+  v_legacy_business_id uuid;
 begin
   if has_table_privilege('authenticated','public.platform_admin_audit_logs','SELECT')
      or has_table_privilege('authenticated','public.platform_admin_audit_logs','INSERT') then
@@ -263,6 +264,53 @@ begin
   select count(*) into v_audit_count from public.platform_admin_audit_logs
   where target_business_id=v_business_id;
   if v_audit_count<>6 then raise exception 'Super Admin activity audit log is incomplete: %',v_audit_count; end if;
+
+  -- Legacy shops with no subscription row remain grandfathered, but Super Admin
+  -- can suspend them and later restore that original grandfathered state.
+  insert into public.business_groups(name) values ('Legacy Group') returning id into v_legacy_business_id;
+  insert into public.businesses(name,group_id)
+  values ('Grandfathered Legacy Shop',v_legacy_business_id)
+  returning id into v_legacy_business_id;
+  insert into public.business_group_members(group_id,user_id,role)
+  select group_id,'40000000-0000-4000-8000-000000000001','owner'
+  from public.businesses where id=v_legacy_business_id;
+  insert into public.business_members(business_id,user_id,role)
+  values (v_legacy_business_id,'40000000-0000-4000-8000-000000000001','admin');
+
+  v_action := public.platform_admin_manage_shop_subscription(
+    '70000000-0000-4000-8000-000000000008',
+    '40000000-0000-4000-8000-000000000002',
+    v_legacy_business_id,'suspend',null,null,null,null,null,null,'Legacy shop paused'
+  );
+  if v_action->>'status'<>'suspended'
+     or not exists(select 1 from public.business_subscriptions
+       where business_id=v_legacy_business_id and legacy_grandfathered and status='suspended') then
+    raise exception 'Legacy shop could not be suspended safely: %',v_action;
+  end if;
+
+  v_action := public.platform_admin_manage_shop_subscription(
+    '70000000-0000-4000-8000-000000000009',
+    '40000000-0000-4000-8000-000000000002',
+    v_legacy_business_id,'activate',null,null,null,null,null,null,'Restore legacy access'
+  );
+  if v_action->>'status'<>'legacy_active'
+     or exists(select 1 from public.business_subscriptions where business_id=v_legacy_business_id) then
+    raise exception 'Legacy shop activation did not restore grandfathered state: %',v_action;
+  end if;
+  insert into public.sales(business_id,total) values (v_legacy_business_id,10);
+
+  -- A first paid renewal for a grandfathered shop creates its subscription row.
+  v_action := public.platform_admin_manage_shop_subscription(
+    '70000000-0000-4000-8000-000000000010',
+    '40000000-0000-4000-8000-000000000002',
+    v_legacy_business_id,'renew','basic',30,1,5000,'cash','LEGACY-RENEW-01','First paid renewal'
+  );
+  if v_action->>'status'<>'active'
+     or not exists(select 1 from public.business_subscriptions
+       where business_id=v_legacy_business_id and status='active'
+         and plan_code='basic' and not legacy_grandfathered) then
+    raise exception 'First paid renewal did not activate a legacy shop: %',v_action;
+  end if;
 end;
 $manual_registration$;
 
