@@ -4,10 +4,11 @@ import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
   Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
-  Menu, X, LogOut, Database, Store, RotateCcw
+  Menu, X, LogOut, Database, Store, RotateCcw, Mail
 } from "lucide-react";
 
 import Login from "./Login.jsx";
+import ContactUs from "./ContactUs.jsx";
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
 import Expenses from "./Expenses.jsx";
@@ -48,7 +49,8 @@ const menu = [
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
   [Users, "User Management"],
-  [SettingsIcon, "Settings"]
+  [SettingsIcon, "Settings"],
+  [Mail, "Contact Us"]
 ];
 
 const staffPages = [
@@ -60,7 +62,8 @@ const staffPages = [
   "Customers",
   "Suppliers",
   "Invoices",
-  "Sales Returns"
+  "Sales Returns",
+  "Contact Us"
 ];
 
 const money = value =>
@@ -506,6 +509,8 @@ export default function App() {
           <UserManagement user={user} branches={branches} />
         ) : page === "Settings" && isAdmin ? (
           <SettingsPage />
+        ) : page === "Contact Us" ? (
+          <ContactUs />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
