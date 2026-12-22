@@ -921,3 +921,12 @@ Work these in order, checking current code and evidence before implementation.
 - Commits: migration fix `3971c4987032768e4107a3c664a5384868f9767c`; regression test `d55c12a9b57d712bf2ea3d50e8719681ff085930` (current branch head).
 - All 8 PR workflows and associated push-triggered PostgreSQL jobs have been queued for the current head. Do not mark the change verified until they finish successfully.
 - No production migration, live Supabase data/settings, Auth metadata, customer invitation, PR merge or deployment was performed. PR #13 remains open/draft/unmerged.
+
+### 2026-12-21 — Manual registration idempotency hardening fully verified
+
+- Completed the structured-payload hashing fix for Super Admin manual shop registration. The idempotency fingerprint now hashes a JSONB array rather than delimiter-joined user-controlled strings, preventing field-boundary collisions while preserving exact retry behavior.
+- Added a PostgreSQL regression test that reproduces the old delimiter collision and confirms a changed registration payload is rejected rather than treated as a replay.
+- Code/test commit: `d55c12a9b57d712bf2ea3d50e8719681ff085930`; latest branch head at verification: `7bb702534788cfbe17f76da75c5a33e7c1926aed`.
+- Verified **all 8 integration PR workflows passed on latest branch head `7bb7025`**: application build/tests, migration syntax, subscription onboarding/review PostgreSQL, POS/purchase PostgreSQL, business settings RLS, cloud stock transfers, cloud backup export, and Supabase Edge Function type checks. The subscription and POS push-triggered jobs also passed. The hash-fix commit's full check-runs all completed successfully.
+- PR #13 remains open, draft and unmerged. No production migration, Edge Function deployment, Auth metadata change, customer invitation, production data/settings change, or Pages deployment was performed.
+- Next development focus: continue end-to-end integration review and close remaining production-readiness gaps. Production activation still requires explicit owner-only approval for trusted platform-admin designation and external email/payment configuration.
