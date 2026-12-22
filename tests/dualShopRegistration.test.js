@@ -76,6 +76,8 @@ test("Edge Function never trusts browser-supplied roles or exposes the service r
   assert.match(edge, /platform_admin_register_shop/);
   assert.match(edge, /platform_admin_manage_shop_subscription/);
   assert.match(paymentReview, /review_business_subscription_payment/);
+  assert.match(paymentReview, /online_payment_approved/);
+  assert.match(paymentReview, /online_payment_rejected/);
   assert.match(paymentReview, /api\.resend\.com\/emails/);
   assert.match(paymentReview, /RESEND_API_KEY/);
   assert.match(paymentReview, /ALSYED_FROM_EMAIL/);
