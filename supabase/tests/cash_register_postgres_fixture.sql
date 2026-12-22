@@ -41,3 +41,30 @@ create table public.cash_register_transactions (
   ),
   foreign key (branch_id,business_id) references public.branches(id,business_id)
 );
+
+-- Model module-level cash request grants so the final migration order is tested.
+ALTER TABLE public.test_branch_permissions
+  ADD COLUMN can_cash_in boolean NOT NULL DEFAULT false,
+  ADD COLUMN can_cash_out boolean NOT NULL DEFAULT false;
+
+CREATE OR REPLACE FUNCTION public.has_branch_access(p_business_id uuid, p_branch_id uuid, p_action text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  SELECT auth.uid() IS NOT NULL
+    AND EXISTS (
+      SELECT 1 FROM public.test_branch_permissions p
+      WHERE p.business_id=p_business_id
+        AND p.branch_id=p_branch_id
+        AND p.user_id=auth.uid()
+        AND CASE p_action
+          WHEN 'create' THEN p.can_create
+          WHEN 'cash_register.request_cash_in' THEN p.can_cash_in
+          WHEN 'cash_register.request_cash_out' THEN p.can_cash_out
+          ELSE true
+        END
+    );
+$function$;
