@@ -52,13 +52,17 @@ begin
  if v_before<>v_after then raise exception 'Idempotent replay duplicated stock movement'; end if;
  select quantity into v_qty from public.products where id='30000000-0000-4000-8000-000000000001';
  if v_qty<>12 then raise exception 'Unexpected final stock quantity %',v_qty; end if;
+ update public.branch_memberships
+ set permissions=jsonb_set(permissions,'{inventory,adjust_stock}','false'::jsonb)
+ where user_id='40000000-0000-4000-8000-000000000002'
+   and branch_id='20000000-0000-4000-8000-000000000001';
  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
  begin
   perform public.adjust_inventory_stock(
    '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
    '30000000-0000-4000-8000-000000000001',12,13,'Denied adjustment','addition',
    '50000000-0000-4000-8000-000000000021');
-  raise exception 'Unexpected stock adjustment without inventory.edit';
+  raise exception 'Unexpected stock adjustment without inventory.adjust_stock';
  exception when others then
   if sqlerrm='Unexpected stock adjustment without inventory.edit' then raise; end if;
   if position('Inventory stock adjustment permission required' in sqlerrm)=0 then raise; end if;
