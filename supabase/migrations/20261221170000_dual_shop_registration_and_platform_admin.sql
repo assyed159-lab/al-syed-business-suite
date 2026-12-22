@@ -167,11 +167,13 @@ begin
     raise exception 'Registration notes must be 1000 characters or fewer';
   end if;
 
-  v_payload_hash := pg_catalog.md5(pg_catalog.concat_ws('|',
-    p_owner_user_id::text,p_shop_name,p_owner_name,p_email,p_mobile,p_address,
-    p_plan_code,p_period_days::text,p_payment_method,p_amount_received::text,
-    p_payment_reference,coalesce(v_notes,'')
-  ));
+  -- Hash a structured JSON array so user-controlled delimiters cannot
+  -- make two different registration payloads compare equal on retry.
+  v_payload_hash := pg_catalog.md5(pg_catalog.jsonb_build_array(
+    p_owner_user_id,p_shop_name,p_owner_name,p_email,p_mobile,p_address,
+    p_plan_code,p_period_days,p_payment_method,p_amount_received,
+    p_payment_reference,v_notes
+  )::text);
 
   select * into v_existing
   from public.platform_admin_audit_logs
