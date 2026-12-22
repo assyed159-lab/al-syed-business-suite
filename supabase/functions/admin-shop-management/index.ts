@@ -256,8 +256,8 @@ Deno.serve(async (req: Request) => {
     const { data: ownerResponse, error: ownerError } = await adminClient.auth.admin.getUserById(membership.user_id);
     const owner = ownerResponse?.user;
     if (ownerError || !owner?.email) return json(404, { error: "Shop owner Auth account could not be found." }, origin);
-    if (owner.last_sign_in_at) {
-      return json(409, { error: "Owner has already signed in. No setup invitation is pending." }, origin);
+    if (owner.user_metadata?.manual_shop_setup_completed === true) {
+      return json(409, { error: "Owner has completed password setup. No setup invitation is pending." }, origin);
     }
     if (owner.user_metadata?.onboarding_type !== "manual_shop_owner") {
       return json(409, { error: "This account is not a manual shop owner invitation." }, origin);
