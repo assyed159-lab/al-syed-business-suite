@@ -91,3 +91,14 @@ The implementation's activation checklist is in `docs/dual-shop-registration-act
 3. Complete the staff module/action permission rollout only after the stale draft is safely rebased onto current `main`, its full combined CI passes, the live schema and migration order are revalidated, and the required production rollout approval is obtained.
 4. Finish subscription/device licensing only after platform-admin identity, SMTP/email delivery, and payment verification controls are approved.
 5. Complete social/AI integrations and final shop acceptance testing.
+
+
+## Branch-scoped financial read fix (merged 2026-12-22)
+
+PR #31 merged as commit `ce3a81c074088654b94be3940bf7d5e46b1faa68`. Root cause: migration `202612210043_remove_cross_branch_financial_policy_bypasses.sql` removed legacy permissive SELECT policies but left only restrictive branch policies. PostgreSQL therefore returned zero visible rows to authenticated users even though financial records existed.
+
+- Added branch-scoped permissive SELECT policies paired with the existing restrictive `has_branch_access(..., 'view')` checks for sales, sale items, expenses, purchases, purchase items, cash ledger entries, cash register transactions, and sale payment ledger rows.
+- Added PostgreSQL integration CI proving assigned-branch rows are visible and other-branch rows remain hidden.
+- All six PR workflows passed: build, branch financial read RLS, business settings RLS, support tickets RLS, cloud backup export, and cloud stock transfer.
+- Applied the migration to the live Supabase database and verified as the authenticated owner: 12 sales (Rs. 15,650 total, Rs. 2,920 recorded profit), 3 expenses (Rs. 701), 3 purchases (Rs. 3,300), and 14 sale-item rows are now visible under RLS.
+- No existing business records were modified. Today's sales can still correctly show zero when no sale was recorded on the current date; latest existing sale date in Pakistan timezone is 2026-12-19.
