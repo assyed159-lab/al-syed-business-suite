@@ -12,6 +12,7 @@ Scope: isolated storage foundation only; live POS checkout remains online-only.
 - Outbox APIs support enqueue, branch-scoped listing, status updates, and pending-count lookup. A sale can only be marked synced when a server sale ID and invoice number are supplied.
 - Transient sync error classification is available for the future sync worker.
 - Unit tests cover envelope creation, invalid inputs, and transient-vs-permanent error classification.
+- Added `fake-indexeddb`-based integration tests for snapshot persistence, branch isolation, duplicate transaction IDs, outbox counts, attempt tracking, confirmed-sync requirements, and missing-record failures.
 
 ## Explicitly not implemented
 
@@ -24,7 +25,7 @@ Scope: isolated storage foundation only; live POS checkout remains online-only.
 ## Safety / next steps
 
 1. Run CI and inspect build/test results.
-2. Add IndexedDB integration tests with a controlled browser test environment before wiring UI.
+2. Run the IndexedDB integration tests in CI and add real-browser acceptance tests before wiring UI.
 3. Cache authorized branch products/customers after a successful online fetch, with explicit freshness metadata and safe quota handling.
 4. Review the existing `commit_pos_sale` RPC and add a stable client transaction UUID/idempotency contract through a reviewed migration before any queue replay.
 5. Implement a sequential reconnect sync worker with explicit conflict states and no silent data loss.
