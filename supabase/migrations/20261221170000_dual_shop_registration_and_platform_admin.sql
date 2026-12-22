@@ -116,7 +116,7 @@ begin
   if p_payment_method is null or p_payment_method not in ('cash','bank','other') then
     raise exception 'Payment method must be Cash, Bank Transfer or Other';
   end if;
-  if p_amount_received is null or p_amount_received <= 0 or p_amount_received > 999999999999 then
+  if p_amount_received is null or p_amount_received <= 0 or p_amount_received > 9999999999.99 then
     raise exception 'Enter a valid amount received in PKR';
   end if;
   if pg_catalog.char_length(p_payment_reference) not between 4 and 120 then
@@ -197,7 +197,7 @@ begin
     payer_note,status,submitted_by,reviewed_by,reviewed_at,admin_note
   ) values (
     v_business_id,p_plan_code,p_amount_received,'PKR',p_payment_method,p_payment_reference,
-    v_notes,'approved',p_actor_user_id,p_actor_user_id,v_now,v_notes
+    pg_catalog.left(v_notes,500),'approved',p_actor_user_id,p_actor_user_id,v_now,pg_catalog.left(v_notes,500)
   ) returning id into v_payment_id;
 
   insert into public.platform_admin_audit_logs(
@@ -357,7 +357,7 @@ begin
   if not found then raise exception 'Shop subscription record not found'; end if;
 
   if v_action in ('renew','record_payment') then
-    if p_amount is null or p_amount<=0 or p_amount>999999999999 then
+    if p_amount is null or p_amount<=0 or p_amount>9999999999.99 then
       raise exception 'Enter a valid payment amount in PKR';
     end if;
     if p_payment_method is null or p_payment_method not in ('cash','bank','other') then
