@@ -267,6 +267,22 @@ begin
     v_business_id,'renew','pro',45,2,10000,'bank','BANK-MAN-0001','Renewal verified offline'
   );
   if v_replay->>'replayed'<>'true' then raise exception 'Renewal replay failed: %',v_replay; end if;
+
+  -- A different reference/note boundary previously produced the same
+  -- concat_ws('|', ...) string and could be mistaken for an exact retry.
+  begin
+    perform public.platform_admin_manage_shop_subscription(
+      '70000000-0000-4000-8000-000000000002',
+      '40000000-0000-4000-8000-000000000002',
+      v_business_id,'renew','pro',45,2,10000,'bank',
+      'BANK-MAN-0001|Renewal','verified offline'
+    );
+    raise exception 'Changed admin action payload was accepted as an exact retry';
+  exception when others then
+    if sqlerrm='Changed admin action payload was accepted as an exact retry' then raise; end if;
+    if position('already used with different details' in sqlerrm)=0 then raise; end if;
+  end;
+
   select count(*) into v_payment_count from public.business_subscription_payments
   where business_id=v_business_id;
   if v_payment_count<>2 then raise exception 'Renewal replay duplicated the bank payment'; end if;
