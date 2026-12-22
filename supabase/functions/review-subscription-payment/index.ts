@@ -112,7 +112,7 @@ async function sendOnlineActivationEmail(
               <p>Assalam-o-Alaikum ${ownerName},</p>
               <p>Your online payment has been verified and the subscription for <strong>${shopName}</strong> is now active.</p>
               <p><strong>Plan:</strong> ${plan}</p>
-              <p>You can view your subscription expiry and shop details in your dashboard.
+              <p>You can view your subscription expiry and shop details in your dashboard.</p>
               <p>Sign in using the email address you registered with and the password you created during registration. No password is included in this email.</p>
               <p style="margin:28px 0"><a href="${loginUrl}" style="display:inline-block;padding:14px 22px;border-radius:9px;background:#0f766e;color:#fff;text-decoration:none;font-weight:bold">Open My Business Suite</a></p>
               <p style="font-size:13px;color:#64748b">Keep your password private. If you did not make this payment, contact Al Syed Group support.</p>
