@@ -1047,6 +1047,31 @@ export async function getPlatformAdminShops() {
   return Array.isArray(result?.shops) ? result.shops : [];
 }
 
+export async function reviewPlatformSubscriptionPayment(payload) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.is_platform_admin !== true) {
+    throw new Error("Online Super Admin login zaroori hai.");
+  }
+  if (!payload?.paymentId || !["approved", "rejected"].includes(payload.decision)) {
+    throw new Error("Payment review request incomplete hai.");
+  }
+  return request(
+    "/functions/v1/review-subscription-payment",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        payment_id: payload.paymentId,
+        decision: payload.decision,
+        admin_note: payload.adminNote || null,
+        verified_amount: payload.decision === "approved" ? Number(payload.verifiedAmount) : null,
+        period_days: payload.decision === "approved" ? Number(payload.periodDays) : null,
+        max_devices: payload.decision === "approved" ? Number(payload.maxDevices) : null
+      })
+    },
+    session.access_token
+  );
+}
+
 export async function registerShopManually(payload) {
   if (!payload?.requestId) throw new Error("Registration request ID missing hai.");
   const result = await callPlatformAdmin("manual_register", {
