@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { hasModulePermission } from "./permissionUtils.js";
+import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
 import { Wallet, Plus } from "lucide-react";
 import {
   getCloudSessionContext,
@@ -27,6 +28,10 @@ const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2
 });
+const getRetryStorage = () => {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
+};
 
 export default function Expenses({ branchId = "", permissions = null, isAdmin = false }) {
   const canCreateExpense = isAdmin || hasModulePermission(permissions, "expenses", "create");
@@ -96,27 +101,32 @@ export default function Expenses({ branchId = "", permissions = null, isAdmin = 
       return alert("Online login ya branch connection available nahi.");
     }
 
-    if (!idempotencyKeyRef.current) {
-      try {
-        idempotencyKeyRef.current = createCloudIdempotencyKey();
-      } catch (error) {
-        return alert(error?.message || "Secure expense key generate nahi hui.");
-      }
+    const payload = {
+      branch_id: branchId,
+      category,
+      description: description.trim(),
+      amount: Number(value.toFixed(2)),
+      expense_date: date,
+      payment_method: paymentMethod.toLowerCase()
+    };
+    const retryFingerprint = JSON.stringify(payload);
+    const retryScope = ["expense", session.businessId, session.userId, branchId].join(":");
+    let requestKey;
+    try {
+      requestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, retryFingerprint, createCloudIdempotencyKey
+      );
+      idempotencyKeyRef.current = requestKey;
+    } catch (error) {
+      return alert(error?.message || "Secure expense key generate nahi hui.");
     }
 
     setSaving(true);
     try {
       const result = await commitExpense({
         businessId: session.businessId,
-        idempotencyKey: idempotencyKeyRef.current,
-        payload: {
-          branch_id: branchId,
-          category,
-          description: description.trim(),
-          amount: Number(value.toFixed(2)),
-          expense_date: date,
-          payment_method: paymentMethod.toLowerCase()
-        }
+        idempotencyKey: requestKey,
+        payload
       });
       if (!result?.success || !result?.expense_id || !result?.ledger_entry_id) {
         throw new Error("Cloud database ne expense aur ledger confirmation return nahi ki.");
@@ -125,6 +135,7 @@ export default function Expenses({ branchId = "", permissions = null, isAdmin = 
       try {
         await refreshExpenses();
         setCloudStatus("ready");
+        clearPersistentIdempotencyKey(getRetryStorage(), retryScope, retryFingerprint);
         idempotencyKeyRef.current = null;
       } catch (refreshError) {
         setCloudStatus("error");
