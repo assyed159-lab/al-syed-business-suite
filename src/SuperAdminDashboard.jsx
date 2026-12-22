@@ -59,6 +59,29 @@ function makeRequestId() {
   throw new Error("Secure request ID generate nahi ho saka. Updated browser use karein.");
 }
 
+function getStableRequestId(storageKey, fallbackRef) {
+  if (fallbackRef.current) return fallbackRef.current;
+  try {
+    const saved = window.sessionStorage.getItem(storageKey);
+    if (saved) {
+      fallbackRef.current = saved;
+      return saved;
+    }
+    const created = makeRequestId();
+    window.sessionStorage.setItem(storageKey, created);
+    fallbackRef.current = created;
+    return created;
+  } catch {
+    fallbackRef.current = makeRequestId();
+    return fallbackRef.current;
+  }
+}
+
+function clearStableRequestId(storageKey, fallbackRef) {
+  fallbackRef.current = null;
+  try { window.sessionStorage.removeItem(storageKey); } catch { /* storage may be unavailable */ }
+}
+
 function Field({ label, children, wide = false }) {
   return (
     <label style={{ display: "grid", gap: 6, minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
@@ -91,6 +114,7 @@ export default function SuperAdminDashboard() {
     amount: "", paymentMethod: "cash", paymentReference: "", note: ""
   });
   const registrationRequestId = useRef(null);
+  const registrationRequestKey = useRef("");
   const actionRequestIds = useRef(new Map());
 
   const load = useCallback(async () => {
@@ -127,13 +151,19 @@ export default function SuperAdminDashboard() {
     setSaving(true);
     setError("");
     setMessage("");
-    if (!registrationRequestId.current) registrationRequestId.current = makeRequestId();
+    const registrationKey = "al-syed-suite:manual-registration:" + form.email.trim().toLowerCase();
+    if (registrationRequestKey.current !== registrationKey) {
+      registrationRequestKey.current = registrationKey;
+      registrationRequestId.current = null;
+    }
+    const requestId = getStableRequestId(registrationKey, registrationRequestId);
     try {
       const result = await registerShopManually({
         ...form,
-        requestId: registrationRequestId.current
+        requestId
       });
-      registrationRequestId.current = null;
+      clearStableRequestId(registrationKey, registrationRequestId);
+      registrationRequestKey.current = "";
       setMessage(
         result.invitation_status === "invitation_sent"
           ? "Shop register ho gayi aur owner ko secure password-setup invitation bhej di gayi."
@@ -156,7 +186,11 @@ export default function SuperAdminDashboard() {
   async function runShopAction(operation, extra = {}) {
     if (!selectedShop) return;
     const key = selectedShop.business_id + ":" + operation;
-    if (!actionRequestIds.current.has(key)) actionRequestIds.current.set(key, makeRequestId());
+    const storageKey = "al-syed-suite:super-admin-action:" + key;
+    if (!actionRequestIds.current.has(key)) {
+      const ref = { current: null };
+      actionRequestIds.current.set(key, getStableRequestId(storageKey, ref));
+    }
     setBusyAction(operation);
     setError("");
     setMessage("");
@@ -168,6 +202,7 @@ export default function SuperAdminDashboard() {
         ...extra
       });
       actionRequestIds.current.delete(key);
+      try { window.sessionStorage.removeItem(storageKey); } catch { /* storage may be unavailable */ }
       setMessage(result.replayed
         ? "Pehli admin request pehle hi complete ho chuki thi. Wohi result recover kar liya gaya."
         : "Shop subscription update aur audit record save ho gaya.");
