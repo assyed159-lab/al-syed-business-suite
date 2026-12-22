@@ -15,6 +15,7 @@ function requireIndexedDB() {
 function openDatabase() {
   return new Promise((resolve, reject) => {
     const request = requireIndexedDB().open(DB_NAME, DB_VERSION);
+    let settled = false;
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(SNAPSHOTS)) {
@@ -27,11 +28,27 @@ function openDatabase() {
       }
     };
     request.onsuccess = () => {
-      request.result.onversionchange = () => request.result.close();
-      resolve(request.result);
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      if (settled) {
+        // A blocked open may later succeed after another tab closes. Do not leak
+        // a connection after the caller has already received the blocked error.
+        db.close();
+        return;
+      }
+      settled = true;
+      resolve(db);
     };
-    request.onerror = () => reject(request.error || new Error("Offline database open nahi hua."));
-    request.onblocked = () => reject(new Error("Offline database update doosri open app window ki wajah se ruk gaya."));
+    request.onerror = () => {
+      if (settled) return;
+      settled = true;
+      reject(request.error || new Error("Offline database open nahi hua."));
+    };
+    request.onblocked = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("Offline database update doosri open app window ki wajah se ruk gaya."));
+    };
   });
 }
 
