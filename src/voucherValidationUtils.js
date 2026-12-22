@@ -1,9 +1,16 @@
-export function getLocalDateKey(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+// Match PostgreSQL voucher expiry checks and Pakistan shop operating dates.
+export function getPakistanBusinessDateKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Karachi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+  const part = type => parts.find(item => item.type === type)?.value || "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
+
+export const getLocalDateKey = getPakistanBusinessDateKey;
 
 export function isValidDateKey(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -44,4 +51,13 @@ export function evaluateVoucher(voucher, voucherBase, today = getLocalDateKey())
   const discount = Number(Math.min(base, rawDiscount).toFixed(2));
   if (!Number.isFinite(discount) || discount <= 0) return { ok: false, reason: "no_discount" };
   return { ok: true, discount };
+}
+
+
+// Voucher redemption rows reference their voucher and must remain auditable.
+// Only vouchers with a verified zero-use count can be deleted; used vouchers
+// should be deactivated instead of removed.
+export function isVoucherUnusedForDeletion(voucher) {
+  const usedCount = Number(voucher?.usedCount ?? 0);
+  return Number.isInteger(usedCount) && usedCount === 0;
 }

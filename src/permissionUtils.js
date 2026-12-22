@@ -1,23 +1,18 @@
-// Canonical permission catalogue for the planned module/action authorization model.
-// This utility is deliberately not wired to current RLS or staff assignment writes:
-// those still use the legacy flat view/create/edit/delete contract.
+// Canonical permission catalogue shared by the staff editor, app navigation,
+// invitation validation, and database-side module/action authorization.
 export const PERMISSION_CATALOG = Object.freeze({
   dashboard: ["view"],
-  sales: ["view", "create", "collect_payment", "discount", "create_return", "confirm_refund_payout", "create_exchange"],
+  sales: ["view", "create", "edit", "delete", "discount", "create_return", "confirm_refund_payout", "create_exchange"],
   inventory: ["view", "create", "edit", "delete", "adjust_stock"],
-  purchases: ["view", "create", "record_supplier_payment"],
-  customers: ["view", "view_financials", "edit", "issue_store_credit", "redeem_store_credit"],
-  suppliers: ["view", "create", "edit", "record_supplier_payment"],
-  expenses: ["view", "create", "edit", "delete"],
-  cash_register: ["view", "request_cash_in", "request_cash_out", "approve", "reject"],
+  purchases: ["view", "create"],
+  customers: ["view", "create", "edit", "collect_payment", "issue_store_credit", "redeem_store_credit"],
+  suppliers: ["view", "create", "edit", "delete", "record_supplier_payment"],
+  expenses: ["view", "create"],
+  cash_register: ["view", "opening_balance", "close_day", "request_cash_in", "request_cash_out"],
   invoices: ["view", "share"],
   vouchers: ["view", "create", "edit", "delete", "redeem"],
-  stock_transfers: ["view", "create", "approve"],
   reports: ["view", "export"],
-  branches: ["view", "create", "edit"],
-  staff: ["view", "invite", "edit_permissions", "deactivate"],
-  settings: ["view", "edit"],
-  backup: ["export", "restore"]
+  branches: ["view"],
 });
 
 export function createEmptyPermissions() {
@@ -66,6 +61,7 @@ export function listGrantedPermissions(permissions) {
 const ROLE_DEFAULT_GRANTS = Object.freeze({
   staff: [
     "dashboard.view",
+    "branches.view",
     "sales.view",
     "sales.create",
     "inventory.view",
@@ -74,9 +70,10 @@ const ROLE_DEFAULT_GRANTS = Object.freeze({
   ],
   manager: [
     "dashboard.view",
+    "branches.view",
     "sales.view",
     "sales.create",
-    "sales.collect_payment",
+    "customers.collect_payment",
     "sales.discount",
     "sales.create_return",
     "inventory.view",
@@ -86,7 +83,6 @@ const ROLE_DEFAULT_GRANTS = Object.freeze({
     "purchases.view",
     "purchases.create",
     "customers.view",
-    "customers.view_financials",
     "customers.edit",
     "suppliers.view",
     "suppliers.create",
@@ -101,14 +97,11 @@ const ROLE_DEFAULT_GRANTS = Object.freeze({
     "reports.view",
     "vouchers.view",
     "vouchers.redeem",
-    "stock_transfers.view",
-    "stock_transfers.create"
   ]
 });
 
-// These are optional starting templates for a future permission editor, not
-// grants applied to current accounts. Branch admin intentionally has no
-// implicit all-access preset; sensitive powers must be explicitly reviewed.
+// These are starter grants for a new invitation form, not permissions silently
+// applied to existing accounts. Sensitive actions remain opt-in.
 export function createRolePermissionDefaults(role) {
   const result = createEmptyPermissions();
   const grants = ROLE_DEFAULT_GRANTS[String(role || "").toLowerCase()] || [];

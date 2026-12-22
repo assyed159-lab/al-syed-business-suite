@@ -1,10 +1,10 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
   Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
-  Menu, X, LogOut, Database, Store, RotateCcw
+  Menu, X, LogOut, Database, Store, RotateCcw, Monitor, ShieldCheck
 } from "lucide-react";
 
 import Login from "./Login.jsx";
@@ -20,15 +20,33 @@ import Suppliers from "./Suppliers.jsx";
 import Accounts from "./Accounts.jsx";
 import CashRegister from "./CashRegister.jsx";
 import BranchManagement from "./BranchManagement.jsx";
+import DeviceLicensing from "./DeviceLicensing.jsx";
+import SubscriptionPayments from "./SubscriptionPayments.jsx";
+import SuperAdminDashboard from "./SuperAdminDashboard.jsx";
 import StockTransfers from "./StockTransfers.jsx";
 import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts } from "./supabase.js";
+import {
+  restoreSession,
+  consumeAuthActionFromUrl,
+  signOut,
+  getBusinessBranches,
+  getCloudBranchProducts,
+  getMyBranchMembership,
+  getCloudBranchSales,
+  getCloudBranchSalesReturns,
+  getCloudBranchSalesExchanges,
+  getCloudBranchExpenses,
+  getBusinessSubscription,
+  refreshBusinessDeviceActivation
+} from "./supabase.js";
+import { hasModulePermission, normalizeModulePermissions } from "./permissionUtils.js";
+import { prepareCloudDashboardRecords, calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 import { isInRange } from "./reportDateUtils.js";
-import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
+import { isBusinessSubscriptionExpired } from "./subscriptionAccessUtils.js";
 
 const menu = [
   [LayoutDashboard, "Dashboard"],
@@ -44,23 +62,14 @@ const menu = [
   [Wallet, "Accounts"],
   [Wallet, "Cash Register"],
   [Store, "Branches"],
+  [Monitor, "Device Licensing"],
+  [Wallet, "Subscription & Payments"],
   [Truck, "Stock Transfers"],
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
   [Users, "User Management"],
-  [SettingsIcon, "Settings"]
-];
-
-const staffPages = [
-  "Dashboard",
-  "Sales & POS",
-  "Inventory",
-  "Expenses",
-  "Purchases",
-  "Customers",
-  "Suppliers",
-  "Invoices",
-  "Sales Returns"
+  [SettingsIcon, "Settings"],
+  [ShieldCheck, "Super Admin"]
 ];
 
 const money = value =>
@@ -89,16 +98,31 @@ function sumExpenses(list) {
 export default function App() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authAction, setAuthAction] = useState(() => consumeAuthActionFromUrl());
+  const handleLogin = useCallback(session => {
+    setStaffPermissions({});
+    setUser(session);
+    setAuthAction(null);
+  }, []);
   const [page, setPage] = useState("Dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
   const [branches, setBranches] = useState([]);
+  const [businessSubscription, setBusinessSubscription] = useState(null);
   const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem("alsyed_suite_selected_branch") || "");
   const [branchLoadError, setBranchLoadError] = useState("");
   const [cloudProductCount, setCloudProductCount] = useState(null);
-  const [, setRefreshKey] = useState(0);
+  const [staffPermissions, setStaffPermissions] = useState(null);
+  const [cloudDashboardData, setCloudDashboardData] = useState(null);
+  const [cloudDashboardStatus, setCloudDashboardStatus] = useState("loading");
+  const [cloudDashboardError, setCloudDashboardError] = useState("");
+  const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
 
   useEffect(() => {
+    if (authAction || user) {
+      setAuthLoading(false);
+      return undefined;
+    }
     let active = true;
 
     restoreSession()
@@ -115,7 +139,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [authAction, user]);
 
   useEffect(() => {
     let active = true;
@@ -147,7 +171,56 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    setBusinessSubscription(null);
+    if (!user || user.offline || (user.is_platform_admin && !user.business_id)) return () => { active = false; };
+    const refreshEntitlements = async () => {
+      if (!navigator.onLine) return;
+      try {
+        const subscription = await getBusinessSubscription();
+        if (active) setBusinessSubscription(subscription);
+      } catch (error) {
+        console.warn("Business subscription status unavailable:", error);
+      }
+      try {
+        const refreshedSession = await refreshBusinessDeviceActivation();
+        if (
+          active &&
+          refreshedSession &&
+          refreshedSession.device_activation_status !== user?.device_activation_status
+        ) {
+          setUser(refreshedSession);
+        }
+      } catch (error) {
+        // A transient network failure must not falsely revoke a valid session.
+        console.warn("Business device activation status unavailable:", error);
+      }
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshEntitlements();
+    };
+    window.addEventListener("focus", refreshEntitlements);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    refreshEntitlements();
+    const intervalId = window.setInterval(refreshEntitlements, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshEntitlements);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [user]);
+
+  useEffect(() => {
+    let active = true;
     if (!user || user.offline) return () => { active = false; };
+    if (user.is_platform_admin && !user.business_id) {
+      setBranches([]);
+      setSelectedBranchId("");
+      localStorage.removeItem("alsyed_suite_selected_branch");
+      setBranchLoadError("");
+      return () => { active = false; };
+    }
     getBusinessBranches()
       .then(rows => {
         if (!active) return;
@@ -167,7 +240,69 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    if (!user || user.offline || !selectedBranchId) {
+    const isAdminUser = user?.role === "admin";
+    const canReadDashboard = isAdminUser || hasModulePermission(staffPermissions, "dashboard", "view");
+    if (page !== "Dashboard") return () => { active = false; };
+    if (!user || user.offline) {
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("offline");
+      setCloudDashboardError("");
+      return () => { active = false; };
+    }
+    if (!canReadDashboard) {
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("offline");
+      setCloudDashboardError("");
+      return () => { active = false; };
+    }
+    if (!selectedBranchId) {
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("error");
+      setCloudDashboardError("Dashboard ke liye active branch available nahi.");
+      return () => { active = false; };
+    }
+
+    const canReadSales = isAdminUser || hasModulePermission(staffPermissions, "sales", "view");
+    const canReadExpenses = isAdminUser || hasModulePermission(staffPermissions, "expenses", "view");
+    setCloudDashboardStatus("loading");
+    setCloudDashboardError("");
+    Promise.all([
+      canReadSales ? getCloudBranchSales(selectedBranchId) : Promise.resolve([]),
+      canReadSales ? getCloudBranchSalesReturns(selectedBranchId) : Promise.resolve([]),
+      canReadSales ? getCloudBranchSalesExchanges(selectedBranchId) : Promise.resolve([]),
+      canReadExpenses ? getCloudBranchExpenses(selectedBranchId) : Promise.resolve([])
+    ])
+      .then(([cloudSales, cloudReturns, cloudExchanges, cloudExpenses]) => {
+        if (!active) return;
+        const normalized = prepareCloudDashboardRecords({
+          sales: cloudSales,
+          returns: cloudReturns,
+          exchanges: cloudExchanges
+        });
+        setCloudDashboardData({
+          ...normalized,
+          expenses: Array.isArray(cloudExpenses) ? cloudExpenses : []
+        });
+        setCloudDashboardStatus("ready");
+      })
+      .catch(error => {
+        if (!active) return;
+        setCloudDashboardData(null);
+        setCloudDashboardStatus("error");
+        setCloudDashboardError(error?.message || "Cloud dashboard data load nahi ho saka.");
+      });
+
+    return () => { active = false; };
+  }, [user, staffPermissions, page, selectedBranchId, dashboardRefreshKey]);
+
+  useEffect(() => {
+    let active = true;
+    if (
+      !user ||
+      user.offline ||
+      !selectedBranchId ||
+      (user.role !== "admin" && !hasModulePermission(staffPermissions, "inventory", "view"))
+    ) {
       setCloudProductCount(null);
       return () => { active = false; };
     }
@@ -189,33 +324,126 @@ export default function App() {
       window.removeEventListener("salesUpdated", loadProductCount);
       window.removeEventListener("purchaseUpdated", loadProductCount);
     };
+  }, [user, selectedBranchId, staffPermissions]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user || user.role === "admin") {
+      setStaffPermissions(null);
+      return () => { active = false; };
+    }
+    // Fail closed immediately while the newly selected branch grant is loading.
+    setStaffPermissions({});
+    if (user.offline || !selectedBranchId) {
+      return () => { active = false; };
+    }
+    getMyBranchMembership(selectedBranchId)
+      .then(row => {
+        if (active) setStaffPermissions(row?.is_active ? normalizeModulePermissions(row.permissions) : {});
+      })
+      .catch(error => {
+        console.warn("Staff branch permissions could not be loaded.", error);
+        if (active) setStaffPermissions({});
+      });
+    return () => { active = false; };
   }, [user, selectedBranchId]);
 
   function handleBranchChange(event) {
     const nextId = event.target.value;
+    setStaffPermissions({});
+    setCloudProductCount(null);
     setSelectedBranchId(nextId);
     if (nextId) localStorage.setItem("alsyed_suite_selected_branch", nextId);
     else localStorage.removeItem("alsyed_suite_selected_branch");
   }
 
-  const isAdmin = user?.role === "admin";
+  useEffect(() => {
+    if (user?.is_platform_admin && !user?.business_id) {
+      setPage("Super Admin");
+    }
+  }, [user?.is_platform_admin, user?.business_id]);
 
-  const allowedMenu = isAdmin
-    ? menu
-    : menu.filter(([, name]) => staffPages.includes(name));
+  const isAdmin = user?.role === "admin";
+  const isPlatformAdmin = user?.is_platform_admin === true && !user?.offline;
+  const activationBlocked = user?.device_activation_status === "blocked";
+  const subscriptionExpired = isBusinessSubscriptionExpired(businessSubscription);
+  const accessRestricted = activationBlocked || subscriptionExpired;
+  const activationPages = ["Subscription & Payments", "Device Licensing", "Backup & Restore"];
+  const pagePermission = {
+    "Dashboard": ["dashboard", "view"],
+    "Sales & POS": ["sales", "view"],
+    "Inventory": ["inventory", "view"],
+    "Expenses": ["expenses", "view"],
+    "Purchases": ["purchases", "view"],
+    "Customers": ["customers", "view"],
+    "Vouchers & Coupons": ["vouchers", "view"],
+    "Suppliers": ["suppliers", "view"],
+    "Invoices": ["sales", "view"],
+    "Sales Returns": ["sales", "view"],
+    "Accounts": ["cash_register", "view"],
+    "Cash Register": ["cash_register", "view"],
+    "Branches": ["branches", "view"],
+    "Stock Transfers": ["stock_transfers", "view"],
+    "Reports": ["reports", "view"],
+    "Backup & Restore": ["backup", "export"],
+    "User Management": ["staff", "view"],
+    "Settings": ["settings", "view"]
+  };
+  const canAccess = (module, action = "view") =>
+    isAdmin || hasModulePermission(staffPermissions, module, action);
+  const adminOnlyPages = new Set([
+    "Accounts", "Branches", "Stock Transfers", "Backup & Restore", "User Management", "Settings", "Device Licensing", "Subscription & Payments"
+  ]);
+  // Pages that combine records from several protected tables require each
+  // corresponding read grant; the database RLS remains the final authority.
+  const additionalPagePermissions = {
+    "Sales & POS": [["inventory", "view"], ["customers", "view"]],
+    "Purchases": [["inventory", "view"], ["suppliers", "view"]],
+    "Customers": [["sales", "view"]],
+    "Sales Returns": [["sales", "view"], ["inventory", "view"]],
+    "Suppliers": [["purchases", "view"]],
+    "Invoices": [["invoices", "view"], ["customers", "view"]],
+    "Reports": [
+      ["sales", "view"], ["purchases", "view"], ["expenses", "view"],
+      ["cash_register", "view"], ["suppliers", "view"], ["customers", "view"]
+    ]
+  };
+  const canOpenPage = name => {
+    if (name === "Super Admin") return isPlatformAdmin;
+    if (isAdmin) return true;
+    if (adminOnlyPages.has(name)) return false;
+    const required = pagePermission[name];
+    if (!required || !canAccess(required[0], required[1])) return false;
+    return (additionalPagePermissions[name] || []).every(([module, action]) =>
+      canAccess(module, action)
+    );
+  };
+
+  const allowedMenu = accessRestricted
+    ? [
+        ...(isAdmin ? menu.filter(([, name]) => activationPages.includes(name)) : []),
+        ...(isPlatformAdmin ? menu.filter(([, name]) => name === "Super Admin") : [])
+      ]
+    : menu.filter(([, name]) => canOpenPage(name));
 
   const selectPage = name => {
-    if (!isAdmin && !staffPages.includes(name)) {
+    if (accessRestricted && name !== "Super Admin" && !activationPages.includes(name)) {
+      setPage(isAdmin ? "Subscription & Payments" : "Dashboard");
+      setMobileMenuOpen(false);
+      return;
+    }
+    if (!canOpenPage(name)) {
       setPage("Dashboard");
       return;
     }
-
     setPage(name);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleLogout = async () => {
+    setStaffPermissions({});
+    setCloudProductCount(null);
     await signOut();
     setUser(null);
     setPage("Dashboard");
@@ -232,16 +460,26 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const refreshData = () => setRefreshKey(value => value + 1);
+    const refreshData = () => setDashboardRefreshKey(value => value + 1);
 
     window.addEventListener("salesUpdated", refreshData);
     window.addEventListener("purchaseUpdated", refreshData);
+    window.addEventListener("expensesUpdated", refreshData);
+    window.addEventListener("returnsUpdated", refreshData);
 
     return () => {
       window.removeEventListener("salesUpdated", refreshData);
       window.removeEventListener("purchaseUpdated", refreshData);
+      window.removeEventListener("expensesUpdated", refreshData);
+      window.removeEventListener("returnsUpdated", refreshData);
     };
   }, []);
+
+  useEffect(() => {
+    if (accessRestricted && isAdmin && page !== "Super Admin" && !activationPages.includes(page)) {
+      setPage("Subscription & Payments");
+    }
+  }, [accessRestricted, isAdmin, page]);
 
   if (authLoading) {
     return (
@@ -256,15 +494,30 @@ export default function App() {
     );
   }
 
+  if (authAction) {
+    return <Login initialAuthAction={authAction} onLogin={handleLogin} />;
+  }
+
   if (!user) {
-    return <Login onLogin={setUser} />;
+    return <Login onLogin={handleLogin} />;
   }
 
   const branchIsDefault = branches.some(branch => branch.id === selectedBranchId && branch.is_default);
-  const sales = getBranchData("sales", selectedBranchId, [], branchIsDefault);
-  const expenses = getBranchData("expenses", selectedBranchId, [], branchIsDefault);
-  const salesReturns = getBranchData("sales_returns", selectedBranchId, [], branchIsDefault);
-  const salesExchanges = getBranchData("sales_exchanges", selectedBranchId, [], branchIsDefault);
+  // Online dashboard records are cloud-backed and permission-filtered.
+  // Local browser records are used only for an explicitly offline session.
+  const useLocalDashboard = Boolean(user?.offline);
+  const sales = useLocalDashboard
+    ? (canAccess("sales", "view") ? getBranchData("sales", selectedBranchId, [], branchIsDefault) : [])
+    : (cloudDashboardData?.sales || []);
+  const expenses = useLocalDashboard
+    ? (canAccess("expenses", "view") ? getBranchData("expenses", selectedBranchId, [], branchIsDefault) : [])
+    : (cloudDashboardData?.expenses || []);
+  const salesReturns = useLocalDashboard
+    ? (canAccess("sales", "view") ? getBranchData("sales_returns", selectedBranchId, [], branchIsDefault) : [])
+    : (cloudDashboardData?.returns || []);
+  const salesExchanges = useLocalDashboard
+    ? (canAccess("sales", "view") ? getBranchData("sales_exchanges", selectedBranchId, [], branchIsDefault) : [])
+    : (cloudDashboardData?.exchanges || []);
 
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -425,7 +678,7 @@ export default function App() {
             {branchLoadError && <span title={branchLoadError} style={{ color: "#b45309", fontSize: 11 }}>Branch list unavailable</span>}
 
             <span className="user-role">
-              {user.email || "Account"} ({isAdmin ? "Admin" : "Staff"})
+              {user.email || "Account"} ({isPlatformAdmin ? "Super Admin" : isAdmin ? "Admin" : "Staff"})
             </span>
 
             <Bell className="topbar-bell" size={22} />
@@ -452,9 +705,44 @@ export default function App() {
           fontSize: 12,
           lineHeight: 1.5
         }}>
-          <strong>Cloud status:</strong>{" "}
-          Inventory products aur stock history Supabase ke saath sync hoti hai. POS sales, purchases, expenses, customers, suppliers aur vouchers abhi browser-local hain aur doosre mobile/computer par automatically sync nahi hote. Cloud migration complete hone tak regular Backup banate rahein.
+          <strong>Cloud data status:</strong>{" "}
+          POS sales, inventory, purchases, expenses, returns, invoices, cash ledger aur branch stock transfers Supabase se load hote hain. Dashboard selected branch ke permitted cloud records se calculate hota hai; local settings aur backup isi device par rehte hain.
         </div>
+
+        {businessSubscription?.plan_code === "trial" && (
+          <div role="status" style={{
+            margin: "14px 20px 0",
+            padding: "12px 15px",
+            borderRadius: 10,
+            background: "#eff6ff",
+            border: "1px solid #bfdbfe",
+            color: "#1e40af",
+            fontSize: 13,
+            lineHeight: 1.5
+          }}>
+            <strong>Al Syed 14-Day Free Trial:</strong>{" "}
+            {new Date(businessSubscription.trial_ends_at).getTime() > Date.now()
+              ? `Aapka trial ${new Date(businessSubscription.trial_ends_at).toLocaleDateString("en-PK")} ko khatam hoga.`
+              : `Aapka trial ${new Date(businessSubscription.trial_ends_at).toLocaleDateString("en-PK")} ko khatam ho chuka hai.`}
+            {" "}Subscription aur device licensing yahin se manage karein.
+          </div>
+        )}
+
+        {accessRestricted && isAdmin && (
+          <div role="alert" style={{ margin: "14px 20px 0", padding: "12px 15px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", fontSize: 13 }}>
+            {subscriptionExpired ? (
+              <>
+                <strong>Subscription expired or inactive.</strong>{" "}
+                Aap payment request submit kar sakte hain aur Backup & Restore se apna business data export kar sakte hain. Approval ke baad subscription dobara active ho jayegi.
+              </>
+            ) : (
+              <>
+                <strong>Device activation required.</strong>{" "}
+                Aap payment submit kar sakte hain ya Device Licensing mein purana device deactivate kar sakte hain. Activation dobara check karne ke liye Device Licensing se Retry Activation dabayein.
+              </>
+            )}
+          </div>
+        )}
 
         {(!networkOnline || user?.offline) && (
           <div role="status" style={{
@@ -468,45 +756,57 @@ export default function App() {
             lineHeight: 1.5
           }}>
             <strong>Offline / Cloud connection unavailable.</strong>{" "}
-            Browser mein saved local data available hai. Supabase inventory aur cloud features internet ke baghair update nahi honge; connection wapas aane par login session recheck hoga.
+            Cloud connection unavailable hai. Cloud-backed screens par save karne ke liye internet aur valid login zaroori hai. Browser-local settings aur backup data sirf isi device par available hain.
           </div>
         )}
 
-        {page === "Branches" && isAdmin ? (
+        {accessRestricted && !isAdmin ? (
+          <section role="alert" style={{ margin: 20, padding: 20, borderRadius: 12, border: "1px solid #fca5a5", background: "#fef2f2", color: "#991b1b" }}>
+            <h2>{subscriptionExpired ? "Business subscription expired" : "Device activation required"}</h2>
+            <p>Please ask the business owner/admin to renew the subscription or free a device slot.</p>
+            {activationBlocked && <p>{user?.device_activation_error || "Device activation could not be completed."}</p>}
+          </section>
+        ) : page === "Super Admin" && isPlatformAdmin ? (
+          <SuperAdminDashboard />
+        ) : page === "Subscription & Payments" && isAdmin ? (
+          <SubscriptionPayments />
+        ) : page === "Device Licensing" && isAdmin ? (
+          <DeviceLicensing onActivated={setUser} />
+        ) : page === "Branches" && isAdmin ? (
           <BranchManagement />
-        ) : page === "Stock Transfers" && isAdmin ? (
+        ) : page === "Stock Transfers" && canAccess("stock_transfers", "view") ? (
           <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
-        ) : page === "Inventory" ? (
-          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Sales & POS" ? (
-          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Expenses" ? (
-          <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Purchases" ? (
-          <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Invoices" ? (
-          <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Sales Returns" ? (
-          <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Customers" ? (
-          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Vouchers & Coupons" && isAdmin ? (
-          <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Suppliers" ? (
-          <Suppliers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Cash Register" ? (
-          <CashRegister user={user} branchId={selectedBranchId} />
+        ) : page === "Inventory" && canAccess("inventory", "view") ? (
+          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
+        ) : page === "Sales & POS" && canAccess("sales", "view") ? (
+          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
+        ) : page === "Expenses" && canAccess("expenses", "view") ? (
+          <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
+        ) : page === "Purchases" && canAccess("purchases", "view") ? (
+          <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
+        ) : page === "Invoices" && canAccess("invoices", "view") ? (
+          <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canShare={canAccess("invoices", "share")} />
+        ) : page === "Sales Returns" && canAccess("sales", "view") ? (
+          <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
+        ) : page === "Customers" && canAccess("customers", "view") ? (
+          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
+        ) : page === "Vouchers & Coupons" && canAccess("vouchers", "view") ? (
+          <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
+        ) : page === "Suppliers" && canAccess("suppliers", "view") ? (
+          <Suppliers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} permissions={staffPermissions} isAdmin={isAdmin} />
+        ) : page === "Cash Register" && canAccess("cash_register", "view") ? (
+          <CashRegister user={user} branchId={selectedBranchId} permissions={staffPermissions} />
         ) : page === "Accounts" && isAdmin ? (
           <Accounts branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Reports" && isAdmin ? (
-          <Reports branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+        ) : page === "Reports" && canAccess("reports", "view") ? (
+          <Reports branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canExport={canAccess("reports", "export")} />
         ) : page === "Backup & Restore" && isAdmin ? (
           <Backup user={user} />
         ) : page === "User Management" && isAdmin ? (
           <UserManagement user={user} branches={branches} />
         ) : page === "Settings" && isAdmin ? (
           <SettingsPage />
-        ) : page === "Dashboard" ? (
+        ) : page === "Dashboard" && canAccess("dashboard", "view") ? (
           <>
             <section className="welcome">
               <div>
@@ -523,6 +823,18 @@ export default function App() {
 
             <h3 className="section-title">Business Summary</h3>
 
+            {!useLocalDashboard && cloudDashboardStatus !== "ready" ? (
+              <section className="panel" role="status" style={{ marginTop: 18 }}>
+                <h3>{cloudDashboardStatus === "loading" ? "Dashboard data loading..." : "Dashboard data unavailable"}</h3>
+                <p>{cloudDashboardStatus === "loading" ? "Selected branch ki permitted sales, returns aur expenses Supabase se load ho rahe hain." : cloudDashboardError}</p>
+                {cloudDashboardStatus === "error" && (
+                  <button type="button" onClick={() => setDashboardRefreshKey(value => value + 1)}>
+                    Retry Dashboard
+                  </button>
+                )}
+              </section>
+            ) : (
+              <>
             <section className="stats">
               {stats.map(([label, value]) => (
                 <div className="stat-card" key={label}>
@@ -614,6 +926,8 @@ export default function App() {
                 </p>
               </div>
             </section>
+              </>
+            )}
 
             <section className="panel" style={{ marginTop: 25 }}>
               <h3>Quick Actions</h3>

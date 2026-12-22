@@ -28,6 +28,17 @@ jobs:
       - name: Install Dependencies
         run: npm install
 
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check subscription review Edge Function
+        run: deno check --no-lock supabase/functions/review-subscription-payment/index.ts
+
+      - name: Type-check daily WhatsApp report Edge Function
+        run: deno check --no-lock supabase/functions/daily-whatsapp-report/index.ts
+
       - name: Run Storage Tests
         run: npm test
 

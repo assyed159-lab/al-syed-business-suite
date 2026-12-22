@@ -73,3 +73,38 @@ test("original change remains excluded after a return resets the live change fie
   });
   assert.equal(result, 500);
 });
+
+
+test("cloud sale without payment detail keeps its already-applied receipt amount", () => {
+  const sales = [{
+    id: "INV-CLOUD-1",
+    cloudSaleId: "00000000-0000-4000-8000-000000000001",
+    date: "2026-12-01T10:00:00.000Z",
+    received: 1000,
+    change: 200,
+    paymentHistory: []
+  }];
+  const result = calculateReceivedForPeriod({
+    sales,
+    returns: [],
+    isInRange: inRange(Date.parse("2026-12-01"), Date.parse("2026-12-02"))
+  });
+  assert.equal(result, 1000);
+});
+
+test("cloud sale with payment detail is counted from the payment record without deducting change twice", () => {
+  const sales = [{
+    id: "INV-CLOUD-2",
+    cloudSaleId: "00000000-0000-4000-8000-000000000002",
+    date: "2026-12-01T10:00:00.000Z",
+    received: 1000,
+    change: 200,
+    paymentHistory: [{ amount: 1000, date: "2026-12-01T10:00:00.000Z" }]
+  }];
+  const result = calculateReceivedForPeriod({
+    sales,
+    returns: [],
+    isInRange: inRange(Date.parse("2026-12-01"), Date.parse("2026-12-02"))
+  });
+  assert.equal(result, 1000);
+});

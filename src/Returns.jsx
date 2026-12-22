@@ -13,11 +13,20 @@ import {
 } from "./supabase.js";
 import { getReturnableQuantity, getReturnLineAmounts, calculateReturnSettlement } from "./returnUtils.js";
 import { summarizeRefundStatusTotals } from "./receiptBreakdownUtils.js";
+import { hasModulePermission } from "./permissionUtils.js";
+import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const round = value => Number(Number(value || 0).toFixed(2));
+const getRetryStorage = () => {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
+};
 
-export default function Returns({ branchId = "", branchIsDefault = false }) {
+export default function Returns({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
+  const canCreateReturn = isAdmin || hasModulePermission(permissions, "sales", "create_return");
+  const canCreateExchange = isAdmin || hasModulePermission(permissions, "sales", "create_exchange");
+  const canConfirmRefund = isAdmin || hasModulePermission(permissions, "sales", "confirm_refund_payout");
   const [sales, setSales] = useState([]);
   const [products, setProducts] = useState([]);
   const [returns, setReturns] = useState([]);
@@ -42,7 +51,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     try {
       const session = getCloudSessionContext();
       if (!session.online || !branchId) throw new Error("Online Supabase login aur active branch zaroori hai.");
-      const [cloudSales, cloudReturns, cloudProducts] = await Promise.all([
+      const [cloudSales, cloudReturns, cloudProducts, cloudExchanges] = await Promise.all([
         getCloudBranchSales(branchId),
         getCloudBranchSalesReturns(branchId),
         getCloudBranchProducts(branchId),
@@ -62,6 +71,11 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       setMessage(error?.message || "Cloud return records load nahi ho sake.");
     }
   };
+
+  useEffect(() => {
+    if (canCreateReturn) setMode("return");
+    else if (canCreateExchange) setMode("exchange");
+  }, [canCreateReturn, canCreateExchange]);
 
   useEffect(() => {
     let active = true;
@@ -93,7 +107,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     ? round(Number(replacementProduct.sale || replacementProduct.sale_price || 0) * Math.max(0, Number(replacementQuantity || 0)))
     : 0;
   const confirmRefundPaid = async returnId => {
-    if (cloudStatus !== "ready" || saving) return;
+    if (!canConfirmRefund || cloudStatus !== "ready" || saving) return;
     const target = returns.find(item => String(item.id) === String(returnId));
     if (!target || target.refundStatus !== "pending_manual_refund" || !target.cloudReturnId) {
       setMessage("Pending cloud refund nahi mila. Latest records refresh karein.");
@@ -113,8 +127,18 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     if (!confirmed) return;
     const session = getCloudSessionContext();
     const payload = { branch_id: branchId, return_id: target.cloudReturnId };
-    const keyRef = pendingKeys.current.get("refund:" + target.cloudReturnId) || createCloudIdempotencyKey();
-    pendingKeys.current.set("refund:" + target.cloudReturnId, keyRef);
+    const fingerprint = JSON.stringify(payload);
+    const retryScope = ["sales_return_refund", session.businessId, session.userId, branchId].join(":");
+    let keyRef;
+    try {
+      keyRef = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, fingerprint, createCloudIdempotencyKey
+      );
+      pendingKeys.current.set("refund:" + target.cloudReturnId, keyRef);
+    } catch (error) {
+      setMessage(error?.message || "Secure refund confirmation key generate nahi hui.");
+      return;
+    }
     setSaving(true);
     try {
       const result = await confirmSalesReturnRefund({
@@ -123,8 +147,9 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
         payload
       });
       if (!result?.success || !result?.ledger_entry_id) throw new Error("Cash ledger refund confirmation missing.");
-      pendingKeys.current.delete("refund:" + target.cloudReturnId);
       await load();
+      clearPersistentIdempotencyKey(getRetryStorage(), retryScope, fingerprint);
+      pendingKeys.current.delete("refund:" + target.cloudReturnId);
       setMessage("Refund paid confirm ho gaya aur cash ledger mein outgoing entry post ho gayi.");
     } catch (error) {
       setMessage("Refund confirmation nahi mili: " + (error?.message || "Unknown error") + ". Retry safe hai.");
@@ -163,7 +188,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   };
 
   async function processReturn() {
-    if (!selected || cloudStatus !== "ready" || saving) return;
+    if (!canCreateReturn || !selected || cloudStatus !== "ready" || saving) return;
     const chosen = (selected.items || []).map((item, index) => ({
       lineIndex: index,
       saleItemId: item.cloudSaleItemId,
@@ -219,11 +244,16 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       }))
     };
     const fingerprint = JSON.stringify(payload);
-    let key = pendingKeys.current.get("return:" + fingerprint);
-    if (!key) {
-      try { key = createCloudIdempotencyKey(); }
-      catch (error) { setMessage(error?.message || "Secure return key generate nahi hui."); return; }
+    const retryScope = ["sales_return", session.businessId, session.userId, branchId].join(":");
+    let key;
+    try {
+      key = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, fingerprint, createCloudIdempotencyKey
+      );
       pendingKeys.current.set("return:" + fingerprint, key);
+    } catch (error) {
+      setMessage(error?.message || "Secure return key generate nahi hui.");
+      return;
     }
     setSaving(true);
     try {
@@ -235,10 +265,11 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       if (!result?.success || !result?.return_id) {
         throw new Error("Database ne return confirmation return nahi ki.");
       }
-      pendingKeys.current.delete("return:" + fingerprint);
       setQuantities({});
       setSelectedId("");
       await load();
+      clearPersistentIdempotencyKey(getRetryStorage(), retryScope, fingerprint);
+      pendingKeys.current.delete("return:" + fingerprint);
       setMessage("Return " + result.return_number + " cloud mein save ho gaya. " +
         (Number(result.refund_amount || 0) > 0
           ? "Refund " + money(result.refund_amount) + " pending payout hai; payout ke baad Mark as Paid karein."
@@ -254,7 +285,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   }
 
   async function processExchange() {
-    if (!selected || cloudStatus !== "ready" || saving) return;
+    if (!canCreateExchange || !selected || cloudStatus !== "ready" || saving) return;
     const returned = (selected.items || []).map((item, index) => ({
       sale_item_id: item.cloudSaleItemId,
       quantity: Math.max(0, Math.min(remainingQty(selected, index), Math.round(Number(quantities[index] || 0) * 1000) / 1000))
@@ -299,11 +330,16 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       replacement_items: [{ product_id: replacementProduct.id, quantity: Number(replacementQuantity) }]
     };
     const fingerprint = JSON.stringify(payload);
-    let key = pendingKeys.current.get("exchange:" + fingerprint);
-    if (!key) {
-      try { key = createCloudIdempotencyKey(); }
-      catch (error) { setMessage(error?.message || "Secure exchange key generate nahi hui."); return; }
+    const retryScope = ["sales_exchange", session.businessId, session.userId, branchId].join(":");
+    let key;
+    try {
+      key = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, fingerprint, createCloudIdempotencyKey
+      );
       pendingKeys.current.set("exchange:" + fingerprint, key);
+    } catch (error) {
+      setMessage(error?.message || "Secure exchange key generate nahi hui.");
+      return;
     }
     setSaving(true);
     try {
@@ -315,13 +351,14 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       if (!result?.success || !result?.exchange_id) {
         throw new Error("Database ne exchange confirmation return nahi ki.");
       }
-      pendingKeys.current.delete("exchange:" + fingerprint);
       setQuantities({});
       setReplacementProductId("");
       setReplacementQuantity("1");
       setExchangePayment("");
       setSelectedId("");
       await load();
+      clearPersistentIdempotencyKey(getRetryStorage(), retryScope, fingerprint);
+      pendingKeys.current.delete("exchange:" + fingerprint);
       setMessage("Exchange " + result.exchange_number + " cloud mein save ho gaya. " +
         "Customer payment: " + money(result.payment_received) + ". " +
         (Number(result.customer_credit || 0) > 0
@@ -356,9 +393,9 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
                   <div style={styles.muted}>Invoice: {item.saleId} · {item.customer || "Customer"} · {item.refundMethod || "Method not set"}</div>
                   <strong>{money(item.refundAmount)}</strong>
                 </div>
-                <button type="button" disabled={cloudStatus !== "ready" || saving} onClick={() => confirmRefundPaid(item.id)} style={{ border: 0, borderRadius: 8, padding: "9px 12px", background: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
+                {canConfirmRefund && <button type="button" disabled={cloudStatus !== "ready" || saving} onClick={() => confirmRefundPaid(item.id)} style={{ border: 0, borderRadius: 8, padding: "9px 12px", background: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
                   Mark as Paid
-                </button>
+                </button>}
               </div>
             ))}
           </div>
@@ -393,11 +430,11 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
         <section style={styles.panel}>
           <h3 style={{ marginTop: 0 }}>2. Select Items — {selected.id}</h3>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "10px 0 16px" }}>
-            <button type="button" onClick={() => setMode("return")} style={{ ...styles.button, background: mode === "return" ? "#172554" : "#64748b" }}>Cloud Return</button>
-            <button type="button" onClick={() => setMode("exchange")} style={{ ...styles.button, background: mode === "exchange" ? "#0f766e" : "#64748b" }}>Cloud Exchange</button>
+            {canCreateReturn && <button type="button" onClick={() => setMode("return")} style={{ ...styles.button, background: mode === "return" ? "#172554" : "#64748b" }}>Cloud Return</button>}
+            {canCreateExchange && <button type="button" onClick={() => setMode("exchange")} style={{ ...styles.button, background: mode === "exchange" ? "#0f766e" : "#64748b" }}>Cloud Exchange</button>}
           </div>
           <p style={styles.muted}>Returned quantity pehle deduct hoti hai. Sirf remaining sold quantity return/exchange ho sakti hai.</p>
-          {mode === "exchange" && (
+          {mode === "exchange" && canCreateExchange && (
             <div style={{ display: "grid", gap: 12, marginBottom: 16, padding: 14, border: "1px solid #99f6e4", borderRadius: 10 }}>
               <strong>Replacement item</strong>
               <label style={{ display: "grid", gap: 6 }}>Product
@@ -430,7 +467,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
               </button>
             </div>
           )}
-          {mode === "return" && <p style={styles.muted}>Return mode: refund/due adjustment is handled separately.</p>}
+          {mode === "return" && canCreateReturn && <p style={styles.muted}>Return mode: refund/due adjustment is handled separately.</p>}
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
               <thead><tr>{["Product","Sold","Already Returned","Available","Return Qty","Return Value"].map(label => <th key={label} style={{ textAlign: "left", padding: 9, borderBottom: "1px solid #e2e8f0" }}>{label}</th>)}</tr></thead>

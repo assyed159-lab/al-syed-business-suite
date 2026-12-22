@@ -8,12 +8,18 @@ import {
 import { Html5Qrcode } from "html5-qrcode";
 import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
+import { hasModulePermission } from "./permissionUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
+import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
   maximumFractionDigits: 2
 });
+const getRetryStorage = () => {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
+};
 
 const inputStyle = {
   width: "100%",
@@ -41,7 +47,10 @@ const buttonStyle = {
   fontSize: 13
 };
 
-export default function Sales({ branchId = "", branchIsDefault = false }) {
+export default function Sales({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
+  const canCreateSale = isAdmin || hasModulePermission(permissions, "sales", "create");
+  const canApplyDiscount = isAdmin || hasModulePermission(permissions, "sales", "discount");
+  const canRedeemVoucher = isAdmin || (hasModulePermission(permissions, "vouchers", "view") && hasModulePermission(permissions, "vouchers", "redeem"));
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
@@ -75,6 +84,15 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const lastScanRef = useRef({ value: "", time: 0 });
 
   useEffect(() => {
+    if (!canApplyDiscount) setDiscount(0);
+    if (!canRedeemVoucher) {
+      setVoucherCode("");
+      setAppliedVoucher(null);
+      setVoucherMessage("");
+    }
+  }, [canApplyDiscount, canRedeemVoucher]);
+
+  useEffect(() => {
     let active = true;
     setCloudStatus("loading");
     setProducts([]);
@@ -99,7 +117,12 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
         const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
           getCloudBranchProducts(branchId),
           getCloudBranchCustomers(branchId),
-          getCloudBranchVouchers(branchId)
+          getCloudBranchVouchers(branchId).catch(error => {
+            // Voucher browsing is optional for staff; the database still
+            // validates any voucher code submitted during checkout.
+            console.warn("Optional voucher list is unavailable for this account.", error);
+            return [];
+          })
         ]);
         if (!active) return;
         setProducts(cloudProducts);
@@ -492,6 +515,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   }
 
   function applyVoucher() {
+    if (!canRedeemVoucher) return;
     const code = voucherCode.trim().toUpperCase().replace(/\s+/g, "");
     if (!code) { setVoucherMessage("Voucher code enter karein."); return; }
     const list = cloudVouchers;
@@ -524,6 +548,10 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   function removeVoucher() { setAppliedVoucher(null); setVoucherMessage("Voucher remove kar diya gaya."); }
 
   async function saveSale() {
+    if (!canCreateSale) {
+      alert("Aapke staff account ko sale create karne ki permission nahi di gayi.");
+      return;
+    }
     if (cloudStatus !== "ready" || savingSale) {
       alert("Cloud POS abhi ready nahi. Internet aur branch connection check karein.");
       return;
@@ -574,20 +602,24 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       }))
     };
 
-    if (!idempotencyKeyRef.current) {
-      try {
-        idempotencyKeyRef.current = createCloudIdempotencyKey();
-      } catch (error) {
-        alert(error.message);
-        return;
-      }
+    const retryFingerprint = JSON.stringify(payload);
+    const retryScope = ["pos_sale", session.businessId, session.userId, branchId].join(":");
+    let requestKey;
+    try {
+      requestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, retryFingerprint, createCloudIdempotencyKey
+      );
+      idempotencyKeyRef.current = requestKey;
+    } catch (error) {
+      alert(error.message);
+      return;
     }
 
     setSavingSale(true);
     try {
       const result = await commitPosSale({
         businessId: session.businessId,
-        idempotencyKey: idempotencyKeyRef.current,
+        idempotencyKey: requestKey,
         payload
       });
       if (!result?.success || !result?.sale_id || !result?.invoice_number) {
@@ -607,6 +639,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
         setCustomers(cloudCustomers);
         setCloudVouchers(vouchers);
         refreshed = true;
+        clearPersistentIdempotencyKey(getRetryStorage(), retryScope, retryFingerprint);
         idempotencyKeyRef.current = null;
       } catch (refreshError) {
         setCloudStatus("error");
@@ -1366,28 +1399,36 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
               </div>
             </div>
 
-            <label style={{
-              display: "block",
-              marginTop: 15,
-              fontSize: 13,
-              fontWeight: 650
-            }}>
-              Discount (Rs.)
-            </label>
-            <input
-              type="number"
-              min="0"
-              value={discount}
-              onChange={e => setDiscount(e.target.value)}
-              style={{ ...inputStyle, marginTop: 6 }}
-            />
+            {canApplyDiscount && (
+              <>
+                <label style={{
+                  display: "block",
+                  marginTop: 15,
+                  fontSize: 13,
+                  fontWeight: 650
+                }}>
+                  Discount (Rs.)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={discount}
+                  onChange={e => setDiscount(e.target.value)}
+                  style={{ ...inputStyle, marginTop: 6 }}
+                />
+              </>
+            )}
 
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
-              <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
-              <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
-            </div>
-            {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
-            {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
+            {canRedeemVoucher && (
+              <>
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
+                  <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
+                  <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
+                </div>
+                {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
+                {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
+              </>
+            )}
 
             <div style={{
               display: "flex",
@@ -1451,7 +1492,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
               type="button"
               className="pos-desktop-save"
               onClick={saveSale}
-              disabled={!items.length || cloudStatus !== "ready" || savingSale}
+              disabled={!canCreateSale || !items.length || cloudStatus !== "ready" || savingSale}
               style={{
                 width: "100%",
                 marginTop: 16,
@@ -1513,7 +1554,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
             type="button"
             className="pos-mobile-save"
             onClick={saveSale}
-            disabled={!items.length || cloudStatus !== "ready" || savingSale}
+            disabled={!canCreateSale || !items.length || cloudStatus !== "ready" || savingSale}
           >
             <Receipt size={18} /> {savingSale ? "Saving..." : "Save Cloud Sale"}
           </button>

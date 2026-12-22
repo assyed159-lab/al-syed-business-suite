@@ -11,7 +11,8 @@ import {
   Truck,
   FileSpreadsheet,
   FileText,
-  Printer
+  Printer,
+  MessageCircle
 } from "lucide-react";
 import {
   getCashRegisterTransactions,
@@ -21,7 +22,11 @@ import {
   getCloudBranchSalesReturns,
   getCloudBranchSalesExchanges,
   getCloudBranchPurchases,
-  getCloudBranchSupplierPayments
+  getCloudBranchSupplierPayments,
+  getCloudBranchProducts,
+  getCloudBusinessSettings,
+  getDailyWhatsAppReportSettings,
+  saveDailyWhatsAppReportSettings
 } from "./supabase.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 import { calculatePaidRefundTotal, calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
@@ -29,7 +34,9 @@ import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./
 import { buildCashMovementLedger, summarizeCashMovementLedger } from "./cashMovementLedgerUtils.js";
 import { getRecordDate, isInRange } from "./reportDateUtils.js";
 import { calculateCurrentCustomerOutstanding } from "./customerOutstandingReportUtils.js";
-import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
+import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
+import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
+import { buildWhatsAppBusinessReportMessage, getStockAlertSnapshot } from "./reportWhatsAppUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -104,7 +111,7 @@ function ReportCard({ title, value, icon: Icon, color }) {
   );
 }
 
-export default function Reports({ branchId = "", branchIsDefault = false }) {
+export default function Reports({ branchId = "", branchIsDefault = false, canExport = true }) {
   const [period, setPeriod] = useState("month");
   const [manualTransactions, setManualTransactions] = useState([]);
   const [manualLedgerError, setManualLedgerError] = useState("");
@@ -116,10 +123,77 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   const [sales, setSales] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [supplierPayments, setSupplierPayments] = useState([]);
+  const [products, setProducts] = useState([]);
   const [salesReturns, setSalesReturns] = useState([]);
   const [salesExchanges, setSalesExchanges] = useState([]);
   const [cloudBusinessStatus, setCloudBusinessStatus] = useState("loading");
   const [cloudBusinessError, setCloudBusinessError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [businessName, setBusinessName] = useState("Al Syed Business");
+  const [dailyReportSettingsVisible, setDailyReportSettingsVisible] = useState(false);
+  const [dailyReportSettings, setDailyReportSettings] = useState({ recipientPhone: "", enabled: false, sendTime: "21:00" });
+  const [dailyReportSettingsBusy, setDailyReportSettingsBusy] = useState(false);
+  const [dailyReportSettingsStatus, setDailyReportSettingsStatus] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getDailyWhatsAppReportSettings()
+      .then(settings => {
+        if (!active || !settings) return;
+        setDailyReportSettingsVisible(true);
+        setDailyReportSettings({ recipientPhone: settings.recipientPhone, enabled: settings.enabled, sendTime: settings.sendTime });
+      })
+      .catch(error => {
+        if (active) setDailyReportSettingsStatus(error?.message || "Daily report settings load nahi ho sakin.");
+      });
+    return () => { active = false; };
+  }, [branchId]);
+
+  const handleSaveDailyReportSettings = async () => {
+    setDailyReportSettingsBusy(true);
+    setDailyReportSettingsStatus("");
+    try {
+      const saved = await saveDailyWhatsAppReportSettings(dailyReportSettings);
+      if (saved) setDailyReportSettings({
+        recipientPhone: saved.recipient_phone || dailyReportSettings.recipientPhone,
+        enabled: saved.enabled === true,
+        sendTime: String(saved.send_time || dailyReportSettings.sendTime).slice(0, 5)
+      });
+      setDailyReportSettingsStatus(dailyReportSettings.enabled
+        ? "Daily report schedule save ho gaya. Automatic delivery tab shuru hogi jab platform WhatsApp sender aur scheduler activate honge."
+        : "Daily WhatsApp report schedule band kar diya gaya hai.");
+    } catch (error) {
+      setDailyReportSettingsStatus(error?.message || "Settings save nahi ho sakin.");
+    } finally {
+      setDailyReportSettingsBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    getCloudBusinessSettings()
+      .then(settings => {
+        if (active && settings?.businessName) setBusinessName(settings.businessName);
+      })
+      .catch(error => console.error("Report business name load failed:", error));
+    return () => { active = false; };
+  }, [branchId]);
+
+  useEffect(() => {
+    const refresh = () => setRefreshKey(value => value + 1);
+    window.addEventListener("salesUpdated", refresh);
+    window.addEventListener("returnsUpdated", refresh);
+    window.addEventListener("expensesUpdated", refresh);
+    window.addEventListener("purchaseUpdated", refresh);
+    window.addEventListener("cashLedgerUpdated", refresh);
+    return () => {
+      window.removeEventListener("salesUpdated", refresh);
+      window.removeEventListener("returnsUpdated", refresh);
+      window.removeEventListener("expensesUpdated", refresh);
+      window.removeEventListener("purchaseUpdated", refresh);
+      window.removeEventListener("cashLedgerUpdated", refresh);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -133,7 +207,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
         }
       });
     return () => { active = false; };
-  }, [branchId]);
+  }, [branchId, refreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -152,7 +226,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
         setCloudLedgerError(error?.message || "Cloud cash ledger load nahi ho saka.");
       });
     return () => { active = false; };
-  }, [branchId]);
+  }, [branchId, refreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -170,7 +244,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
         console.error("Cloud expenses report load failed:", error);
       });
     return () => { active = false; };
-  }, [branchId]);
+  }, [branchId, refreshKey]);
 
   const expenses = cloudExpenses;
 
@@ -188,14 +262,21 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       getCloudBranchSalesReturns(branchId),
       getCloudBranchSalesExchanges(branchId),
       getCloudBranchPurchases(branchId),
-      getCloudBranchSupplierPayments(branchId)
-    ]).then(([nextSales, nextReturns, nextExchanges, nextPurchases, nextPayments]) => {
+      getCloudBranchSupplierPayments(branchId),
+      getCloudBranchProducts(branchId)
+    ]).then(([nextSales, nextReturns, nextExchanges, nextPurchases, nextPayments, nextProducts]) => {
       if (!active) return;
-      setSales(nextSales || []);
-      setSalesReturns(nextReturns || []);
-      setSalesExchanges(nextExchanges || []);
+      const normalized = prepareCloudDashboardRecords({
+        sales: nextSales,
+        returns: nextReturns,
+        exchanges: nextExchanges
+      });
+      setSales(normalized.sales);
+      setSalesReturns(normalized.returns);
+      setSalesExchanges(normalized.exchanges);
       setPurchases(nextPurchases || []);
       setSupplierPayments(nextPayments || []);
+      setProducts(nextProducts || []);
       setCloudBusinessStatus("ready");
     }).catch(error => {
       if (!active) return;
@@ -203,7 +284,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       setCloudBusinessStatus("error");
     });
     return () => { active = false; };
-  }, [branchId]);
+  }, [branchId, refreshKey]);
 
   const cloudBusinessBanner = cloudBusinessStatus === "loading"
     ? "Cloud sales, purchases aur supplier records load ho rahe hain..."
@@ -507,6 +588,57 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     downloadCSV(rows, filename);
   };
 
+  const handleWhatsAppReport = () => {
+    if (cloudBusinessStatus !== "ready" || cloudExpensesStatus !== "ready") {
+      window.alert("Pehle cloud report data complete load hone dein.");
+      return;
+    }
+    const enteredPhone = window.prompt(
+      "Owner WhatsApp number enter karein (Pakistan: 03XXXXXXXXX ya 923XXXXXXXXX):",
+      ""
+    );
+    if (enteredPhone === null) return;
+    const recipient = normalizeWhatsAppNumber(enteredPhone);
+    if (!recipient) {
+      window.alert("Valid WhatsApp number enter karein.");
+      return;
+    }
+    const message = buildWhatsAppBusinessReportMessage({
+      businessName,
+      periodLabel,
+      generatedAt: new Date(),
+      metrics: {
+        totalSales,
+        received,
+        customerDue,
+        returnTotal,
+        refundTotal,
+        grossProfit,
+        expenseTotal,
+        netProfit,
+        purchaseTotal,
+        purchasePaid,
+        supplierPaymentTotal,
+        totalSupplierCashPaid: purchasePaid + supplierPaymentTotal,
+        orders: filteredSales.length,
+        itemsSold: totalItemsSold,
+        expenseEntries: filteredExpenses.length,
+        purchaseEntries: filteredPurchases.length,
+        returnEntries: filteredReturns.length,
+        ...getStockAlertSnapshot(products),
+        cashIn: cloudLedgerStatus === "ready" ? cloudLedgerSummary.cashIn : null,
+        cashOut: cloudLedgerStatus === "ready" ? cloudLedgerSummary.cashOut : null,
+        cashNet: cloudLedgerStatus === "ready" ? cloudLedgerSummary.net : null
+      },
+      cashLedgerStatus: cloudLedgerStatus
+    });
+    window.open(
+      `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+
   const handlePrint = () => {
     window.print();
   };
@@ -587,6 +719,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
           <option value="all">All Time</option>
         </select>
 
+        {canExport && (
         <div
           className="report-actions"
           style={{
@@ -615,6 +748,29 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
           >
             <FileText size={18} />
             Download PDF
+          </button>
+
+          <button
+            type="button"
+            onClick={handleWhatsAppReport}
+            disabled={cloudBusinessStatus !== "ready" || cloudExpensesStatus !== "ready"}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              padding: "11px 15px",
+              border: 0,
+              borderRadius: 8,
+              background: "#16a34a",
+              color: "#fff",
+              cursor: cloudBusinessStatus !== "ready" || cloudExpensesStatus !== "ready" ? "not-allowed" : "pointer",
+              opacity: cloudBusinessStatus !== "ready" || cloudExpensesStatus !== "ready" ? 0.55 : 1,
+              fontWeight: 600
+            }}
+          >
+            <MessageCircle size={18} />
+            Share WhatsApp Report
           </button>
 
           <button
@@ -659,7 +815,40 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
             Print Report
           </button>
         </div>
+        )}
       </section>
+
+      {dailyReportSettingsVisible && (
+        <section className="panel">
+          <h3 style={{ marginTop: 0 }}>Automatic Daily WhatsApp Report</h3>
+          <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 13 }}>
+            Owner ke WhatsApp par tamam active branches ka consolidated daily report. Time Pakistan Standard Time (Asia/Karachi) ke mutabiq hai.
+          </p>
+          <label style={{ display: "block", marginBottom: 6 }}>Owner WhatsApp Number</label>
+          <input type="tel" value={dailyReportSettings.recipientPhone}
+            onChange={event => setDailyReportSettings(current => ({ ...current, recipientPhone: event.target.value }))}
+            placeholder="03XXXXXXXXX ya 923XXXXXXXXX"
+            style={{ width: "100%", maxWidth: 420, padding: 11, borderRadius: 8, border: "1px solid var(--border-color, #d1d5db)", background: "var(--card-bg, #fff)", color: "inherit" }} />
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, marginTop: 12 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input type="checkbox" checked={dailyReportSettings.enabled}
+                onChange={event => setDailyReportSettings(current => ({ ...current, enabled: event.target.checked }))} />
+              Enable daily report
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              Send time (Pakistan)
+              <input type="time" value={dailyReportSettings.sendTime}
+                onChange={event => setDailyReportSettings(current => ({ ...current, sendTime: event.target.value }))}
+                style={{ padding: 9, borderRadius: 8, border: "1px solid var(--border-color, #d1d5db)", background: "var(--card-bg, #fff)", color: "inherit" }} />
+            </label>
+            <button type="button" onClick={handleSaveDailyReportSettings} disabled={dailyReportSettingsBusy}
+              style={{ padding: "10px 16px", border: 0, borderRadius: 8, background: "#2563eb", color: "#fff", cursor: dailyReportSettingsBusy ? "wait" : "pointer", opacity: dailyReportSettingsBusy ? 0.65 : 1, fontWeight: 600 }}>
+              {dailyReportSettingsBusy ? "Saving..." : "Save Daily Report Settings"}
+            </button>
+          </div>
+          {dailyReportSettingsStatus && <p role="status" style={{ marginBottom: 0, fontSize: 13, color: "var(--text-secondary, #64748b)" }}>{dailyReportSettingsStatus}</p>}
+        </section>
+      )}
 
       <section style={{
         display: "grid",

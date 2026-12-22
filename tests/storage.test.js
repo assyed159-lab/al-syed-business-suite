@@ -87,10 +87,32 @@ test("branch records remain isolated between branches", () => {
   assert.deepEqual(getBranchData("products", "branch-b"), [{ id: "b" }]);
 });
 
-test("legacy records are adopted only by the designated default branch", () => {
-  assert.equal(saveData("customers", [{ id: "legacy-customer" }]), true);
-  assert.deepEqual(getBranchData("customers", "main", [], true), [{ id: "legacy-customer" }]);
+test("branch storage fails closed when a branch identity is missing", () => {
+  const legacy = [{ id: "unscoped" }];
+  assert.equal(saveData("products", legacy), true);
+  assert.deepEqual(getBranchData("products", "", []), []);
+  assert.equal(saveBranchData("products", "", [{ id: "must-not-save" }]), false);
+  assert.deepEqual(getData("products"), legacy);
+
+  const batch = saveBranchDataBatch([
+    { key: "products", data: [{ id: "must-not-save" }] }
+  ]);
+  assert.equal(batch.success, false);
+  assert.match(batch.error, /verified branch ID/);
+  assert.deepEqual(getData("products"), legacy);
+});
+
+test("unscoped legacy records are never auto-assigned to a branch", () => {
+  const legacyCustomers = [{ id: "legacy-customer" }];
+  assert.equal(saveData("customers", legacyCustomers), true);
+
+  assert.deepEqual(getBranchData("customers", "main", [], true), []);
   assert.deepEqual(getBranchData("customers", "other", []), []);
+
+  // The original legacy record remains available for an owner-reviewed recovery.
+  assert.deepEqual(getData("customers"), legacyCustomers);
+  assert.equal(store.has("alsyed_suite_branch_main_customers"), false);
+  assert.equal(store.has("alsyed_suite_branch_other_customers"), false);
 });
 
 test("business cleanup preserves account/session and recovery journal keys", () => {
@@ -208,4 +230,22 @@ test("batch save rejects duplicate keys before changing any record", () => {
 
   assert.equal(result.success, false);
   assert.deepEqual(getBranchData("products", "branch-a"), [{ id: "p1" }]);
+});
+
+
+test("business cleanup preserves device-local branch, invoice and license identity", () => {
+  store.set("alsyed_suite_products", "[]");
+  store.set("alsyed_suite_branch_branch-a_products", "[]");
+  store.set("alsyed_suite_selected_branch", "branch-a");
+  store.set("alsyed_suite_invoice_settings", '{"paper":"thermal"}');
+  store.set("alsyed_suite_device_business-a", "device-identity");
+  store.set("alsyed_suite_business_settings_business-a", '{"currency":"PKR"}');
+
+  assert.equal(clearBusinessData(), 3);
+  assert.equal(store.has("alsyed_suite_products"), false);
+  assert.equal(store.has("alsyed_suite_branch_branch-a_products"), false);
+  assert.equal(store.has("alsyed_suite_business_settings_business-a"), false);
+  assert.equal(store.get("alsyed_suite_selected_branch"), "branch-a");
+  assert.equal(store.get("alsyed_suite_invoice_settings"), '{"paper":"thermal"}');
+  assert.equal(store.get("alsyed_suite_device_business-a"), "device-identity");
 });

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { hasModulePermission } from "./permissionUtils.js";
 import {
   createCashRegisterRequest,
   getCashRegisterTransactions,
@@ -7,10 +8,19 @@ import {
   getCashLedgerSummary,
   createCashOpeningBalance,
   closeCashRegisterDay,
-  getCashRegisterClosings
+  getCashRegisterClosings,
+  createCloudIdempotencyKey
 } from "./supabase.js";
+import {
+  getOrCreatePersistentIdempotencyKey,
+  clearPersistentIdempotencyKey
+} from "./idempotencyUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
+const getRetryStorage = () => {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
+};
 const fieldStyle = {
   width: "100%", boxSizing: "border-box", padding: "11px 12px",
   border: "1px solid #cbd5e1", borderRadius: 9, fontSize: 14
@@ -20,8 +30,12 @@ const buttonStyle = {
   background: "#0f172a", color: "#fff", fontWeight: 700, cursor: "pointer"
 };
 
-export default function CashRegister({ user, branchId = "" }) {
+export default function CashRegister({ user, branchId = "", permissions = null }) {
   const isAdmin = user?.role === "admin";
+  const canRequestCashIn = isAdmin || hasModulePermission(permissions, "cash_register", "request_cash_in");
+  const canRequestCashOut = isAdmin || hasModulePermission(permissions, "cash_register", "request_cash_out");
+  const canRequestCash = canRequestCashIn || canRequestCashOut;
+  const canCloseDay = isAdmin || hasModulePermission(permissions, "cash_register", "close_day");
   const [rows, setRows] = useState([]);
   const [ledgerSummary, setLedgerSummary] = useState(null);
   const [closingHistory, setClosingHistory] = useState([]);
@@ -47,6 +61,8 @@ export default function CashRegister({ user, branchId = "" }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const loadSequence = useRef(0);
+  const requestKeysRef = useRef({});
+  const openingKeysRef = useRef({});
 
   const load = useCallback(async () => {
     const requestId = ++loadSequence.current;
@@ -93,13 +109,43 @@ export default function CashRegister({ user, branchId = "" }) {
     };
   }, [rows]);
 
+  useEffect(() => {
+    if (!canRequestCashOut && canRequestCashIn) setType("cash_in");
+    else if (canRequestCashOut && !canRequestCashIn) setType("cash_out");
+  }, [canRequestCashIn, canRequestCashOut]);
+
   async function submitRequest(event) {
     event.preventDefault();
+    if (type === "cash_in" ? !canRequestCashIn : !canRequestCashOut) return;
     setBusy(true); setError(""); setMessage("");
+    const requestFingerprint = JSON.stringify([
+      branchId, type, Math.round(Number(amount) * 100) / 100,
+      String(reason || "").trim(), String(notes || "").trim()
+    ]);
+    const requestScope = ["cash_request", user?.business_id || "", user?.id || "", branchId].join(":");
+    const requestKey = requestKeysRef.current[requestFingerprint] ||
+      getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(),
+        requestScope,
+        requestFingerprint,
+        createCloudIdempotencyKey
+      );
+    requestKeysRef.current[requestFingerprint] = requestKey;
     try {
-      await createCashRegisterRequest({ transactionType: type, amount, reason, notes, branchId });
+      const result = await createCashRegisterRequest({
+        transactionType: type, amount, reason, notes, branchId,
+        idempotencyKey: requestKey
+      });
+      delete requestKeysRef.current[requestFingerprint];
+      clearPersistentIdempotencyKey(getRetryStorage(), requestScope, requestFingerprint);
       setAmount(""); setReason(""); setNotes("");
-      setMessage("Cash request Pending mein save ho gayi.");
+      if (result.replayed && result.status === "approved") {
+        setMessage("Yeh cash request pehle approve ho chuki hai aur ledger mein posted hai.");
+      } else if (result.replayed && result.status === "rejected") {
+        setMessage("Yeh cash request pehle reject ho chuki hai.");
+      } else {
+        setMessage(result.replayed ? "Cash request pehle se Pending hai." : "Cash request Pending mein save ho gayi.");
+      }
       await load();
     } catch (e) {
       setError(e.message || "Request save nahi hui.");
@@ -107,6 +153,7 @@ export default function CashRegister({ user, branchId = "" }) {
   }
 
   async function review(row, status) {
+    if (!isAdmin) return;
     setBusy(true); setError(""); setMessage("");
     try {
       await reviewCashRegisterRequest(row.id, status, reviewNotes[row.id] || "");
@@ -119,6 +166,7 @@ export default function CashRegister({ user, branchId = "" }) {
 
   async function submitDailyClosing(event) {
     event.preventDefault();
+    if (!canCloseDay) return;
     setBusy(true); setError(""); setMessage(""); setClosingResult(null);
     try {
       const result = await closeCashRegisterDay({
@@ -128,7 +176,9 @@ export default function CashRegister({ user, branchId = "" }) {
         note: closingNote
       });
       setClosingResult(result);
-      setMessage("Daily closing save ho gayi. Variance report neeche available hai.");
+      setMessage(result.replayed
+        ? "Daily closing pehle save ho chuki thi. Original closing report dobara load kar di gayi."
+        : "Daily closing save ho gayi. Variance report neeche available hai.");
       setClosingCounts({ cash: "", jazzcash: "", easypaisa: "", bank: "", card: "", other: "" });
       setClosingNote("");
       await load();
@@ -139,14 +189,28 @@ export default function CashRegister({ user, branchId = "" }) {
 
   async function submitOpeningBalance(event) {
     event.preventDefault();
+    if (!isAdmin) return;
     setBusy(true); setError(""); setMessage("");
+    const openingFingerprint = JSON.stringify([
+      branchId, openingMethod, Math.round(Number(openingAmount) * 100) / 100,
+      String(openingReference || "").trim()
+    ]);
+    const openingScope = ["cash_opening", user?.business_id || "", user?.id || "", branchId].join(":");
+    const openingKey = openingKeysRef.current[openingFingerprint] ||
+      getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), openingScope, openingFingerprint, createCloudIdempotencyKey
+      );
+    openingKeysRef.current[openingFingerprint] = openingKey;
     try {
       await createCashOpeningBalance({
         branchId,
         paymentMethod: openingMethod,
         amount: openingAmount,
-        reference: openingReference
+        reference: openingReference,
+        idempotencyKey: openingKey
       });
+      delete openingKeysRef.current[openingFingerprint];
+      clearPersistentIdempotencyKey(getRetryStorage(), openingScope, openingFingerprint);
       setOpeningAmount("");
       setOpeningReference("");
       setMessage("Opening balance ledger mein record ho gaya.");
@@ -207,7 +271,7 @@ export default function CashRegister({ user, branchId = "" }) {
         </form>
       )}
 
-      {isAdmin && (
+      {canCloseDay && (
         <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
           <h3 style={{ margin: "0 0 6px" }}>Daily Closing & Variance</h3>
           <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Har account ka actual counted balance enter karein. System balance ledger se compare hoga; closing report ledger mein koi cash movement add nahi karti.</p>
@@ -277,11 +341,12 @@ export default function CashRegister({ user, branchId = "" }) {
         )}
       </section>
 
+      {canRequestCash && (
       <form onSubmit={submitRequest} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
         <h3 style={{ marginTop: 0 }}>New Cash Request</h3>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           
-          <label>Type<select value={type} onChange={e => setType(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}><option value="cash_out">Cash Out</option><option value="cash_in">Cash In</option></select></label>
+          <label>Type<select value={type} onChange={e => setType(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}>{canRequestCashOut && <option value="cash_out">Cash Out</option>}{canRequestCashIn && <option value="cash_in">Cash In</option>}</select></label>
           <label>Amount (PKR)<input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter amount" /></label>
           <label>Reason<input required value={reason} onChange={e => setReason(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. Shop expense / opening cash" /></label>
           <label>Notes (optional)<input value={notes} onChange={e => setNotes(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Additional details" /></label>
@@ -289,6 +354,7 @@ export default function CashRegister({ user, branchId = "" }) {
         <button disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Submit Request"}</button>
         {user?.offline && <p style={{ color: "#b45309", marginBottom: 0 }}>Offline mode mein cash request submit nahi ho sakti. Internet reconnect karein.</p>}
       </form>
+      )}
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
         <h3 style={{ margin: 0 }}>Transaction Requests</h3>

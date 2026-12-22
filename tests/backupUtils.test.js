@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   collectBusinessData,
   makeBackup,
+  makeCloudBackup,
   validateBackup,
   isBackupKey,
   MAX_FILE_SIZE
@@ -38,6 +39,53 @@ test("backup export and validation round-trip version 1 format", () => {
   const entries = validateBackup(backup);
   assert.equal(entries.length, 1);
   assert.equal(backup.version, 1);
+});
+
+test("cloud backup export records business scope, table counts and restore limitations", () => {
+  const exportedAt = new Date("2026-12-21T12:00:00.000Z");
+  const data = {
+    sales: [{ id: "s1" }, { id: "s2" }],
+    products: [{ id: "p1" }]
+  };
+  const backup = makeCloudBackup(
+    data,
+    { id: "business-1", name: "HS Jewelers" },
+    exportedAt
+  );
+
+  assert.equal(backup.format, "alsyed-supabase-cloud-export");
+  assert.equal(backup.version, 1);
+  assert.equal(backup.scope, "single-business");
+  assert.equal(backup.business.id, "business-1");
+  assert.equal(backup.totalRecords, 3);
+  assert.deepEqual(backup.recordCounts, { sales: 2, products: 1 });
+  assert.equal(backup.data, data);
+  assert.ok(backup.warnings.some(item => item.includes("not a one-click restore")));
+  assert.ok(backup.warnings.some(item => item.includes("pause sales")));
+});
+
+test("cloud backup export rejects invalid table names and malformed rows", () => {
+  const business = { id: "business-1", name: "HS Jewelers" };
+  assert.throws(
+    () => makeCloudBackup({ "sales-items": [] }, business),
+    /invalid table data/
+  );
+  assert.throws(
+    () => makeCloudBackup({ sales: [null] }, business),
+    /invalid record/
+  );
+  assert.throws(
+    () => makeCloudBackup({ sales: [] }, {}),
+    /business identity/
+  );
+});
+
+test("cloud export archives cannot be passed to the local browser restore validator", () => {
+  const cloudBackup = makeCloudBackup(
+    { sales: [{ id: "s1" }] },
+    { id: "business-1", name: "HS Jewelers" }
+  );
+  assert.throws(() => validateBackup(cloudBackup), /Backup format valid nahi hai/);
 });
 
 test("backup validation rejects protected keys and malformed record JSON", () => {

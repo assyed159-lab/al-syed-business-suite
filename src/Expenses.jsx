@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
+import { hasModulePermission } from "./permissionUtils.js";
+import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
+import { getPakistanBusinessDateKey } from "./voucherValidationUtils.js";
 import { Wallet, Plus } from "lucide-react";
 import {
   getCloudSessionContext,
@@ -26,13 +29,18 @@ const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2
 });
+const getRetryStorage = () => {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
+};
 
-export default function Expenses({ branchId = "" }) {
+export default function Expenses({ branchId = "", permissions = null, isAdmin = false }) {
+  const canCreateExpense = isAdmin || hasModulePermission(permissions, "expenses", "create");
   const [expenses, setExpenses] = useState([]);
   const [category, setCategory] = useState("Shop Rent");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(getPakistanBusinessDateKey());
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [cloudError, setCloudError] = useState("");
@@ -75,7 +83,7 @@ export default function Expenses({ branchId = "" }) {
   );
 
   async function addExpense() {
-    if (saving) return;
+    if (!canCreateExpense || saving) return;
     if (cloudStatus !== "ready") {
       alert("Cloud expense system ready nahi. Local saving disabled hai.");
       return;
@@ -94,27 +102,32 @@ export default function Expenses({ branchId = "" }) {
       return alert("Online login ya branch connection available nahi.");
     }
 
-    if (!idempotencyKeyRef.current) {
-      try {
-        idempotencyKeyRef.current = createCloudIdempotencyKey();
-      } catch (error) {
-        return alert(error?.message || "Secure expense key generate nahi hui.");
-      }
+    const payload = {
+      branch_id: branchId,
+      category,
+      description: description.trim(),
+      amount: Number(value.toFixed(2)),
+      expense_date: date,
+      payment_method: paymentMethod.toLowerCase()
+    };
+    const retryFingerprint = JSON.stringify(payload);
+    const retryScope = ["expense", session.businessId, session.userId, branchId].join(":");
+    let requestKey;
+    try {
+      requestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, retryFingerprint, createCloudIdempotencyKey
+      );
+      idempotencyKeyRef.current = requestKey;
+    } catch (error) {
+      return alert(error?.message || "Secure expense key generate nahi hui.");
     }
 
     setSaving(true);
     try {
       const result = await commitExpense({
         businessId: session.businessId,
-        idempotencyKey: idempotencyKeyRef.current,
-        payload: {
-          branch_id: branchId,
-          category,
-          description: description.trim(),
-          amount: Number(value.toFixed(2)),
-          expense_date: date,
-          payment_method: paymentMethod.toLowerCase()
-        }
+        idempotencyKey: requestKey,
+        payload
       });
       if (!result?.success || !result?.expense_id || !result?.ledger_entry_id) {
         throw new Error("Cloud database ne expense aur ledger confirmation return nahi ki.");
@@ -123,6 +136,7 @@ export default function Expenses({ branchId = "" }) {
       try {
         await refreshExpenses();
         setCloudStatus("ready");
+        clearPersistentIdempotencyKey(getRetryStorage(), retryScope, retryFingerprint);
         idempotencyKeyRef.current = null;
       } catch (refreshError) {
         setCloudStatus("error");
@@ -134,7 +148,7 @@ export default function Expenses({ branchId = "" }) {
       window.dispatchEvent(new Event("cashLedgerUpdated"));
       setDescription("");
       setAmount("");
-      setDate(new Date().toISOString().slice(0, 10));
+      setDate(getPakistanBusinessDateKey());
       setCategory("Shop Rent");
       setPaymentMethod("Cash");
       alert("Cloud expense save ho gayi aur cash ledger mein Money Out record ban gaya. " + money(result.amount));
@@ -211,10 +225,10 @@ export default function Expenses({ branchId = "" }) {
         disabled={cloudStatus !== "ready" || saving}
       />
 
-      <button type="button" onClick={addExpense} disabled={cloudStatus !== "ready" || saving}
+      {canCreateExpense && <button type="button" onClick={addExpense} disabled={cloudStatus !== "ready" || saving}
         style={{ opacity: cloudStatus === "ready" && !saving ? 1 : 0.55 }}>
         <Plus size={18} /> {saving ? "Saving Cloud Expense..." : "Save Cloud Expense"}
-      </button>
+      </button>}
 
       <p style={{ color: "var(--text-secondary, #64748b)", fontSize: 12, marginTop: 10 }}>
         Posted expenses are financial records and cannot be edited or deleted directly. Any correction must use an audited reversal/adjustment workflow.

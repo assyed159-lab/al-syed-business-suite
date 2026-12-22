@@ -1,0 +1,230 @@
+name: POS and Purchase PostgreSQL Integration Check
+
+on:
+  push:
+    branches:
+      - test/cloud-transaction-rpc-client
+      - integration/subscription-licensing-review
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  transaction-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: suite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d suite_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: suite_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable PostgreSQL schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/transactions_postgres_fixture.sql
+
+      - name: Apply atomic POS and purchase RPC migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200001_atomic_pos_purchase_rpcs.sql
+
+      - name: Apply voucher and loyalty POS extension
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200002_cloud_pos_voucher_loyalty_invoice.sql
+
+      - name: Apply POS payment ledger linkage
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210007_pos_sale_ledger_payment_link.sql
+
+      - name: Apply purchase initial payment idempotency linkage
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210016_purchase_initial_payment_idempotency_link.sql
+
+      - name: Apply atomic supplier payment RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200004_atomic_supplier_payment.sql
+
+      - name: Apply supplier payment retry allocation guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210015_supplier_payment_retry_ledger_allocation_guard.sql
+
+      - name: Apply atomic customer profile RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200008_atomic_customer_profiles.sql
+
+      - name: Apply atomic customer invoice payment RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200007_atomic_customer_payment.sql
+
+      - name: Apply customer payment retry ledger evidence guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210024_customer_payment_retry_ledger_evidence_guard.sql
+
+      - name: Apply customer payment retry branch evidence guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210025_customer_payment_retry_branch_evidence_guard.sql
+
+      - name: Apply POS duplicate-cart stock guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210026_pos_duplicate_cart_product_stock_guard.sql
+
+      - name: Apply POS retry ledger evidence guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210027_pos_retry_ledger_evidence_guard.sql
+
+      - name: Apply purchase retry ledger evidence guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210028_purchase_retry_ledger_evidence_guard.sql
+
+      - name: Apply POS retry branch evidence guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210029_pos_retry_branch_evidence_guard.sql
+
+      - name: Apply atomic expense and cash ledger transaction
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200006_atomic_expense_ledger.sql
+
+      - name: Harden expense retry ledger evidence
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210013_expense_retry_ledger_match_guard.sql
+
+      - name: Harden voucher code, branch and usage integrity
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221140000_harden_voucher_integrity.sql
+
+      - name: Run PostgreSQL transaction integration tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/transactions_postgres.test.sql
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run application tests
+        run: npm test
+
+      - name: Build application
+        run: npm run build
+
+      - name: Verify build output
+        run: test -f dist/index.html
+
+  sales-returns-exchanges-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: returns_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d returns_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: returns_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable returns and exchanges schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/sales_returns_exchanges_postgres_fixture.sql
+
+      - name: Apply atomic customer store credit migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200009_atomic_store_credit.sql
+
+      - name: Apply atomic sales returns migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200010_atomic_sales_returns.sql
+
+      - name: Apply sales return idempotency migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612200011_allow_sales_return_idempotency.sql
+
+      - name: Apply atomic sales exchange migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210001_atomic_sales_exchange.sql
+
+      - name: Harden exchange balance and duplicate-line validation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210002_harden_exchange_balance.sql
+
+      - name: Harden refund ledger replay integrity
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210022_refund_ledger_replay_integrity_guard.sql
+
+      - name: Harden store credit issue and redemption retry integrity
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210030_store_credit_retry_integrity_guards.sql
+
+      - name: Harden customer store credit idempotency replay
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221120000_harden_store_credit_idempotency_replay.sql
+
+      - name: Run PostgreSQL returns, refunds and exchanges integration tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/sales_returns_exchanges_postgres.test.sql
+
+  cash-register-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cash_register_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cash_register_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: cash_register_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable cash register schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/cash_register_postgres_fixture.sql
+
+      - name: Apply base cash request policies and review guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612180001_cash_register_requests.sql
+
+      - name: Apply atomic cash request approval and ledger posting
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210008_cash_register_atomic_approval.sql
+
+      - name: Apply branch cash ledger summary RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210009_cash_ledger_summary.sql
+
+      - name: Apply one-time opening balance RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210010_cash_opening_balance.sql
+
+      - name: Apply daily closing RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210011_cash_register_daily_closing.sql
+
+      - name: Secure cash request RPC writes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210012_secure_cash_register_request_rpc.sql
+
+      - name: Harden cash request idempotency and approval replay
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221130000_cash_request_idempotency_and_review_replay.sql
+
+      - name: Restore cash-in and cash-out staff permission checks
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221135000_cash_request_staff_permission_guard.sql
+
+      - name: Make daily cash closing exact-retry idempotent
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221160000_cash_closing_idempotency_replay.sql
+
+      - name: Restore delegated cash close-day staff permission
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221165000_cash_closing_staff_permission_guard.sql
+
+      - name: Run PostgreSQL cash register integration tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/cash_register_postgres.test.sql

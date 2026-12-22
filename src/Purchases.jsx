@@ -1,5 +1,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { hasModulePermission } from "./permissionUtils.js";
+import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
+import { getPakistanBusinessDateKey } from "./voucherValidationUtils.js";
 import {
   getCloudSessionContext,
   createCloudIdempotencyKey,
@@ -20,7 +23,14 @@ const money = value =>
 const getProductPrice = product =>
   product?.purchase ?? product?.purchasePrice ?? product?.purchase_price ?? "";
 
-export default function Purchases({ branchId = "", branchIsDefault = false }) {
+const getRetryStorage = () => {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
+};
+
+export default function Purchases({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
+  const canCreatePurchase = isAdmin || hasModulePermission(permissions, "purchases", "create");
+  const canRecordSupplierPayment = isAdmin || hasModulePermission(permissions, "suppliers", "record_supplier_payment");
   const [products, setProducts] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -72,14 +82,14 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
     setPhone("");
     setAddress("");
     setInvoiceNo("");
-    setPurchaseDate(new Date().toISOString().slice(0, 10));
+    setPurchaseDate(getPakistanBusinessDateKey());
     setPaid("");
     setPurchasePaymentMethod("Cash");
     setSelectedProduct("");
     setQty("1");
     setPrice("");
     setPaymentAmount("");
-    setPaymentDate(new Date().toISOString().slice(0, 10));
+    setPaymentDate(getPakistanBusinessDateKey());
     setPaymentNote("");
     setSupplierPaymentMethod("Cash");
     return () => { active = false; };
@@ -89,7 +99,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
-  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
+  const [purchaseDate, setPurchaseDate] = useState(getPakistanBusinessDateKey());
   const [paid, setPaid] = useState("");
   const [purchasePaymentMethod, setPurchasePaymentMethod] = useState("Cash");
 
@@ -100,7 +110,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
 
   const [paymentSupplier, setPaymentSupplier] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
-  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paymentDate, setPaymentDate] = useState(getPakistanBusinessDateKey());
   const [paymentNote, setPaymentNote] = useState("");
   const [supplierPaymentMethod, setSupplierPaymentMethod] = useState("Cash");
 
@@ -207,6 +217,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   const removeItem = index => setCart(old => old.filter((_, i) => i !== index));
 
   const savePurchase = async () => {
+    if (!canCreatePurchase) return;
     if (cloudStatus !== "ready" || savingPurchase) return alert("Cloud purchase system ready nahi.");
     if (!supplier.trim()) return alert("Please enter supplier name.");
 
@@ -244,10 +255,6 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
     });
     if (cloudItems.some(item => !item)) return alert("Cart ka product cloud inventory mein nahi mila. Purchase save nahi hui.");
 
-    if (!purchaseKeyRef.current) {
-      try { purchaseKeyRef.current = createCloudIdempotencyKey(); }
-      catch (error) { return alert(error.message); }
-    }
     const payload = {
       branch_id: branchId,
       supplier_id: registeredSupplier?.id || null,
@@ -260,12 +267,23 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       payment_method: String(purchasePaymentMethod || "Cash").toLowerCase(),
       items: cloudItems
     };
+    const retryFingerprint = JSON.stringify(payload);
+    const retryScope = ["purchase", session.businessId, session.userId, branchId].join(":");
+    let requestKey;
+    try {
+      requestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, retryFingerprint, createCloudIdempotencyKey
+      );
+      purchaseKeyRef.current = requestKey;
+    } catch (error) {
+      return alert(error.message);
+    }
 
     setSavingPurchase(true);
     try {
       const result = await commitPurchase({
         businessId: session.businessId,
-        idempotencyKey: purchaseKeyRef.current,
+        idempotencyKey: requestKey,
         payload
       });
       if (!result?.success || !result?.purchase_id) throw new Error("Cloud database ne purchase confirmation return nahi ki.");
@@ -281,6 +299,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         setPurchases(cloudPurchases);
         setPayments(cloudPayments);
         setCloudStatus("ready");
+        clearPersistentIdempotencyKey(getRetryStorage(), retryScope, retryFingerprint);
         purchaseKeyRef.current = null;
       } catch (refreshError) {
         setCloudStatus("error");
@@ -307,6 +326,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   };
 
   const saveSupplierPayment = async () => {
+    if (!canRecordSupplierPayment) return;
     if (cloudStatus !== "ready" || savingPayment) return alert("Cloud supplier payment system ready nahi.");
     if (!selectedSupplier?.supplierId) return alert("Cloud supplier record select karein.");
     const amount = Number(paymentAmount);
@@ -318,23 +338,31 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       setCloudStatus("error");
       return alert("Online login available nahi. Payment local save nahi hogi.");
     }
-    if (!paymentKeyRef.current) {
-      try { paymentKeyRef.current = createCloudIdempotencyKey(); }
-      catch (error) { return alert(error.message); }
+    const paymentPayload = {
+      branch_id: branchId,
+      supplier_id: selectedSupplier.supplierId,
+      amount: Number(amount.toFixed(2)),
+      payment_date: paymentDate,
+      payment_method: String(supplierPaymentMethod || "Cash").toLowerCase(),
+      note: paymentNote.trim() || null
+    };
+    const paymentFingerprint = JSON.stringify(paymentPayload);
+    const paymentScope = ["supplier_payment", session.businessId, session.userId, branchId].join(":");
+    let paymentRequestKey;
+    try {
+      paymentRequestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), paymentScope, paymentFingerprint, createCloudIdempotencyKey
+      );
+      paymentKeyRef.current = paymentRequestKey;
+    } catch (error) {
+      return alert(error.message);
     }
     setSavingPayment(true);
     try {
       const result = await commitSupplierPayment({
         businessId: session.businessId,
-        idempotencyKey: paymentKeyRef.current,
-        payload: {
-          branch_id: branchId,
-          supplier_id: selectedSupplier.supplierId,
-          amount: Number(amount.toFixed(2)),
-          payment_date: paymentDate,
-          payment_method: String(supplierPaymentMethod || "Cash").toLowerCase(),
-          note: paymentNote.trim() || null
-        }
+        idempotencyKey: paymentRequestKey,
+        payload: paymentPayload
       });
       if (!result?.success || !result?.payment_event_id) throw new Error("Cloud database ne supplier payment confirmation return nahi ki.");
       const [cloudPurchases, cloudPayments] = await Promise.all([
@@ -343,6 +371,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       ]);
       setPurchases(cloudPurchases);
       setPayments(cloudPayments);
+      clearPersistentIdempotencyKey(getRetryStorage(), paymentScope, paymentFingerprint);
       paymentKeyRef.current = null;
       window.dispatchEvent(new Event("purchaseUpdated"));
       alert("Supplier payment cloud mein save ho gayi. Outstanding aur cash ledger update ho gaye.");
@@ -503,7 +532,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
             </select>
           </div>
           <div className="purchase-balance"><span>Remaining Balance</span><span>{money(balance)}</span></div>
-          <button className="purchase-btn purchase-btn-gold" type="button" onClick={savePurchase} disabled={cloudStatus !== "ready" || savingPurchase} style={{opacity:cloudStatus === "ready" && !savingPurchase ? 1 : .55}}>✓ {savingPurchase ? "Saving Cloud Purchase..." : "Save Cloud Purchase & Update Stock"}</button>
+          {canCreatePurchase && <button className="purchase-btn purchase-btn-gold" type="button" onClick={savePurchase} disabled={cloudStatus !== "ready" || savingPurchase} style={{opacity:cloudStatus === "ready" && !savingPurchase ? 1 : .55}}>✓ {savingPurchase ? "Saving Cloud Purchase..." : "Save Cloud Purchase & Update Stock"}</button>}
         </div>
       </div>
 
@@ -535,6 +564,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       </div>
 
       <div className="purchase-card">
+        {canRecordSupplierPayment && <>
         <h3 className="purchase-section-title"><span>04</span> Record Supplier Payment</h3>
         <p style={{fontSize:12,color:"#77849a",marginBottom:18}}>Record a new payment to reduce a supplier's outstanding balance.</p>
         <div className="purchase-payment-form">
@@ -560,6 +590,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         {selectedSupplier && <div className="purchase-balance"><span>Supplier Outstanding</span><span>{money(selectedSupplier.outstanding)}</span></div>}
         <button className="purchase-btn purchase-btn-primary" style={{marginTop:16,opacity:cloudStatus === "ready" && !savingPayment ? 1 : .55}} type="button" onClick={saveSupplierPayment} disabled={cloudStatus !== "ready" || savingPayment}>✓ {savingPayment ? "Saving..." : "Record Cloud Supplier Payment"}</button>
 
+        </>}
         <div className="purchase-payment-history">
           <div className="purchase-history-heading"><h2>Supplier Payment History</h2><span className="purchase-count">{payments.length} Payments</span></div>
           <div className="purchase-table-wrap">

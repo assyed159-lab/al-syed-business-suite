@@ -14,6 +14,8 @@ import {
   createCloudIdempotencyKey
 } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
+import { hasModulePermission } from "./permissionUtils.js";
+import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
 
 const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
 const CUSTOMER_KEY = "customers";
@@ -57,7 +59,17 @@ function money(value) {
   return "Rs. " + Number(value || 0).toLocaleString("en-PK");
 }
 
-export default function Customers({ branchId = "", branchIsDefault = false }) {
+function getRetryStorage() {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
+}
+
+export default function Customers({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
+  const canCreateCustomer = isAdmin || hasModulePermission(permissions, "customers", "create");
+  const canEditCustomer = isAdmin || hasModulePermission(permissions, "customers", "edit");
+  const canCollectPayment = isAdmin || hasModulePermission(permissions, "customers", "collect_payment");
+  const canIssueCredit = isAdmin || hasModulePermission(permissions, "customers", "issue_store_credit");
+  const canRedeemCredit = isAdmin || hasModulePermission(permissions, "customers", "redeem_store_credit");
   const [customers, setCustomers] = useState([]);
   const [cloudCustomersStatus, setCloudCustomersStatus] = useState("loading");
   const [savingCustomer, setSavingCustomer] = useState(false);
@@ -153,7 +165,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   useEffect(() => {
     const refreshFinancials = () => {
       setSales(getBranchData(SALES_KEY, branchId, [], branchIsDefault));
-      setCustomerCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
+      setLegacyLocalCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
       setExchanges(getBranchData("sales_exchanges", branchId, [], branchIsDefault));
     };
     window.addEventListener("salesUpdated", refreshFinancials);
@@ -177,6 +189,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
 
   const saveCustomer = async (event) => {
     event.preventDefault();
+    if (editingId ? !canEditCustomer : !canCreateCustomer) return;
     const name = form.name.trim();
     if (!name) return setMessage("Customer name is required.");
     if (cloudCustomersStatus !== "ready") return setMessage("Cloud customer connection ready nahi. Local-only saving disabled hai.");
@@ -206,12 +219,15 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
       notes: form.notes.trim()
     };
     const fingerprint = JSON.stringify(payload);
-    if (!profileKeyRef.current || profileKeyRef.current.fingerprint !== fingerprint) {
-      try {
-        profileKeyRef.current = { fingerprint, key: createCloudIdempotencyKey() };
-      } catch (error) {
-        return setMessage(error?.message || "Secure customer key generate nahi hui.");
-      }
+    const retryScope = ["customer_profile", session.businessId, session.userId, branchId].join(":");
+    let profileRequestKey;
+    try {
+      profileRequestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, fingerprint, createCloudIdempotencyKey
+      );
+      profileKeyRef.current = { fingerprint, key: profileRequestKey, scope: retryScope };
+    } catch (error) {
+      return setMessage(error?.message || "Secure customer key generate nahi hui.");
     }
 
     setSavingCustomer(true);
@@ -219,7 +235,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     try {
       const result = await commitCustomerProfile({
         businessId: session.businessId,
-        idempotencyKey: profileKeyRef.current.key,
+        idempotencyKey: profileRequestKey,
         payload
       });
       if (!result?.success || !result?.customer_id) {
@@ -228,6 +244,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
       const rows = await getCloudBranchCustomers(branchId);
       setCustomers(rows);
       setCloudCustomersStatus("ready");
+      clearPersistentIdempotencyKey(getRetryStorage(), retryScope, fingerprint);
       profileKeyRef.current = null;
       setMessage(editingId ? "Customer cloud profile updated successfully." : "Customer registered in cloud successfully.");
       resetForm();
@@ -318,6 +335,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
 
   const collectCustomerPayment = async (sale) => {
+    if (!canCollectPayment) return;
     const outstanding = Math.max(0, Number(sale.remaining || 0));
     if (!sale.cloudSaleId || outstanding <= 0) {
       setMessage("Cloud invoice unavailable ya outstanding balance zero hai.");
@@ -339,26 +357,31 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
       return;
     }
 
-    const keySlot = String(sale.cloudSaleId) + ":" + amount.toFixed(2) + ":" + String(method).trim().toLowerCase();
-    if (!paymentKeysRef.current[keySlot]) {
-      try {
-        paymentKeysRef.current[keySlot] = createCloudIdempotencyKey();
-      } catch (error) {
-        window.alert(error?.message || "Secure payment key generate nahi hui.");
-        return;
-      }
+    const paymentPayload = {
+      branch_id: branchId,
+      sale_id: sale.cloudSaleId,
+      amount: Number(amount.toFixed(2)),
+      payment_method: String(method || "Cash").trim().toLowerCase()
+    };
+    const paymentFingerprint = JSON.stringify(paymentPayload);
+    const paymentScope = ["customer_payment", session.businessId, session.userId, branchId].join(":");
+    const keySlot = paymentFingerprint;
+    let paymentRequestKey;
+    try {
+      paymentRequestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), paymentScope, paymentFingerprint, createCloudIdempotencyKey
+      );
+      paymentKeysRef.current[keySlot] = paymentRequestKey;
+    } catch (error) {
+      window.alert(error?.message || "Secure payment key generate nahi hui.");
+      return;
     }
 
     try {
       const result = await commitCustomerPayment({
         businessId: session.businessId,
-        idempotencyKey: paymentKeysRef.current[keySlot],
-        payload: {
-          branch_id: branchId,
-          sale_id: sale.cloudSaleId,
-          amount: Number(amount.toFixed(2)),
-          payment_method: String(method || "Cash").trim().toLowerCase()
-        }
+        idempotencyKey: paymentRequestKey,
+        payload: paymentPayload
       });
       if (!result?.success || !result?.payment_id || !result?.ledger_entry_id) {
         throw new Error("Database ne payment aur cash ledger ki complete confirmation nahi di.");
@@ -376,6 +399,8 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
         setCloudSalesStatus("error");
         console.error("Invoice payment committed; cloud refresh failed:", refreshError);
       }
+      clearPersistentIdempotencyKey(getRetryStorage(), paymentScope, paymentFingerprint);
+      delete paymentKeysRef.current[keySlot];
       window.dispatchEvent(new Event("cashLedgerUpdated"));
       setMessage("Cloud payment successfully recorded for " + sale.id + ". Outstanding: " + money(result.remaining));
     } catch (error) {
@@ -395,6 +420,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   };
 
   const issueCustomerCredit = async () => {
+    if (!canIssueCredit) return;
     if (!selectedCustomer || cloudCustomersStatus !== "ready" || cloudCreditsStatus !== "ready") return;
     const amountText = window.prompt("Customer ko kitna store credit issue karna hai? Rs.");
     if (amountText === null) return;
@@ -420,9 +446,14 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
       note: note.trim()
     };
     const fingerprint = JSON.stringify(payload);
-    if (!creditKeysRef.current["issue:" + fingerprint]) {
-      try { creditKeysRef.current["issue:" + fingerprint] = createCloudIdempotencyKey(); }
-      catch (error) { window.alert(error?.message || "Secure credit key generate nahi hui."); return; }
+    const creditScope = ["store_credit_issue", session.businessId, session.userId, branchId].join(":");
+    try {
+      creditKeysRef.current["issue:" + fingerprint] = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), creditScope, fingerprint, createCloudIdempotencyKey
+      );
+    } catch (error) {
+      window.alert(error?.message || "Secure credit key generate nahi hui.");
+      return;
     }
     try {
       const result = await issueCustomerStoreCredit({
@@ -433,8 +464,9 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
       if (!result?.success || !result?.credit_id || !result?.transaction_id) {
         throw new Error("Database ne store credit issue confirm nahi kiya.");
       }
-      delete creditKeysRef.current["issue:" + fingerprint];
       await refreshCloudCreditsAndSales();
+      clearPersistentIdempotencyKey(getRetryStorage(), creditScope, fingerprint);
+      delete creditKeysRef.current["issue:" + fingerprint];
       setMessage(money(amount) + " store credit successfully issue ho gaya.");
     } catch (error) {
       window.alert("Credit issue confirmation nahi mili: " + (error?.message || "Unknown error") + ". Retry duplicate credit create nahi karega.");
@@ -442,6 +474,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
   };
 
   const applyCreditToInvoice = async (sale, credit) => {
+    if (!canRedeemCredit) return;
     const maxApply = Math.min(
       getCustomerCreditBalance([credit], selectedCustomer?.id),
       Math.max(0, Number(sale.remaining || 0))
@@ -467,9 +500,14 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
       amount: Number(amount.toFixed(2))
     };
     const fingerprint = JSON.stringify(payload);
-    if (!creditKeysRef.current["redeem:" + fingerprint]) {
-      try { creditKeysRef.current["redeem:" + fingerprint] = createCloudIdempotencyKey(); }
-      catch (error) { window.alert(error?.message || "Secure redemption key generate nahi hui."); return; }
+    const creditScope = ["store_credit_redeem", session.businessId, session.userId, branchId].join(":");
+    try {
+      creditKeysRef.current["redeem:" + fingerprint] = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), creditScope, fingerprint, createCloudIdempotencyKey
+      );
+    } catch (error) {
+      window.alert(error?.message || "Secure redemption key generate nahi hui.");
+      return;
     }
     try {
       const result = await redeemCustomerStoreCredit({
@@ -480,8 +518,9 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
       if (!result?.success || !result?.transaction_id) {
         throw new Error("Database ne credit redemption confirm nahi ki.");
       }
-      delete creditKeysRef.current["redeem:" + fingerprint];
       await refreshCloudCreditsAndSales();
+      clearPersistentIdempotencyKey(getRetryStorage(), creditScope, fingerprint);
+      delete creditKeysRef.current["redeem:" + fingerprint];
       window.dispatchEvent(new Event("salesUpdated"));
       setMessage(money(amount) + " store credit invoice " + sale.id + " par apply ho gaya.");
     } catch (error) {
@@ -516,16 +555,18 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
           <h1 style={styles.title}>Customer Management</h1>
           <p style={styles.subtitle}>Manage customer profiles, memberships and purchase history.</p>
         </div>
-        <button
-          style={styles.button}
-          onClick={() => {
-            resetForm();
-            setMessage("");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-        >
-          + Add Customer
-        </button>
+        {canCreateCustomer && (
+          <button
+            style={styles.button}
+            onClick={() => {
+              resetForm();
+              setMessage("");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            + Add Customer
+          </button>
+        )}
       </div>
 
       <div style={styles.stats}>
@@ -588,7 +629,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
           </label>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="submit" style={{ ...styles.button, opacity: cloudCustomersStatus === "ready" && !savingCustomer ? 1 : 0.55 }} disabled={cloudCustomersStatus !== "ready" || savingCustomer}>{savingCustomer ? "Saving to Cloud..." : editingId ? "Update Customer" : "Save Customer"}</button>
+            <button type="submit" style={{ ...styles.button, opacity: cloudCustomersStatus === "ready" && !savingCustomer ? 1 : 0.55 }} disabled={cloudCustomersStatus !== "ready" || savingCustomer || (editingId ? !canEditCustomer : !canCreateCustomer)}>{savingCustomer ? "Saving to Cloud..." : editingId ? "Update Customer" : "Save Customer"}</button>
             <button type="button" style={{ ...styles.button, ...styles.secondary }} onClick={resetForm} disabled={savingCustomer}>Clear Form</button>
           </div>
         </form>
@@ -639,7 +680,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                     <td style={styles.td}>
                       <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
                         <button style={{ ...styles.button, ...styles.secondary, padding: "7px 9px" }} onClick={() => setSelectedCustomer(customer)}>View</button>
-                        <button style={{ ...styles.button, ...styles.secondary, padding: "7px 9px" }} onClick={() => editCustomer(customer)} disabled={cloudCustomersStatus !== "ready"}>Edit</button>
+                        {canEditCustomer && <button style={{ ...styles.button, ...styles.secondary, padding: "7px 9px" }} onClick={() => editCustomer(customer)} disabled={cloudCustomersStatus !== "ready"}>Edit</button>}
                         <button style={{ ...styles.button, ...styles.danger, padding: "7px 9px", opacity: 0.45 }} onClick={() => deleteCustomer(customer)} disabled title="Customer archive workflow pending">Protected</button>
                       </div>
                     </td>
@@ -675,7 +716,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
           <p><strong>Outstanding Due:</strong> <span style={{ color: totalDue(selectedCustomer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 800 }}>{money(totalDue(selectedCustomer))}</span></p>
           <p><strong>Available Store Credit:</strong> <span style={{ color: selectedCreditBalance > 0 ? "#0f766e" : "#64748b", fontWeight: 800 }}>{money(selectedCreditBalance)}</span></p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <button style={{ ...styles.button, opacity: cloudCreditsStatus === "ready" ? 1 : 0.5 }} onClick={issueCustomerCredit} disabled={cloudCreditsStatus !== "ready"}>Issue Store Credit</button>
+            {canIssueCredit && <button style={{ ...styles.button, opacity: cloudCreditsStatus === "ready" ? 1 : 0.5 }} onClick={issueCustomerCredit} disabled={cloudCreditsStatus !== "ready"}>Issue Store Credit</button>}
             {cloudCreditsStatus === "loading" && <span style={{ color: "#64748b", fontSize: 12 }}>Cloud credit balance loading...</span>}
             {cloudCreditsStatus === "error" && <span style={{ color: "#b91c1c", fontSize: 12 }}>Cloud store credit unavailable; issue/redemption disabled.</span>}
           </div>
@@ -728,9 +769,9 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                           {Number(sale.received || 0) - (sale.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(sale.storeCreditApplied || 0) > 0.01 && <div style={{ color: "#b45309" }}>Earlier received without detailed payment record: {money(Math.max(0, Number(sale.received || 0) - (sale.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(sale.storeCreditApplied || 0)))}. Not added to cash ledger.</div>}
                         </div>
                       )}
-                      {Number(sale.remaining || 0) > 0 && sale.cloudSaleId && cloudSalesStatus === "ready" && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Cloud Payment</button>}
+                      {canCollectPayment && Number(sale.remaining || 0) > 0 && sale.cloudSaleId && cloudSalesStatus === "ready" && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Cloud Payment</button>}
                       {cloudSalesStatus === "ready" && cloudCreditsStatus === "ready" && Number(sale.remaining || 0) > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
-                        <button key={credit.id} style={{ ...styles.button, marginTop: 6, marginLeft: 6, padding: "6px 9px", background: "#0f766e" }} onClick={() => applyCreditToInvoice(sale, credit)}>Apply Cloud Credit ({money(Math.min(Number(credit.remaining ?? credit.amount), Number(sale.remaining || 0)))})</button>
+                        canRedeemCredit ? <button key={credit.id} style={{ ...styles.button, marginTop: 6, marginLeft: 6, padding: "6px 9px", background: "#0f766e" }} onClick={() => applyCreditToInvoice(sale, credit)}>Apply Cloud Credit ({money(Math.min(Number(credit.remaining ?? credit.amount), Number(sale.remaining || 0)))})</button> : null
                       ))}
                       {(sale.paymentHistory || []).map(payment => <div key={payment.id} style={{ fontSize: 11, color: "#64748b" }}>{money(payment.amount)} · {payment.method || "Payment"} · {payment.date ? new Date(payment.date).toLocaleString() : ""}</div>)}
                       {(sale.storeCreditHistory || []).map(transaction => <div key={transaction.id} style={{ fontSize: 11, color: "#0f766e" }}>Store credit applied {money(transaction.amount)} · Balance {money(transaction.balanceAfter)} · {transaction.date ? new Date(transaction.date).toLocaleString() : ""}</div>)}

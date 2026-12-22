@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateVoucher, getLocalDateKey, isValidDateKey } from "../src/voucherValidationUtils.js";
+import { evaluateVoucher, getLocalDateKey, getPakistanBusinessDateKey, isValidDateKey, isVoucherUnusedForDeletion } from "../src/voucherValidationUtils.js";
 
 const today = "2026-12-19";
 
@@ -36,6 +36,22 @@ test("date keys are strict calendar dates", () => {
   assert.equal(isValidDateKey(today), true);
   assert.equal(isValidDateKey("2026-02-30"), false);
   assert.equal(isValidDateKey("19-12-2026"), false);
-  const local = new Date(2026, 11, 19, 0, 5);
+  const local = new Date("2026-12-18T19:00:00.000Z");
   assert.equal(getLocalDateKey(local), "2026-12-19");
+  // Pakistan is UTC+5: the business date changes at 19:00 UTC, regardless
+  // of the computer/browser's configured timezone.
+  assert.equal(getLocalDateKey(new Date("2026-12-18T18:59:59.999Z")), "2026-12-18");
+  assert.equal(getLocalDateKey(new Date("2026-12-18T19:00:00.000Z")), "2026-12-19");
+  assert.equal(getLocalDateKey(new Date("2026-12-19T18:59:59.999Z")), "2026-12-19");
+  assert.equal(getLocalDateKey(new Date("2026-12-19T19:00:00.000Z")), "2026-12-20");
+  assert.equal(getPakistanBusinessDateKey(new Date("2026-12-19T19:00:00.000Z")), "2026-12-20");
+});
+
+
+test("redeemed vouchers are retained for audit history and can only be deactivated", () => {
+  assert.equal(isVoucherUnusedForDeletion({ usedCount: 0 }), true);
+  assert.equal(isVoucherUnusedForDeletion({ usedCount: 1 }), false);
+  assert.equal(isVoucherUnusedForDeletion({ usedCount: 7 }), false);
+  assert.equal(isVoucherUnusedForDeletion({ usedCount: -1 }), false);
+  assert.equal(isVoucherUnusedForDeletion({ usedCount: "unknown" }), false);
 });

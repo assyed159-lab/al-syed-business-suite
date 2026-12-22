@@ -4,9 +4,12 @@ import {
   getCloudBranchSales,
   getCloudBranchSalesReturns,
   getCloudBranchSalesExchanges,
-  getCloudBranchStoreCredits
+  getCloudBranchStoreCredits,
+  getCloudBusinessSettings,
+  getCloudSessionContext
 } from "./supabase.js";
 import { normalizeWhatsAppNumber, buildWhatsAppInvoiceMessage } from "./whatsappUtils.js";
+import { readBusinessSettingsCache, writeBusinessSettingsCache } from "./businessSettingsCache.js";
 import {
   Search, Printer, Eye, MessageCircle, Settings,
   RefreshCw, X, FileText, Receipt
@@ -14,7 +17,6 @@ import {
 
 const SALES_KEY = "alsyed_suite_sales";
 const INVOICE_SETTINGS_KEY = "alsyed_suite_invoice_settings";
-const BUSINESS_SETTINGS_KEY = "alsyed_suite_business_settings";
 
 const defaults = {
   paper: "A4",
@@ -305,7 +307,7 @@ td small { display: block; color: #818a99; margin-top: 3px; }
 </html>`;
 }
 
-export default function Invoices({ branchId = "", branchIsDefault = false }) {
+export default function Invoices({ branchId = "", branchIsDefault = false, canShare = true }) {
   const [sales, setSales] = useState([]);
   const [returns, setReturns] = useState([]);
   const [exchanges, setExchanges] = useState([]);
@@ -314,13 +316,14 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   const [selected, setSelected] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [cloudStatus, setCloudStatus] = useState("loading");
+  const [businessSettingsStatus, setBusinessSettingsStatus] = useState("loading");
 
   const [settings, setSettings] = useState(() =>
     readSettings(INVOICE_SETTINGS_KEY, defaults)
   );
 
   const [business, setBusiness] = useState(() =>
-    readSettings(BUSINESS_SETTINGS_KEY, businessDefaults)
+    readBusinessSettingsCache(localStorage, getCloudSessionContext().businessId, businessDefaults)
   );
 
   const loadSales = async () => {
@@ -352,8 +355,42 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     }
   };
 
-  const loadBusinessSettings = () => {
-    setBusiness(readSettings(BUSINESS_SETTINGS_KEY, businessDefaults));
+  const loadBusinessSettings = async () => {
+    const session = getCloudSessionContext();
+    if (!session.online) {
+      setBusiness(readBusinessSettingsCache(localStorage, session.businessId, businessDefaults));
+      setBusinessSettingsStatus("offline");
+      return;
+    }
+
+    setBusinessSettingsStatus("loading");
+    try {
+      const saved = await getCloudBusinessSettings();
+      if (!saved) {
+        setBusiness(readBusinessSettingsCache(localStorage, session.businessId, businessDefaults));
+        setBusinessSettingsStatus("missing");
+        return;
+      }
+      const cached = readBusinessSettingsCache(localStorage, session.businessId, businessDefaults);
+      const cloud = saved || {};
+      const next = {
+        ...businessDefaults,
+        ...cached,
+        ...cloud,
+        businessName: cloud.businessName || cached.businessName || businessDefaults.businessName,
+        phone: cloud.phone ?? cached.phone ?? "",
+        address: cloud.address ?? cached.address ?? "",
+        invoiceFooter: cloud.invoiceFooter ?? cached.invoiceFooter ?? businessDefaults.invoiceFooter,
+        receiptMessage: cloud.receiptMessage ?? cached.receiptMessage ?? businessDefaults.receiptMessage
+      };
+      setBusiness(next);
+      writeBusinessSettingsCache(localStorage, session.businessId, next);
+      setBusinessSettingsStatus("ready");
+    } catch (error) {
+      console.error("Cloud business settings load failed:", error);
+      setBusiness(readBusinessSettingsCache(localStorage, session.businessId, businessDefaults));
+      setBusinessSettingsStatus("error");
+    }
   };
 
   useEffect(() => {
@@ -462,6 +499,15 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
       <div role="status" style={{ margin: "12px 0", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : "#9a3412", fontSize: 13 }}>
         {cloudStatus === "ready" ? "Cloud invoice history connected • Invoices are loaded from Supabase." : cloudStatus === "loading" ? "Cloud invoice history loading..." : "Cloud invoice history unavailable. Online login and selected branch required."}
       </div>
+      {businessSettingsStatus !== "ready" && (
+        <div role="status" style={{ margin: "10px 0", padding: "10px 13px", borderRadius: 9, background: "#fff7ed", color: "#9a3412", fontSize: 12 }}>
+          {businessSettingsStatus === "loading"
+            ? "Business invoice profile loading from cloud..."
+            : businessSettingsStatus === "offline"
+              ? "Offline: invoice profile is using this device's saved copy."
+              : "Cloud business profile unavailable. Invoice details are using this device's saved copy; refresh the page after reconnecting."}
+        </div>
+      )}
       <div style={ui.stats}>
         <div className="panel" style={ui.stat}>
           <Receipt size={23}/>
@@ -568,7 +614,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
                     <div style={ui.actions}>
                       <button title="Preview" style={ui.viewButton} onClick={() => setSelected(sale)}><Eye size={18}/></button>
                       <button title="Print / PDF" style={ui.printIconButton} onClick={() => printInvoice(sale)}><Printer size={18}/></button>
-                      <button title="WhatsApp" style={ui.whatsappIconButton} onClick={() => shareWhatsApp(sale)}><MessageCircle size={18}/></button>
+                      {canShare && <button title="WhatsApp" style={ui.whatsappIconButton} onClick={() => shareWhatsApp(sale)}><MessageCircle size={18}/></button>}
                     </div>
                   </td>
                 </tr>

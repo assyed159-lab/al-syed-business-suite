@@ -1,0 +1,68 @@
+name: Subscription Onboarding and Review PostgreSQL Check
+
+on:
+  push:
+    branches:
+      - security/platform-subscription-review
+      - integration/subscription-licensing-review
+  pull_request:
+    branches:
+      - feature/subscription-payment-requests
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  subscription-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: suite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d suite_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: suite_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable PostgreSQL fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/subscription_review_postgres_fixture.sql
+
+      - name: Apply owner registration and trial migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210045_owner_self_registration.sql
+
+      - name: Apply device licensing migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210046_business_device_licensing.sql
+
+      - name: Apply subscription payment request migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210047_subscription_payment_requests.sql
+
+      - name: Apply secure subscription review migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210048_secure_subscription_review.sql
+
+      - name: Apply active business entitlement migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612210049_enforce_active_business_entitlements.sql
+
+      - name: Apply server-enforced device session migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221150000_server_device_session_enforcement.sql
+
+      - name: Apply dual shop registration and platform admin migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221170000_dual_shop_registration_and_platform_admin.sql
+
+      - name: Run subscription and device integration tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/subscription_review_postgres.test.sql

@@ -8,6 +8,17 @@ const PROTECTED_KEYS = new Set([
   "alsyed_suite_local_recovery_journal"
 ]);
 
+// Device identity and preferences must survive business-data cleanup.
+// These values belong to the browser/device, not the branch's records.
+const DEVICE_LOCAL_KEYS = new Set([
+  "alsyed_suite_selected_branch",
+  "alsyed_suite_invoice_settings"
+]);
+
+function isDeviceLocalKey(key) {
+  return DEVICE_LOCAL_KEYS.has(key) || key.startsWith("alsyed_suite_device_");
+}
+
 const JOURNAL_KEY = PREFIX + "local_recovery_journal";
 const MAX_JOURNAL_ENTRIES = 100;
 
@@ -81,7 +92,8 @@ export function deleteData(key) {
 export function clearBusinessData() {
   const keysToDelete = Object.keys(localStorage).filter(key =>
     key.startsWith(PREFIX) &&
-    !PROTECTED_KEYS.has(key)
+    !PROTECTED_KEYS.has(key) &&
+    !isDeviceLocalKey(key)
   );
 
   keysToDelete.forEach(key => {
@@ -93,27 +105,26 @@ export function clearBusinessData() {
 
 
 /**
- * Branch-scoped business records. Existing records are adopted by the
- * default branch on first read; other branches start with an empty dataset.
+ * Branch-scoped business records.
+ *
+ * Legacy unscoped records are deliberately NOT adopted automatically. They
+ * have no business identity, so assigning them to whichever business logs in
+ * first could expose one shop's offline data to another shop. Legacy records
+ * remain untouched and can be recovered through an owner-reviewed backup or
+ * import flow.
  */
 function branchStorageKey(key, branchId) {
   return `${PREFIX}branch_${branchId}_${key}`;
 }
 
 export function getBranchData(key, branchId, fallback = [], isDefaultBranch = false) {
-  if (!branchId) return getData(key, fallback);
+  if (!branchId) return fallback;
   try {
     const scopedKey = branchStorageKey(key, branchId);
     const scoped = localStorage.getItem(scopedKey);
     if (scoped !== null) return JSON.parse(scoped);
-    if (isDefaultBranch) {
-      const legacy = localStorage.getItem(PREFIX + key);
-      if (legacy !== null) {
-        localStorage.setItem(scopedKey, legacy);
-        recordLocalChange(`branch:${branchId}:${key}:legacy-import`, legacy);
-        return JSON.parse(legacy);
-      }
-    }
+    // Never auto-assign unscoped legacy data to a business or branch.
+    // isDefaultBranch remains in the signature for backwards compatibility.
     return fallback;
   } catch (error) {
     console.error("Branch data read failed:", error);
@@ -122,7 +133,10 @@ export function getBranchData(key, branchId, fallback = [], isDefaultBranch = fa
 }
 
 export function saveBranchData(key, branchId, data) {
-  if (!branchId) return saveData(key, data);
+  if (!branchId) {
+    console.warn("Branch-scoped business data requires a verified branch ID.");
+    return false;
+  }
   try {
     const serialized = JSON.stringify(data);
     if (typeof serialized !== "string") {
@@ -145,6 +159,9 @@ export function saveBranchData(key, branchId, data) {
  * server-side database transaction.
  */
 export function saveBranchDataBatch(entries, branchId = "") {
+  if (!branchId) {
+    return { success: false, rollbackSucceeded: true, error: "A verified branch ID is required." };
+  }
   if (!Array.isArray(entries) || entries.length === 0) {
     return { success: false, rollbackSucceeded: true, error: "No business records supplied." };
   }
