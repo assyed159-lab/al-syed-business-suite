@@ -43,7 +43,8 @@ test("role templates are limited to their explicit starter grants", () => {
   const manager = createRolePermissionDefaults("manager");
   assert.equal(manager.reports.view, true);
   assert.equal(manager.cash_register.request_cash_out, true);
-  assert.equal(manager.cash_register.close_day, undefined);
+  assert.equal(manager.cash_register.opening_balance, false);
+  assert.equal(manager.cash_register.close_day, false);
 });
 
 test("legacy flat permission grants are never promoted to module grants", () => {
