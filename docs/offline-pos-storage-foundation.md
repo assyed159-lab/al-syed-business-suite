@@ -7,7 +7,7 @@ Scope: isolated storage foundation only; live POS checkout remains online-only.
 ## Implemented in this increment
 
 - `src/offlinePosUtils.js` creates a versioned, branch-scoped offline sale envelope with a stable UUID, product IDs, quantities, unit prices, payment amounts/method, customer display details, timestamps, and explicit pending state.
-- Validation rejects missing business/branch/user identity, empty carts, invalid quantities/prices/totals, unsupported payment methods, and malformed transaction IDs.
+- Validation rejects missing business/branch/user identity, empty carts, invalid quantities/prices/totals, unsupported payment methods, and malformed transaction IDs. Fractional quantities are supported for jewelry/weight-based sales; the item sum must match subtotal and total must equal subtotal minus discount to the nearest paisa.
 - `src/offlinePosStorage.js` provides browser-native IndexedDB stores for branch snapshots and a durable sales outbox.
 - Outbox APIs support enqueue, branch-scoped listing, status updates, and pending-count lookup. A sale can only be marked synced when a server sale ID and invoice number are supplied.
 - Transient sync error classification is available for the future sync worker.
