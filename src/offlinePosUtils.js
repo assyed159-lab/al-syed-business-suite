@@ -1,5 +1,7 @@
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+const toMinorUnits = value => Math.round((value + Number.EPSILON) * 100);
+
 export function createOfflineSaleEnvelope(input, options = {}) {
   const id = options.id || globalThis.crypto?.randomUUID?.();
   if (!UUID_PATTERN.test(String(id || ""))) {
@@ -16,11 +18,12 @@ export function createOfflineSaleEnvelope(input, options = {}) {
     throw new Error("Offline sale mein kam az kam aik product zaroori hai.");
   }
 
-  const items = input.items.map((item) => {
+  const items = input.items.map(item => {
     const productId = String(item?.productId || "").trim();
     const quantity = Number(item?.quantity);
     const unitPrice = Number(item?.unitPrice);
-    if (!productId || !Number.isSafeInteger(quantity) || quantity <= 0 ||
+    // Fractional quantities are valid for jewelry sold by weight/measurement.
+    if (!productId || !Number.isFinite(quantity) || quantity <= 0 ||
         !Number.isFinite(unitPrice) || unitPrice < 0) {
       throw new Error("Offline sale ka product, quantity ya price durust nahi.");
     }
@@ -35,6 +38,14 @@ export function createOfflineSaleEnvelope(input, options = {}) {
       subtotal < 0 || discount < 0 || total < 0 || received < 0 ||
       discount > subtotal || total > subtotal - discount) {
     throw new Error("Offline sale ki payment amounts durust nahi.");
+  }
+
+  const calculatedSubtotal = toMinorUnits(items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0));
+  if (calculatedSubtotal !== toMinorUnits(subtotal)) {
+    throw new Error("Offline sale ka subtotal product quantities aur prices se match nahi karta.");
+  }
+  if (toMinorUnits(total) !== toMinorUnits(subtotal) - toMinorUnits(discount)) {
+    throw new Error("Offline sale ka total subtotal minus discount se match nahi karta.");
   }
 
   const paymentMethod = String(input.paymentMethod || "cash").toLowerCase();
