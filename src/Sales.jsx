@@ -10,11 +10,16 @@ import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { hasModulePermission } from "./permissionUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
+import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
   maximumFractionDigits: 2
 });
+const getRetryStorage = () => {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
+};
 
 const inputStyle = {
   width: "100%",
@@ -597,20 +602,24 @@ export default function Sales({ branchId = "", branchIsDefault = false, permissi
       }))
     };
 
-    if (!idempotencyKeyRef.current) {
-      try {
-        idempotencyKeyRef.current = createCloudIdempotencyKey();
-      } catch (error) {
-        alert(error.message);
-        return;
-      }
+    const retryFingerprint = JSON.stringify(payload);
+    const retryScope = ["pos_sale", session.businessId, session.userId, branchId].join(":");
+    let requestKey;
+    try {
+      requestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, retryFingerprint, createCloudIdempotencyKey
+      );
+      idempotencyKeyRef.current = requestKey;
+    } catch (error) {
+      alert(error.message);
+      return;
     }
 
     setSavingSale(true);
     try {
       const result = await commitPosSale({
         businessId: session.businessId,
-        idempotencyKey: idempotencyKeyRef.current,
+        idempotencyKey: requestKey,
         payload
       });
       if (!result?.success || !result?.sale_id || !result?.invoice_number) {
@@ -630,6 +639,7 @@ export default function Sales({ branchId = "", branchIsDefault = false, permissi
         setCustomers(cloudCustomers);
         setCloudVouchers(vouchers);
         refreshed = true;
+        clearPersistentIdempotencyKey(getRetryStorage(), retryScope, retryFingerprint);
         idempotencyKeyRef.current = null;
       } catch (refreshError) {
         setCloudStatus("error");
