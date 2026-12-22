@@ -400,7 +400,7 @@ export default function SuperAdminDashboard() {
             )}
             {selectedShop.registration_source === "manual" && selectedShop.invitation_pending && (
               <button type="button" disabled={!!busyAction} onClick={() => runShopAction("resend_invitation")} style={secondary}>
-                {busyAction === "resend_invitation" ? "Sending..." : "Resend Owner Invitation"}
+                {busyAction === "resend_invitation" ? "Sending..." : selectedShop.owner_email_confirmed_at ? "Send Password Setup Link" : "Resend Owner Invitation"}
               </button>
             )}
             <button
