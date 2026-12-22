@@ -497,7 +497,7 @@ export default function App() {
           lineHeight: 1.5
         }}>
           <strong>Cloud data status:</strong>{" "}
-          Online POS sales, purchases, expenses, customer profiles, supplier records, vouchers aur inventory ke cloud modules selected branch ke Supabase records use karte hain. Dashboard online selected branch ke cloud sales, returns, exchanges aur expenses se calculate hota hai. Kuch settings aur legacy browser records abhi device-local hain; browser backup Supabase database ka backup nahi hai.
+          Online POS sales, purchases, expenses, customer profiles, supplier records, vouchers, inventory aur branch stock transfers ke cloud modules selected branch ke Supabase records use karte hain. Dashboard online selected branch ke cloud sales, returns, exchanges aur expenses se calculate hota hai. Kuch settings aur legacy browser records abhi device-local hain; browser backup Supabase database ka backup nahi hai.
         </div>
 
         {(!networkOnline || user?.offline) && (
