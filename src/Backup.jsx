@@ -7,9 +7,13 @@ import {
   validateBackup,
   downloadJSON,
   restoreBusinessData,
+  collectLegacyRecoveryData,
+  makeLegacyRecoveryBackup,
+  validateLegacyRecoveryArchive,
   MAX_FILE_SIZE
 } from "./backupUtils.js";
 import { getCloudBusinessBackup } from "./supabase.js";
+import { analyzeLegacyRecoveryArchive } from "./legacyRecoveryAnalysis.js";
 import {
   Database,
   Download,
@@ -29,6 +33,8 @@ export default function Backup({ user }) {
 
   const [backupInfo, setBackupInfo] = useState(null);
   const [cloudBackupInfo, setCloudBackupInfo] = useState(null);
+  const [legacyRecoveryInfo, setLegacyRecoveryInfo] = useState(null);
+  const [legacyReview, setLegacyReview] = useState(null);
   const [restoreData, setRestoreData] = useState(null);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("info");
@@ -104,6 +110,69 @@ export default function Backup({ user }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function createLegacyRecoveryBackup() {
+    try {
+      const data = collectLegacyRecoveryData();
+      if (Object.keys(data).length === 0) {
+        setLegacyRecoveryInfo({ records: 0, date: new Date().toLocaleString() });
+        showMessage("Koi purana unassigned local record nahi mila.", "info");
+        return;
+      }
+      const backup = makeLegacyRecoveryBackup(data);
+      const date = new Date();
+      downloadJSON(
+        backup,
+        `Al-Syed-Legacy-Recovery-${date.toISOString().slice(0, 10)}.json`
+      );
+      setLegacyRecoveryInfo({
+        records: backup.recordCount,
+        date: date.toLocaleString()
+      });
+      showMessage(
+        `Legacy recovery archive download ke liye tayyar hai: ${backup.recordCount} unassigned sections. Ye data kisi business mein import nahi hua.`,
+        "success"
+      );
+    } catch (error) {
+      console.error("Legacy recovery export failed:", error);
+      showMessage(error.message || "Legacy recovery archive nahi ban saka.", "error");
+    }
+  }
+
+  function handleLegacyArchiveSelect(event) {
+    setLegacyReview(null);
+    showMessage("");
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_SIZE) {
+      showMessage("Legacy archive 20 MB se bari hai.", "error");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        const preview = validateLegacyRecoveryArchive(parsed);
+        const analysis = analyzeLegacyRecoveryArchive(parsed);
+        setLegacyReview({
+          fileName: file.name,
+          ...preview,
+          analysis
+        });
+        showMessage(
+          "Legacy archive verify ho gayi. Ye sirf preview hai; abhi koi data import ya change nahi hua.",
+          "success"
+        );
+      } catch (error) {
+        console.error("Legacy archive review failed:", error);
+        showMessage(error.message || "Legacy archive verify nahi ho saki.", "error");
+        event.target.value = "";
+      }
+    };
+    reader.onerror = () => showMessage("Legacy archive file read nahi ho saki.", "error");
+    reader.readAsText(file);
   }
 
   function handleFileSelect(event) {
@@ -421,6 +490,114 @@ export default function Backup({ user }) {
           <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 15, lineHeight: 1.6 }}>
             Auth passwords, login sessions aur Storage files shamil nahi. Ye export archive hai, one-click cloud restore nahi. Export ke waqt sales/stock changes rok dein.
           </p>
+        </section>
+
+        <section style={cardStyle}>
+          <div style={{
+            width: 48,
+            height: 48,
+            borderRadius: 14,
+            background: "#fff7ed",
+            color: "#c2410c",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            marginBottom: 18
+          }}>
+            <HardDrive size={25} />
+          </div>
+
+          <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>
+            Legacy Data Recovery Archive
+          </h2>
+          <p style={{
+            color: "#64748b",
+            fontSize: 14,
+            lineHeight: 1.7,
+            margin: "12px 0 14px"
+          }}>
+            Purane local records jin ka business ya branch confirm nahi, unki alag protected file download karein. Ye archive sirf owner review ke liye hai; data automatically restore ya kisi shop mein import nahi hota.
+          </p>
+
+          {legacyRecoveryInfo && (
+            <div style={{ background: "#fff7ed", borderRadius: 10, padding: 12, marginBottom: 14, fontSize: 13, color: "#9a3412" }}>
+              <strong>Last recovery archive:</strong> {legacyRecoveryInfo.date}
+              <div>{legacyRecoveryInfo.records} unassigned sections</div>
+            </div>
+          )}
+
+          <button
+            onClick={createLegacyRecoveryBackup}
+            style={{ ...primaryButton, width: "100%", background: "linear-gradient(135deg,#c2410c,#ea580c)" }}
+          >
+            <Download size={19} />
+            Download Legacy Recovery Archive
+          </button>
+
+          <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 15, lineHeight: 1.6 }}>
+            Original browser data untouched rahega. Archive ko normal Restore button se import nahi kiya ja sakta.
+          </p>
+
+          <div style={{ marginTop: 18, paddingTop: 18, borderTop: "1px solid #fed7aa" }}>
+            <h3 style={{ fontSize: 15, fontWeight: 800, margin: "0 0 8px" }}>
+              Review Existing Archive
+            </h3>
+            <p style={{ color: "#9a3412", fontSize: 12, lineHeight: 1.6, margin: "0 0 12px" }}>
+              Pehle se download ki hui Legacy Recovery JSON file yahan select karein. System sirf file verify aur preview karega; import abhi available nahi.
+            </p>
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={handleLegacyArchiveSelect}
+              style={{ width: "100%", fontSize: 12 }}
+            />
+            {legacyReview && (
+              <div style={{ marginTop: 14, padding: 13, borderRadius: 10, background: "#fff7ed", color: "#7c2d12" }}>
+                <strong style={{ fontSize: 13 }}>Archive Preview</strong>
+                <div style={{ fontSize: 12, marginTop: 6, overflowWrap: "anywhere" }}>{legacyReview.fileName}</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 12, margin: "10px 0", fontSize: 12 }}>
+                  <span>{legacyReview.sectionCount} sections</span>
+                  <span>{legacyReview.validSections} valid</span>
+                  <span>{legacyReview.invalidSections} invalid JSON</span>
+                </div>
+                <div style={{ maxHeight: 220, overflowY: "auto", display: "grid", gap: 7 }}>
+                  {legacyReview.preview.map(item => (
+                    <div key={item.key} style={{ padding: 9, borderRadius: 8, background: "#ffffff", border: "1px solid #fed7aa", fontSize: 12 }}>
+                      <div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{item.key}</div>
+                      <div>{item.validJson ? `${item.recordCount} records · ${item.dataType}` : "Invalid JSON · manual review required"}</div>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ marginTop: 12, padding: 11, borderRadius: 8, background: "#ffffff", border: "1px solid #fed7aa", fontSize: 12 }}>
+                  <strong>Data quality review</strong>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 7 }}>
+                    <span>Supported: {legacyReview.analysis.supportedSections}</span>
+                    <span>Unmapped: {legacyReview.analysis.unmappedSections}</span>
+                    <span style={{ color: legacyReview.analysis.blockingIssues ? "#b91c1c" : "#166534" }}>Blocking: {legacyReview.analysis.blockingIssues}</span>
+                    <span>Warnings: {legacyReview.analysis.reviewWarnings}</span>
+                  </div>
+                  {legacyReview.analysis.issues.length > 0 ? (
+                    <div style={{ display: "grid", gap: 6, marginTop: 9, maxHeight: 220, overflowY: "auto" }}>
+                      {legacyReview.analysis.issues.slice(0, 20).map((issue, index) => (
+                        <div key={`${issue.section}-${issue.code}-${index}`} style={{ padding: 8, borderRadius: 7, background: issue.severity === "blocking" ? "#fef2f2" : "#fffbeb", color: issue.severity === "blocking" ? "#991b1b" : "#92400e" }}>
+                          <strong>{issue.severity === "blocking" ? "Needs correction" : "Owner review"} · {issue.section}</strong>
+                          <div>{issue.message}</div>
+                        </div>
+                      ))}
+                      {legacyReview.analysis.totalIssues > 20 && (
+                        <div>Showing first 20 of {legacyReview.analysis.totalIssues} findings.</div>
+                      )}
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: 8, color: "#166534" }}>Known sections ka local data structure check pass hua.</div>
+                  )}
+                </div>
+                <p style={{ fontSize: 11, lineHeight: 1.5, margin: "10px 0 0" }}>
+                  Ye archive unassigned hai. Preview kisi business ya branch ko ownership assign nahi karta aur koi record save, delete ya upload nahi karta.
+                </p>
+              </div>
+            )}
+          </div>
         </section>
 
         <section style={cardStyle}>
