@@ -7,14 +7,14 @@
  */
 export function csvCell(value) {
   const text = String(value ?? "");
-  const safeText = /^[\\u0000-\\u0020]*[=+@-]/.test(text)
-    ? `'${text}`
+  const safeText = /^[\u0000-\u0020]*[=+@-]/.test(text)
+    ? "'" + text
     : text;
-  return `"${safeText.replace(/"/g, '""')}"`;
+  return '"' + safeText.replace(/"/g, '""') + '"';
 }
 
 export function buildCsv(rows) {
-  return "\\uFEFF" + rows
+  return "\uFEFF" + rows
     .map(row => row.map(csvCell).join(","))
-    .join("\\r\\n");
+    .join("\r\n");
 }
