@@ -56,6 +56,30 @@ In **Authentication → Email Templates → Confirm signup**, use this body so o
 </div>
 ```
 
+## 3. Reset Password template (recovery if an owner accepted an invite but did not finish password setup)
+
+In **Authentication → Email Templates → Reset Password**, use this body so a confirmed owner who has not signed in can receive a fresh secure password-setup link:
+
+```html
+<div style="margin:0;padding:32px 12px;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden">
+    <div style="padding:28px 32px;background:#0f172a;color:#ffffff">
+      <div style="font-size:12px;letter-spacing:2px;font-weight:bold;color:#99f6e4">AL SYED GROUP</div>
+      <h1 style="margin:10px 0 0;font-size:25px">Set your Al Syed account password</h1>
+    </div>
+    <div style="padding:30px 32px">
+      <p>Assalam-o-Alaikum,</p>
+      <p>Use the secure one-time link below to set or finish setting your Al Syed Business Suite password.</p>
+      <p style="margin:28px 0">
+        <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 22px;border-radius:9px;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:bold">Set My Password</a>
+      </p>
+      <p style="font-size:13px;color:#64748b">If you did not request this link, ignore this email. Never share the link or your password.</p>
+    </div>
+    <div style="padding:18px 32px;background:#f8fafc;color:#64748b;font-size:12px">Al Syed Group · Al Syed Business Suite</div>
+  </div>
+</div>
+```
+
 ## Delivery requirements
 
 - Supabase Auth must have the GitHub Pages application URL in its allowed redirect URLs:
