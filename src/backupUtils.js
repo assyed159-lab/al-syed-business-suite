@@ -221,3 +221,65 @@ export function makeCloudBackup(data, business, now = new Date()) {
   }
   return backup;
 }
+
+
+/**
+ * Read-only inspection of a validated browser-local backup.
+ * This deliberately does not infer cloud table mappings or mutate any data.
+ */
+export function analyzeLegacyBackup(parsed) {
+  const entries = validateBackup(parsed);
+  const sections = entries.map(([key, serialized]) => {
+    const value = JSON.parse(serialized);
+    const isBranchScoped = key.startsWith(PREFIX + "branch_");
+    const isArray = Array.isArray(value);
+    const rows = isArray ? value : [];
+    const ids = new Set();
+    let duplicateStableIds = 0;
+    let recordsWithoutStableId = 0;
+
+    for (const row of rows) {
+      const candidate = row && typeof row === "object"
+        ? (row.id ?? row._id)
+        : null;
+      if (candidate === null || candidate === undefined || String(candidate).trim() === "") {
+        recordsWithoutStableId += 1;
+        continue;
+      }
+      const stableId = String(candidate);
+      if (ids.has(stableId)) duplicateStableIds += 1;
+      else ids.add(stableId);
+    }
+
+    return {
+      key,
+      shape: isArray ? "array" : value === null ? "null" : typeof value,
+      recordCount: isArray ? rows.length : null,
+      objectPropertyCount: !isArray && value && typeof value === "object"
+        ? Object.keys(value).length
+        : null,
+      duplicateStableIds,
+      recordsWithoutStableId: isArray ? recordsWithoutStableId : null,
+      branchScoped: isBranchScoped,
+      legacyUnscoped: !isBranchScoped
+    };
+  });
+
+  return {
+    exportedAt: parsed.exportedAt,
+    sectionCount: sections.length,
+    arraySectionCount: sections.filter(section => section.shape === "array").length,
+    totalArrayRecords: sections.reduce((sum, section) => sum + (section.recordCount || 0), 0),
+    duplicateStableIds: sections.reduce((sum, section) => sum + section.duplicateStableIds, 0),
+    recordsWithoutStableId: sections.reduce((sum, section) => sum + (section.recordsWithoutStableId || 0), 0),
+    branchScopedSections: sections.filter(section => section.branchScoped).length,
+    legacyUnscopedSections: sections.filter(section => section.legacyUnscoped).length,
+    sections,
+    warnings: [
+      "Read-only inspection only: no localStorage or Supabase records were changed.",
+      "A local backup is not a cloud import file; no automatic table mapping was attempted.",
+      "Duplicate ID and missing ID counts are review indicators, not proof of duplicate business records.",
+      "Branch identity and financial/stock reconciliation require owner review before any migration."
+    ]
+  };
+}
