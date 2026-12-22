@@ -140,6 +140,15 @@ begin
     raise exception 'Manual owner membership or default branch was not provisioned';
   end if;
 
+  -- New owner membership is isolated to its own business.
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000004',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  if not public.is_business_member(v_business_id)
+     or public.is_business_member((select id from public.businesses where name='Test Shop')) then
+    raise exception 'Manual shop owner membership is not isolated by business';
+  end if;
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+
   v_replay := public.platform_admin_register_shop(
     '70000000-0000-4000-8000-000000000001',
     '40000000-0000-4000-8000-000000000002',
