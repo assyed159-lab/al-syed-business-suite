@@ -80,6 +80,8 @@ test("the existing online owner signup remains enabled and marked online by data
 
 test("invitation and signup redirects provide password setup and confirmation handling", () => {
   assert.match(client, /consumeAuthActionFromUrl/);
+  assert.match(app, /consumeAuthActionFromUrl/);
+  assert.match(app, /initialAuthAction=\{authAction\}/);
   assert.match(client, /completeAuthRedirect/);
   assert.match(client, /setPasswordFromAuthAction/);
   assert.match(login, /Set Your Password/);
