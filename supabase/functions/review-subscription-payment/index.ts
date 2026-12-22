@@ -36,10 +36,6 @@ async function sendOnlineActivationEmail(
   payment: Record<string, unknown>,
   businessId: string
 ): Promise<ActivationEmailResult> {
-  const apiKey = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("ALSYED_FROM_EMAIL");
-  if (!apiKey || !from) return { status: "not_configured" };
-
   const headers = {
     apikey: serviceRoleKey,
     Authorization: `Bearer ${serviceRoleKey}`,
@@ -54,8 +50,11 @@ async function sendOnlineActivationEmail(
   const business = businesses?.[0];
   if (!business) return { status: "failed", error: "Shop record was not found for the welcome email." };
   if (business.registration_source === "manual") return { status: "not_applicable_manual_invitation" };
-
   if (payment.activation_email_sent_at) return { status: "already_sent" };
+
+  const apiKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("ALSYED_FROM_EMAIL");
+  if (!apiKey || !from) return { status: "not_configured" };
 
   const membershipResponse = await fetch(
     `${supabaseUrl}/rest/v1/business_members?select=user_id&business_id=eq.${encodeURIComponent(businessId)}&role=eq.admin&order=created_at.asc&limit=1`,
