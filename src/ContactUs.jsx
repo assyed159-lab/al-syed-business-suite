@@ -23,7 +23,7 @@ export default function ContactUs({ onBack }) {
       `Phone / Email: ${form.contact}`,
       `Subject: ${form.subject || "General inquiry"}`,
       `Message: ${form.message}`
-    ].join("\\n");
+    ].join("\n");
     window.open(`https://wa.me/${CONTACT.whatsapp}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
   }
 
