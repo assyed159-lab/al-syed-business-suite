@@ -213,11 +213,14 @@ Deno.serve(async (req: Request) => {
 
     const { data: existingAudit, error: auditLookupError } = await adminClient
       .from("platform_admin_audit_logs")
-      .select("details")
+      .select("action,target_business_id,details")
       .eq("request_id", requestId)
       .maybeSingle();
     if (auditLookupError) return json(400, { error: auditLookupError.message }, origin);
-    if (existingAudit?.details) {
+    if (existingAudit) {
+      if (existingAudit.action !== "manual_invitation_resent" || existingAudit.target_business_id !== businessId) {
+        return json(409, { error: "Admin request ID was already used for another action." }, origin);
+      }
       return json(200, { ...existingAudit.details, success: true, replayed: true }, origin);
     }
 
