@@ -57,3 +57,15 @@ test("offline sync retries transient errors but not ordinary validation errors",
   assert.equal(isRetryableOfflineSyncError({ status: 409, message: "Stock conflict" }), false);
   assert.equal(isRetryableOfflineSyncError({ status: 403 }), false);
 });
+
+test("offline sale envelope rejects malformed timestamps and non-finite values", () => {
+  assert.throws(() => createOfflineSaleEnvelope(validSale, { id: uuid, createdAt: "not-a-date" }));
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, received: Infinity }, { id: uuid }));
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, items: [{ productId: "p1", quantity: NaN, unitPrice: 1 }] }, { id: uuid }));
+});
+
+test("offline sync retries rate limits and timeouts but not stock conflicts", () => {
+  assert.equal(isRetryableOfflineSyncError({ status: 429 }), true);
+  assert.equal(isRetryableOfflineSyncError({ status: 408 }), true);
+  assert.equal(isRetryableOfflineSyncError({ status: 409, message: "Insufficient stock" }), false);
+});
