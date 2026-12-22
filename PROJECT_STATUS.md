@@ -930,3 +930,12 @@ Work these in order, checking current code and evidence before implementation.
 - Verified **all 8 integration PR workflows passed on latest branch head `7bb7025`**: application build/tests, migration syntax, subscription onboarding/review PostgreSQL, POS/purchase PostgreSQL, business settings RLS, cloud stock transfers, cloud backup export, and Supabase Edge Function type checks. The subscription and POS push-triggered jobs also passed. The hash-fix commit's full check-runs all completed successfully.
 - PR #13 remains open, draft and unmerged. No production migration, Edge Function deployment, Auth metadata change, customer invitation, production data/settings change, or Pages deployment was performed.
 - Next development focus: continue end-to-end integration review and close remaining production-readiness gaps. Production activation still requires explicit owner-only approval for trusted platform-admin designation and external email/payment configuration.
+
+### 2026-12-21 — Super Admin subscription-action retry hash hardened (CI running)
+
+- Continued the security review after the manual registration hash fix and found the same delimiter-boundary weakness in `platform_admin_manage_shop_subscription` retry fingerprints.
+- Replaced the delimiter-joined hash input with a structured JSONB array containing the business, normalized action, plan, duration, device limit, amount, payment method, reference and note.
+- Added a PostgreSQL regression case that reuses a renewal request ID with a different payment-reference/note boundary that collided under the old `concat_ws('|', ...)` serialization. The changed request must now be rejected as different details.
+- Migration commit: `6f636e6c44cddd4eb1187c619d79ad36f22f6506`; regression test and latest branch head: `4a3073df27fc742a194c5a59c41a5e47d8c337f6`.
+- GitHub PR #13 remains open/draft/unmerged. CI for the new commit was queued at checkpoint time; do not mark verified until all checks complete.
+- No production migration, Edge Function deployment, Auth metadata change, customer invitation, production data/settings change, PR merge or Pages deployment was performed.
