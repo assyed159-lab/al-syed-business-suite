@@ -267,7 +267,7 @@ export default function SuperAdminDashboard() {
             </select>
           </Field>
           <Field label="Amount Received (PKR)">
-            <input required type="number" min="0.01" max="999999999999" step="0.01" value={form.amountReceived} onChange={e => updateForm("amountReceived", e.target.value)} style={field} placeholder="Amount received" />
+            <input required type="number" min="0.01" max="9999999999.99" step="0.01" value={form.amountReceived} onChange={e => updateForm("amountReceived", e.target.value)} style={field} placeholder="Amount received" />
           </Field>
           <Field label="Payment Reference">
             <input required minLength={4} maxLength={120} value={form.paymentReference} onChange={e => updateForm("paymentReference", e.target.value)} style={field} placeholder="Receipt / transaction reference" />
@@ -371,7 +371,7 @@ export default function SuperAdminDashboard() {
               <input required type="number" min="1" max="100" value={manage.maxDevices} onChange={e => updateManage("maxDevices", e.target.value)} style={field} />
             </Field>
             <Field label="Amount Received (PKR)">
-              <input required type="number" min="0.01" max="999999999999" step="0.01" value={manage.amount} onChange={e => updateManage("amount", e.target.value)} style={field} />
+              <input required type="number" min="0.01" max="9999999999.99" step="0.01" value={manage.amount} onChange={e => updateManage("amount", e.target.value)} style={field} />
             </Field>
             <Field label="Payment Method">
               <select value={manage.paymentMethod} onChange={e => updateManage("paymentMethod", e.target.value)} style={field}>
