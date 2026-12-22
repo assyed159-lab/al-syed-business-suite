@@ -11,7 +11,7 @@ create table if not exists public.support_tickets (
   subject text not null check (char_length(btrim(subject)) between 1 and 160),
   message text not null check (char_length(btrim(message)) between 1 and 5000),
   status text not null default 'open' check (status in ('open', 'in_progress', 'resolved')),
-  admin_note text check (admin_note is null or char_length(admin_note) <= 5000),
+  admin_reply text check (admin_reply is null or char_length(admin_reply) <= 5000),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
