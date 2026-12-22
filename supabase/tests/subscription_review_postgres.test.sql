@@ -105,7 +105,7 @@ begin
     '40000000-0000-4000-8000-000000000004',
     'Manual Test Shop','Manual Owner','manual-owner@example.test',
     '+923001234567','Main Road, Sahiwal',
-    'pro',90,'cash',15000,'CASH-MAN-0001','Offline registration received in cash'
+    'pro',90,'jazzcash',15000,'JC-MAN-0001','Offline registration received via JazzCash'
   );
   if v_result->>'success'<>'true' or v_result->>'replayed'<>'false'
      or v_result->>'registration_source'<>'manual' or v_result->>'status'<>'active' then
@@ -122,7 +122,7 @@ begin
   if not exists(select 1 from public.business_settings
       where business_id=v_business_id and owner_name='Manual Owner'
         and phone='+923001234567' and address='Main Road, Sahiwal'
-        and registration_notes='Offline registration received in cash') then
+        and registration_notes='Offline registration received via JazzCash') then
     raise exception 'Manual owner contact or registration notes were not stored';
   end if;
   if not exists(select 1 from public.business_subscriptions
@@ -131,8 +131,8 @@ begin
     raise exception 'Manual shop did not receive the paid subscription period';
   end if;
   if not exists(select 1 from public.business_subscription_payments
-      where id=v_payment_id and business_id=v_business_id and payment_method='cash'
-        and amount=15000 and payment_reference='CASH-MAN-0001' and status='approved'
+      where id=v_payment_id and business_id=v_business_id and payment_method='jazzcash'
+        and amount=15000 and payment_reference='JC-MAN-0001' and status='approved'
         and reviewed_by='40000000-0000-4000-8000-000000000002') then
     raise exception 'Manual cash payment was not recorded as approved';
   end if;
@@ -161,7 +161,7 @@ begin
     '40000000-0000-4000-8000-000000000004',
     'Manual Test Shop','Manual Owner','manual-owner@example.test',
     '+923001234567','Main Road, Sahiwal',
-    'pro',90,'cash',15000,'CASH-MAN-0001','Offline registration received in cash'
+    'pro',90,'jazzcash',15000,'JC-MAN-0001','Offline registration received via JazzCash'
   );
   if v_replay->>'replayed'<>'true' or v_replay->>'business_id'<>v_business_id::text then
     raise exception 'Manual registration retry did not return the original shop: %',v_replay;
@@ -177,7 +177,7 @@ begin
       '40000000-0000-4000-8000-000000000004',
       'Changed Shop Name','Manual Owner','manual-owner@example.test',
       '+923001234567','Main Road, Sahiwal',
-      'pro',90,'cash',15000,'CASH-MAN-0001','Offline registration received in cash'
+      'pro',90,'jazzcash',15000,'JC-MAN-0001','Offline registration received via JazzCash'
     );
     raise exception 'Manual registration request accepted changed payload';
   exception when others then
@@ -193,8 +193,8 @@ begin
       '40000000-0000-4000-8000-000000000004',
       'Manual Test Shop','Manual Owner','manual-owner@example.test',
       '+923001234567','Main Road, Sahiwal',
-      'pro',90,'cash',15000,
-      'CASH-MAN-0001|Offline registration received in cash',null
+      'pro',90,'jazzcash',15000,
+      'JC-MAN-0001|Offline registration received via JazzCash',null
     );
     raise exception 'Manual registration accepted a delimiter-collision payload';
   exception when others then
@@ -262,7 +262,7 @@ begin
   v_action := public.platform_admin_manage_shop_subscription(
     '70000000-0000-4000-8000-000000000002',
     '40000000-0000-4000-8000-000000000002',
-    v_business_id,'renew','pro',45,2,10000,'bank','BANK-MAN-0001','Renewal verified offline'
+    v_business_id,'renew','pro',45,2,10000,'easypaisa','EP-MAN-0001','Renewal verified offline'
   );
   if v_action->>'success'<>'true' or v_action->>'replayed'<>'false' then
     raise exception 'Manual subscription renewal failed: %',v_action;
@@ -270,7 +270,7 @@ begin
   v_replay := public.platform_admin_manage_shop_subscription(
     '70000000-0000-4000-8000-000000000002',
     '40000000-0000-4000-8000-000000000002',
-    v_business_id,'renew','pro',45,2,10000,'bank','BANK-MAN-0001','Renewal verified offline'
+    v_business_id,'renew','pro',45,2,10000,'easypaisa','EP-MAN-0001','Renewal verified offline'
   );
   if v_replay->>'replayed'<>'true' then raise exception 'Renewal replay failed: %',v_replay; end if;
 
@@ -281,7 +281,7 @@ begin
       '70000000-0000-4000-8000-000000000002',
       '40000000-0000-4000-8000-000000000002',
       v_business_id,'renew','pro',45,2,10000,'bank',
-      'BANK-MAN-0001|Renewal','verified offline'
+      'EP-MAN-0001|Renewal','verified offline'
     );
     raise exception 'Changed admin action payload was accepted as an exact retry';
   exception when others then
@@ -291,7 +291,7 @@ begin
 
   select count(*) into v_payment_count from public.business_subscription_payments
   where business_id=v_business_id;
-  if v_payment_count<>2 then raise exception 'Renewal replay duplicated the bank payment'; end if;
+  if v_payment_count<>2 then raise exception 'Renewal replay duplicated the Easypaisa payment'; end if;
 
   perform public.platform_admin_manage_shop_subscription(
     '70000000-0000-4000-8000-000000000004',
