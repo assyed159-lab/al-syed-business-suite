@@ -32,6 +32,14 @@ declare
   v_before integer;
   v_after integer;
 begin
+  -- The SECURITY DEFINER transfer RPC must not be executable by anon.
+  if has_function_privilege('anon','public.commit_stock_transfer(uuid,uuid,uuid,uuid,numeric,text,uuid)','EXECUTE') then
+    raise exception 'Anonymous role can execute the stock transfer RPC';
+  end if;
+  if not has_function_privilege('authenticated','public.commit_stock_transfer(uuid,uuid,uuid,uuid,numeric,text,uuid)','EXECUTE') then
+    raise exception 'Authenticated role cannot execute the stock transfer RPC';
+  end if;
+
   -- The hardening migration must remove the stale seven-argument stock RPC.
   if to_regprocedure('public.adjust_inventory_stock(uuid,uuid,uuid,numeric,text,text,uuid)') is not null then
     raise exception 'Legacy stock adjustment overload remains callable';
