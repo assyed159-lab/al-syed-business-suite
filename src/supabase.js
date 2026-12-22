@@ -2018,7 +2018,7 @@ export async function getPlatformSupportTickets() {
     throw new Error("Support Inbox sirf verified platform admin ke liye available hai.");
   }
   const rows = await request(
-    "/rest/v1/support_tickets?select=id,business_id,created_by,requester_name,requester_contact,subject,message,status,admin_note,created_at,updated_at&order=created_at.desc&limit=200",
+    "/rest/v1/support_tickets?select=id,business_id,created_by,requester_name,requester_contact,subject,message,status,admin_reply,created_at,updated_at&order=created_at.desc&limit=200",
     {},
     session.access_token
   );
@@ -2040,7 +2040,7 @@ export async function updatePlatformSupportTicket({ ticketId, status, adminNote 
     {
       method: "PATCH",
       headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ status, admin_note: note || null, updated_at: new Date().toISOString() })
+      body: JSON.stringify({ status, admin_reply: note || null, updated_at: new Date().toISOString() })
     },
     session.access_token
   );
