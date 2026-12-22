@@ -496,8 +496,8 @@ export default function App() {
           fontSize: 12,
           lineHeight: 1.5
         }}>
-          <strong>Cloud status:</strong>{" "}
-          Inventory products aur stock history Supabase ke saath sync hoti hai. POS sales, purchases, expenses, customers, suppliers aur vouchers abhi browser-local hain aur doosre mobile/computer par automatically sync nahi hote. Cloud migration complete hone tak regular Backup banate rahein.
+          <strong>Cloud data status:</strong>{" "}
+          Online POS sales, purchases, expenses, customer profiles, supplier records, vouchers aur inventory ke cloud modules selected branch ke Supabase records use karte hain. Dashboard online selected branch ke cloud sales, returns, exchanges aur expenses se calculate hota hai. Kuch settings aur legacy browser records abhi device-local hain; browser backup Supabase database ka backup nahi hai.
         </div>
 
         {(!networkOnline || user?.offline) && (
