@@ -204,6 +204,86 @@ Deno.serve(async (req: Request) => {
     }, origin);
   }
 
+  if (action === "resend_invitation") {
+    const requestId = body.request_id;
+    const businessId = body.business_id;
+    if (!isUuid(requestId) || !isUuid(businessId)) {
+      return json(400, { error: "Valid request and shop IDs are required." }, origin);
+    }
+
+    const { data: existingAudit, error: auditLookupError } = await adminClient
+      .from("platform_admin_audit_logs")
+      .select("details")
+      .eq("request_id", requestId)
+      .maybeSingle();
+    if (auditLookupError) return json(400, { error: auditLookupError.message }, origin);
+    if (existingAudit?.details) {
+      return json(200, { ...existingAudit.details, success: true, replayed: true }, origin);
+    }
+
+    const { data: business, error: businessError } = await adminClient
+      .from("businesses")
+      .select("id,name,registration_source")
+      .eq("id", businessId)
+      .maybeSingle();
+    if (businessError || !business || business.registration_source !== "manual") {
+      return json(404, { error: "Manual registration record not found." }, origin);
+    }
+
+    const { data: membership, error: membershipError } = await adminClient
+      .from("business_members")
+      .select("user_id")
+      .eq("business_id", businessId)
+      .eq("role", "admin")
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (membershipError || !membership?.user_id) {
+      return json(404, { error: "Shop owner account could not be found." }, origin);
+    }
+
+    const { data: ownerResponse, error: ownerError } = await adminClient.auth.admin.getUserById(membership.user_id);
+    const owner = ownerResponse?.user;
+    if (ownerError || !owner?.email) return json(404, { error: "Shop owner Auth account could not be found." }, origin);
+    if (owner.email_confirmed_at) {
+      return json(409, { error: "Owner invitation has already been accepted. The owner can sign in or use password recovery." }, origin);
+    }
+    if (owner.user_metadata?.onboarding_type !== "manual_shop_owner") {
+      return json(409, { error: "This account is not a pending manual shop invitation." }, origin);
+    }
+
+    const redirectTo = Deno.env.get("MANUAL_SHOP_INVITE_REDIRECT_URL") ||
+      "https://assyed159-lab.github.io/al-syed-business-suite/";
+    const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
+      owner.email,
+      {
+        redirectTo,
+        data: owner.user_metadata || {},
+      },
+    );
+    if (inviteError) return json(400, { error: inviteError.message }, origin);
+
+    const details = {
+      business_id: businessId,
+      shop_name: business.name,
+      owner_email: owner.email,
+      invitation_status: "resent",
+    };
+    const { error: auditInsertError } = await adminClient
+      .from("platform_admin_audit_logs")
+      .insert({
+        request_id: requestId,
+        actor_user_id: callerData.user.id,
+        action: "manual_invitation_resent",
+        target_business_id: businessId,
+        details,
+      });
+    if (auditInsertError) return json(500, {
+      error: "Invitation was sent, but the audit record could not be saved. Contact platform support.",
+    }, origin);
+    return json(200, { ...details, success: true, replayed: false }, origin);
+  }
+
   if (action === "manage_shop") {
     const requestId = body.request_id;
     const businessId = body.business_id;
