@@ -114,7 +114,8 @@ test("invitation and signup redirects provide password setup and confirmation ha
 });
 
 test("Super Admin navigation and manual registration UI are gated by trusted app metadata", () => {
-  assert.match(client, /const isPlatformAdmin = auth\.user\.app_metadata\?\.platform_admin === true/);\n  assert.match(client, /is_platform_admin: isPlatformAdmin/);
+  assert.match(client, /const isPlatformAdmin = auth\.user\.app_metadata\?\.platform_admin === true/);
+  assert.match(client, /is_platform_admin: isPlatformAdmin/);
   assert.equal((client.match(/is_platform_admin: isPlatformAdmin/g) || []).length, 2);
   assert.match(app, /name === "Super Admin"\) return isPlatformAdmin/);
   assert.match(app, /page === "Super Admin" && isPlatformAdmin/);
