@@ -5,7 +5,8 @@ import {
   createEmptyPermissions,
   normalizeModulePermissions,
   hasModulePermission,
-  listGrantedPermissions
+  listGrantedPermissions,
+  normalizeBranchPermissions
 } from "../src/permissionUtils.js";
 
 test("empty permission document denies every known action", () => {
