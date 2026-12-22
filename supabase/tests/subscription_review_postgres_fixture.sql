@@ -9,6 +9,8 @@ create schema auth;
 create table auth.users (
   id uuid primary key,
   email text unique,
+  email_confirmed_at timestamptz,
+  last_sign_in_at timestamptz,
   raw_user_meta_data jsonb not null default '{}'::jsonb,
   raw_app_meta_data jsonb not null default '{}'::jsonb
 );
