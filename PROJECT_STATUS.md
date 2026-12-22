@@ -102,3 +102,15 @@ PR #31 merged as commit `ce3a81c074088654b94be3940bf7d5e46b1faa68`. Root cause: 
 - All six PR workflows passed: build, branch financial read RLS, business settings RLS, support tickets RLS, cloud backup export, and cloud stock transfer.
 - Applied the migration to the live Supabase database and verified as the authenticated owner: 12 sales (Rs. 15,650 total, Rs. 2,920 recorded profit), 3 expenses (Rs. 701), 3 purchases (Rs. 3,300), and 14 sale-item rows are now visible under RLS.
 - No existing business records were modified. Today's sales can still correctly show zero when no sale was recorded on the current date; latest existing sale date in Pakistan timezone is 2026-12-19.
+
+
+## Report CSV formula-injection protection (merged 2026-12-22)
+
+PR #32 merged to `main` as commit `cda7b278246ab4d6ee442abb244c6c8a1330f821`.
+
+- Business Reports CSV export now neutralizes untrusted text values beginning with spreadsheet formula markers (`=`, `+`, `-`, `@`, including leading control/space characters) before quoting.
+- Finite numeric values, including negative amounts, remain numeric cells; ordinary product names and phone-number strings remain unchanged.
+- Added regression tests for formula-like text, embedded quotes, UTF-8 BOM, CRLF rows, and numeric values.
+- All six PR checks passed: application build, branch financial read RLS, business settings RLS, support tickets RLS, cloud backup export, and cloud stock transfer.
+- No database migration or production business-data changes were required.
+- GitHub Pages deployment for the merge commit must be verified before describing this fix as live.
