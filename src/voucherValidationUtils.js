@@ -1,5 +1,5 @@
 // Match PostgreSQL voucher expiry checks and Pakistan shop operating dates.
-export function getLocalDateKey(date = new Date()) {
+export function getPakistanBusinessDateKey(date = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Karachi",
     year: "numeric",
@@ -9,6 +9,8 @@ export function getLocalDateKey(date = new Date()) {
   const part = type => parts.find(item => item.type === type)?.value || "";
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
+
+export const getLocalDateKey = getPakistanBusinessDateKey;
 
 export function isValidDateKey(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
