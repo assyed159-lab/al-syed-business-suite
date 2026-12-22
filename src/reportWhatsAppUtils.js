@@ -5,6 +5,27 @@ function amount(value) {
   });
 }
 
+export function getStockAlertSnapshot(products = []) {
+  const rows = Array.isArray(products) ? products : [];
+  const outOfStock = rows.filter(product => Number(product.quantity || 0) <= 0);
+  const lowStock = rows.filter(product => {
+    const quantity = Number(product.quantity || 0);
+    const minimum = Number(product.minimum_stock ?? product.minimumStock ?? 5);
+    return quantity > 0 && quantity <= minimum;
+  });
+  return {
+    outOfStockCount: outOfStock.length,
+    lowStockCount: lowStock.length,
+    stockAlerts: [...outOfStock, ...lowStock]
+      .slice(0, 8)
+      .map(product => ({
+        name: String(product.name || product.code || "Unnamed product"),
+        quantity: Number(product.quantity || 0),
+        minimum: Number(product.minimum_stock ?? product.minimumStock ?? 5)
+      }))
+  };
+}
+
 export function buildWhatsAppBusinessReportMessage({
   businessName = "Al Syed Business",
   periodLabel = "Today",
@@ -39,8 +60,17 @@ export function buildWhatsAppBusinessReportMessage({
     "Items sold: " + Number(metrics.itemsSold || 0),
     "Expense entries: " + Number(metrics.expenseEntries || 0),
     "Purchase entries: " + Number(metrics.purchaseEntries || 0),
-    "Return entries: " + Number(metrics.returnEntries || 0)
+    "Return entries: " + Number(metrics.returnEntries || 0),
+    "",
+    "INVENTORY ALERTS",
+    "Out of stock: " + Number(metrics.outOfStockCount || 0),
+    "Below minimum stock: " + Number(metrics.lowStockCount || 0)
   ];
+  if (Array.isArray(metrics.stockAlerts) && metrics.stockAlerts.length) {
+    lines.push(...metrics.stockAlerts.map(item =>
+      "- " + item.name + ": " + item.quantity + " left (minimum " + item.minimum + ")"
+    ));
+  }
   lines.push("");
   lines.push("AUTHORITATIVE CLOUD CASH LEDGER");
   if (cashLedgerStatus === "ready" &&
