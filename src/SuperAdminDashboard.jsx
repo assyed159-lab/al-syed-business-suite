@@ -136,6 +136,13 @@ export default function SuperAdminDashboard() {
   useEffect(() => { load(); }, [load]);
 
   const selectedShop = shops.find(shop => shop.business_id === selectedId) || null;
+  useEffect(() => {
+    if (!selectedShop) return;
+    setManage(current => ({
+      ...current,
+      planCode: selectedShop.plan_code === "pro" ? "pro" : "basic"
+    }));
+  }, [selectedId, selectedShop?.plan_code]);
   const manualCount = shops.filter(shop => shop.registration_source === "manual").length;
   const activeCount = shops.filter(shop => ["active", "trialing", "legacy_active"].includes(shop.subscription_status)).length;
 
@@ -431,7 +438,7 @@ export default function SuperAdminDashboard() {
                 type="button"
                 disabled={!!busyAction}
                 onClick={() => runShopAction("record_payment", {
-                  planCode: manage.planCode,
+                  planCode: ["basic", "pro"].includes(selectedShop.plan_code) ? selectedShop.plan_code : manage.planCode,
                   amount: manage.amount,
                   paymentMethod: manage.paymentMethod,
                   paymentReference: manage.paymentReference,
