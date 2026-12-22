@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
@@ -31,6 +31,7 @@ import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
 import {
   restoreSession,
+  consumeAuthActionFromUrl,
   signOut,
   getBusinessBranches,
   getCloudBranchProducts,
@@ -97,6 +98,12 @@ function sumExpenses(list) {
 export default function App() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authAction, setAuthAction] = useState(() => consumeAuthActionFromUrl());
+  const handleLogin = useCallback(session => {
+    setStaffPermissions({});
+    setUser(session);
+    setAuthAction(null);
+  }, []);
   const [page, setPage] = useState("Dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
@@ -112,6 +119,10 @@ export default function App() {
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
 
   useEffect(() => {
+    if (authAction || user) {
+      setAuthLoading(false);
+      return undefined;
+    }
     let active = true;
 
     restoreSession()
@@ -128,7 +139,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [authAction, user]);
 
   useEffect(() => {
     let active = true;
@@ -470,8 +481,12 @@ export default function App() {
     );
   }
 
+  if (authAction) {
+    return <Login initialAuthAction={authAction} onLogin={handleLogin} />;
+  }
+
   if (!user) {
-    return <Login onLogin={session => { setStaffPermissions({}); setUser(session); }} />;
+    return <Login onLogin={handleLogin} />;
   }
 
   const branchIsDefault = branches.some(branch => branch.id === selectedBranchId && branch.is_default);
