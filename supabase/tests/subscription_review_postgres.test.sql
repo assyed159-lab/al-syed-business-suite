@@ -1,7 +1,7 @@
 -- Run after the subscription fixture and migrations 045–048.
 -- All rows and users are synthetic and confined to disposable PostgreSQL.
 
-insert into auth.users(id,raw_user_meta_data,raw_app_meta_data)
+insert into auth.users(id,email,raw_user_meta_data,raw_app_meta_data)
 values
  ('40000000-0000-4000-8000-000000000001','online-owner@example.test',
   '{"onboarding_type":"business_owner","full_name":"Test Owner","business_name":"Test Shop","group_name":"Al Syed Group"}'::jsonb,
