@@ -555,7 +555,7 @@ export async function getCloudBusinessBackup() {
   if (!session?.access_token || !session?.business_id || session.offline) {
     throw new Error("Cloud backup ke liye online Supabase login zaroori hai.");
   }
-  requireBusinessAdminSession(session);
+  requireBusinessAdminSession(session, "Cloud backup");
 
   const data = {};
   let totalRecords = 0;
@@ -993,10 +993,10 @@ export async function getCloudBranchProducts(branchId) {
   }));
 }
 
-function requireBusinessAdminSession(session) {
+function requireBusinessAdminSession(session, action = "Stock transfers") {
   const role = String(session?.business_role || session?.role || "").toLowerCase();
   if (!["admin", "owner"].includes(role)) {
-    throw new Error("Stock transfers sirf business admin kar sakta hai.");
+    throw new Error(`${action} sirf business admin kar sakta hai.`);
   }
 }
 
