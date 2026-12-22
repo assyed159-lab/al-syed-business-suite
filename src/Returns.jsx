@@ -14,9 +14,14 @@ import {
 import { getReturnableQuantity, getReturnLineAmounts, calculateReturnSettlement } from "./returnUtils.js";
 import { summarizeRefundStatusTotals } from "./receiptBreakdownUtils.js";
 import { hasModulePermission } from "./permissionUtils.js";
+import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const round = value => Number(Number(value || 0).toFixed(2));
+const getRetryStorage = () => {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
+};
 
 export default function Returns({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
   const canCreateReturn = isAdmin || hasModulePermission(permissions, "sales", "create_return");
@@ -122,8 +127,18 @@ export default function Returns({ branchId = "", branchIsDefault = false, permis
     if (!confirmed) return;
     const session = getCloudSessionContext();
     const payload = { branch_id: branchId, return_id: target.cloudReturnId };
-    const keyRef = pendingKeys.current.get("refund:" + target.cloudReturnId) || createCloudIdempotencyKey();
-    pendingKeys.current.set("refund:" + target.cloudReturnId, keyRef);
+    const fingerprint = JSON.stringify(payload);
+    const retryScope = ["sales_return_refund", session.businessId, session.userId, branchId].join(":");
+    let keyRef;
+    try {
+      keyRef = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, fingerprint, createCloudIdempotencyKey
+      );
+      pendingKeys.current.set("refund:" + target.cloudReturnId, keyRef);
+    } catch (error) {
+      setMessage(error?.message || "Secure refund confirmation key generate nahi hui.");
+      return;
+    }
     setSaving(true);
     try {
       const result = await confirmSalesReturnRefund({
@@ -132,8 +147,9 @@ export default function Returns({ branchId = "", branchIsDefault = false, permis
         payload
       });
       if (!result?.success || !result?.ledger_entry_id) throw new Error("Cash ledger refund confirmation missing.");
-      pendingKeys.current.delete("refund:" + target.cloudReturnId);
       await load();
+      clearPersistentIdempotencyKey(getRetryStorage(), retryScope, fingerprint);
+      pendingKeys.current.delete("refund:" + target.cloudReturnId);
       setMessage("Refund paid confirm ho gaya aur cash ledger mein outgoing entry post ho gayi.");
     } catch (error) {
       setMessage("Refund confirmation nahi mili: " + (error?.message || "Unknown error") + ". Retry safe hai.");
@@ -228,11 +244,16 @@ export default function Returns({ branchId = "", branchIsDefault = false, permis
       }))
     };
     const fingerprint = JSON.stringify(payload);
-    let key = pendingKeys.current.get("return:" + fingerprint);
-    if (!key) {
-      try { key = createCloudIdempotencyKey(); }
-      catch (error) { setMessage(error?.message || "Secure return key generate nahi hui."); return; }
+    const retryScope = ["sales_return", session.businessId, session.userId, branchId].join(":");
+    let key;
+    try {
+      key = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, fingerprint, createCloudIdempotencyKey
+      );
       pendingKeys.current.set("return:" + fingerprint, key);
+    } catch (error) {
+      setMessage(error?.message || "Secure return key generate nahi hui.");
+      return;
     }
     setSaving(true);
     try {
@@ -244,10 +265,11 @@ export default function Returns({ branchId = "", branchIsDefault = false, permis
       if (!result?.success || !result?.return_id) {
         throw new Error("Database ne return confirmation return nahi ki.");
       }
-      pendingKeys.current.delete("return:" + fingerprint);
       setQuantities({});
       setSelectedId("");
       await load();
+      clearPersistentIdempotencyKey(getRetryStorage(), retryScope, fingerprint);
+      pendingKeys.current.delete("return:" + fingerprint);
       setMessage("Return " + result.return_number + " cloud mein save ho gaya. " +
         (Number(result.refund_amount || 0) > 0
           ? "Refund " + money(result.refund_amount) + " pending payout hai; payout ke baad Mark as Paid karein."
@@ -308,11 +330,16 @@ export default function Returns({ branchId = "", branchIsDefault = false, permis
       replacement_items: [{ product_id: replacementProduct.id, quantity: Number(replacementQuantity) }]
     };
     const fingerprint = JSON.stringify(payload);
-    let key = pendingKeys.current.get("exchange:" + fingerprint);
-    if (!key) {
-      try { key = createCloudIdempotencyKey(); }
-      catch (error) { setMessage(error?.message || "Secure exchange key generate nahi hui."); return; }
+    const retryScope = ["sales_exchange", session.businessId, session.userId, branchId].join(":");
+    let key;
+    try {
+      key = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, fingerprint, createCloudIdempotencyKey
+      );
       pendingKeys.current.set("exchange:" + fingerprint, key);
+    } catch (error) {
+      setMessage(error?.message || "Secure exchange key generate nahi hui.");
+      return;
     }
     setSaving(true);
     try {
@@ -324,13 +351,14 @@ export default function Returns({ branchId = "", branchIsDefault = false, permis
       if (!result?.success || !result?.exchange_id) {
         throw new Error("Database ne exchange confirmation return nahi ki.");
       }
-      pendingKeys.current.delete("exchange:" + fingerprint);
       setQuantities({});
       setReplacementProductId("");
       setReplacementQuantity("1");
       setExchangePayment("");
       setSelectedId("");
       await load();
+      clearPersistentIdempotencyKey(getRetryStorage(), retryScope, fingerprint);
+      pendingKeys.current.delete("exchange:" + fingerprint);
       setMessage("Exchange " + result.exchange_number + " cloud mein save ho gaya. " +
         "Customer payment: " + money(result.payment_received) + ". " +
         (Number(result.customer_credit || 0) > 0
