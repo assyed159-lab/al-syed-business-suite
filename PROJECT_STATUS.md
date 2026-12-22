@@ -1110,3 +1110,9 @@ Work these in order, checking current code and evidence before implementation.
 - Added authenticated Supabase helpers; the browser never handles Meta access tokens or sender credentials. The server-side sender uses an approved WhatsApp template.
 - The UI explicitly states that saving a schedule does not activate delivery until platform sender credentials, an approved template and the secure scheduler are configured.
 - Draft branch only: migration is not applied to live Supabase, and no Edge Function is deployed or scheduled.
+
+
+### 2026-12-22 — CI coverage extended for scheduled WhatsApp sender
+- Added Deno type-check coverage for `daily-whatsapp-report` to both the application build workflow and the dedicated Edge Function workflow so future changes cannot bypass its type check.
+- Tightened the delivery-claim SQL to use an explicit conflict-row alias for portable PostgreSQL `ON CONFLICT DO UPDATE` references.
+- CI is running for the feature branch; no production deployment or database change has been made.

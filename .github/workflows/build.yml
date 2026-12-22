@@ -36,6 +36,9 @@ jobs:
       - name: Type-check subscription review Edge Function
         run: deno check --no-lock supabase/functions/review-subscription-payment/index.ts
 
+      - name: Type-check daily WhatsApp report Edge Function
+        run: deno check --no-lock supabase/functions/daily-whatsapp-report/index.ts
+
       - name: Run Storage Tests
         run: npm test
 

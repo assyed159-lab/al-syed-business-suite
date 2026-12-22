@@ -24,6 +24,9 @@ jobs:
         with:
           deno-version: v2.x
 
+      - name: Type-check daily WhatsApp report function
+        run: deno check --no-lock supabase/functions/daily-whatsapp-report/index.ts
+
       - name: Type-check staff invitation function
         run: deno check --no-lock supabase/functions/invite-branch-staff/index.ts
 

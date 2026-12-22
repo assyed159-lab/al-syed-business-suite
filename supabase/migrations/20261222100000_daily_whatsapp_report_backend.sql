@@ -121,19 +121,19 @@ begin
     raise exception 'Business and report date are required';
   end if;
 
-  insert into public.whatsapp_daily_report_deliveries (
+  insert into public.whatsapp_daily_report_deliveries as existing (
     business_id, report_date, status, attempts, updated_at
   )
   values (p_business_id, p_report_date, 'processing', 1, now())
   on conflict (business_id, report_date) do update
     set status = 'processing',
-        attempts = public.whatsapp_daily_report_deliveries.attempts + 1,
+        attempts = existing.attempts + 1,
         last_error = null,
         next_attempt_at = null,
         updated_at = now()
-    where public.whatsapp_daily_report_deliveries.status = 'failed'
-      and public.whatsapp_daily_report_deliveries.attempts < 3
-      and coalesce(public.whatsapp_daily_report_deliveries.next_attempt_at, now()) <= now()
+    where existing.status = 'failed'
+      and existing.attempts < 3
+      and coalesce(existing.next_attempt_at, now()) <= now()
     returning id into v_id;
 
   return v_id;
