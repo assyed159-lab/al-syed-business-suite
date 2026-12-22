@@ -223,5 +223,8 @@ jobs:
       - name: Make daily cash closing exact-retry idempotent
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221160000_cash_closing_idempotency_replay.sql
 
+      - name: Restore delegated cash close-day staff permission
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221165000_cash_closing_staff_permission_guard.sql
+
       - name: Run PostgreSQL cash register integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/cash_register_postgres.test.sql
