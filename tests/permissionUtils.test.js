@@ -158,3 +158,25 @@ test("malformed branch permission input preserves no accidental grants", () => {
     assert.deepEqual(listGrantedPermissions(permissions), []);
   }
 });
+
+
+test("inherited object properties cannot grant legacy or module permissions", () => {
+  const inherited = {
+    view: true,
+    inventory: { view: true, edit: true, adjust_stock: true }
+  };
+  const permissions = normalizeBranchPermissions(Object.create(inherited));
+  assert.equal(permissions.view, false);
+  assert.equal(hasModulePermission(permissions, "inventory", "view"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "edit"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), false);
+});
+
+test("inherited action properties inside a module cannot grant permissions", () => {
+  const inventory = Object.create({ view: true, adjust_stock: true });
+  inventory.edit = true;
+  const permissions = normalizeBranchPermissions({ inventory });
+  assert.equal(hasModulePermission(permissions, "inventory", "view"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "edit"), true);
+});
