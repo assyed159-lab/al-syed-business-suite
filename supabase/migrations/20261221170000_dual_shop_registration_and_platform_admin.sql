@@ -397,8 +397,16 @@ begin
         p_business_id,'trial','suspended',now()-interval '1 second',now(),
         null,null,1,true
       ) returning * into v_sub;
-    elsif v_action not in ('renew','activate') then
-      raise exception 'Shop has no subscription record. Renew the shop before changing its plan or recording a payment';
+    elsif v_action not in ('renew','activate','record_payment') then
+      raise exception 'Shop has no subscription record. Renew the shop before changing its plan';
+    end if;
+  end if;
+
+  if v_action='record_payment' and (p_plan_code is null or p_plan_code not in ('basic','pro')) then
+    raise exception 'Choose the paid plan this offline payment belongs to';
+  end if;
+
+  if v_action in ('renew','record_payment') then
     end if;
   end if;
 
@@ -432,7 +440,8 @@ begin
       payer_note,status,submitted_by,reviewed_by,reviewed_at,admin_note
     ) values (
       p_business_id,
-      case when v_action='renew' then p_plan_code else v_sub.plan_code end,
+      case when v_action in ('renew','record_payment') and p_plan_code is not null
+        then p_plan_code else v_sub.plan_code end,
       p_amount,'PKR',p_payment_method,v_reference,v_note,'approved',
       p_actor_user_id,p_actor_user_id,now(),v_note
     ) returning id into v_payment_id;
