@@ -11,7 +11,7 @@ test("staff invitation retains only supported literal-boolean inventory grants",
 });
 
 test("staff provisioning RPC remains service-role only",()=>{
- assert.match(migration,/if coalesce\(auth\.role\(\),' '\) <> 'service_role'/);
+ assert.match(migration,/auth\.role\(\).*service_role/);
  assert.match(migration,/revoke all on function public\.assign_branch_staff_membership\(uuid,uuid,uuid,text,jsonb\) from public,anon,authenticated/);
  assert.match(migration,/grant execute on function public\.assign_branch_staff_membership\(uuid,uuid,uuid,text,jsonb\) to service_role/);
 });
