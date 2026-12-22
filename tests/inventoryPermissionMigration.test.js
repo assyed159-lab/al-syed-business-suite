@@ -17,3 +17,8 @@ test("security definer RPC execute grants remain restricted",()=>{
  assert.match(sql,/revoke all on function public\.archive_inventory_product[\s\S]*from public,anon/);
  assert.match(sql,/revoke all on function public\.adjust_inventory_stock[\s\S]*from public,anon/);
 });
+
+test("product reads enforce the nested inventory.view permission",()=>{
+ assert.match(sql,/drop policy if exists "Branch members can view products" on public\.products/);
+ assert.match(sql,/create policy "Branch members can view products"[\s\S]*has_branch_module_access\(business_id,branch_id,'inventory','view','view'\)/);
+});
