@@ -424,6 +424,10 @@ begin
   if v_action='record_payment' and (p_plan_code is null or p_plan_code not in ('basic','pro')) then
     raise exception 'Choose the paid plan this offline payment belongs to';
   end if;
+  if v_action='change_plan' and (coalesce(v_sub.legacy_grandfathered,false)
+      or v_sub.plan_code not in ('basic','pro')) then
+    raise exception 'Renew the shop onto a paid plan before changing its plan';
+  end if;
 
   if v_action in ('renew','record_payment') then
     if p_amount is null or p_amount<=0 or p_amount>9999999999.99 then
