@@ -169,3 +169,55 @@ export function restoreBusinessData(backup, storage = globalThis.localStorage) {
     }
   }
 }
+
+
+export const CLOUD_BACKUP_FORMAT = "alsyed-supabase-cloud-export";
+export const CLOUD_BACKUP_VERSION = 1;
+export const MAX_CLOUD_BACKUP_SIZE = 50 * 1024 * 1024;
+
+export function makeCloudBackup(data, business, now = new Date()) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Cloud backup data must be an object.");
+  }
+  if (!business || typeof business.id !== "string" || !business.id) {
+    throw new Error("Cloud backup ke liye business identity zaroori hai.");
+  }
+
+  const entries = Object.entries(data);
+  let totalRecords = 0;
+  const recordCounts = {};
+
+  for (const [table, rows] of entries) {
+    if (!/^[a-z_]+$/.test(table) || !Array.isArray(rows)) {
+      throw new Error("Cloud backup mein invalid table data mila.");
+    }
+    if (rows.some(row => !row || typeof row !== "object" || Array.isArray(row))) {
+      throw new Error("Cloud backup mein invalid record mila.");
+    }
+    totalRecords += rows.length;
+    recordCounts[table] = rows.length;
+  }
+
+  const backup = {
+    app: "Al Syed Business Suite",
+    format: CLOUD_BACKUP_FORMAT,
+    version: CLOUD_BACKUP_VERSION,
+    exportedAt: now.toISOString(),
+    scope: "single-business",
+    business,
+    recordCounts,
+    totalRecords,
+    data,
+    warnings: [
+      "Supabase Auth accounts, passwords, and session tokens are not included.",
+      "Supabase Storage files are not included.",
+      "This is a cloud data export archive, not a one-click restore file.",
+      "Tables are exported page by page; pause sales, purchases, and stock changes during export for the most consistent snapshot."
+    ]
+  };
+
+  if (new TextEncoder().encode(JSON.stringify(backup)).length > MAX_CLOUD_BACKUP_SIZE) {
+    throw new Error("Cloud backup 50 MB se bari hai. Business data ko chhote exports mein divide karna hoga.");
+  }
+  return backup;
+}
