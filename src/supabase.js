@@ -181,10 +181,27 @@ async function completeSession(auth) {
     throw new Error("Supabase login session incomplete hai.");
   }
 
-  const profile = await getAuthorizedMembership(
-    auth.user.id,
-    auth.access_token
-  );
+  const isPlatformAdmin = auth.user.app_metadata?.platform_admin === true;
+  let profile;
+  try {
+    profile = await getAuthorizedMembership(
+      auth.user.id,
+      auth.access_token
+    );
+  } catch (error) {
+    // A trusted platform administrator may be a platform-only account with no
+    // tenant membership. Do not require a shop or consume a shop device license.
+    if (!isPlatformAdmin) throw error;
+    profile = {
+      id: auth.user.id,
+      role: "platform_admin",
+      business_id: null,
+      business_name: "",
+      group_id: null,
+      business_role: null,
+      group_role: null
+    };
+  }
 
   const session = {
     access_token: auth.access_token,
@@ -197,11 +214,20 @@ async function completeSession(auth) {
       app_metadata: auth.user.app_metadata || {}
     },
     email: auth.user.email || null,
-    is_platform_admin: auth.user.app_metadata?.platform_admin === true,
+    is_platform_admin: isPlatformAdmin,
     ...profile
   };
 
-  const activatedSession = await establishBusinessDeviceSession(session);
+  const activatedSession = isPlatformAdmin && !profile.business_id
+    ? {
+        ...session,
+        device_activation_status: "platform_admin",
+        device_activation_error: null,
+        device_session_token: null,
+        device_session_expires_at: null
+      }
+    : await establishBusinessDeviceSession(session);
+  if (isPlatformAdmin && !profile.business_id) saveSession(activatedSession);
   localStorage.removeItem(LEGACY_SESSION_KEY);
   localStorage.removeItem("alsyed_suite_users");
 
