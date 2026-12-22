@@ -15,6 +15,7 @@ import {
 } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { hasModulePermission } from "./permissionUtils.js";
+import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
 
 const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
 const CUSTOMER_KEY = "customers";
@@ -56,6 +57,11 @@ function makeId() {
 
 function money(value) {
   return "Rs. " + Number(value || 0).toLocaleString("en-PK");
+}
+
+function getRetryStorage() {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
 }
 
 export default function Customers({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
@@ -213,12 +219,15 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
       notes: form.notes.trim()
     };
     const fingerprint = JSON.stringify(payload);
-    if (!profileKeyRef.current || profileKeyRef.current.fingerprint !== fingerprint) {
-      try {
-        profileKeyRef.current = { fingerprint, key: createCloudIdempotencyKey() };
-      } catch (error) {
-        return setMessage(error?.message || "Secure customer key generate nahi hui.");
-      }
+    const retryScope = ["customer_profile", session.businessId, session.userId, branchId].join(":");
+    let profileRequestKey;
+    try {
+      profileRequestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, fingerprint, createCloudIdempotencyKey
+      );
+      profileKeyRef.current = { fingerprint, key: profileRequestKey, scope: retryScope };
+    } catch (error) {
+      return setMessage(error?.message || "Secure customer key generate nahi hui.");
     }
 
     setSavingCustomer(true);
@@ -226,7 +235,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
     try {
       const result = await commitCustomerProfile({
         businessId: session.businessId,
-        idempotencyKey: profileKeyRef.current.key,
+        idempotencyKey: profileRequestKey,
         payload
       });
       if (!result?.success || !result?.customer_id) {
@@ -235,6 +244,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
       const rows = await getCloudBranchCustomers(branchId);
       setCustomers(rows);
       setCloudCustomersStatus("ready");
+      clearPersistentIdempotencyKey(getRetryStorage(), retryScope, fingerprint);
       profileKeyRef.current = null;
       setMessage(editingId ? "Customer cloud profile updated successfully." : "Customer registered in cloud successfully.");
       resetForm();
@@ -347,26 +357,31 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
       return;
     }
 
-    const keySlot = String(sale.cloudSaleId) + ":" + amount.toFixed(2) + ":" + String(method).trim().toLowerCase();
-    if (!paymentKeysRef.current[keySlot]) {
-      try {
-        paymentKeysRef.current[keySlot] = createCloudIdempotencyKey();
-      } catch (error) {
-        window.alert(error?.message || "Secure payment key generate nahi hui.");
-        return;
-      }
+    const paymentPayload = {
+      branch_id: branchId,
+      sale_id: sale.cloudSaleId,
+      amount: Number(amount.toFixed(2)),
+      payment_method: String(method || "Cash").trim().toLowerCase()
+    };
+    const paymentFingerprint = JSON.stringify(paymentPayload);
+    const paymentScope = ["customer_payment", session.businessId, session.userId, branchId].join(":");
+    const keySlot = paymentFingerprint;
+    let paymentRequestKey;
+    try {
+      paymentRequestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), paymentScope, paymentFingerprint, createCloudIdempotencyKey
+      );
+      paymentKeysRef.current[keySlot] = paymentRequestKey;
+    } catch (error) {
+      window.alert(error?.message || "Secure payment key generate nahi hui.");
+      return;
     }
 
     try {
       const result = await commitCustomerPayment({
         businessId: session.businessId,
-        idempotencyKey: paymentKeysRef.current[keySlot],
-        payload: {
-          branch_id: branchId,
-          sale_id: sale.cloudSaleId,
-          amount: Number(amount.toFixed(2)),
-          payment_method: String(method || "Cash").trim().toLowerCase()
-        }
+        idempotencyKey: paymentRequestKey,
+        payload: paymentPayload
       });
       if (!result?.success || !result?.payment_id || !result?.ledger_entry_id) {
         throw new Error("Database ne payment aur cash ledger ki complete confirmation nahi di.");
@@ -384,6 +399,8 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
         setCloudSalesStatus("error");
         console.error("Invoice payment committed; cloud refresh failed:", refreshError);
       }
+      clearPersistentIdempotencyKey(getRetryStorage(), paymentScope, paymentFingerprint);
+      delete paymentKeysRef.current[keySlot];
       window.dispatchEvent(new Event("cashLedgerUpdated"));
       setMessage("Cloud payment successfully recorded for " + sale.id + ". Outstanding: " + money(result.remaining));
     } catch (error) {
@@ -429,9 +446,14 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
       note: note.trim()
     };
     const fingerprint = JSON.stringify(payload);
-    if (!creditKeysRef.current["issue:" + fingerprint]) {
-      try { creditKeysRef.current["issue:" + fingerprint] = createCloudIdempotencyKey(); }
-      catch (error) { window.alert(error?.message || "Secure credit key generate nahi hui."); return; }
+    const creditScope = ["store_credit_issue", session.businessId, session.userId, branchId].join(":");
+    try {
+      creditKeysRef.current["issue:" + fingerprint] = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), creditScope, fingerprint, createCloudIdempotencyKey
+      );
+    } catch (error) {
+      window.alert(error?.message || "Secure credit key generate nahi hui.");
+      return;
     }
     try {
       const result = await issueCustomerStoreCredit({
@@ -442,8 +464,9 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
       if (!result?.success || !result?.credit_id || !result?.transaction_id) {
         throw new Error("Database ne store credit issue confirm nahi kiya.");
       }
-      delete creditKeysRef.current["issue:" + fingerprint];
       await refreshCloudCreditsAndSales();
+      clearPersistentIdempotencyKey(getRetryStorage(), creditScope, fingerprint);
+      delete creditKeysRef.current["issue:" + fingerprint];
       setMessage(money(amount) + " store credit successfully issue ho gaya.");
     } catch (error) {
       window.alert("Credit issue confirmation nahi mili: " + (error?.message || "Unknown error") + ". Retry duplicate credit create nahi karega.");
@@ -477,9 +500,14 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
       amount: Number(amount.toFixed(2))
     };
     const fingerprint = JSON.stringify(payload);
-    if (!creditKeysRef.current["redeem:" + fingerprint]) {
-      try { creditKeysRef.current["redeem:" + fingerprint] = createCloudIdempotencyKey(); }
-      catch (error) { window.alert(error?.message || "Secure redemption key generate nahi hui."); return; }
+    const creditScope = ["store_credit_redeem", session.businessId, session.userId, branchId].join(":");
+    try {
+      creditKeysRef.current["redeem:" + fingerprint] = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), creditScope, fingerprint, createCloudIdempotencyKey
+      );
+    } catch (error) {
+      window.alert(error?.message || "Secure redemption key generate nahi hui.");
+      return;
     }
     try {
       const result = await redeemCustomerStoreCredit({
@@ -490,8 +518,9 @@ export default function Customers({ branchId = "", branchIsDefault = false, perm
       if (!result?.success || !result?.transaction_id) {
         throw new Error("Database ne credit redemption confirm nahi ki.");
       }
-      delete creditKeysRef.current["redeem:" + fingerprint];
       await refreshCloudCreditsAndSales();
+      clearPersistentIdempotencyKey(getRetryStorage(), creditScope, fingerprint);
+      delete creditKeysRef.current["redeem:" + fingerprint];
       window.dispatchEvent(new Event("salesUpdated"));
       setMessage(money(amount) + " store credit invoice " + sale.id + " par apply ho gaya.");
     } catch (error) {
