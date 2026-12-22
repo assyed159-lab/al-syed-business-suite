@@ -463,7 +463,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (accessRestricted && isAdmin && !activationPages.includes(page)) {
+    if (accessRestricted && isAdmin && page !== "Super Admin" && !activationPages.includes(page)) {
       setPage("Subscription & Payments");
     }
   }, [accessRestricted, isAdmin, page]);
