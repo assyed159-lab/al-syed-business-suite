@@ -259,25 +259,6 @@ begin
     if sqlerrm = 'Inactive destination transfer unexpectedly succeeded' then raise; end if;
     if position('must be active' in sqlerrm) = 0 then raise; end if;
   end;
-  -- Business admins can read transfer history; non-admin users cannot.
-  if has_table_privilege('authenticated','public.stock_transfers','INSERT')
-     or has_table_privilege('authenticated','public.stock_transfers','UPDATE')
-     or has_table_privilege('authenticated','public.stock_transfers','DELETE') then
-    raise exception 'Authenticated users have unexpected direct stock transfer write privileges';
-  end if;
-  if has_table_privilege('anon','public.stock_transfers','SELECT') then
-    raise exception 'Anonymous users can read stock transfer history';
-  end if;
-  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
-  if (select count(*) from public.stock_transfers) < 1 then
-    raise exception 'Business admin cannot read stock transfer history';
-  end if;
-  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
-  if (select count(*) from public.stock_transfers) <> 0 then
-    raise exception 'Non-admin user can read business stock transfer history';
-  end if;
-  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
-
   -- Manual adjustment uses the expected-quantity guard and records exactly one movement.
   select quantity into v_source from public.products
   where id='30000000-0000-4000-8000-000000000001';
@@ -364,5 +345,43 @@ begin
 
 end;
 $test$;
+
+-- Verify RLS under the actual authenticated role, not the table-owner role.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',true);
+do $admin_read$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.stock_transfers;
+  if v_count < 1 then
+    raise exception 'Business admin cannot read stock transfer history';
+  end if;
+  if has_table_privilege('authenticated','public.stock_transfers','INSERT')
+     or has_table_privilege('authenticated','public.stock_transfers','UPDATE')
+     or has_table_privilege('authenticated','public.stock_transfers','DELETE') then
+    raise exception 'Authenticated users have unexpected direct stock transfer write privileges';
+  end if;
+  if has_table_privilege('anon','public.stock_transfers','SELECT') then
+    raise exception 'Anonymous users can read stock transfer history';
+  end if;
+end;
+$admin_read$;
+commit;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $non_admin_read$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.stock_transfers;
+  if v_count <> 0 then
+    raise exception 'Non-admin user can read business stock transfer history';
+  end if;
+end;
+$non_admin_read$;
+commit;
+
 
 select 'cloud stock transfer PostgreSQL integration checks passed' as result;
