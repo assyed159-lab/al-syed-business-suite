@@ -1141,3 +1141,10 @@ Work these in order, checking current code and evidence before implementation.
 - Added `docs/daily-whatsapp-report-activation-checklist.md` covering approved Meta template, secure secrets, Vault, scheduler, one-recipient test and rollback. No secrets or credentials were added.
 - No production database, Auth metadata, Edge Function, extension, scheduler, business data, PR merge or deployment was changed.
 - Release gate: do not merge PR #13 or apply its migrations until the owner explicitly approves production activation and the platform Super Admin, Auth redirect/SMTP and payment verification controls are ready. Do not tell shops that subscriptions/manual registration or automatic WhatsApp delivery are live yet.
+
+
+### 2026-12-22 — Shop pilot acceptance plan added
+
+- Added `docs/shop-pilot-acceptance-checklist.md` with practical owner-led checks for login and tenant isolation, branch access, inventory, purchases, POS change calculation, partial payments, idempotent retries, returns/exchanges, expenses, cash approvals, day closing, reports, stock transfers, backups and release prerequisites.
+- The checklist explicitly requires a dedicated test shop/test records and forbids starting real sales until the exact deployed release commit has passed smoke tests.
+- No live shop transaction, production database change, deployment or PR merge was performed.
