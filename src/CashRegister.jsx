@@ -9,8 +9,7 @@ import {
   createCashOpeningBalance,
   closeCashRegisterDay,
   getCashRegisterClosings,
-  createCloudIdempotencyKey,
-  getCloudSessionInfo
+  createCloudIdempotencyKey
 } from "./supabase.js";
 import {
   getOrCreatePersistentIdempotencyKey,
@@ -122,11 +121,11 @@ export default function CashRegister({ user, branchId = "", permissions = null }
       branchId, type, Math.round(Number(amount) * 100) / 100,
       String(reason || "").trim(), String(notes || "").trim()
     ]);
-    const sessionInfo = getCloudSessionInfo();
+    const requestScope = ["cash_request", user?.business_id || "", user?.id || "", branchId].join(":");
     const requestKey = requestKeysRef.current[requestFingerprint] ||
       getOrCreatePersistentIdempotencyKey(
         getRetryStorage(),
-        ["cash_request", sessionInfo.businessId, sessionInfo.userId, branchId].join(":"),
+        requestScope,
         requestFingerprint,
         createCloudIdempotencyKey
       );
@@ -137,11 +136,7 @@ export default function CashRegister({ user, branchId = "", permissions = null }
         idempotencyKey: requestKey
       });
       delete requestKeysRef.current[requestFingerprint];
-      clearPersistentIdempotencyKey(
-        getRetryStorage(),
-        ["cash_request", sessionInfo.businessId, sessionInfo.userId, branchId].join(":"),
-        requestFingerprint
-      );
+      clearPersistentIdempotencyKey(getRetryStorage(), requestScope, requestFingerprint);
       setAmount(""); setReason(""); setNotes("");
       if (result.replayed && result.status === "approved") {
         setMessage("Yeh cash request pehle approve ho chuki hai aur ledger mein posted hai.");
@@ -199,8 +194,7 @@ export default function CashRegister({ user, branchId = "", permissions = null }
       branchId, openingMethod, Math.round(Number(openingAmount) * 100) / 100,
       String(openingReference || "").trim()
     ]);
-    const sessionInfo = getCloudSessionInfo();
-    const openingScope = ["cash_opening", sessionInfo.businessId, sessionInfo.userId, branchId].join(":");
+    const openingScope = ["cash_opening", user?.business_id || "", user?.id || "", branchId].join(":");
     const openingKey = openingKeysRef.current[openingFingerprint] ||
       getOrCreatePersistentIdempotencyKey(
         getRetryStorage(), openingScope, openingFingerprint, createCloudIdempotencyKey
