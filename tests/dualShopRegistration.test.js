@@ -51,6 +51,7 @@ test("Super Admin operations include shop listing, offline payments, renewal and
     "'change_plan'",
     "'suspend'",
     "'activate'",
+    "legacy_grandfathered",
     "business_subscription_payments",
     "platform_admin_audit_logs"
   ]) assert.ok(migration.includes(expected), "Missing platform management action: " + expected);
@@ -58,6 +59,8 @@ test("Super Admin operations include shop listing, offline payments, renewal and
   assert.match(postgresTest, /Super Admin could not suspend a shop/i);
   assert.match(postgresTest, /Super Admin could not reactivate a shop/i);
   assert.match(postgresTest, /Super Admin offline payment history is incomplete/i);
+  assert.match(postgresTest, /Manual shop owner membership is not isolated by business/i);
+  assert.match(postgresTest, /Legacy shop activation did not restore grandfathered state/i);
 });
 
 test("Edge Function never trusts browser-supplied roles or exposes the service role key", () => {
@@ -97,6 +100,7 @@ test("Super Admin navigation and manual registration UI are gated by trusted app
   assert.match(app, /name === "Super Admin"\) return isPlatformAdmin/);
   assert.match(app, /page === "Super Admin" && isPlatformAdmin/);
   assert.match(dashboard, /Manual Shop Registration/);
+  assert.match(dashboard, /Record Payment Only/);
   for (const label of [
     "Shop Name", "Shop Owner Name", "Email Address", "Mobile Number",
     "Shop Address", "Subscription Plan", "Subscription Duration (days)",
