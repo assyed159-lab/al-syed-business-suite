@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../migrations/20261222110000_cloud_stock_transfers_atomic.sql", import.meta.url), "utf8");
 const permissionMigration = readFileSync(new URL("../migrations/20261222111000_restrict_stock_transfer_rpc_execute.sql", import.meta.url), "utf8");
+const indexMigration = readFileSync(new URL("../migrations/20261222112000_stock_transfer_fk_indexes.sql", import.meta.url), "utf8");
 const ui = readFileSync(new URL("../../src/StockTransfers.jsx", import.meta.url), "utf8");
 const api = readFileSync(new URL("../../src/supabase.js", import.meta.url), "utf8");
 
@@ -71,6 +72,10 @@ test("stock movement audit suppression is private and cannot be bypassed with cl
   assert.match(migration, /drop function if exists public\.adjust_inventory_stock\(uuid,uuid,uuid,numeric,text,text,uuid\)/i);
   assert.match(permissionMigration, /revoke all on function public\.commit_stock_transfer/i);
   assert.match(permissionMigration, /grant execute on function public\.commit_stock_transfer/i);
+  assert.match(indexMigration, /stock_transfers_source_branch_fk_idx/);
+  assert.match(indexMigration, /stock_transfers_destination_branch_fk_idx/);
+  assert.match(indexMigration, /stock_transfers_source_product_fk_idx/);
+  assert.match(indexMigration, /stock_transfers_destination_product_fk_idx/);
 });
 
 test("cloud UI uses the server transfer RPC and never mutates browser-local stock", () => {
