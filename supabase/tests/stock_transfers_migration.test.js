@@ -68,6 +68,8 @@ test("stock movement audit suppression is private and cannot be bypassed with cl
   assert.doesNotMatch(migration, /set_config\([^)]*skip_stock_movement/i);
   assert.match(migration, /has_branch_access\(target_business_id,target_branch_id,'edit'\)/);
   assert.match(migration, /drop function if exists public\.adjust_inventory_stock\(uuid,uuid,uuid,numeric,text,text,uuid\)/i);
+  assert.match(migration, /revoke all on function public\.commit_stock_transfer\(uuid, uuid, uuid, uuid, numeric, text, uuid\)\s+from public, anon/i);
+  assert.match(migration, /grant execute on function public\.commit_stock_transfer\(uuid, uuid, uuid, uuid, numeric, text, uuid\)\s+to authenticated/i);
 });
 
 test("cloud UI uses the server transfer RPC and never mutates browser-local stock", () => {
