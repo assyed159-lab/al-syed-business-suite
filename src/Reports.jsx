@@ -495,7 +495,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
       ["Paid on purchases is the initial purchase payment; supplier payments are later additional payments."],
       ["Total supplier cash paid adds both amounts without treating purchase value as cash paid."],
       ["Sales totals and profit reflect returns saved against the original invoice; return activity is listed on its actual return date."],
-      ["Returns are currently stored in this browser and are not synchronized across devices."],
+      ["Returns and exchanges in this report are loaded from Supabase for the selected branch; legacy browser-only records are not included in cloud totals."],
       ["Cash and bank balances are not calculated because transactions do not identify payment method."],
       ["Store credit applications reduce customer dues but are non-cash and are excluded from receipts by payment method."]
     ];
