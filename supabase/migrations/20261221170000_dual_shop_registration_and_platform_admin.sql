@@ -55,6 +55,10 @@ alter table public.business_subscription_payments
   add constraint business_subscription_payments_payment_method_check
   check (payment_method in ('jazzcash','easypaisa','bank','cash','other'));
 
+alter table public.business_subscription_payments
+  add column if not exists activation_email_sent_at timestamptz,
+  add column if not exists activation_email_error text;
+
 create table if not exists public.platform_admin_audit_logs (
   id uuid primary key default gen_random_uuid(),
   request_id uuid unique,
@@ -295,6 +299,8 @@ begin
             'currency',pay.currency,'payment_method',pay.payment_method,
             'payment_reference',pay.payment_reference,'status',pay.status,
             'payer_note',pay.payer_note,'admin_note',pay.admin_note,
+            'activation_email_sent_at',pay.activation_email_sent_at,
+            'activation_email_error',pay.activation_email_error,
             'created_at',pay.created_at,'reviewed_at',pay.reviewed_at
           ) order by pay.created_at desc)
           from public.business_subscription_payments pay
