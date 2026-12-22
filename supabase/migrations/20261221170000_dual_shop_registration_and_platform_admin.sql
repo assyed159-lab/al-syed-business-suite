@@ -280,6 +280,7 @@ begin
         'created_at',b.created_at,'owner_user_id',owner_row.user_id,
         'owner_name',coalesce(bs.owner_name,owner_row.full_name,''),
         'owner_email',coalesce(owner_row.email,''),
+        'owner_email_confirmed_at',owner_row.email_confirmed_at,
         'invitation_pending',coalesce((b.registration_source='manual' and owner_row.last_sign_in_at is null),false),
         'mobile',coalesce(bs.phone,''),'address',coalesce(bs.address,''),
         'registration_notes',coalesce(bs.registration_notes,''),
