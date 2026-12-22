@@ -54,7 +54,7 @@ export default function UserManagement({ user, branches = [] }) {
   const [cloudBranchId, setCloudBranchId] = useState(branches.find(branch => branch.is_default)?.id || branches[0]?.id || "");
   const [cloudStaffEmail, setCloudStaffEmail] = useState("");
   const [cloudRole, setCloudRole] = useState("staff");
-  const [cloudPermissions, setCloudPermissions] = useState({ view: true, create: false, edit: false, delete: false });
+  const [cloudPermissions, setCloudPermissions] = useState({ view: true, create: false, edit: false, delete: false, inventory: { view: true, create: false, edit: false, delete: false, adjust_stock: false } });
   const [cloudAssignments, setCloudAssignments] = useState([]);
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudMessage, setCloudMessage] = useState("");
@@ -611,6 +611,23 @@ Yahan staff ka email enter karein. Al Syed Business Suite Supabase Auth invitati
               <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <input type="checkbox" checked={cloudPermissions[permission] === true} onChange={event => setCloudPermissions(current => ({ ...current, [permission]: event.target.checked }))} />
                 {permission[0].toUpperCase() + permission.slice(1)}
+              </label>
+            ))}
+          </div>
+          <strong>Inventory permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Inventory ke actions ko alag control karein. Legacy general permissions se ye grants khud-ba-khud nahi milte.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {["view", "create", "edit", "delete", "adjust_stock"].map(permission => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions.inventory?.[permission] === true}
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    inventory: { ...(current.inventory || {}), [permission]: event.target.checked }
+                  }))}
+                />
+                {permission === "adjust_stock" ? "Adjust Stock" : permission[0].toUpperCase() + permission.slice(1)}
               </label>
             ))}
           </div>
