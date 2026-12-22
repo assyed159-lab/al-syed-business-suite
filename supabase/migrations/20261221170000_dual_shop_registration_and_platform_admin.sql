@@ -46,6 +46,9 @@ alter table public.business_settings
   add column if not exists owner_name text,
   add column if not exists registration_notes text;
 
+alter table public.business_subscriptions
+  add column if not exists legacy_grandfathered boolean not null default false;
+
 alter table public.business_subscription_payments
   drop constraint if exists business_subscription_payments_payment_method_check;
 alter table public.business_subscription_payments
@@ -277,7 +280,7 @@ begin
         'owner_email',coalesce(owner_row.email,''),
         'mobile',coalesce(bs.phone,''),'address',coalesce(bs.address,''),
         'registration_notes',coalesce(bs.registration_notes,''),
-        'plan_code',sub.plan_code,'subscription_status',sub.status,
+        'plan_code',coalesce(sub.plan_code,'legacy'),'subscription_status',coalesce(sub.status,'legacy_active'),
         'trial_ends_at',sub.trial_ends_at,
         'current_period_starts_at',sub.current_period_starts_at,
         'current_period_ends_at',sub.current_period_ends_at,
