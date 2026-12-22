@@ -4,7 +4,7 @@ import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
   Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
-  Menu, X, LogOut, Database, Store, RotateCcw, Monitor
+  Menu, X, LogOut, Database, Store, RotateCcw, Monitor, ShieldCheck
 } from "lucide-react";
 
 import Login from "./Login.jsx";
@@ -22,6 +22,7 @@ import CashRegister from "./CashRegister.jsx";
 import BranchManagement from "./BranchManagement.jsx";
 import DeviceLicensing from "./DeviceLicensing.jsx";
 import SubscriptionPayments from "./SubscriptionPayments.jsx";
+import SuperAdminDashboard from "./SuperAdminDashboard.jsx";
 import StockTransfers from "./StockTransfers.jsx";
 import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
@@ -66,7 +67,8 @@ const menu = [
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
   [Users, "User Management"],
-  [SettingsIcon, "Settings"]
+  [SettingsIcon, "Settings"],
+  [ShieldCheck, "Super Admin"]
 ];
 
 const money = value =>
@@ -338,6 +340,7 @@ export default function App() {
   }
 
   const isAdmin = user?.role === "admin";
+  const isPlatformAdmin = user?.is_platform_admin === true;
   const activationBlocked = user?.device_activation_status === "blocked";
   const subscriptionExpired = isBusinessSubscriptionExpired(businessSubscription);
   const accessRestricted = activationBlocked || subscriptionExpired;
@@ -382,6 +385,7 @@ export default function App() {
     ]
   };
   const canOpenPage = name => {
+    if (name === "Super Admin") return isPlatformAdmin;
     if (isAdmin) return true;
     if (adminOnlyPages.has(name)) return false;
     const required = pagePermission[name];
@@ -392,11 +396,14 @@ export default function App() {
   };
 
   const allowedMenu = accessRestricted
-    ? (isAdmin ? menu.filter(([, name]) => activationPages.includes(name)) : [])
+    ? [
+        ...(isAdmin ? menu.filter(([, name]) => activationPages.includes(name)) : []),
+        ...(isPlatformAdmin ? menu.filter(([, name]) => name === "Super Admin") : [])
+      ]
     : menu.filter(([, name]) => canOpenPage(name));
 
   const selectPage = name => {
-    if (accessRestricted && !activationPages.includes(name)) {
+    if (accessRestricted && name !== "Super Admin" && !activationPages.includes(name)) {
       setPage(isAdmin ? "Subscription & Payments" : "Dashboard");
       setMobileMenuOpen(false);
       return;
@@ -643,7 +650,7 @@ export default function App() {
             {branchLoadError && <span title={branchLoadError} style={{ color: "#b45309", fontSize: 11 }}>Branch list unavailable</span>}
 
             <span className="user-role">
-              {user.email || "Account"} ({isAdmin ? "Admin" : "Staff"})
+              {user.email || "Account"} ({isPlatformAdmin ? "Super Admin" : isAdmin ? "Admin" : "Staff"})
             </span>
 
             <Bell className="topbar-bell" size={22} />
@@ -731,6 +738,8 @@ export default function App() {
             <p>Please ask the business owner/admin to renew the subscription or free a device slot.</p>
             {activationBlocked && <p>{user?.device_activation_error || "Device activation could not be completed."}</p>}
           </section>
+        ) : page === "Super Admin" && isPlatformAdmin ? (
+          <SuperAdminDashboard />
         ) : page === "Subscription & Payments" && isAdmin ? (
           <SubscriptionPayments />
         ) : page === "Device Licensing" && isAdmin ? (
