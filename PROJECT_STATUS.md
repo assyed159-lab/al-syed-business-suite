@@ -954,3 +954,11 @@ Work these in order, checking current code and evidence before implementation.
 - Added PostgreSQL privilege regression assertions for SELECT/INSERT availability and UPDATE/DELETE/TRUNCATE denial.
 - Migration commit: `902a67d74a27edffab20783db8b64d2d3616a769`; test and current branch head: `8cbb3049010bec8e52a9ac969cb1dadecb653b17`.
 - CI had not started reporting check-runs at this checkpoint; verification is pending. PR #13 remains open/draft/unmerged. No production migration or deployment was performed.
+
+### 2026-12-21 — Super Admin audit append-only controls and UI polish (CI pending)
+
+- Restricted `service_role` access to `platform_admin_audit_logs` to SELECT and INSERT only; UPDATE, DELETE and TRUNCATE are revoked. Added disposable PostgreSQL assertions to prevent audit evidence from being modified or erased through the service role.
+- Improved Super Admin shop-list card grid sizing so the four-column summary can shrink on narrow mobile viewports without forcing a 90px minimum on every metadata column.
+- Corrected a missing closing paragraph tag in the online subscription activation email HTML.
+- Audit migration commit: `902a67d74a27edffab20783db8b64d2d3616a769`; privilege test commit: `8cbb3049010bec8e52a9ac969cb1dadecb653b17`; responsive UI commit: `201f943227a631be4980185ea5606d3e9a3e67aa`; email markup commit: `0442fccf171a7e0f93fc53dd4927c371a71d7e69`.
+- Latest CI is running on the updated integration branch. Keep PR #13 open/draft/unmerged and do not deploy or apply the migration to production before the required owner approval.
