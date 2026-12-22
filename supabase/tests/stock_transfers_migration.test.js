@@ -24,10 +24,10 @@ test("product identifiers are unique per branch, not globally across the busines
 });
 
 test("transfer ledger is business-scoped, idempotent and protected by RLS", () => {
-  assert.match(migration, /create table public\\.stock_transfers/i);
-  assert.match(migration, /unique \\(business_id, idempotency_key\\)/i);
-  assert.match(migration, /alter table public\\.stock_transfers enable row level security/i);
-  assert.match(migration, /is_business_admin\\(business_id\\)/);
+  assert.match(migration, /create table public\.stock_transfers/i);
+  assert.match(migration, /unique \(business_id, idempotency_key\)/i);
+  assert.match(migration, /alter table public\.stock_transfers enable row level security/i);
+  assert.match(migration, /is_business_admin\(business_id\)/);
   assert.match(migration, /v_user_id is null/);
   assert.match(migration, /stock_transfers_source_branch_fk/);
   assert.match(migration, /stock_transfers_destination_branch_fk/);
@@ -35,7 +35,7 @@ test("transfer ledger is business-scoped, idempotent and protected by RLS", () =
 
 test("transfer RPC authenticates business admin, validates active branches and locks source/destination rows", () => {
   assert.match(migration, /v_user_id is null/);
-  assert.match(migration, /is_business_admin\\(p_business_id\\)/);
+  assert.match(migration, /is_business_admin\(p_business_id\)/);
   assert.match(migration, /both source and destination branches must be active/i);
   assert.match(migration, /for update/i);
   assert.match(migration, /source branch does not have enough stock/i);
@@ -48,33 +48,33 @@ test("product-code advisory lock is acquired before either product row lock", ()
   const sourceForUpdate = migration.indexOf("for update", firstSourceLock);
   assert.ok(lockAt >= 0, "Missing global business/item-code advisory lock");
   assert.ok(sourceForUpdate > lockAt, "Source row is locked before the global product-code lock");
-  assert.match(migration, /pg_catalog\\.pg_advisory_xact_lock/i);
+  assert.match(migration, /pg_catalog\.pg_advisory_xact_lock/i);
 });
 
 test("source stock, destination stock and both stock movement entries are one transaction", () => {
+  const transferFunction = migration.slice(migration.indexOf("create or replace function public.commit_stock_transfer"));
   assert.match(migration, /set quantity = v_source_new/i);
   assert.match(migration, /set quantity = v_destination_new/i);
-  const transferFunction = migration.slice(migration.indexOf("create or replace function public.commit_stock_transfer"));
-  assert.equal((transferFunction.match(/insert into public\\.stock_movements/gi) || []).length, 2);
+  assert.equal((transferFunction.match(/insert into public\.stock_movements/gi) || []).length, 2);
   assert.match(transferFunction, /'system', v_source_previous, -p_quantity, v_source_new/i);
   assert.match(transferFunction, /'system', v_destination_previous, p_quantity, v_destination_new/i);
-  assert.match(transferFunction, /insert into public\\.stock_transfers/i);
+  assert.match(transferFunction, /insert into public\.stock_transfers/i);
 });
 
 test("stock movement audit suppression is private and cannot be bypassed with client GUCs", () => {
-  assert.match(migration, /create table if not exists private\\.stock_movement_suppressions/i);
-  assert.match(migration, /revoke all on table private\\.stock_movement_suppressions from public, anon, authenticated/i);
-  assert.match(migration, /delete from private\\.stock_movement_suppressions/i);
-  assert.doesNotMatch(migration, /set_config\\([^)]*skip_stock_movement/i);
-  assert.match(migration, /has_branch_access\\(target_business_id,target_branch_id,'edit'\\)/);
-  assert.match(migration, /drop function if exists public\\.adjust_inventory_stock\\(uuid,uuid,uuid,numeric,text,text,uuid\\)/i);
+  assert.match(migration, /create table if not exists private\.stock_movement_suppressions/i);
+  assert.match(migration, /revoke all on table private\.stock_movement_suppressions from public, anon, authenticated/i);
+  assert.match(migration, /delete from private\.stock_movement_suppressions/i);
+  assert.doesNotMatch(migration, /set_config\([^)]*skip_stock_movement/i);
+  assert.match(migration, /has_branch_access\(target_business_id,target_branch_id,'edit'\)/);
+  assert.match(migration, /drop function if exists public\.adjust_inventory_stock\(uuid,uuid,uuid,numeric,text,text,uuid\)/i);
 });
 
 test("cloud UI uses the server transfer RPC and never mutates browser-local stock", () => {
   assert.match(ui, /commitCloudStockTransfer/);
   assert.match(ui, /getCloudStockTransfers/);
   assert.doesNotMatch(ui, /getBranchData|saveBranchData|localStorage/);
-  assert.match(api, /rest\\/v1\\/rpc\\/commit_stock_transfer/);
+  assert.match(api, /rest\/v1\/rpc\/commit_stock_transfer/);
   assert.match(api, /p_idempotency_key: idempotencyKey/);
-  assert.match(ui, /Number\\(amount\\.toFixed\\(3\\)\\) !== amount/);
+  assert.match(ui, /Number\(amount\.toFixed\(3\)\) !== amount/);
 });
