@@ -590,8 +590,8 @@ export default function UserManagement({ user, branches = [] }) {
         <p style={{ color: "#64748b", fontSize: 13, lineHeight: 1.6 }}>
 Yahan staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
-        <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", fontSize: 13, lineHeight: 1.55 }}>
-          <strong>Inventory permissions are not active yet:</strong> General view/create/edit/delete flags hi abhi existing branch-level security par apply hote hain. Inventory ke checkboxes filhal sirf upcoming feature ka preview hain; current invitation service inhein save ya enforce nahi karti. Database rollout mukammal hone tak in par security ke liye bharosa na karein.
+        <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af", fontSize: 13, lineHeight: 1.55 }}>
+          <strong>Separate Inventory access:</strong> Staff ko sirf woh Inventory actions milenge jinhein aap select karenge. Business administrators ke existing controls barqarar rahenge.
         </div>
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
         <select value={cloudBranchId} onChange={event => setCloudBranchId(event.target.value)} style={{ ...inputStyle, marginBottom: 14 }}>
@@ -622,9 +622,14 @@ Yahan staff ka email enter karein. Al Syed Business Suite Supabase Auth invitati
                 <input
                   type="checkbox"
                   checked={cloudPermissions.inventory?.[permission] === true}
-                  disabled
-                  aria-label={`Preview only: Inventory ${permission}`}
-                  title="Inventory permissions will become editable after server-side enforcement is released."
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    inventory: {
+                      ...(current.inventory || {}),
+                      [permission]: event.target.checked
+                    }
+                  }))}
+                  aria-label={`Inventory ${permission}`}
                 />
                 {permission === "adjust_stock" ? "Adjust Stock" : permission[0].toUpperCase() + permission.slice(1)}
               </label>
@@ -644,7 +649,7 @@ Yahan staff ka email enter karein. Al Syed Business Suite Supabase Auth invitati
             <div key={item.user_id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "12px 0", borderBottom: "1px solid #f1f5f9" }}>
               <div style={{ minWidth: 0 }}>
                 <strong style={{ fontSize: 13 }}>{item.user_id}</strong>
-                <div style={{ color: "#64748b", fontSize: 12 }}>{item.role} · {item.is_active ? "Active" : "Inactive"} · {Object.entries(item.permissions || {}).filter(([, allowed]) => allowed === true).map(([key]) => key).join(", ") || "No permissions"}</div>
+                <div style={{ color: "#64748b", fontSize: 12 }}>{item.role} · {item.is_active ? "Active" : "Inactive"} · {[...Object.entries(item.permissions || {}).filter(([, allowed]) => allowed === true).map(([key]) => key), ...Object.entries(item.permissions?.inventory || {}).filter(([, allowed]) => allowed === true).map(([key]) => `inventory.${key}`)].join(", ") || "No permissions"}</div>
               </div>
               <button type="button" disabled={cloudLoading} onClick={() => toggleCloudAssignment(item)} style={{ ...primaryButton, background: item.is_active ? "#b45309" : "#15803d" }}>{item.is_active ? "Deactivate" : "Activate"}</button>
             </div>
