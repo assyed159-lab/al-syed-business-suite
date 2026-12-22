@@ -113,7 +113,7 @@ export default function SuperAdminDashboard() {
 
   const selectedShop = shops.find(shop => shop.business_id === selectedId) || null;
   const manualCount = shops.filter(shop => shop.registration_source === "manual").length;
-  const activeCount = shops.filter(shop => ["active", "trialing"].includes(shop.subscription_status)).length;
+  const activeCount = shops.filter(shop => ["active", "trialing", "legacy_active"].includes(shop.subscription_status)).length;
 
   function updateForm(key, value) {
     setForm(current => ({ ...current, [key]: value }));
