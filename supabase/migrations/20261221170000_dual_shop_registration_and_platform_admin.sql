@@ -385,11 +385,12 @@ begin
     raise exception 'Admin note must be 500 characters or fewer';
   end if;
 
-  v_payload_hash := pg_catalog.md5(pg_catalog.concat_ws('|',
-    p_business_id::text,v_action,coalesce(p_plan_code,''),coalesce(p_period_days::text,''),
-    coalesce(p_max_devices::text,''),coalesce(p_amount::text,''),
-    coalesce(p_payment_method,''),v_reference,coalesce(v_note,'')
-  ));
+  -- Hash a structured JSON array so delimiters inside admin-controlled
+  -- payment references and notes cannot make different actions compare equal.
+  v_payload_hash := pg_catalog.md5(pg_catalog.jsonb_build_array(
+    p_business_id,v_action,p_plan_code,p_period_days,p_max_devices,p_amount,
+    p_payment_method,v_reference,v_note
+  )::text);
 
   select * into v_existing from public.platform_admin_audit_logs
   where request_id=p_request_id;
