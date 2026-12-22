@@ -82,6 +82,7 @@ test("Edge Function never trusts browser-supplied roles or exposes the service r
   assert.match(paymentReview, /activation_email_sent_at/);
   assert.match(client, /reviewPlatformSubscriptionPayment/);
   assert.match(dashboard, /Verify & Activate/);
+  assert.match(dashboard, /Retry Welcome Email/);
   assert.doesNotMatch(client, /SUPABASE_SERVICE_ROLE_KEY|service_role/i);
 });
 
