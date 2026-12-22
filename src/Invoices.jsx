@@ -493,7 +493,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
           <h2 style={ui.heading}>Invoice Management</h2>
           <p style={ui.muted}>Professional invoice center • Al Syed Business Suite</p>
         </div>
-        <button style={ui.refreshButton} onClick={loadSales}>
+        <button style={ui.refreshButton} onClick={() => { loadSales(); loadBusinessSettings(); }}>
           <RefreshCw size={17}/> Refresh
         </button>
       </div>
