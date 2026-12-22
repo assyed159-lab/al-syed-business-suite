@@ -130,8 +130,8 @@ test("Super Admin navigation and manual registration UI are gated by trusted app
 });
 
 test("Super Admin retries keep idempotency keys tied to the exact submitted payload", () => {
-  assert.ok(dashboard.includes('const registrationKey = "al-syed-suite:manual-registration:" + encodeURIComponent(JSON.stringify(form));'));
-  assert.ok(dashboard.includes('const key = selectedShop.business_id + ":" + operation + ":" + encodeURIComponent(JSON.stringify(extra));'));
+  assert.ok(dashboard.includes('const registrationKey = "al-syed-suite:manual-registration:" + requestFingerprint(form);'));
+  assert.ok(dashboard.includes('const key = selectedShop.business_id + ":" + operation + ":" + requestFingerprint(extra);'));
 });
 
 test("platform-only Super Admin accounts can sign in without a tenant device license", async () => {
