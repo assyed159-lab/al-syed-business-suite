@@ -87,3 +87,30 @@ test("unknown and branch admin roles do not receive implicit grants", () => {
   assert.deepEqual(listGrantedPermissions(createRolePermissionDefaults("admin")), []);
   assert.deepEqual(listGrantedPermissions(createRolePermissionDefaults("unknown")), []);
 });
+
+
+test("branch permission normalization preserves legacy flags and separate inventory grants", () => {
+  const permissions = normalizeBranchPermissions({
+    view: true,
+    create: true,
+    edit: false,
+    delete: false,
+    inventory: { view: true, create: false, edit: true, adjust_stock: false }
+  });
+  assert.deepEqual(
+    { view: permissions.view, create: permissions.create, edit: permissions.edit, delete: permissions.delete },
+    { view: true, create: true, edit: false, delete: false }
+  );
+  assert.equal(hasModulePermission(permissions, "inventory", "view"), true);
+  assert.equal(hasModulePermission(permissions, "inventory", "edit"), true);
+  assert.equal(hasModulePermission(permissions, "inventory", "create"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), false);
+});
+
+test("legacy-only branch permission documents do not grant module actions", () => {
+  const permissions = normalizeBranchPermissions({ view: true, create: true, edit: true, delete: true });
+  assert.equal(permissions.view, true);
+  assert.equal(hasModulePermission(permissions, "inventory", "view"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "edit"), false);
+  assert.equal(hasModulePermission(permissions, "sales", "create"), false);
+});
