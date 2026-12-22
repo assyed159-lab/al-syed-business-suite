@@ -32,7 +32,7 @@ function isUuid(value: unknown): value is string {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-async function findMatchingPendingInvite(adminClient: ReturnType<typeof createClient>, email: string, requestId: string) {
+async function findMatchingPendingInvite(adminClient: any, email: string, requestId: string) {
   for (let page = 1; page <= 10; page += 1) {
     const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) throw error;
