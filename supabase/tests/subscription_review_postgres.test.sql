@@ -84,8 +84,14 @@ begin
      or has_table_privilege('authenticated','public.platform_admin_audit_logs','INSERT') then
     raise exception 'Authenticated users have direct access to platform admin audit logs';
   end if;
-  if not has_table_privilege('service_role','public.platform_admin_audit_logs','INSERT') then
-    raise exception 'Service role cannot append platform admin audit logs';
+  if not has_table_privilege('service_role','public.platform_admin_audit_logs','INSERT')
+     or not has_table_privilege('service_role','public.platform_admin_audit_logs','SELECT') then
+    raise exception 'Service role must be able to read and append platform admin audit logs';
+  end if;
+  if has_table_privilege('service_role','public.platform_admin_audit_logs','UPDATE')
+     or has_table_privilege('service_role','public.platform_admin_audit_logs','DELETE')
+     or has_table_privilege('service_role','public.platform_admin_audit_logs','TRUNCATE') then
+    raise exception 'Service role must not be able to modify or erase platform admin audit evidence';
   end if;
   if has_function_privilege('authenticated',
     'public.platform_admin_register_shop(uuid,uuid,uuid,text,text,text,text,text,text,integer,text,numeric,text,text)','EXECUTE') then
