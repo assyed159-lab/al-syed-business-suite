@@ -34,13 +34,14 @@ export function normalizeModulePermissions(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return result;
 
   for (const [module, actions] of Object.entries(PERMISSION_CATALOG)) {
+    if (!Object.hasOwn(input, module)) continue;
     const supplied = input[module];
     if (!supplied || typeof supplied !== "object" || Array.isArray(supplied)) continue;
 
     for (const action of actions) {
       // Only literal booleans are accepted. Missing, strings, numbers and
       // unknown keys remain denied. No legacy generic grant is auto-promoted.
-      result[module][action] = supplied[action] === true;
+      result[module][action] = Object.hasOwn(supplied, action) && supplied[action] === true;
     }
   }
 
@@ -121,4 +122,22 @@ export function createRolePermissionDefaults(role) {
   }
 
   return result;
+}
+
+
+// Preserve the legacy branch-level contract while storing the canonical
+// module/action document alongside it. Legacy flags are never copied into
+// module grants; missing or malformed module permissions fail closed.
+export function normalizeBranchPermissions(input) {
+  const source = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  const legacy = Object.fromEntries(
+    ["view", "create", "edit", "delete"].map(action => [
+      action,
+      Object.hasOwn(source, action) && source[action] === true
+    ])
+  );
+  return {
+    ...legacy,
+    ...normalizeModulePermissions(source)
+  };
 }

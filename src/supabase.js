@@ -1,3 +1,4 @@
+import { normalizeBranchPermissions } from "./permissionUtils.js";
 import { validateCloudTransactionInput } from "./cloudTransactionUtils.js";
 import { resolveAuthorizedMembership } from "./membershipUtils.js";
 
@@ -834,11 +835,7 @@ export async function saveBranchMembership({ branchId, userId, role = "staff", p
   if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
     throw new Error("Permissions object durust nahi.");
   }
-  const allowedPermissions = ["view", "create", "edit", "delete"];
-  const normalizedPermissions = {};
-  for (const key of allowedPermissions) {
-    normalizedPermissions[key] = permissions[key] === true;
-  }
+  const normalizedPermissions = normalizeBranchPermissions(permissions);
 
   const rows = await request(
     "/rest/v1/branch_memberships?on_conflict=branch_id,user_id",
@@ -877,8 +874,7 @@ export async function inviteBranchStaff({ email, branchId, role = "staff", permi
   }
   if (!branchId) throw new Error("Branch select karein.");
   if (!["staff", "manager", "admin"].includes(role)) throw new Error("Staff role durust nahi.");
-  const normalizedPermissions = {};
-  for (const key of ["view", "create", "edit", "delete"]) normalizedPermissions[key] = permissions?.[key] === true;
+  const normalizedPermissions = normalizeBranchPermissions(permissions);
 
   const result = await request("/functions/v1/invite-branch-staff", {
     method: "POST",

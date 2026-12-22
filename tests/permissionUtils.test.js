@@ -5,7 +5,8 @@ import {
   createEmptyPermissions,
   normalizeModulePermissions,
   hasModulePermission,
-  listGrantedPermissions
+  listGrantedPermissions,
+  normalizeBranchPermissions
 } from "../src/permissionUtils.js";
 
 test("empty permission document denies every known action", () => {
@@ -86,4 +87,96 @@ test("manager template allows routine work but denies sensitive approvals", () =
 test("unknown and branch admin roles do not receive implicit grants", () => {
   assert.deepEqual(listGrantedPermissions(createRolePermissionDefaults("admin")), []);
   assert.deepEqual(listGrantedPermissions(createRolePermissionDefaults("unknown")), []);
+});
+
+
+test("branch permission normalization preserves legacy flags and separate inventory grants", () => {
+  const permissions = normalizeBranchPermissions({
+    view: true,
+    create: true,
+    edit: false,
+    delete: false,
+    inventory: { view: true, create: false, edit: true, adjust_stock: false }
+  });
+  assert.deepEqual(
+    { view: permissions.view, create: permissions.create, edit: permissions.edit, delete: permissions.delete },
+    { view: true, create: true, edit: false, delete: false }
+  );
+  assert.equal(hasModulePermission(permissions, "inventory", "view"), true);
+  assert.equal(hasModulePermission(permissions, "inventory", "edit"), true);
+  assert.equal(hasModulePermission(permissions, "inventory", "create"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), false);
+});
+
+test("legacy-only branch permission documents do not grant module actions", () => {
+  const permissions = normalizeBranchPermissions({ view: true, create: true, edit: true, delete: true });
+  assert.equal(permissions.view, true);
+  assert.equal(hasModulePermission(permissions, "inventory", "view"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "edit"), false);
+  assert.equal(hasModulePermission(permissions, "sales", "create"), false);
+});
+
+
+test("branch normalization rejects unknown modules, unknown actions, and non-boolean grants", () => {
+  const permissions = normalizeBranchPermissions({
+    view: true,
+    inventory: {
+      view: true,
+      adjust_stock: "true",
+      transfer_stock: true
+    },
+    unknown_module: { view: true },
+    __proto__: { admin: true }
+  });
+  assert.equal(permissions.view, true);
+  assert.equal(hasModulePermission(permissions, "inventory", "view"), true);
+  assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "transfer_stock"), false);
+  assert.equal(hasModulePermission(permissions, "unknown_module", "view"), false);
+});
+
+test("explicit nested inventory deny remains distinct from legacy allow", () => {
+  const permissions = normalizeBranchPermissions({
+    view: true,
+    create: true,
+    edit: true,
+    delete: true,
+    inventory: { view: false, create: false, edit: false, delete: false, adjust_stock: false }
+  });
+  assert.equal(permissions.view, true);
+  for (const action of PERMISSION_CATALOG.inventory) {
+    assert.equal(hasModulePermission(permissions, "inventory", action), false);
+  }
+});
+
+test("malformed branch permission input preserves no accidental grants", () => {
+  for (const input of [null, [], "invalid", 42]) {
+    const permissions = normalizeBranchPermissions(input);
+    for (const action of ["view", "create", "edit", "delete"]) {
+      assert.equal(permissions[action], false);
+    }
+    assert.deepEqual(listGrantedPermissions(permissions), []);
+  }
+});
+
+
+test("inherited object properties cannot grant legacy or module permissions", () => {
+  const inherited = {
+    view: true,
+    inventory: { view: true, edit: true, adjust_stock: true }
+  };
+  const permissions = normalizeBranchPermissions(Object.create(inherited));
+  assert.equal(permissions.view, false);
+  assert.equal(hasModulePermission(permissions, "inventory", "view"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "edit"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), false);
+});
+
+test("inherited action properties inside a module cannot grant permissions", () => {
+  const inventory = Object.create({ view: true, adjust_stock: true });
+  inventory.edit = true;
+  const permissions = normalizeBranchPermissions({ inventory });
+  assert.equal(hasModulePermission(permissions, "inventory", "view"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), false);
+  assert.equal(hasModulePermission(permissions, "inventory", "edit"), true);
 });

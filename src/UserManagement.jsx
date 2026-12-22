@@ -54,7 +54,7 @@ export default function UserManagement({ user, branches = [] }) {
   const [cloudBranchId, setCloudBranchId] = useState(branches.find(branch => branch.is_default)?.id || branches[0]?.id || "");
   const [cloudStaffEmail, setCloudStaffEmail] = useState("");
   const [cloudRole, setCloudRole] = useState("staff");
-  const [cloudPermissions, setCloudPermissions] = useState({ view: true, create: false, edit: false, delete: false });
+  const [cloudPermissions, setCloudPermissions] = useState({ view: true, create: false, edit: false, delete: false, inventory: { view: true, create: false, edit: false, delete: false, adjust_stock: false } });
   const [cloudAssignments, setCloudAssignments] = useState([]);
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudMessage, setCloudMessage] = useState("");
@@ -591,7 +591,7 @@ export default function UserManagement({ user, branches = [] }) {
 Yahan staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
         <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", fontSize: 13, lineHeight: 1.55 }}>
-          <strong>Legacy permission mode:</strong> Is cloud form mein abhi sirf generic view/create/edit/delete flags save hote hain. Ye Sales, Refund, Cash Approval ya Inventory jaise module-wise actions ko alag enforce nahi karta. Naya module permission catalogue abhi rollout nahi hua; sensitive access ke liye is form ko final security control na samjhein.
+          <strong>Inventory permissions are not active yet:</strong> General view/create/edit/delete flags hi abhi existing branch-level security par apply hote hain. Inventory ke checkboxes filhal sirf upcoming feature ka preview hain; current invitation service inhein save ya enforce nahi karti. Database rollout mukammal hone tak in par security ke liye bharosa na karein.
         </div>
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
         <select value={cloudBranchId} onChange={event => setCloudBranchId(event.target.value)} style={{ ...inputStyle, marginBottom: 14 }}>
@@ -611,6 +611,22 @@ Yahan staff ka email enter karein. Al Syed Business Suite Supabase Auth invitati
               <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <input type="checkbox" checked={cloudPermissions[permission] === true} onChange={event => setCloudPermissions(current => ({ ...current, [permission]: event.target.checked }))} />
                 {permission[0].toUpperCase() + permission.slice(1)}
+              </label>
+            ))}
+          </div>
+          <strong>Inventory permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Inventory ke actions ko alag control karein. Legacy general permissions se ye grants khud-ba-khud nahi milte.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {["view", "create", "edit", "delete", "adjust_stock"].map(permission => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions.inventory?.[permission] === true}
+                  disabled
+                  aria-label={`Preview only: Inventory ${permission}`}
+                  title="Inventory permissions will become editable after server-side enforcement is released."
+                />
+                {permission === "adjust_stock" ? "Adjust Stock" : permission[0].toUpperCase() + permission.slice(1)}
               </label>
             ))}
           </div>
