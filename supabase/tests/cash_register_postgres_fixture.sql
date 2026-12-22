@@ -45,7 +45,8 @@ create table public.cash_register_transactions (
 -- Model module-level cash request grants so the final migration order is tested.
 ALTER TABLE public.test_branch_permissions
   ADD COLUMN can_cash_in boolean NOT NULL DEFAULT false,
-  ADD COLUMN can_cash_out boolean NOT NULL DEFAULT false;
+  ADD COLUMN can_cash_out boolean NOT NULL DEFAULT false,
+  ADD COLUMN can_close_day boolean NOT NULL DEFAULT false;
 
 CREATE OR REPLACE FUNCTION public.has_branch_access(p_business_id uuid, p_branch_id uuid, p_action text)
 RETURNS boolean
@@ -64,6 +65,7 @@ AS $function$
           WHEN 'create' THEN p.can_create
           WHEN 'cash_register.request_cash_in' THEN p.can_cash_in
           WHEN 'cash_register.request_cash_out' THEN p.can_cash_out
+          WHEN 'cash_register.close_day' THEN p.can_close_day
           ELSE true
         END
     );
