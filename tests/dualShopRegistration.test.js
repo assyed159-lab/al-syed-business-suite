@@ -68,6 +68,8 @@ test("Edge Function never trusts browser-supplied roles or exposes the service r
   assert.match(edge, /callerData\.user\.app_metadata\?\.platform_admin !== true/);
   assert.match(edge, /Deno\.env\.get\("SUPABASE_SERVICE_ROLE_KEY"\)/);
   assert.match(edge, /auth\.admin\.inviteUserByEmail/);
+  assert.match(edge, /resetPasswordForEmail/);
+  assert.match(edge, /manual_invitation_resent/);
   assert.match(edge, /platform_admin_register_shop/);
   assert.match(edge, /platform_admin_manage_shop_subscription/);
   assert.doesNotMatch(client, /SUPABASE_SERVICE_ROLE_KEY|service_role/i);
@@ -91,6 +93,7 @@ test("invitation and signup redirects provide password setup and confirmation ha
   assert.match(login, /Set Password & Open Shop/);
   assert.match(edge, /manual_shop_owner/);
   assert.match(emailTemplate, /Invite User template/i);
+  assert.match(emailTemplate, /Reset Password template/i);
   assert.match(emailTemplate, /\{\{ \.ConfirmationURL \}\}/);
 });
 
@@ -101,6 +104,7 @@ test("Super Admin navigation and manual registration UI are gated by trusted app
   assert.match(app, /page === "Super Admin" && isPlatformAdmin/);
   assert.match(dashboard, /Manual Shop Registration/);
   assert.match(dashboard, /Record Payment Only/);
+  assert.match(dashboard, /Resend Owner Invitation/);
   for (const label of [
     "Shop Name", "Shop Owner Name", "Email Address", "Mobile Number",
     "Shop Address", "Subscription Plan", "Subscription Duration (days)",
