@@ -1,6 +1,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { hasModulePermission } from "./permissionUtils.js";
+import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
 import {
   getCloudSessionContext,
   createCloudIdempotencyKey,
@@ -20,6 +21,11 @@ const money = value =>
 
 const getProductPrice = product =>
   product?.purchase ?? product?.purchasePrice ?? product?.purchase_price ?? "";
+
+const getRetryStorage = () => {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
+};
 
 export default function Purchases({ branchId = "", branchIsDefault = false, permissions = null, isAdmin = false }) {
   const canCreatePurchase = isAdmin || hasModulePermission(permissions, "purchases", "create");
@@ -248,10 +254,6 @@ export default function Purchases({ branchId = "", branchIsDefault = false, perm
     });
     if (cloudItems.some(item => !item)) return alert("Cart ka product cloud inventory mein nahi mila. Purchase save nahi hui.");
 
-    if (!purchaseKeyRef.current) {
-      try { purchaseKeyRef.current = createCloudIdempotencyKey(); }
-      catch (error) { return alert(error.message); }
-    }
     const payload = {
       branch_id: branchId,
       supplier_id: registeredSupplier?.id || null,
@@ -264,12 +266,23 @@ export default function Purchases({ branchId = "", branchIsDefault = false, perm
       payment_method: String(purchasePaymentMethod || "Cash").toLowerCase(),
       items: cloudItems
     };
+    const retryFingerprint = JSON.stringify(payload);
+    const retryScope = ["purchase", session.businessId, session.userId, branchId].join(":");
+    let requestKey;
+    try {
+      requestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), retryScope, retryFingerprint, createCloudIdempotencyKey
+      );
+      purchaseKeyRef.current = requestKey;
+    } catch (error) {
+      return alert(error.message);
+    }
 
     setSavingPurchase(true);
     try {
       const result = await commitPurchase({
         businessId: session.businessId,
-        idempotencyKey: purchaseKeyRef.current,
+        idempotencyKey: requestKey,
         payload
       });
       if (!result?.success || !result?.purchase_id) throw new Error("Cloud database ne purchase confirmation return nahi ki.");
@@ -285,6 +298,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false, perm
         setPurchases(cloudPurchases);
         setPayments(cloudPayments);
         setCloudStatus("ready");
+        clearPersistentIdempotencyKey(getRetryStorage(), retryScope, retryFingerprint);
         purchaseKeyRef.current = null;
       } catch (refreshError) {
         setCloudStatus("error");
@@ -323,23 +337,31 @@ export default function Purchases({ branchId = "", branchIsDefault = false, perm
       setCloudStatus("error");
       return alert("Online login available nahi. Payment local save nahi hogi.");
     }
-    if (!paymentKeyRef.current) {
-      try { paymentKeyRef.current = createCloudIdempotencyKey(); }
-      catch (error) { return alert(error.message); }
+    const paymentPayload = {
+      branch_id: branchId,
+      supplier_id: selectedSupplier.supplierId,
+      amount: Number(amount.toFixed(2)),
+      payment_date: paymentDate,
+      payment_method: String(supplierPaymentMethod || "Cash").toLowerCase(),
+      note: paymentNote.trim() || null
+    };
+    const paymentFingerprint = JSON.stringify(paymentPayload);
+    const paymentScope = ["supplier_payment", session.businessId, session.userId, branchId].join(":");
+    let paymentRequestKey;
+    try {
+      paymentRequestKey = getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), paymentScope, paymentFingerprint, createCloudIdempotencyKey
+      );
+      paymentKeyRef.current = paymentRequestKey;
+    } catch (error) {
+      return alert(error.message);
     }
     setSavingPayment(true);
     try {
       const result = await commitSupplierPayment({
         businessId: session.businessId,
-        idempotencyKey: paymentKeyRef.current,
-        payload: {
-          branch_id: branchId,
-          supplier_id: selectedSupplier.supplierId,
-          amount: Number(amount.toFixed(2)),
-          payment_date: paymentDate,
-          payment_method: String(supplierPaymentMethod || "Cash").toLowerCase(),
-          note: paymentNote.trim() || null
-        }
+        idempotencyKey: paymentRequestKey,
+        payload: paymentPayload
       });
       if (!result?.success || !result?.payment_event_id) throw new Error("Cloud database ne supplier payment confirmation return nahi ki.");
       const [cloudPurchases, cloudPayments] = await Promise.all([
@@ -348,6 +370,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false, perm
       ]);
       setPurchases(cloudPurchases);
       setPayments(cloudPayments);
+      clearPersistentIdempotencyKey(getRetryStorage(), paymentScope, paymentFingerprint);
       paymentKeyRef.current = null;
       window.dispatchEvent(new Event("purchaseUpdated"));
       alert("Supplier payment cloud mein save ho gayi. Outstanding aur cash ledger update ho gaye.");
