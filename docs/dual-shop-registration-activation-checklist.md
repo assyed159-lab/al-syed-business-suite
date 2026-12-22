@@ -8,8 +8,8 @@ The dual registration feature is implemented on the integration branch. It is in
 2. **Allow the app redirect URL.** In Supabase Dashboard → Authentication → URL Configuration, add:
    `https://assyed159-lab.github.io/al-syed-business-suite/`
    to the allowed redirect URLs.
-3. **Configure the invitation email.** Apply the Invite User and Confirm Signup HTML templates in [supabase-auth-email-templates.md](./supabase-auth-email-templates.md).
-4. **Configure reliable SMTP delivery.** In Authentication → SMTP Settings, connect the chosen transactional email provider and verify the sender domain. The built-in Auth mail service has restrictive production sending limits.
+3. **Configure reliable SMTP delivery.** In Authentication → SMTP Settings, connect the chosen transactional email provider and verify the sender domain. Supabase's built-in Auth mail service has restrictive production sending limits; Free projects created on or after June 3, 2026 also need custom SMTP (or an Auth Send Email hook / plan upgrade) before hosted email templates can be edited.
+4. **Configure the invitation email.** Apply the Invite User and Confirm Signup HTML templates in [supabase-auth-email-templates.md](./supabase-auth-email-templates.md). Invitation links expire after the Email OTP Expiration setting (one hour by default), so owners should open them promptly.
 5. **Deploy the `admin-shop-management` Edge Function** after the migration is approved and applied. It uses the existing server-side `SUPABASE_SERVICE_ROLE_KEY` secret; never add that secret to browser/Vite environment variables.
 6. If the redirect default needs to change, set `MANUAL_SHOP_INVITE_REDIRECT_URL` as an Edge Function secret to the exact allowed application URL.
 
