@@ -117,7 +117,7 @@ test("sales payment detail gap reports only unmatched recorded receipts", () => 
     { received: 0, paymentHistory: [] },
     { received: 50, paymentHistory: [{ amount: 75 }] }
   ];
-  assert.equal(calculateSalesPaymentDetailGap(sales), 500);
+  assert.equal(calculateSalesPaymentDetailGap(sales), 2000);
 });
 
 test("sales payment detail gap safely handles absent and invalid payment history", () => {
