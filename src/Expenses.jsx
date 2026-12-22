@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { hasModulePermission } from "./permissionUtils.js";
 import { getOrCreatePersistentIdempotencyKey, clearPersistentIdempotencyKey } from "./idempotencyUtils.js";
+import { getPakistanBusinessDateKey } from "./voucherValidationUtils.js";
 import { Wallet, Plus } from "lucide-react";
 import {
   getCloudSessionContext,
@@ -39,7 +40,7 @@ export default function Expenses({ branchId = "", permissions = null, isAdmin = 
   const [category, setCategory] = useState("Shop Rent");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(getPakistanBusinessDateKey());
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [cloudError, setCloudError] = useState("");
@@ -147,7 +148,7 @@ export default function Expenses({ branchId = "", permissions = null, isAdmin = 
       window.dispatchEvent(new Event("cashLedgerUpdated"));
       setDescription("");
       setAmount("");
-      setDate(new Date().toISOString().slice(0, 10));
+      setDate(getPakistanBusinessDateKey());
       setCategory("Shop Rent");
       setPaymentMethod("Cash");
       alert("Cloud expense save ho gayi aur cash ledger mein Money Out record ban gaya. " + money(result.amount));
