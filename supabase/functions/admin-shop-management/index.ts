@@ -291,6 +291,7 @@ Deno.serve(async (req: Request) => {
 
     const ownerName = escapeHtml(owner.user_metadata?.full_name || "Shop Owner");
     const shopName = escapeHtml(business.name || "Your Shop");
+    const actionLink = escapeHtml(linkData.properties.action_link);
     const actionLabel = linkType === "recovery" ? "Set My Password" : "Accept Invitation & Set Password";
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -314,7 +315,7 @@ Deno.serve(async (req: Request) => {
                 <p>Assalam-o-Alaikum ${ownerName},</p>
                 <p>Your shop <strong>${shopName}</strong> is registered on Al Syed Business Suite.</p>
                 <p>Use this secure one-time link to finish setting your personal password.</p>
-                <p style="margin:28px 0"><a href="${linkData.properties.action_link}" style="display:inline-block;padding:14px 22px;border-radius:9px;background:#0f766e;color:#fff;text-decoration:none;font-weight:bold">${actionLabel}</a></p>
+                <p style="margin:28px 0"><a href="${actionLink}" style="display:inline-block;padding:14px 22px;border-radius:9px;background:#0f766e;color:#fff;text-decoration:none;font-weight:bold">${actionLabel}</a></p>
                 <p style="font-size:13px;color:#64748b">Never share this link or your password. If you did not expect this message, ignore it.</p>
               </div>
               <div style="padding:18px 32px;background:#f8fafc;color:#64748b;font-size:12px">Al Syed Group · Al Syed Business Suite</div>
