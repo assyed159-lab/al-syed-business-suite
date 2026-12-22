@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ArrowLeft, MapPin, Phone, Mail, MessageCircle, Send } from "lucide-react";
+import { createSupportTicket } from "./supabase.js";
 
 const CONTACT = {
   phone: "03257967143",
@@ -8,15 +9,32 @@ const CONTACT = {
   address: "Fatehpur, Majid Gold Plaza"
 };
 
-export default function ContactUs({ onBack }) {
+export default function ContactUs({ onBack, authenticated = false }) {
   const [form, setForm] = useState({ name: "", contact: "", subject: "", message: "" });
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState(null);
 
   function update(field, value) {
     setForm(current => ({ ...current, [field]: value }));
   }
 
-  function sendMessage(event) {
+  async function sendMessage(event) {
     event.preventDefault();
+    setFeedback(null);
+    if (authenticated) {
+      setLoading(true);
+      try {
+        const ticket = await createSupportTicket(form);
+        setFeedback({ type: "success", text: `Aapki support ticket submit ho gayi. Ticket ID: ${ticket.id}` });
+        setForm({ name: "", contact: "", subject: "", message: "" });
+      } catch (error) {
+        setFeedback({ type: "error", text: error.message || "Ticket submit nahi ho saki." });
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     const message = [
       "Al Syed Business Suite - Contact Request",
       `Name: ${form.name}`,
@@ -76,22 +94,25 @@ export default function ContactUs({ onBack }) {
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 18 }}>
         <form onSubmit={sendMessage} style={card}>
-          <h2 style={{ marginTop: 0, color: "#17243a" }}>Send a Message</h2>
-          <p style={{ color: "#64748b", fontSize: 13, lineHeight: 1.6 }}>Form submit karne par aapka message WhatsApp par ready ho jayega.</p>
+          <h2 style={{ marginTop: 0, color: "#17243a" }}>{authenticated ? "Create Support Ticket" : "Send a Message"}</h2>
+          <p style={{ color: "#64748b", fontSize: 13, lineHeight: 1.6 }}>
+            {authenticated ? "Aapka message secure support inbox mein save hoga. Sirf authorized platform support admin isay dekh sakta hai." : "Form submit karne par aapka message WhatsApp par ready ho jayega."}
+          </p>
           <label style={{ display: "block", marginTop: 13, fontSize: 13, fontWeight: 700 }}>Your Name
-            <input required value={form.name} onChange={e => update("name", e.target.value)} style={field} placeholder="Enter your name" />
+            <input required maxLength={120} value={form.name} onChange={e => update("name", e.target.value)} style={field} placeholder="Enter your name" />
           </label>
           <label style={{ display: "block", marginTop: 13, fontSize: 13, fontWeight: 700 }}>Phone / Email
-            <input required value={form.contact} onChange={e => update("contact", e.target.value)} style={field} placeholder="How can we contact you?" />
+            <input required minLength={3} maxLength={160} value={form.contact} onChange={e => update("contact", e.target.value)} style={field} placeholder="How can we contact you?" />
           </label>
           <label style={{ display: "block", marginTop: 13, fontSize: 13, fontWeight: 700 }}>Subject
-            <input value={form.subject} onChange={e => update("subject", e.target.value)} style={field} placeholder="e.g. App support, subscription" />
+            <input maxLength={160} value={form.subject} onChange={e => update("subject", e.target.value)} style={field} placeholder="e.g. App support, subscription" />
           </label>
           <label style={{ display: "block", marginTop: 13, fontSize: 13, fontWeight: 700 }}>Message
-            <textarea required value={form.message} onChange={e => update("message", e.target.value)} style={{ ...field, minHeight: 115, resize: "vertical" }} placeholder="Write your message..." />
+            <textarea required maxLength={5000} value={form.message} onChange={e => update("message", e.target.value)} style={{ ...field, minHeight: 115, resize: "vertical" }} placeholder="Write your message..." />
           </label>
-          <button type="submit" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 16, width: "100%" }}>
-            <Send size={16} /> Send on WhatsApp
+          {feedback && <p role="status" style={{ color: feedback.type === "success" ? "#15803d" : "#b91c1c", fontSize: 13, lineHeight: 1.5 }}>{feedback.text}</p>}
+          <button type="submit" disabled={loading} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 16, width: "100%", opacity: loading ? .65 : 1 }}>
+            <Send size={16} /> {loading ? "Submitting..." : authenticated ? "Submit Support Ticket" : "Send on WhatsApp"}
           </button>
         </form>
 
