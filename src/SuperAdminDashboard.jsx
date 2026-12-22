@@ -1,0 +1,412 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  getPlatformAdminShops,
+  registerShopManually,
+  managePlatformShop
+} from "./supabase.js";
+
+const panel = {
+  background: "#fff",
+  border: "1px solid #e2e8f0",
+  borderRadius: 14,
+  padding: 18,
+  boxShadow: "0 4px 16px rgba(15,23,42,.04)"
+};
+const field = {
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "11px 12px",
+  border: "1px solid #cbd5e1",
+  borderRadius: 8,
+  fontSize: 14,
+  background: "#fff",
+  color: "#0f172a"
+};
+const primary = {
+  border: 0,
+  borderRadius: 8,
+  padding: "11px 15px",
+  background: "#0f766e",
+  color: "#fff",
+  fontWeight: 750,
+  cursor: "pointer"
+};
+const secondary = {
+  ...primary,
+  background: "#334155"
+};
+const date = value => value
+  ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" })
+  : "—";
+const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
+const methodName = value => ({
+  jazzcash: "JazzCash",
+  easypaisa: "Easypaisa",
+  bank: "Bank Transfer",
+  cash: "Cash",
+  other: "Other"
+}[value] || value || "—");
+const statusColor = status => ({
+  active: ["#dcfce7", "#166534"],
+  trialing: ["#dbeafe", "#1d4ed8"],
+  suspended: ["#fee2e2", "#991b1b"],
+  expired: ["#fef3c7", "#92400e"],
+  cancelled: ["#f1f5f9", "#475569"]
+}[status] || ["#f1f5f9", "#475569"]);
+
+function makeRequestId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  throw new Error("Secure request ID generate nahi ho saka. Updated browser use karein.");
+}
+
+function Field({ label, children, wide = false }) {
+  return (
+    <label style={{ display: "grid", gap: 6, minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
+      <span style={{ color: "#334155", fontSize: 12, fontWeight: 750 }}>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Status({ value }) {
+  const [background, color] = statusColor(value);
+  return <span style={{ display: "inline-block", borderRadius: 20, padding: "4px 9px", background, color, fontSize: 11, fontWeight: 800, textTransform: "uppercase" }}>{value || "Unknown"}</span>;
+}
+
+export default function SuperAdminDashboard() {
+  const [shops, setShops] = useState([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [busyAction, setBusyAction] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [form, setForm] = useState({
+    shopName: "", ownerName: "", email: "", mobile: "", address: "",
+    planCode: "basic", periodDays: "30", paymentMethod: "cash",
+    amountReceived: "", paymentReference: "", registrationNotes: ""
+  });
+  const [manage, setManage] = useState({
+    planCode: "basic", periodDays: "30", maxDevices: "1",
+    amount: "", paymentMethod: "cash", paymentReference: "", note: ""
+  });
+  const registrationRequestId = useRef(null);
+  const actionRequestIds = useRef(new Map());
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const rows = await getPlatformAdminShops();
+      setShops(rows);
+      setSelectedId(current => rows.some(row => row.business_id === current)
+        ? current
+        : (rows[0]?.business_id || ""));
+    } catch (err) {
+      setError(err.message || "Shop list load nahi ho saki.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const selectedShop = shops.find(shop => shop.business_id === selectedId) || null;
+  const manualCount = shops.filter(shop => shop.registration_source === "manual").length;
+  const activeCount = shops.filter(shop => ["active", "trialing"].includes(shop.subscription_status)).length;
+
+  function updateForm(key, value) {
+    setForm(current => ({ ...current, [key]: value }));
+  }
+  function updateManage(key, value) {
+    setManage(current => ({ ...current, [key]: value }));
+  }
+
+  async function submitManualRegistration(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setMessage("");
+    if (!registrationRequestId.current) registrationRequestId.current = makeRequestId();
+    try {
+      const result = await registerShopManually({
+        ...form,
+        requestId: registrationRequestId.current
+      });
+      registrationRequestId.current = null;
+      setMessage(
+        result.invitation_status === "invitation_sent"
+          ? "Shop register ho gayi aur owner ko secure password-setup invitation bhej di gayi."
+          : "Shop registration recover ho gayi. Pehli invitation dobara bhejne ki zaroorat ho sakti hai."
+      );
+      setForm({
+        shopName: "", ownerName: "", email: "", mobile: "", address: "",
+        planCode: "basic", periodDays: "30", paymentMethod: "cash",
+        amountReceived: "", paymentReference: "", registrationNotes: ""
+      });
+      await load();
+      if (result.business_id) setSelectedId(result.business_id);
+    } catch (err) {
+      setError(err.message || "Manual registration complete nahi ho saki. Retry par isi request ko safely resume kiya jayega.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function runShopAction(operation, extra = {}) {
+    if (!selectedShop) return;
+    const key = selectedShop.business_id + ":" + operation;
+    if (!actionRequestIds.current.has(key)) actionRequestIds.current.set(key, makeRequestId());
+    setBusyAction(operation);
+    setError("");
+    setMessage("");
+    try {
+      const result = await managePlatformShop({
+        requestId: actionRequestIds.current.get(key),
+        businessId: selectedShop.business_id,
+        operation,
+        ...extra
+      });
+      actionRequestIds.current.delete(key);
+      setMessage(result.replayed
+        ? "Pehli admin request pehle hi complete ho chuki thi. Wohi result recover kar liya gaya."
+        : "Shop subscription update aur audit record save ho gaya.");
+      await load();
+    } catch (err) {
+      setError(err.message || "Shop management action complete nahi hui. Retry safe rahega.");
+    } finally {
+      setBusyAction("");
+    }
+  }
+
+  async function renewShop(event) {
+    event.preventDefault();
+    await runShopAction("renew", {
+      planCode: manage.planCode,
+      periodDays: manage.periodDays,
+      maxDevices: manage.maxDevices,
+      amount: manage.amount,
+      paymentMethod: manage.paymentMethod,
+      paymentReference: manage.paymentReference,
+      note: manage.note
+    });
+    if (!error) {
+      setManage(current => ({ ...current, amount: "", paymentReference: "", note: "" }));
+    }
+  }
+
+  const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12 };
+
+  return (
+    <div style={{ maxWidth: 1250, margin: "0 auto", padding: 20, color: "#0f172a", display: "grid", gap: 18 }}>
+      <header>
+        <div style={{ color: "#0f766e", fontSize: 11, fontWeight: 850, letterSpacing: 1.2 }}>AL SYED GROUP · PLATFORM CONTROL</div>
+        <h2 style={{ margin: "5px 0" }}>Super Admin Dashboard</h2>
+        <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>All shops, registrations, offline payments and subscription controls.</p>
+      </header>
+
+      {(error || message) && (
+        <div role={error ? "alert" : "status"} style={{
+          padding: 12, borderRadius: 9,
+          background: error ? "#fef2f2" : "#ecfdf5",
+          color: error ? "#b91c1c" : "#047857",
+          border: "1px solid " + (error ? "#fecaca" : "#a7f3d0")
+        }}>{error || message}</div>
+      )}
+
+      <section style={grid}>
+        {[
+          ["Total shops", shops.length],
+          ["Manual registrations", manualCount],
+          ["Active / trial shops", activeCount]
+        ].map(([label, value]) => (
+          <div key={label} style={panel}>
+            <div style={{ color: "#64748b", fontSize: 12 }}>{label}</div>
+            <div style={{ fontSize: 27, fontWeight: 850, marginTop: 4 }}>{value}</div>
+          </div>
+        ))}
+      </section>
+
+      <section style={panel}>
+        <h3 style={{ margin: "0 0 5px" }}>Manual Shop Registration</h3>
+        <p style={{ margin: "0 0 16px", color: "#64748b", fontSize: 13 }}>
+          Cash aur offline payment customers ke liye owner account, shop, subscription aur payment history ek secure workflow mein create hoti hai.
+        </p>
+        <form onSubmit={submitManualRegistration} style={grid}>
+          <Field label="Shop Name">
+            <input required minLength={2} maxLength={120} value={form.shopName} onChange={e => updateForm("shopName", e.target.value)} style={field} placeholder="Shop / business name" />
+          </Field>
+          <Field label="Shop Owner Name">
+            <input required minLength={2} maxLength={120} value={form.ownerName} onChange={e => updateForm("ownerName", e.target.value)} style={field} placeholder="Owner full name" />
+          </Field>
+          <Field label="Email Address">
+            <input required type="email" maxLength={254} value={form.email} onChange={e => updateForm("email", e.target.value)} style={field} placeholder="owner@example.com" />
+          </Field>
+          <Field label="Mobile Number">
+            <input required minLength={7} maxLength={30} value={form.mobile} onChange={e => updateForm("mobile", e.target.value)} style={field} placeholder="+92..." />
+          </Field>
+          <Field label="Shop Address" wide>
+            <input required minLength={3} maxLength={500} value={form.address} onChange={e => updateForm("address", e.target.value)} style={field} placeholder="Shop full address" />
+          </Field>
+          <Field label="Subscription Plan">
+            <select value={form.planCode} onChange={e => updateForm("planCode", e.target.value)} style={field}>
+              <option value="basic">Basic</option>
+              <option value="pro">Pro</option>
+            </select>
+          </Field>
+          <Field label="Subscription Duration (days)">
+            <input required type="number" min="1" max="3660" step="1" value={form.periodDays} onChange={e => updateForm("periodDays", e.target.value)} style={field} />
+          </Field>
+          <Field label="Payment Method">
+            <select value={form.paymentMethod} onChange={e => updateForm("paymentMethod", e.target.value)} style={field}>
+              <option value="cash">Cash</option>
+              <option value="bank">Bank Transfer</option>
+              <option value="other">Other</option>
+            </select>
+          </Field>
+          <Field label="Amount Received (PKR)">
+            <input required type="number" min="0.01" max="999999999999" step="0.01" value={form.amountReceived} onChange={e => updateForm("amountReceived", e.target.value)} style={field} placeholder="Amount received" />
+          </Field>
+          <Field label="Payment Reference">
+            <input required minLength={4} maxLength={120} value={form.paymentReference} onChange={e => updateForm("paymentReference", e.target.value)} style={field} placeholder="Receipt / transaction reference" />
+          </Field>
+          <Field label="Registration Notes" wide>
+            <textarea maxLength={1000} rows={3} value={form.registrationNotes} onChange={e => updateForm("registrationNotes", e.target.value)} style={{ ...field, resize: "vertical" }} placeholder="Optional registration details" />
+          </Field>
+          <div style={{ gridColumn: "1 / -1" }}>
+            <button type="submit" disabled={saving} style={{ ...primary, opacity: saving ? .65 : 1 }}>
+              {saving ? "Registering shop..." : "Register Shop & Send Owner Invitation"}
+            </button>
+            <div style={{ marginTop: 8, color: "#64748b", fontSize: 11 }}>Owner ko permanent password nahi bheja jayega. Supabase secure invitation link se apna password set karega.</div>
+          </div>
+        </form>
+      </section>
+
+      <section style={panel}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <h3 style={{ margin: 0 }}>All Shops</h3>
+            <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 12 }}>Registration source, owner, plan and expiry.</p>
+          </div>
+          <button type="button" onClick={load} disabled={loading} style={secondary}>{loading ? "Loading..." : "Refresh Shops"}</button>
+        </div>
+
+        {loading ? <p>Shop list load ho rahi hai...</p> : shops.length === 0 ? (
+          <p style={{ color: "#64748b" }}>Abhi koi shop available nahi.</p>
+        ) : (
+          <div style={{ display: "grid", gap: 9, marginTop: 14 }}>
+            {shops.map(shop => (
+              <button key={shop.business_id} type="button" onClick={() => {
+                setSelectedId(shop.business_id);
+                setManage(current => ({ ...current, planCode: shop.plan_code === "pro" ? "pro" : "basic" }));
+              }} style={{
+                display: "grid", gridTemplateColumns: "minmax(0,2fr) repeat(3,minmax(90px,1fr))",
+                gap: 10, alignItems: "center", textAlign: "left", padding: 12,
+                border: "1px solid " + (selectedId === shop.business_id ? "#0f766e" : "#e2e8f0"),
+                background: selectedId === shop.business_id ? "#f0fdfa" : "#fff",
+                borderRadius: 10, cursor: "pointer", color: "#0f172a"
+              }}>
+                <span style={{ minWidth: 0 }}>
+                  <strong style={{ display: "block", overflowWrap: "anywhere" }}>{shop.shop_name}</strong>
+                  <small style={{ display: "block", color: "#64748b", overflowWrap: "anywhere" }}>{shop.owner_name || "Owner"} · {shop.owner_email}</small>
+                </span>
+                <span style={{ fontSize: 12 }}>
+                  <strong>{shop.registration_source === "manual" ? "Manual" : "Online"}</strong>
+                  <small style={{ display: "block", color: "#64748b" }}>Source</small>
+                </span>
+                <span style={{ fontSize: 12 }}>
+                  <strong>{String(shop.plan_code || "—").toUpperCase()}</strong>
+                  <small style={{ display: "block", color: "#64748b" }}>Plan</small>
+                </span>
+                <span style={{ fontSize: 12 }}>
+                  <Status value={shop.subscription_status} />
+                  <small style={{ display: "block", color: "#64748b", marginTop: 4 }}>Until {date(shop.current_period_ends_at || shop.trial_ends_at)}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {selectedShop && (
+        <section style={panel}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+            <div>
+              <h3 style={{ margin: 0 }}>{selectedShop.shop_name}</h3>
+              <p style={{ margin: "5px 0", color: "#64748b", fontSize: 13 }}>{selectedShop.owner_name} · {selectedShop.owner_email} · {selectedShop.mobile}</p>
+              <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>{selectedShop.address}</p>
+            </div>
+            <Status value={selectedShop.subscription_status} />
+          </div>
+
+          <div style={{ ...grid, marginTop: 16 }}>
+            <div><small style={{ color: "#64748b" }}>Registration source</small><div style={{ fontWeight: 800 }}>{selectedShop.registration_source === "manual" ? "Manual" : "Online"}</div></div>
+            <div><small style={{ color: "#64748b" }}>Current plan</small><div style={{ fontWeight: 800 }}>{String(selectedShop.plan_code || "—").toUpperCase()}</div></div>
+            <div><small style={{ color: "#64748b" }}>Expiry date</small><div style={{ fontWeight: 800 }}>{date(selectedShop.current_period_ends_at || selectedShop.trial_ends_at)}</div></div>
+            <div><small style={{ color: "#64748b" }}>Device limit</small><div style={{ fontWeight: 800 }}>{selectedShop.max_devices || 1}</div></div>
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
+            {selectedShop.subscription_status === "suspended" ? (
+              <button type="button" disabled={!!busyAction} onClick={() => runShopAction("activate", { note: "Reactivated by Super Admin" })} style={secondary}>{busyAction === "activate" ? "Please wait..." : "Activate Shop"}</button>
+            ) : (
+              <button type="button" disabled={!!busyAction} onClick={() => runShopAction("suspend", { note: "Suspended by Super Admin" })} style={{ ...secondary, background: "#991b1b" }}>{busyAction === "suspend" ? "Please wait..." : "Suspend Shop"}</button>
+            )}
+            <button type="button" disabled={!!busyAction} onClick={() => runShopAction("change_plan", { planCode: manage.planCode, note: "Plan changed by Super Admin" })} style={secondary}>Change Plan to {manage.planCode.toUpperCase()}</button>
+          </div>
+
+          <form onSubmit={renewShop} style={{ ...grid, marginTop: 18, paddingTop: 16, borderTop: "1px solid #e2e8f0" }}>
+            <h4 style={{ gridColumn: "1 / -1", margin: 0 }}>Renew Subscription & Record Offline Payment</h4>
+            <Field label="New Plan">
+              <select value={manage.planCode} onChange={e => updateManage("planCode", e.target.value)} style={field}>
+                <option value="basic">Basic</option><option value="pro">Pro</option>
+              </select>
+            </Field>
+            <Field label="Duration (days)">
+              <input required type="number" min="1" max="3660" value={manage.periodDays} onChange={e => updateManage("periodDays", e.target.value)} style={field} />
+            </Field>
+            <Field label="Device Limit">
+              <input required type="number" min="1" max="100" value={manage.maxDevices} onChange={e => updateManage("maxDevices", e.target.value)} style={field} />
+            </Field>
+            <Field label="Amount Received (PKR)">
+              <input required type="number" min="0.01" max="999999999999" step="0.01" value={manage.amount} onChange={e => updateManage("amount", e.target.value)} style={field} />
+            </Field>
+            <Field label="Payment Method">
+              <select value={manage.paymentMethod} onChange={e => updateManage("paymentMethod", e.target.value)} style={field}>
+                <option value="cash">Cash</option><option value="bank">Bank Transfer</option><option value="other">Other</option>
+              </select>
+            </Field>
+            <Field label="Payment Reference">
+              <input required minLength={4} maxLength={120} value={manage.paymentReference} onChange={e => updateManage("paymentReference", e.target.value)} style={field} />
+            </Field>
+            <Field label="Admin Note" wide>
+              <input maxLength={500} value={manage.note} onChange={e => updateManage("note", e.target.value)} style={field} placeholder="Optional renewal/payment note" />
+            </Field>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <button type="submit" disabled={!!busyAction} style={{ ...primary, opacity: busyAction ? .65 : 1 }}>{busyAction === "renew" ? "Renewing..." : "Renew & Save Payment"}</button>
+            </div>
+          </form>
+
+          <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid #e2e8f0" }}>
+            <h4 style={{ margin: "0 0 10px" }}>Payment History</h4>
+            {(selectedShop.payments || []).length === 0 ? <p style={{ color: "#64748b", fontSize: 13 }}>No payment history.</p> : (
+              <div style={{ display: "grid", gap: 8 }}>
+                {selectedShop.payments.map(payment => (
+                  <div key={payment.id} style={{ border: "1px solid #e2e8f0", borderRadius: 9, padding: 11, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                    <div>
+                      <strong>{money(payment.amount)} · {String(payment.requested_plan).toUpperCase()}</strong>
+                      <div style={{ color: "#64748b", fontSize: 12 }}>{methodName(payment.payment_method)} · Ref: {payment.payment_reference}</div>
+                      <small style={{ color: "#64748b" }}>{date(payment.created_at)}</small>
+                    </div>
+                    <Status value={payment.status} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          {selectedShop.registration_notes && <p style={{ marginBottom: 0, color: "#64748b", fontSize: 12 }}>Registration notes: {selectedShop.registration_notes}</p>}
+        </section>
+      )}
+    </div>
+  );
+}
