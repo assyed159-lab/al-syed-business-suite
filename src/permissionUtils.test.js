@@ -37,7 +37,7 @@ test("role templates are limited to their explicit starter grants", () => {
   assert.equal(staff.sales.create, true);
   assert.equal(staff.inventory.delete, false);
   assert.equal(staff.cash_register.request_cash_out, false);
-  assert.equal(staff.cash_register.close_day, undefined);
+  assert.equal(staff.cash_register.close_day, false);
   assert.equal(staff.customers.collect_payment, false);
 
   const manager = createRolePermissionDefaults("manager");
