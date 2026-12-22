@@ -483,7 +483,7 @@ begin
     'payload_hash',v_payload_hash,'action',v_action,'business_id',p_business_id,
     'plan_code',coalesce(p_plan_code,v_sub.plan_code),'payment_id',v_payment_id,
     'amount',p_amount,'payment_method',p_payment_method,'payment_reference',v_reference,
-    'max_devices',coalesce(p_max_devices,v_sub.max_devices),
+    'max_devices',coalesce(p_max_devices,v_sub.max_devices,1),
     'status',case when v_action='suspend' then 'suspended'
       when v_action='activate' and v_sub.legacy_grandfathered then 'legacy_active'
       when v_action='activate' and v_sub.business_id is null then 'legacy_active'
