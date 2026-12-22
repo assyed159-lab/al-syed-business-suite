@@ -72,8 +72,8 @@ test("stock movement audit suppression is private and cannot be bypassed with cl
   assert.match(migration, /drop function if exists public\.adjust_inventory_stock\(uuid,uuid,uuid,numeric,text,text,uuid\)/i);
   assert.match(permissionMigration, /revoke all on function public\.commit_stock_transfer/i);
   assert.match(permissionMigration, /grant execute on function public\.commit_stock_transfer/i);
-  assert.match(indexMigration, /stock_transfers_source_branch_fk_idx/);
-  assert.match(indexMigration, /stock_transfers_destination_branch_fk_idx/);
+  assert.match(indexMigration, /stock_transfers_source_branch_idx/);
+  assert.match(indexMigration, /stock_transfers_destination_branch_idx/);
   assert.match(indexMigration, /stock_transfers_source_product_fk_idx/);
   assert.match(indexMigration, /stock_transfers_destination_product_fk_idx/);
 });
