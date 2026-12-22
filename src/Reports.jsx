@@ -11,7 +11,8 @@ import {
   Truck,
   FileSpreadsheet,
   FileText,
-  Printer
+  Printer,
+  MessageCircle
 } from "lucide-react";
 import {
   getCashRegisterTransactions,
@@ -30,6 +31,8 @@ import { buildCashMovementLedger, summarizeCashMovementLedger } from "./cashMove
 import { getRecordDate, isInRange } from "./reportDateUtils.js";
 import { calculateCurrentCustomerOutstanding } from "./customerOutstandingReportUtils.js";
 import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
+import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
+import { buildWhatsAppBusinessReportMessage } from "./reportWhatsAppUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -529,6 +532,56 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
     downloadCSV(rows, filename);
   };
 
+  const handleWhatsAppReport = () => {
+    if (cloudBusinessStatus !== "ready" || cloudExpensesStatus !== "ready") {
+      window.alert("Pehle cloud report data complete load hone dein.");
+      return;
+    }
+    const enteredPhone = window.prompt(
+      "Owner WhatsApp number enter karein (Pakistan: 03XXXXXXXXX ya 923XXXXXXXXX):",
+      ""
+    );
+    if (enteredPhone === null) return;
+    const recipient = normalizeWhatsAppNumber(enteredPhone);
+    if (!recipient) {
+      window.alert("Valid WhatsApp number enter karein.");
+      return;
+    }
+    const message = buildWhatsAppBusinessReportMessage({
+      businessName: "Al Syed Business",
+      periodLabel,
+      generatedAt: new Date(),
+      metrics: {
+        totalSales,
+        received,
+        customerDue,
+        returnTotal,
+        refundTotal,
+        grossProfit,
+        expenseTotal,
+        netProfit,
+        purchaseTotal,
+        purchasePaid,
+        supplierPaymentTotal,
+        totalSupplierCashPaid: purchasePaid + supplierPaymentTotal,
+        orders: filteredSales.length,
+        itemsSold: totalItemsSold,
+        expenseEntries: filteredExpenses.length,
+        purchaseEntries: filteredPurchases.length,
+        returnEntries: filteredReturns.length,
+        cashIn: cloudLedgerStatus === "ready" ? cloudLedgerSummary.cashIn : null,
+        cashOut: cloudLedgerStatus === "ready" ? cloudLedgerSummary.cashOut : null,
+        cashNet: cloudLedgerStatus === "ready" ? cloudLedgerSummary.net : null
+      },
+      cashLedgerStatus
+    });
+    window.open(
+      `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+
   const handlePrint = () => {
     window.print();
   };
@@ -638,6 +691,29 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
           >
             <FileText size={18} />
             Download PDF
+          </button>
+
+          <button
+            type="button"
+            onClick={handleWhatsAppReport}
+            disabled={cloudBusinessStatus !== "ready" || cloudExpensesStatus !== "ready"}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              padding: "11px 15px",
+              border: 0,
+              borderRadius: 8,
+              background: "#16a34a",
+              color: "#fff",
+              cursor: cloudBusinessStatus !== "ready" || cloudExpensesStatus !== "ready" ? "not-allowed" : "pointer",
+              opacity: cloudBusinessStatus !== "ready" || cloudExpensesStatus !== "ready" ? 0.55 : 1,
+              fontWeight: 600
+            }}
+          >
+            <MessageCircle size={18} />
+            Share WhatsApp Report
           </button>
 
           <button
