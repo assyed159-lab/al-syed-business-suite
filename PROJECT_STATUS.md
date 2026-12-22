@@ -1069,3 +1069,16 @@ Work these in order, checking current code and evidence before implementation.
 - Exact code/test head: `c4a89d705e7c03e658969d20453e717be5ba80be` on `integration/subscription-licensing-review`.
 - GitHub Actions for exact head `c4a89d705e7c03e658969d20453e717be5ba80be`: all 8 distinct required workflows succeeded — application build, migration syntax/PostgreSQL, POS/Purchase/Returns/Exchanges/Cash Register PostgreSQL, cloud stock transfers, subscription/device/registration PostgreSQL, cloud backup export, business settings RLS and Supabase Edge Function type check.
 - No production Supabase migration, production data/settings change, Edge Function deployment, PR merge or Pages deployment was performed. PR #13 remains open, draft and unmerged.
+
+
+### 2026-12-22 — WhatsApp business report sharing implemented
+
+- Added a real `Share WhatsApp Report` action to `src/Reports.jsx`. It uses the selected report period and asks for the owner's WhatsApp number, validates Pakistan/international number formats through the existing shared normalizer, and opens the WhatsApp send composer with a prefilled report.
+- The message includes the cloud business name, generated timestamp in `Asia/Karachi`, sales, receipts, customer outstanding, returns/refunds, gross and net profit, operating expenses, purchases, supplier payments, order/item counts, and expense/purchase/return counts.
+- Added inventory data to the report load and included out-of-stock and below-minimum product counts plus up to eight product-level alerts. The stock snapshot uses the same `minimum_stock` threshold as the Inventory screen.
+- The report includes authoritative cash-ledger totals only when the cloud ledger successfully loads; otherwise it explicitly says the ledger is unavailable rather than fabricating zero values.
+- Added unit tests in `tests/reportWhatsAppUtils.test.js` for financial summaries, missing ledger data, and inventory alert counts; added `tests/reportWhatsAppIntegration.test.js` for the Reports screen wiring.
+- Exact implementation/test head: `f8a813929cdf9debc7c38209a9e7272a2bd624af` on `integration/subscription-licensing-review`.
+- GitHub Actions for exact code/test head: all 8 distinct required workflows succeeded — application build (including application tests and production build verification), migration syntax/PostgreSQL, POS/Purchase/Returns/Exchanges/Cash Register PostgreSQL, cloud stock transfers, subscription/device/registration PostgreSQL, cloud backup export, business settings RLS and Supabase Edge Function type check.
+- This is owner-initiated WhatsApp sharing, not unattended scheduled delivery. Automatic daily sending still needs an approved WhatsApp Business Cloud API sender, owner recipient configuration and scheduled server-side delivery; no external credentials or production messaging settings were changed.
+- No production migration, production data/settings change, Edge Function deployment, PR merge or Pages deployment was performed. PR #13 remains open, draft and unmerged.
