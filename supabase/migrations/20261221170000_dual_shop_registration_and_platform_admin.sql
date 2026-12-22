@@ -86,8 +86,9 @@ create index if not exists platform_admin_audit_logs_business_idx
   on public.platform_admin_audit_logs(target_business_id,created_at desc);
 
 alter table public.platform_admin_audit_logs enable row level security;
-revoke all on public.platform_admin_audit_logs from public, anon, authenticated;
-grant all on public.platform_admin_audit_logs to service_role;
+revoke all on public.platform_admin_audit_logs from public, anon, authenticated, service_role;
+-- The service role may read and append audit evidence, but cannot rewrite or erase it.
+grant select, insert on public.platform_admin_audit_logs to service_role;
 
 create or replace function public.platform_admin_register_shop(
   p_request_id uuid,
