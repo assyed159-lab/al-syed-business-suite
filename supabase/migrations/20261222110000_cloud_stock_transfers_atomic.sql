@@ -480,9 +480,3 @@ begin
   );
 end;
 $function$;
-
--- The RPC is SECURITY DEFINER and must never be executable by anon or PUBLIC.
-revoke all on function public.commit_stock_transfer(uuid, uuid, uuid, uuid, numeric, text, uuid)
-  from public, anon;
-grant execute on function public.commit_stock_transfer(uuid, uuid, uuid, uuid, numeric, text, uuid)
-  to authenticated;
