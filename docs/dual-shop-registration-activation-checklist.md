@@ -10,15 +10,17 @@ The dual registration feature is implemented on the integration branch. It is in
    to the allowed redirect URLs.
 3. **Configure reliable SMTP delivery.** In Authentication → SMTP Settings, connect the chosen transactional email provider and verify the sender domain. Supabase's built-in Auth mail service has restrictive production sending limits; Free projects created on or after June 3, 2026 also need custom SMTP (or an Auth Send Email hook / plan upgrade) before hosted email templates can be edited.
 4. **Configure the invitation email.** Apply the Invite User, Confirm Signup and Reset Password HTML templates in [supabase-auth-email-templates.md](./supabase-auth-email-templates.md). Invitation links expire after the Email OTP Expiration setting (one hour by default); the dashboard can resend a pending invite or send a password-setup recovery link to an owner who confirmed email but has not signed in.
-5. **Deploy the `admin-shop-management` Edge Function** after the migration is approved and applied. It uses the existing server-side `SUPABASE_SERVICE_ROLE_KEY` secret; never add that secret to browser/Vite environment variables.
-6. If the redirect default needs to change, set `MANUAL_SHOP_INVITE_REDIRECT_URL` as an Edge Function secret to the exact allowed application URL.
+5. **Configure the online activation email sender.** Add `RESEND_API_KEY` and `ALSYED_FROM_EMAIL` as Supabase Edge Function secrets. The sender address must belong to a verified Resend domain. The payment remains approved/active if these secrets are missing, but the response reports `welcome_email_status=not_configured` until configured.
+6. **Deploy the `admin-shop-management` and updated `review-subscription-payment` Edge Functions** after the migration is approved and applied. They use the server-side `SUPABASE_SERVICE_ROLE_KEY` secret; never add that secret to browser/Vite environment variables.
+7. If the redirect default needs to change, set `MANUAL_SHOP_INVITE_REDIRECT_URL` as an Edge Function secret to the exact allowed application URL.
 
 ## Registration behavior
 
 - Online owner signups continue through the existing `provision_new_business_owner` Auth trigger and receive `registration_source='online'`.
 - Manual registrations use a Supabase Auth invitation with `onboarding_type='manual_shop_owner'`; the existing online signup trigger deliberately does not provision that account.
 - The service-role-only database RPC creates the group, business, owner memberships, Main Branch, PKR settings, active paid subscription, approved offline payment and audit event in one database transaction.
-- The owner sets their own password through the one-time invitation link. No permanent password is generated or emailed.
+- The owner sets their own password through the one-time invitation link. No permanent password is generated or emailed. If an invitation expires, Super Admin can resend it; if the email was confirmed but the owner never signed in, the dashboard sends a password-setup recovery link.
+- Online payment approval updates the existing subscription and payment rows atomically. The review Edge Function then sends the owner a branded activation email through Resend; the payment activation is not rolled back if email delivery is unavailable. Delivery state/error is tracked on the payment row, and an approved-payment retry can safely retry a failed welcome email.
 - The browser handles invitation and signup confirmation tokens before restoring any existing saved session, so a link also works when opened in a browser already signed into another account.
 - Exact registration and admin-action retries replay the original result. Changed payloads using the same request ID are rejected.
 - Legacy businesses without subscription rows remain grandfathered; the Super Admin can suspend them and restore their original grandfathered access, or create a paid subscription through renewal.
