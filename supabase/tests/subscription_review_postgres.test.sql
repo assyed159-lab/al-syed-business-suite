@@ -265,7 +265,7 @@ begin
   perform public.platform_admin_manage_shop_subscription(
     '70000000-0000-4000-8000-000000000007',
     '40000000-0000-4000-8000-000000000002',
-    v_business_id,'record_payment',null,null,null,500,'cash','CASH-MAN-0002','Additional offline payment'
+    v_business_id,'record_payment','basic',null,null,500,'cash','CASH-MAN-0002','Additional offline payment'
   );
   select count(*) into v_payment_count from public.business_subscription_payments
   where business_id=v_business_id;
