@@ -939,3 +939,10 @@ Work these in order, checking current code and evidence before implementation.
 - Migration commit: `6f636e6c44cddd4eb1187c619d79ad36f22f6506`; regression test and latest branch head: `4a3073df27fc742a194c5a59c41a5e47d8c337f6`.
 - GitHub PR #13 remains open/draft/unmerged. CI for the new commit was queued at checkpoint time; do not mark verified until all checks complete.
 - No production migration, Edge Function deployment, Auth metadata change, customer invitation, production data/settings change, PR merge or Pages deployment was performed.
+
+### 2026-12-21 — Subscription-action retry hash CI verification passed
+
+- The Super Admin subscription/payment action idempotency hash hardening and delimiter-collision regression test passed the complete PR check suite on commit `cb33cb15f07c5b84eafd8ebabd462d84553508c2`.
+- All 11 distinct required PR checks completed successfully: application build, migration syntax, subscription PostgreSQL, POS/transaction PostgreSQL, cash-register PostgreSQL, sales/returns/exchanges PostgreSQL, supplier-payment backup PostgreSQL, cloud backup export, cloud stock transfers, business settings RLS, and Supabase Edge Function type check. Duplicate push-triggered checks also completed successfully.
+- Latest integration branch head: `cb33cb15f07c5b84eafd8ebabd462d84553508c2`. PR #13 remains open, draft and unmerged.
+- No production migration, Edge Function deployment, Auth metadata change, customer invitation, production data/settings change, PR merge or Pages deployment was performed.
