@@ -380,7 +380,7 @@ export default function SuperAdminDashboard() {
                 setSelectedId(shop.business_id);
                 setManage(current => ({ ...current, planCode: shop.plan_code === "pro" ? "pro" : "basic" }));
               }} style={{
-                display: "grid", gridTemplateColumns: "minmax(0,2fr) repeat(3,minmax(90px,1fr))",
+                display: "grid", gridTemplateColumns: "minmax(0,2fr) repeat(3,minmax(0,1fr))",
                 gap: 10, alignItems: "center", textAlign: "left", padding: 12,
                 border: "1px solid " + (selectedId === shop.business_id ? "#0f766e" : "#e2e8f0"),
                 background: selectedId === shop.business_id ? "#f0fdfa" : "#fff",
