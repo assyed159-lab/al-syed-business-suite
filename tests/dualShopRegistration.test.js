@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const migration = await readFile(new URL("../supabase/migrations/20261221170000_dual_shop_registration_and_platform_admin.sql", import.meta.url), "utf8");
+const fixture = await readFile(new URL("../supabase/tests/subscription_review_postgres_fixture.sql", import.meta.url), "utf8");
+const postgresTest = await readFile(new URL("../supabase/tests/subscription_review_postgres.test.sql", import.meta.url), "utf8");
+const edge = await readFile(new URL("../supabase/functions/admin-shop-management/index.ts", import.meta.url), "utf8");
+const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
+const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+const login = await readFile(new URL("../src/Login.jsx", import.meta.url), "utf8");
+const dashboard = await readFile(new URL("../src/SuperAdminDashboard.jsx", import.meta.url), "utf8");
+const emailTemplate = await readFile(new URL("../docs/supabase-auth-email-templates.md", import.meta.url), "utf8");
+
+test("dual registration reuses the existing shop, subscription and payment tables", () => {
+  assert.match(migration, /alter table public\.businesses[\s\S]*registration_source text not null default 'online'/i);
+  assert.match(migration, /alter table public\.business_subscription_payments[\s\S]*payment_method in \('jazzcash','easypaisa','bank','cash','other'\)/i);
+  assert.doesNotMatch(migration, /create table if not exists public\.(business_subscriptions|business_subscription_payments)\b/i);
+  assert.match(migration, /registration_source in \('manual','online'\)/i);
+  assert.match(migration, /registration_request_id_uidx/i);
+});
+
+test("manual shop provisioning is idempotent, privileged and auditable", () => {
+  for (const expected of [
+    "platform_admin_register_shop",
+    "auth.jwt()->>'role','') <> 'service_role'",
+    "raw_app_meta_data->>'platform_admin'",
+    "manual_shop_owner",
+    "manual_registration_request_id",
+    "business_group_members",
+    "business_members",
+    "public.branches",
+    "public.business_settings",
+    "public.business_subscriptions",
+    "public.business_subscription_payments",
+    "platform_admin_audit_logs",
+    "payload_hash",
+    "'manual'"
+  ]) assert.ok(migration.includes(expected), "Missing manual registration safeguard: " + expected);
+  assert.match(migration, /alter table public\.platform_admin_audit_logs enable row level security/i);
+  assert.match(migration, /revoke all on public\.platform_admin_audit_logs from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.platform_admin_register_shop[\s\S]*to service_role/i);
+});
+
+test("Super Admin operations include shop listing, offline payments, renewal and status controls", () => {
+  for (const expected of [
+    "platform_admin_list_shops",
+    "platform_admin_manage_shop_subscription",
+    "'renew'",
+    "'record_payment'",
+    "'change_plan'",
+    "'suspend'",
+    "'activate'",
+    "business_subscription_payments",
+    "platform_admin_audit_logs"
+  ]) assert.ok(migration.includes(expected), "Missing platform management action: " + expected);
+  assert.match(postgresTest, /Manual registration retry duplicated payment history/i);
+  assert.match(postgresTest, /Super Admin could not suspend a shop/i);
+  assert.match(postgresTest, /Super Admin could not reactivate a shop/i);
+  assert.match(postgresTest, /Super Admin offline payment history is incomplete/i);
+});
+
+test("Edge Function never trusts browser-supplied roles or exposes the service role key", () => {
+  assert.match(edge, /auth\.getUser\(token\)/);
+  assert.match(edge, /callerData\.user\.app_metadata\?\.platform_admin !== true/);
+  assert.match(edge, /Deno\.env\.get\("SUPABASE_SERVICE_ROLE_KEY"\)/);
+  assert.match(edge, /auth\.admin\.inviteUserByEmail/);
+  assert.match(edge, /platform_admin_register_shop/);
+  assert.match(edge, /platform_admin_manage_shop_subscription/);
+  assert.doesNotMatch(client, /SUPABASE_SERVICE_ROLE_KEY|service_role/i);
+});
+
+test("the existing online owner signup remains enabled and marked online by database default", () => {
+  assert.match(migration, /registration_source text not null default 'online'/i);
+  assert.match(client, /export async function signUpBusinessOwner/);
+  assert.match(client, /onboarding_type:\s*"business_owner"/);
+  assert.match(login, /signUpBusinessOwner/);
+  assert.match(postgresTest, /registration_source='online'/i);
+});
+
+test("invitation and signup redirects provide password setup and confirmation handling", () => {
+  assert.match(client, /consumeAuthActionFromUrl/);
+  assert.match(client, /completeAuthRedirect/);
+  assert.match(client, /setPasswordFromAuthAction/);
+  assert.match(login, /Set Your Password/);
+  assert.match(login, /Set Password & Open Shop/);
+  assert.match(edge, /manual_shop_owner/);
+  assert.match(emailTemplate, /Invite User template/i);
+  assert.match(emailTemplate, /\{\{ \.ConfirmationURL \}\}/);
+});
+
+test("Super Admin navigation and manual registration UI are gated by trusted app metadata", () => {
+  assert.match(client, /is_platform_admin: auth\.user\.app_metadata\?\.platform_admin === true/);
+  assert.match(client, /is_platform_admin: auth\.app_metadata\?\.platform_admin === true/);
+  assert.match(app, /name === "Super Admin"\) return isPlatformAdmin/);
+  assert.match(app, /page === "Super Admin" && isPlatformAdmin/);
+  assert.match(dashboard, /Manual Shop Registration/);
+  for (const label of [
+    "Shop Name", "Shop Owner Name", "Email Address", "Mobile Number",
+    "Shop Address", "Subscription Plan", "Subscription Duration (days)",
+    "Payment Method", "Amount Received (PKR)", "Payment Reference", "Registration Notes"
+  ]) assert.ok(dashboard.includes(label), "Missing registration field: " + label);
+});
