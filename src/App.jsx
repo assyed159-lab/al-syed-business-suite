@@ -251,7 +251,7 @@ export default function App() {
   const visibleMenu = isPlatformAdmin ? [...allowedMenu, [Mail, "Support Inbox"]] : allowedMenu;
 
   const selectPage = name => {
-    if (!isAdmin && !staffPages.includes(name)) {
+    if (!isAdmin && !(isPlatformAdmin && name === "Support Inbox") && !staffPages.includes(name)) {
       setPage("Dashboard");
       return;
     }
