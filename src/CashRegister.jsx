@@ -9,10 +9,19 @@ import {
   createCashOpeningBalance,
   closeCashRegisterDay,
   getCashRegisterClosings,
-  createCloudIdempotencyKey
+  createCloudIdempotencyKey,
+  getCloudSessionInfo
 } from "./supabase.js";
+import {
+  getOrCreatePersistentIdempotencyKey,
+  clearPersistentIdempotencyKey
+} from "./idempotencyUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
+const getRetryStorage = () => {
+  try { return typeof window !== "undefined" ? window.localStorage : null; }
+  catch { return null; }
+};
 const fieldStyle = {
   width: "100%", boxSizing: "border-box", padding: "11px 12px",
   border: "1px solid #cbd5e1", borderRadius: 9, fontSize: 14
@@ -113,7 +122,14 @@ export default function CashRegister({ user, branchId = "", permissions = null }
       branchId, type, Math.round(Number(amount) * 100) / 100,
       String(reason || "").trim(), String(notes || "").trim()
     ]);
-    const requestKey = requestKeysRef.current[requestFingerprint] || createCloudIdempotencyKey();
+    const sessionInfo = getCloudSessionInfo();
+    const requestKey = requestKeysRef.current[requestFingerprint] ||
+      getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(),
+        ["cash_request", sessionInfo.businessId, sessionInfo.userId, branchId].join(":"),
+        requestFingerprint,
+        createCloudIdempotencyKey
+      );
     requestKeysRef.current[requestFingerprint] = requestKey;
     try {
       const result = await createCashRegisterRequest({
@@ -121,6 +137,11 @@ export default function CashRegister({ user, branchId = "", permissions = null }
         idempotencyKey: requestKey
       });
       delete requestKeysRef.current[requestFingerprint];
+      clearPersistentIdempotencyKey(
+        getRetryStorage(),
+        ["cash_request", sessionInfo.businessId, sessionInfo.userId, branchId].join(":"),
+        requestFingerprint
+      );
       setAmount(""); setReason(""); setNotes("");
       if (result.replayed && result.status === "approved") {
         setMessage("Yeh cash request pehle approve ho chuki hai aur ledger mein posted hai.");
@@ -178,7 +199,12 @@ export default function CashRegister({ user, branchId = "", permissions = null }
       branchId, openingMethod, Math.round(Number(openingAmount) * 100) / 100,
       String(openingReference || "").trim()
     ]);
-    const openingKey = openingKeysRef.current[openingFingerprint] || createCloudIdempotencyKey();
+    const sessionInfo = getCloudSessionInfo();
+    const openingScope = ["cash_opening", sessionInfo.businessId, sessionInfo.userId, branchId].join(":");
+    const openingKey = openingKeysRef.current[openingFingerprint] ||
+      getOrCreatePersistentIdempotencyKey(
+        getRetryStorage(), openingScope, openingFingerprint, createCloudIdempotencyKey
+      );
     openingKeysRef.current[openingFingerprint] = openingKey;
     try {
       await createCashOpeningBalance({
@@ -189,6 +215,7 @@ export default function CashRegister({ user, branchId = "", permissions = null }
         idempotencyKey: openingKey
       });
       delete openingKeysRef.current[openingFingerprint];
+      clearPersistentIdempotencyKey(getRetryStorage(), openingScope, openingFingerprint);
       setOpeningAmount("");
       setOpeningReference("");
       setMessage("Opening balance ledger mein record ho gaya.");
