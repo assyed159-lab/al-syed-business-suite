@@ -101,6 +101,9 @@ export async function updateOfflineSaleStatus(id, update) {
   if (!id || !update || !["pending", "syncing", "conflict", "synced"].includes(update.status)) {
     throw new Error("Offline sale status update durust nahi.");
   }
+  if (update.status === "synced" && (!update.serverSaleId || !update.invoiceNumber)) {
+    throw new Error("Sale synced mark karne ke liye server sale ID aur invoice number zaroori hain.");
+  }
   return runTransaction([OUTBOX], "readwrite", tx => {
     const store = tx.objectStore(OUTBOX);
     const request = store.get(id);
@@ -110,22 +113,16 @@ export async function updateOfflineSaleStatus(id, update) {
         tx.abort();
         return;
       }
-      const next = {
+      store.put({
         ...current,
         status: update.status,
         attempts: Number(current.attempts || 0) + (update.incrementAttempt ? 1 : 0),
         lastError: update.status === "synced" ? "" : String(update.lastError || "").slice(0, 500),
         syncedAt: update.status === "synced" ? (update.syncedAt || new Date().toISOString()) : null,
-        serverSaleId: update.status === "synced" ? String(update.serverSaleId || "") : null,
-        invoiceNumber: update.status === "synced" ? String(update.invoiceNumber || "") : null
-      };
-      if (update.status === "synced" && (!next.serverSaleId || !next.invoiceNumber)) {
-        tx.abort();
-        return;
-      }
-      store.put(next);
+        serverSaleId: update.status === "synced" ? String(update.serverSaleId) : null,
+        invoiceNumber: update.status === "synced" ? String(update.invoiceNumber) : null
+      });
     };
-    return requestResult(request).then(() => undefined);
   });
 }
 
