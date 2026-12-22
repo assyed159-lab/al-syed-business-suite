@@ -137,3 +137,17 @@ A new draft implementation is being prepared on branch `feature/inventory-server
 - Updates the staff invitation Edge Function to preserve only the supported inventory action booleans.
 - Adds migration contract tests and rollout documentation.
 - Not merged, not deployed, and not applied to production. Existing staff invitation behavior and production database remain unchanged until reviewed and approved.
+
+
+## Inventory module permission enforcement — deployed 2026-12-22
+
+- Server-side inventory module/action permission enforcement merged from PR #37 (ede77db4009181b493af3e546dada8f7562b0fbc).
+- Production Supabase migration inventory_module_permission_enforcement applied successfully; recorded as migration version 20261222161622.
+- Verified in production: has_branch_module_access, inventory stock adjustment RPC, and the nested inventory product-read policy are present.
+- Deployed invite-branch-staff Edge Function version 3 with JWT verification enabled. The function validates supported inventory action booleans and passes them to the service-role-only membership provisioning RPC.
+- Inventory permission UI merged from PR #34 (6cd665118de5611db5c51ddd1d832381f46ed2d2).
+- Follow-up PR #38 (d54271943414df8917145311792fdb57c0bd81f0) enabled the Inventory permission checkboxes, nested permission updates, and branch assignment permission summaries.
+- PR #38 verification: 7/7 CI workflows passed, including the dedicated disposable-PostgreSQL inventory permission integration test.
+- GitHub Pages build and deployment for PR #38 commit completed successfully.
+- Existing staff permissions were not bulk-modified; legacy flat permission documents retain backward-compatible behavior. New inventory grants are assigned through the staff invitation flow.
+- Production schema and Edge Function are live; no staff invitation or permission assignment was sent as part of this deployment.
