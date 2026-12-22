@@ -23,6 +23,7 @@ import {
   getCloudBranchSalesExchanges,
   getCloudBranchPurchases,
   getCloudBranchSupplierPayments,
+  getCloudBranchProducts,
   getCloudBusinessSettings
 } from "./supabase.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
@@ -33,7 +34,7 @@ import { getRecordDate, isInRange } from "./reportDateUtils.js";
 import { calculateCurrentCustomerOutstanding } from "./customerOutstandingReportUtils.js";
 import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
 import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
-import { buildWhatsAppBusinessReportMessage } from "./reportWhatsAppUtils.js";
+import { buildWhatsAppBusinessReportMessage, getStockAlertSnapshot } from "./reportWhatsAppUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -120,6 +121,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
   const [sales, setSales] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [supplierPayments, setSupplierPayments] = useState([]);
+  const [products, setProducts] = useState([]);
   const [salesReturns, setSalesReturns] = useState([]);
   const [salesExchanges, setSalesExchanges] = useState([]);
   const [cloudBusinessStatus, setCloudBusinessStatus] = useState("loading");
@@ -220,8 +222,9 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
       getCloudBranchSalesReturns(branchId),
       getCloudBranchSalesExchanges(branchId),
       getCloudBranchPurchases(branchId),
-      getCloudBranchSupplierPayments(branchId)
-    ]).then(([nextSales, nextReturns, nextExchanges, nextPurchases, nextPayments]) => {
+      getCloudBranchSupplierPayments(branchId),
+      getCloudBranchProducts(branchId)
+    ]).then(([nextSales, nextReturns, nextExchanges, nextPurchases, nextPayments, nextProducts]) => {
       if (!active) return;
       const normalized = prepareCloudDashboardRecords({
         sales: nextSales,
@@ -233,6 +236,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
       setSalesExchanges(normalized.exchanges);
       setPurchases(nextPurchases || []);
       setSupplierPayments(nextPayments || []);
+      setProducts(nextProducts || []);
       setCloudBusinessStatus("ready");
     }).catch(error => {
       if (!active) return;
@@ -581,6 +585,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
         expenseEntries: filteredExpenses.length,
         purchaseEntries: filteredPurchases.length,
         returnEntries: filteredReturns.length,
+        ...getStockAlertSnapshot(products),
         cashIn: cloudLedgerStatus === "ready" ? cloudLedgerSummary.cashIn : null,
         cashOut: cloudLedgerStatus === "ready" ? cloudLedgerSummary.cashOut : null,
         cashNet: cloudLedgerStatus === "ready" ? cloudLedgerSummary.net : null
