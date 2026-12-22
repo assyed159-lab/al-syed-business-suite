@@ -1,5 +1,5 @@
 -- PostgreSQL integration tests for cash requests, approval ledger, opening balance and daily close.
--- Run only after the cash register fixture and migrations 018, 008-012, 1300, 1350 and 1600.
+-- Run only after the cash register fixture and migrations 018, 008-012, 1300, 1350, 1600 and 1650.
 
 insert into public.businesses(id)
 values ('10000000-0000-4000-8000-000000000001');
