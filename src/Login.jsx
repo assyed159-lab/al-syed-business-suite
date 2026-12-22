@@ -8,9 +8,9 @@ import {
   setPasswordFromAuthAction
 } from "./supabase.js";
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, initialAuthAction = null }) {
   const [mode, setMode] = useState("login");
-  const [authAction] = useState(() => consumeAuthActionFromUrl());
+  const [authAction] = useState(() => initialAuthAction || consumeAuthActionFromUrl());
   const isPasswordSetup = authAction && ["invite", "recovery"].includes(authAction.type);
   const isConfirmingEmail = authAction?.type === "signup";
   const [name, setName] = useState("");
