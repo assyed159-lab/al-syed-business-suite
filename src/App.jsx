@@ -489,20 +489,6 @@ export default function App() {
           </div>
         </header>
 
-        <div role="status" style={{
-          margin: "14px 20px 0",
-          padding: "11px 15px",
-          borderRadius: 10,
-          background: "#fffbeb",
-          border: "1px solid #fde68a",
-          color: "#92400e",
-          fontSize: 12,
-          lineHeight: 1.5
-        }}>
-          <strong>Cloud data status:</strong>{" "}
-          Online POS sales, purchases, expenses, customer profiles, supplier records, vouchers, inventory aur branch stock transfers ke cloud modules selected branch ke Supabase records use karte hain. Dashboard online selected branch ke cloud sales, returns, exchanges aur expenses se calculate hota hai. Kuch settings aur legacy browser records abhi device-local hain; browser backup Supabase database ka backup nahi hai.
-        </div>
-
         {(!networkOnline || user?.offline) && (
           <div role="status" style={{
             margin: "14px 20px 0",
@@ -559,6 +545,20 @@ export default function App() {
           <SupportInbox />
         ) : page === "Dashboard" ? (
           <>
+            <div role="status" style={{
+              margin: "14px 0 18px",
+              padding: "11px 15px",
+              borderRadius: 10,
+              background: "#fffbeb",
+              border: "1px solid #fde68a",
+              color: "#92400e",
+              fontSize: 12,
+              lineHeight: 1.5
+            }}>
+              <strong>Cloud data status:</strong>{" "}
+              Online POS sales, purchases, expenses, customer profiles, supplier records, vouchers, inventory aur branch stock transfers ke cloud modules selected branch ke Supabase records use karte hain. Dashboard online selected branch ke cloud sales, returns, exchanges aur expenses se calculate hota hai. Kuch settings aur legacy browser records abhi device-local hain; browser backup Supabase database ka backup nahi hai.
+            </div>
+
             <section className="welcome">
               <div>
                 <span>BUSINESS OVERVIEW</span>
