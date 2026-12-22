@@ -1,0 +1,45 @@
+name: Business Settings PostgreSQL RLS Check
+
+on:
+  push:
+    branches:
+      - feature/cloud-business-settings-sync-v2
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  business-settings-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: suite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d suite_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: suite_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable PostgreSQL fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/business_settings_postgres_fixture.sql
+
+      - name: Verify business settings RLS and upsert
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/business_settings_postgres.test.sql
