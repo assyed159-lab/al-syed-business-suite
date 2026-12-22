@@ -32,3 +32,8 @@ Scope: isolated storage foundation only; live POS checkout remains online-only.
 6. Keep current online checkout untouched until staged acceptance tests pass.
 
 This increment is a foundation, not a claim of full offline POS readiness.
+
+
+## Server replay compatibility review
+
+A source-level review found that the existing atomic POS RPC already has business-scoped idempotency and stock row locking, but it recalculates prices from the current catalog. This is not safe for queued offline sales when prices may change. The RPC also expects snake_case payload fields while the offline envelope is camelCase. See `docs/OFFLINE_POS_SERVER_REPLAY_REVIEW.md`. Offline replay remains disabled until a reviewed server contract handles price drift, stock conflicts, permissions, and stable idempotency.
