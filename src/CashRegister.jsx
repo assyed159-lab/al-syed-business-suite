@@ -63,8 +63,8 @@ export default function CashRegister({ user, branchId = "" }) {
     try {
       const [result, summary, history] = await Promise.all([
         getCashRegisterTransactions(branchId),
-        branchId ? getCashLedgerSummary(branchId) : Promise.resolve(null),
-        branchId ? getCashRegisterClosings(branchId) : Promise.resolve([])
+        isAdmin && branchId ? getCashLedgerSummary(branchId) : Promise.resolve(null),
+        isAdmin && branchId ? getCashRegisterClosings(branchId) : Promise.resolve([])
       ]);
       if (requestId !== loadSequence.current) return;
       setRows(Array.isArray(result) ? result : []);
@@ -77,7 +77,7 @@ export default function CashRegister({ user, branchId = "" }) {
     } finally {
       if (requestId === loadSequence.current) setLoading(false);
     }
-  }, [branchId]);
+  }, [branchId, isAdmin]);
 
   useEffect(() => {
     let active = true;
