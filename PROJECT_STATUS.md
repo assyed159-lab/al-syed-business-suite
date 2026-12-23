@@ -220,3 +220,15 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added `tests/userManagementCloudOnly.test.js` to guard cloud-only staff management, legacy record preservation, and independent Inventory permission controls.
 - All 8 PR checks passed: build/test suite, business settings RLS, cloud stock transfers, support tickets RLS, supplier-payment backup, branch financial read RLS, cloud backup export, and inventory permissions PostgreSQL integration.
 - No production Supabase schema, Auth users, branch memberships, permissions, or business data were changed. Deployment is triggered by the merge and must be verified before calling this change live.
+
+## Staff invitation preflight hardening — merged PR #43 (2026-12-23)
+
+- PR: https://github.com/assyed159-lab/al-syed-business-suite/pull/43
+- Branch: `fix/staff-invite-preflight-validation`; tested head `7c2bf108011ad8525a7735d0e9643656cd8b8691`; squash merge commit `3f039949352c503fa2d425d477ee9fbc1cbf0e70`.
+- Added preflight checks to `supabase/functions/invite-branch-staff/index.ts`: reject an inactive branch and reject a business with no `group_id` before creating an Auth invitation. This prevents orphan invitations when the membership RPC or staff login prerequisites would fail.
+- Corrected the Edge Function README: the current login resolver supports branch staff through a `business_members.role='staff'` row, no group-member row, a group-linked business, and an active branch membership. The prior note claiming both business and group membership rows were required was stale.
+- Corrected User Management copy: successful cloud login currently clears the legacy `alsyed_suite_users` local key, so the UI no longer claims those browser records remain preserved.
+- Added `tests/staffInvitationPreflight.test.js`; all 8 PR checks passed (build/test suite, business settings RLS, cloud stock transfer, support tickets RLS, supplier payment backup, branch financial read RLS, cloud backup export, inventory permission PostgreSQL integration).
+- Supabase Edge Function `invite-branch-staff` deployed to production version 4 with `verify_jwt=true`. Read-after-deploy verification confirmed both the active-branch and group-link guards are present in deployed source. No secrets, Auth users, staff memberships, or business data were changed by deployment.
+- Read-only production audit: HS Jewelers and cosmetics is linked to an Al Syed Group and has one active branch; zero active branch staff memberships were found. The end-to-end invite email acceptance and first staff login test is still outstanding; do not mark staff onboarding fully shop-ready until that controlled test passes.
+- Broader Sales, Refund, Cash Approval, Reports, and other module/action staff permissions remain incomplete. Draft PR #41 (inactive-branch module helper) is still unmerged because it changes production authorization and requires owner approval before database migration rollout.
