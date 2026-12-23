@@ -244,3 +244,24 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Explicitly warns that this is not a cloud restore, and does not verify all foreign keys, stock/cash reconciliation, Supabase Storage files, or Auth identities.
 - All 8 PR checks passed, including application build and PostgreSQL integration checks. The merge commit's GitHub Pages build and deployment both completed successfully.
 - Read-only file inspection only: no Supabase RPCs, database writes, migrations, localStorage writes, or Edge Function changes. This feature must not be treated as a restore solution.
+
+
+## Latest security and AI agent work — 2026-12-23
+
+- PR #45: https://github.com/assyed159-lab/al-syed-business-suite/pull/45
+- PR #45 was rebased onto current main, all 8 CI checks passed, and it was squash-merged as `22d6f7529f42c7117d1010e0d1c70b07270f53ad`.
+- Production migration `enforce_active_branch_module_permissions` was applied successfully to Supabase project `aislofgcolnmkredddab` after the owner explicitly authorized full development/production work.
+- Read-after-apply verification confirmed `has_branch_module_access` requires `branches.is_active = true`, `anon` cannot execute it, and `authenticated` retains the required execute grant. Migration history now includes version `20261223053533`.
+- No business rows, staff memberships, branch assignments, products, stock, sales, or cash records were modified by this migration.
+- PR #45 merge commit GitHub Pages Build and Deploy both passed.
+
+## In-app Al Syed Business Agent — active development
+
+- Branch: `feature/in-app-ai-agent-foundation`.
+- Adds an AI Agent entry in the main app navigation for admin and staff workspaces.
+- Adds a responsive chat UI, Roman Urdu quick prompts, local fallback answers for dashboard sales/profit/product/customer summaries, and a read-only authenticated Supabase Edge Function endpoint.
+- Edge Function requires Supabase JWT verification, checks the caller's single business membership, selected active branch, and active branch assignment for staff. It uses the caller JWT and RLS for authorization, does not use a service-role key, and does not write business data.
+- Only allow-listed aggregate dashboard values and the user's question are sent to an optional AI provider. Customer names, phone numbers, addresses, invoice line items, and other PII are not sent.
+- Advanced AI responses require a server-side `OPENAI_API_KEY` secret (optional `OPENAI_MODEL`). No provider secret has been configured, and no paid AI usage has been started. Until then, the in-app assistant provides clearly labeled basic mode with local answers.
+- Added tests for local agent replies, context allow-listing, and Edge Function security contract.
+- Not merged or deployed yet. Next steps: complete all CI checks, deploy the JWT-protected Edge Function with `verify_jwt=true`, verify basic mode, and deploy the web app only after checks pass. Do not claim advanced AI is active until a provider secret is configured and an authenticated end-to-end test passes.
