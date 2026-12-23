@@ -355,7 +355,8 @@ begin
       "sales":{"create":true,"discount":false,"create_return":false,"confirm_refund_payout":false,"create_exchange":false},
       "cash_register":{"view":true,"request_cash_in":true,"request_cash_out":false,"approve":false,"reject":false}}'::jsonb
   );
-  if v_result->'permissions'->'cash_register'->>'request_cash_in'<>'true'
+  if v_result->'permissions'->'cash_register'->>'view'<>'true'
+     or v_result->'permissions'->'cash_register'->>'request_cash_in'<>'true'
      or v_result->'permissions'->'cash_register'->>'request_cash_out'<>'false'
      or v_result->'permissions'->'cash_register'->>'approve'<>'false'
      or v_result->'permissions'->'cash_register'->>'reject'<>'false' then
