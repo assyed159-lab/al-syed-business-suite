@@ -37,6 +37,10 @@ const initialPermissions = () => ({
     edit: false,
     delete: false,
     adjust_stock: false
+  },
+  sales: {
+    create: false,
+    discount: false
   }
 });
 
@@ -140,7 +144,7 @@ export default function UserManagement({ branches = [] }) {
           Staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
         <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af", fontSize: 13, lineHeight: 1.55 }}>
-          <strong>Inventory access:</strong> Staff ko sirf woh Inventory actions milenge jinhein aap select karenge. Sales, Refund, Cash Approval aur Reports ke detailed module permissions abhi development mein hain; legacy branch-level permissions ko unka replacement na samjhein.
+          <strong>Permission status:</strong> Inventory actions aur POS Sales create/discount actions alag control hote hain. Refund, Cash Approval, Purchases, Expenses aur Reports ke detailed action permissions abhi mukammal nahi; legacy branch-level permissions ko unka replacement na samjhein.
         </div>
 
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
@@ -188,6 +192,25 @@ export default function UserManagement({ branches = [] }) {
             ))}
           </div>
 
+          <strong>POS Sales permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>In permissions se staff ko POS sale banane aur discount dene ka ikhtiyar milega. Dono alag control hain.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {["create", "discount"].map(permission => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions.sales?.[permission] === true}
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    sales: { ...(current.sales || {}), [permission]: event.target.checked }
+                  }))}
+                  aria-label={`POS Sales ${permission}`}
+                />
+                {permission === "create" ? "Create Sale" : "Apply Discount"}
+              </label>
+            ))}
+          </div>
+
           <button type="submit" disabled={cloudLoading || !cloudBranchId} style={{ ...primaryButton, opacity: cloudLoading ? .65 : 1 }}>
             <UserPlus size={17} /> {cloudLoading ? "Sending invitation..." : "Invite Staff & Assign Branch"}
           </button>
@@ -216,7 +239,8 @@ export default function UserManagement({ branches = [] }) {
                   {item.role} · {item.is_active ? "Active" : "Inactive"} · {
                     [
                       ...Object.entries(item.permissions || {}).filter(([, allowed]) => allowed === true).map(([key]) => key),
-                      ...Object.entries(item.permissions?.inventory || {}).filter(([, allowed]) => allowed === true).map(([key]) => `inventory.${key}`)
+                      ...Object.entries(item.permissions?.inventory || {}).filter(([, allowed]) => allowed === true).map(([key]) => `inventory.${key}`),
+                      ...Object.entries(item.permissions?.sales || {}).filter(([, allowed]) => allowed === true).map(([key]) => `sales.${key}`)
                     ].join(", ") || "No permissions"
                   }
                 </div>

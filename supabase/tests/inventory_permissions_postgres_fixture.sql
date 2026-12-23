@@ -10,10 +10,11 @@ as $function$
 $function$;
 
 create table public.business_members (
+ id uuid primary key default gen_random_uuid(),
  business_id uuid not null references public.businesses(id),
  user_id uuid not null,
  role text not null,
- primary key (business_id,user_id)
+ unique (business_id,user_id)
 );
 
 create table public.branch_memberships (
@@ -31,3 +32,25 @@ alter table public.products enable row level security;
 grant select on public.products to authenticated;
 create policy "Inventory fixture permissive product read"
  on public.products as permissive for select to authenticated using (true);
+
+
+-- Minimal POS function fixture lets the migration exercise safe, exact source rewrites.
+create function public.commit_pos_sale(
+ p_business_id uuid,p_idempotency_key uuid,p_payload jsonb
+) returns jsonb language plpgsql security definer set search_path='' as $function$
+declare
+ v_branch_id uuid;
+ v_manual_discount numeric:=0;
+ v_voucher_discount numeric:=0;
+ v_discount numeric:=0;
+begin
+ v_branch_id:=nullif(p_payload->>'branch_id','')::uuid;
+ if v_branch_id is null
+    or not public.has_branch_access(p_business_id, v_branch_id, 'create') then
+   raise exception 'Branch create permission required';
+ end if;
+ v_manual_discount:=coalesce(nullif(p_payload->>'manual_discount','')::numeric,0);
+ v_discount := round(v_manual_discount + v_voucher_discount, 2);
+ return jsonb_build_object('success',true,'discount',v_discount);
+end;
+$function$;

@@ -131,3 +131,92 @@ set is_active = true
 where id = '20000000-0000-4000-8000-000000000001';
 
 select 'inactive branch module permission checks passed' as result;
+
+
+-- POS sale creation and discounts must obey their own nested Sales grants.
+do $sales_provisioning$
+declare v_result jsonb;
+begin
+  perform set_config('request.jwt.claim.role','service_role',false);
+  v_result:=public.assign_branch_staff_membership(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000002',
+    'staff',
+    '{"view":true,"create":true,"edit":true,"delete":false,"inventory":{"view":true,"create":false,"edit":false,"delete":false,"adjust_stock":true},"sales":{"create":false,"discount":false}}'::jsonb
+  );
+  if v_result->'permissions'->'sales'->>'create'<>'false'
+     or v_result->'permissions'->'sales'->>'discount'<>'false' then
+    raise exception 'Staff provisioning did not preserve explicit Sales denials';
+  end if;
+end;
+$sales_provisioning$;
+
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+
+do $sales_create_denied$
+begin
+  begin
+    perform public.commit_pos_sale(
+      '10000000-0000-4000-8000-000000000001',
+      gen_random_uuid(),
+      jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','items','[]'::jsonb)
+    );
+    raise exception 'Unexpected POS sale without sales.create';
+  exception when others then
+    if sqlerrm<>'Sales create permission required' then raise; end if;
+  end;
+end;
+$sales_create_denied$;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{sales,create}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+update public.products set sale_price=100,purchase_price=50
+where id='30000000-0000-4000-8000-000000000001';
+
+do $sales_discount_denied$
+begin
+  begin
+    perform public.commit_pos_sale(
+      '10000000-0000-4000-8000-000000000001',
+      gen_random_uuid(),
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000001',
+        'items',jsonb_build_array(jsonb_build_object('product_id','30000000-0000-4000-8000-000000000001','quantity',1)),
+        'manual_discount',1
+      )
+    );
+    raise exception 'Unexpected POS discount without sales.discount';
+  exception when others then
+    if sqlerrm<>'Sales discount permission required' then raise; end if;
+  end;
+end;
+$sales_discount_denied$;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{sales,discount}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+do $sales_granted$
+declare v_result jsonb;
+begin
+  v_result:=public.commit_pos_sale(
+    '10000000-0000-4000-8000-000000000001',
+    gen_random_uuid(),
+    jsonb_build_object(
+      'branch_id','20000000-0000-4000-8000-000000000001',
+      'items',jsonb_build_array(jsonb_build_object('product_id','30000000-0000-4000-8000-000000000001','quantity',1)),
+      'manual_discount',1
+    )
+  );
+  if v_result->>'success'<>'true' or v_result->>'discount'<>'1.00' then
+    raise exception 'Explicit Sales create and discount grants should allow POS sale';
+  end if;
+end;
+$sales_granted$;
+
+select 'Sales create and discount permission checks passed' as result;
