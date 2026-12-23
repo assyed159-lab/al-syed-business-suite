@@ -44,6 +44,12 @@ const initialPermissions = () => ({
     create_return: false,
     confirm_refund_payout: false,
     create_exchange: false
+  },
+  cash_register: {
+    request_cash_in: false,
+    request_cash_out: false,
+    approve: false,
+    reject: false
   }
 });
 
@@ -191,6 +197,30 @@ export default function UserManagement({ branches = [] }) {
                   aria-label={`Inventory ${permission}`}
                 />
                 {permission === "adjust_stock" ? "Adjust Stock" : permission[0].toUpperCase() + permission.slice(1)}
+              </label>
+            ))}
+          </div>
+
+          <strong>Cash Register permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Cash In request, Cash Out request, approval aur rejection alag controls hain. Approval sirf trusted manager ko dein; opening balance aur daily closing admin-only rahenge.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {[
+              ["request_cash_in", "Request Cash In"],
+              ["request_cash_out", "Request Cash Out"],
+              ["approve", "Approve Cash Request"],
+              ["reject", "Reject Cash Request"]
+            ].map(([permission, label]) => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions.cash_register?.[permission] === true}
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    cash_register: { ...(current.cash_register || {}), [permission]: event.target.checked }
+                  }))}
+                  aria-label={`Cash Register ${label}`}
+                />
+                {label}
               </label>
             ))}
           </div>
