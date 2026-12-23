@@ -283,3 +283,121 @@ export function analyzeLegacyBackup(parsed) {
     ]
   };
 }
+
+
+/**
+ * Read-only integrity inspection for a Supabase cloud export archive.
+ * It validates archive metadata and row shape, then reports duplicate IDs
+ * and business_id mismatches without attempting table mapping or restore.
+ */
+export function analyzeCloudBackup(parsed) {
+  if (
+    !parsed ||
+    parsed.app !== "Al Syed Business Suite" ||
+    parsed.format !== CLOUD_BACKUP_FORMAT ||
+    parsed.version !== CLOUD_BACKUP_VERSION ||
+    typeof parsed.exportedAt !== "string" ||
+    Number.isNaN(Date.parse(parsed.exportedAt)) ||
+    parsed.scope !== "single-business" ||
+    !parsed.business ||
+    typeof parsed.business.id !== "string" ||
+    !parsed.business.id ||
+    !parsed.data ||
+    typeof parsed.data !== "object" ||
+    Array.isArray(parsed.data) ||
+    !parsed.recordCounts ||
+    typeof parsed.recordCounts !== "object" ||
+    Array.isArray(parsed.recordCounts) ||
+    !Number.isSafeInteger(parsed.totalRecords) ||
+    parsed.totalRecords < 0
+  ) {
+    throw new Error("Cloud backup format ya business identity valid nahi hai.");
+  }
+
+  const entries = Object.entries(parsed.data);
+  if (entries.length > MAX_BACKUP_KEYS) {
+    throw new Error("Cloud backup mein bohat zyada tables hain.");
+  }
+  const expectedNames = new Set(entries.map(([name]) => name));
+  if (Object.keys(parsed.recordCounts).length !== entries.length ||
+      Object.keys(parsed.recordCounts).some(name => !expectedNames.has(name))) {
+    throw new Error("Cloud backup table-count manifest data se match nahi karta.");
+  }
+
+  let totalRecords = 0;
+  let duplicateStableIds = 0;
+  let recordsWithoutStableId = 0;
+  let businessIdMismatches = 0;
+  const tables = [];
+
+  for (const [name, rows] of entries) {
+    if (!/^[a-z_]+$/.test(name) || !Array.isArray(rows)) {
+      throw new Error("Cloud backup mein invalid table ya rows format mila.");
+    }
+    if (rows.some(row => !row || typeof row !== "object" || Array.isArray(row))) {
+      throw new Error("Cloud backup mein invalid record mila.");
+    }
+    if (!Number.isSafeInteger(parsed.recordCounts[name]) || parsed.recordCounts[name] !== rows.length) {
+      throw new Error("Cloud backup ka record-count manifest " + name + " table se match nahi karta.");
+    }
+
+    const ids = new Set();
+    let tableDuplicates = 0;
+    let tableMissingIds = 0;
+    let tableBusinessMismatches = 0;
+    for (const row of rows) {
+      const id = row.id ?? row.user_id ?? null;
+      if (id === null || id === undefined || String(id).trim() === "") {
+        tableMissingIds += 1;
+      } else {
+        const stableId = String(id);
+        if (ids.has(stableId)) tableDuplicates += 1;
+        else ids.add(stableId);
+      }
+      if (Object.hasOwn(row, "business_id") &&
+          row.business_id !== null &&
+          row.business_id !== parsed.business.id) {
+        tableBusinessMismatches += 1;
+      }
+    }
+
+    totalRecords += rows.length;
+    duplicateStableIds += tableDuplicates;
+    recordsWithoutStableId += tableMissingIds;
+    businessIdMismatches += tableBusinessMismatches;
+    tables.push({
+      name,
+      recordCount: rows.length,
+      duplicateStableIds: tableDuplicates,
+      recordsWithoutStableId: tableMissingIds,
+      businessIdMismatches: tableBusinessMismatches
+    });
+  }
+
+  if (totalRecords !== parsed.totalRecords) {
+    throw new Error("Cloud backup total record count manifest se match nahi karta.");
+  }
+
+  const warnings = [
+    "Read-only inspection only: no Supabase or browser business records were changed.",
+    "This archive is not a one-click restore file; no database writes or automatic table mapping were attempted.",
+    "Auth accounts, passwords, Supabase Storage files, and secrets are not included.",
+    "A clean integrity report does not verify foreign keys, stock/cash reconciliation, or restore compatibility."
+  ];
+  if (duplicateStableIds) warnings.push("Duplicate IDs mile hain; restore se pehle affected tables ki owner review zaroori hai.");
+  if (recordsWithoutStableId) warnings.push("Kuch rows mein stable ID nahi; unki identity manually verify karni hogi.");
+  if (businessIdMismatches) warnings.push("Kuch rows ka business_id archive ke selected business se match nahi karta.");
+
+  return {
+    businessId: parsed.business.id,
+    businessName: String(parsed.business.name || "Unnamed business"),
+    exportedAt: parsed.exportedAt,
+    tableCount: tables.length,
+    totalRecords,
+    duplicateStableIds,
+    recordsWithoutStableId,
+    businessIdMismatches,
+    tables,
+    warnings
+  };
+}
