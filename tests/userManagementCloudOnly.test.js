@@ -20,9 +20,9 @@ test("staff management no longer creates or manages browser-only PIN accounts", 
   assert.doesNotMatch(source, /function deleteUser/);
 });
 
-test("legacy browser records are explicitly preserved and not presented as cloud accounts", () => {
-  assert.match(source, /records agar maujood hain to woh isi browser mein rehne diye gaye hain/);
-  assert.match(source, /Supabase cloud login ka hissa nahi/);
+test("legacy browser accounts are not presented as usable cloud logins", () => {
+  assert.match(source, /Successful cloud login par app in obsolete records ko browser se clear kar sakti hai/);
+  assert.match(source, /cloud login mein use nahi hote/);
 });
 
 test("inventory permissions remain independently editable", () => {

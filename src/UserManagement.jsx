@@ -231,7 +231,7 @@ export default function UserManagement({ branches = [] }) {
       </section>
 
       <div role="note" style={{ marginTop: 22, padding: 16, background: "#fff7ed", color: "#9a3412", border: "1px solid #fed7aa", borderRadius: 11, fontSize: 13, lineHeight: 1.6 }}>
-        <strong>Legacy local accounts:</strong> Purane browser-only username/PIN records agar maujood hain to woh isi browser mein rehne diye gaye hain; is screen se unhein read, edit ya delete nahi kiya jata. Woh Supabase cloud login ka hissa nahi hain. Real staff ke liye upar email invitation use karein.
+        <strong>Legacy local accounts:</strong> Purane browser-only username/PIN records cloud login mein use nahi hote. Successful cloud login par app in obsolete records ko browser se clear kar sakti hai; is screen se unhein manage nahi kiya jata. Real staff ke liye upar email invitation use karein.
       </div>
     </div>
   );

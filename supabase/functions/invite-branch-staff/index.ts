@@ -100,11 +100,26 @@ Deno.serve(async (req: Request) => {
 
   const { data: branch, error: branchError } = await adminClient
     .from("branches")
-    .select("id,business_id")
+    .select("id,business_id,is_active")
     .eq("id", branchId)
     .eq("business_id", businessId)
     .maybeSingle();
   if (branchError || !branch) return json(404, { error: "Branch not found in this business." }, origin);
+  if (branch.is_active !== true) {
+    return json(409, { error: "Staff ko inactive branch par invite nahi kiya ja sakta. Pehle branch activate karein." }, origin);
+  }
+
+  // Staff login resolves the business group through businesses.group_id.
+  // Validate this before creating an Auth invitation to avoid orphaned invites.
+  const { data: business, error: businessError } = await adminClient
+    .from("businesses")
+    .select("id,group_id")
+    .eq("id", businessId)
+    .maybeSingle();
+  if (businessError || !business) return json(404, { error: "Business not found." }, origin);
+  if (!business.group_id) {
+    return json(409, { error: "Is business ko staff invitation se pehle Al Syed Group se link karna zaroori hai." }, origin);
+  }
 
   const redirectTo = Deno.env.get("STAFF_INVITE_REDIRECT_URL");
   const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
