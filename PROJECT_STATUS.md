@@ -288,3 +288,21 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All 8 required PR CI checks passed. Main-branch production build passed.
 - GitHub Pages deployment initially encountered a transient artifact metadata lookup failure after successful build and artifact upload. A retry was started; final deployment retry status must be checked before treating the site deployment as confirmed.
 - No Supabase schema, permissions, or business records were changed.
+
+## Local backup restore regression coverage — merged and deployed (2026-12-23)
+
+- PR #57: https://github.com/assyed159-lab/al-syed-business-suite/pull/57
+- Merge commit: `ae8cbae2dff21013bf38e1346f15ccf29d8d88ff`
+- Added isolated localStorage-style tests for successful restore, stale business-section cleanup, preserving local and Supabase session keys, preserving unrelated browser preferences, rollback after a simulated storage write failure, and invalid-input rejection without mutation.
+- All 8 required CI checks passed. Main Build and GitHub Pages Deploy both passed for the merge commit.
+- This verifies the browser-local restore utility only. The Supabase cloud export remains an archive, not a one-click database restore. Cloud restore still needs a separate dependency-safe plan and isolated recovery test.
+- No Supabase schema, cloud records, or live shop data were changed.
+
+## Remaining staff authorization gaps — audit finding (2026-12-23)
+
+- `permissionUtils.js` already defines action names for Sales returns, refund payout confirmation, exchanges, and cash-register request/review, but the live RPC guards do not yet enforce all of those module-specific actions.
+- `commit_sales_return` and `commit_sales_exchange` still use the generic branch-create check; `confirm_sales_return_refund` also uses generic branch-create access.
+- Cash request creation still uses generic branch-create access; cash approval/rejection remains business-admin-only in the database function.
+- Reports and Cash Register are admin-only in the current app navigation. They are not exposed as staff pages.
+- Do not expose new staff permission toggles until matching database RPC enforcement and PostgreSQL denial/grant tests are implemented.
+- PR #54 (Purchases, Expenses, Supplier Payments, Customer Payments) remains unmerged pending explicit owner approval for the production security migration. Its CI checks passed; no production migration or Edge Function change has been applied.
