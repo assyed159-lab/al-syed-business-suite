@@ -54,3 +54,61 @@ begin
  return jsonb_build_object('success',true,'discount',v_discount);
 end;
 $function$;
+
+
+create function public.commit_purchase(p_business_id uuid,p_idempotency_key uuid,p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_branch_id uuid; v_paid numeric:=0; v_total numeric:=100; v_remaining numeric;
+begin
+ v_branch_id:=nullif(p_payload->>'branch_id','')::uuid;
+ if v_branch_id is null or not public.has_branch_access(p_business_id, v_branch_id, 'create') then
+  raise exception 'Branch create permission required';
+ end if;
+ v_paid:=coalesce(nullif(p_payload->>'paid','')::numeric,0);
+ if v_paid>v_total then raise exception 'Paid amount cannot exceed purchase total'; end if;
+ v_remaining:=greatest(v_total-v_paid,0);
+ if v_paid > 0 then
+  return jsonb_build_object('success',true,'paid',v_paid);
+ end if;
+ return jsonb_build_object('success',true,'paid',v_paid);
+end;
+$function$;
+
+create function public.commit_expense(p_business_id uuid,p_idempotency_key uuid,p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_branch_id uuid;
+begin
+ v_branch_id:=nullif(p_payload->>'branch_id','')::uuid;
+ if v_branch_id is null then raise exception 'Branch is required'; end if;
+ if not public.has_branch_access(p_business_id,v_branch_id,'create') then
+  raise exception 'Branch create permission required';
+ end if;
+ return jsonb_build_object('success',true);
+end;
+$function$;
+
+create function public.commit_supplier_payment(p_business_id uuid,p_idempotency_key uuid,p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_branch_id uuid;
+begin
+ v_branch_id:=nullif(p_payload->>'branch_id','')::uuid;
+ if v_branch_id is null then raise exception 'Branch is required'; end if;
+ if not public.has_branch_access(p_business_id,v_branch_id,'create') then
+  raise exception 'Branch create permission required';
+ end if;
+ return jsonb_build_object('success',true);
+end;
+$function$;
+
+create function public.commit_customer_payment(p_business_id uuid,p_idempotency_key uuid,p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_branch_id uuid;
+begin
+ v_branch_id:=nullif(p_payload->>'branch_id','')::uuid;
+ if v_branch_id is null then raise exception 'Branch is required'; end if;
+ if not public.has_branch_access(p_business_id,v_branch_id,'create') then
+  raise exception 'Branch create permission required';
+ end if;
+ return jsonb_build_object('success',true);
+end;
+$function$;
