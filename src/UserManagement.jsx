@@ -41,7 +41,11 @@ const initialPermissions = () => ({
   sales: {
     create: false,
     discount: false
-  }
+  },
+  purchases: { create: false },
+  expenses: { create: false },
+  supplier_payments: { create: false },
+  customer_payments: { create: false }
 });
 
 export default function UserManagement({ branches = [] }) {
@@ -144,7 +148,7 @@ export default function UserManagement({ branches = [] }) {
           Staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
         <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af", fontSize: 13, lineHeight: 1.55 }}>
-          <strong>Permission status:</strong> Inventory actions aur POS Sales create/discount actions alag control hote hain. Refund, Cash Approval, Purchases, Expenses aur Reports ke detailed action permissions abhi mukammal nahi; legacy branch-level permissions ko unka replacement na samjhein.
+          <strong>Permission status:</strong> Inventory, POS Sales, Purchases, Expenses, Supplier Payments aur Customer Payments ke selected create actions alag control hote hain. Refund, Cash Approval aur Reports ke detailed action permissions abhi mukammal nahi; purane staff records ke legacy branch grants alag se review karne honge.
         </div>
 
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
@@ -211,6 +215,30 @@ export default function UserManagement({ branches = [] }) {
             ))}
           </div>
 
+          <strong>Financial transaction permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Har action alag allow karein. Purchase ke saath initial payment tabhi record hogi jab Purchase aur Supplier Payment dono allow hon.</p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+            {[
+              ["purchases", "Create Purchase"],
+              ["expenses", "Create Expense"],
+              ["supplier_payments", "Record Supplier Payment"],
+              ["customer_payments", "Record Customer Payment"]
+            ].map(([module, label]) => (
+              <label key={module} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions[module]?.create === true}
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    [module]: { create: event.target.checked }
+                  }))}
+                  aria-label={label}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+
           <button type="submit" disabled={cloudLoading || !cloudBranchId} style={{ ...primaryButton, opacity: cloudLoading ? .65 : 1 }}>
             <UserPlus size={17} /> {cloudLoading ? "Sending invitation..." : "Invite Staff & Assign Branch"}
           </button>
@@ -240,7 +268,10 @@ export default function UserManagement({ branches = [] }) {
                     [
                       ...Object.entries(item.permissions || {}).filter(([, allowed]) => allowed === true).map(([key]) => key),
                       ...Object.entries(item.permissions?.inventory || {}).filter(([, allowed]) => allowed === true).map(([key]) => `inventory.${key}`),
-                      ...Object.entries(item.permissions?.sales || {}).filter(([, allowed]) => allowed === true).map(([key]) => `sales.${key}`)
+                      ...Object.entries(item.permissions?.sales || {}).filter(([, allowed]) => allowed === true).map(([key]) => `sales.${key}`),
+                      ...["purchases", "expenses", "supplier_payments", "customer_payments"].flatMap(module =>
+                        Object.entries(item.permissions?.[module] || {}).filter(([, allowed]) => allowed === true).map(([key]) => `${module}.${key}`)
+                      )
                     ].join(", ") || "No permissions"
                   }
                 </div>
