@@ -286,23 +286,6 @@ export default function App() {
     return () => events.forEach(eventName => window.removeEventListener(eventName, refreshDashboard));
   }, []);
 
-  if (authLoading) {
-    return (
-      <div style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        fontSize: 18
-      }}>
-        Loading Al Syed Business Suite...
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Login onLogin={setUser} />;
-  }
-
   useEffect(() => {
     let active = true;
     if (!user || user.offline || !selectedBranchId || !networkOnline || page !== "Dashboard") {
@@ -321,6 +304,23 @@ export default function App() {
     loadCustomerCount();
     return () => { active = false; };
   }, [user, selectedBranchId, networkOnline, dashboardRefreshKey, page]);
+
+  if (authLoading) {
+    return (
+      <div style={{
+        minHeight: "100vh",
+        display: "grid",
+        placeItems: "center",
+        fontSize: 18
+      }}>
+        Loading Al Syed Business Suite...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Login onLogin={setUser} />;
+  }
 
   const branchIsDefault = branches.some(branch => branch.id === selectedBranchId && branch.is_default);
   const localSales = getBranchData("sales", selectedBranchId, [], branchIsDefault);
