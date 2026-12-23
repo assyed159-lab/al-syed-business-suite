@@ -25,7 +25,7 @@ begin
     'public.review_cash_register_request(uuid,uuid,text,text)'::regprocedure
   ) into v_definition;
   v_old := 'if not public.is_business_admin(p_business_id) then';
-  v_new := 'if not public.has_branch_module_access(p_business_id,v_request.branch_id,''cash_register'',case when p_status=''approved'' then ''approve'' else ''reject'' end,null) then';
+  v_new := 'if not exists (select 1 from public.cash_register_transactions c where c.id=p_request_id and c.business_id=p_business_id and public.has_branch_module_access(p_business_id,c.branch_id,''cash_register'',case when p_status=''approved'' then ''approve'' else ''reject'' end,null)) then';
   v_count := (pg_catalog.length(v_definition)-pg_catalog.length(pg_catalog.replace(v_definition,v_old,'')))/pg_catalog.length(v_old);
   if v_count <> 1 then raise exception 'Expected one cash review permission guard; found %',v_count; end if;
   v_definition := pg_catalog.replace(v_definition,v_old,v_new);
