@@ -82,6 +82,14 @@ Deno.serve(async (req: Request) => {
     );
   }
 
+  const salesActions = ["create", "discount"];
+  if (input.permissions?.sales && typeof input.permissions.sales === "object" && !Array.isArray(input.permissions.sales)) {
+    const salesInput = input.permissions.sales as Record<string, unknown>;
+    permissions.sales = Object.fromEntries(
+      salesActions.map((key) => [key, salesInput[key] === true]),
+    );
+  }
+
   const callerClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
