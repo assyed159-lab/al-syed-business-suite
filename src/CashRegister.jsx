@@ -293,6 +293,7 @@ export default function CashRegister({ user, branchId = "" }) {
         </section>
       )}
 
+      {isAdmin && (
       <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div>
@@ -327,6 +328,7 @@ export default function CashRegister({ user, branchId = "" }) {
           </div>
         )}
       </section>
+      )}
 
       {canView && (canRequestCashIn || canRequestCashOut) && <form onSubmit={submitRequest} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
         <h3 style={{ marginTop: 0 }}>New Cash Request</h3>
