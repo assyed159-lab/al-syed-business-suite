@@ -28,7 +28,7 @@ test("any manual or voucher discount requires Sales discount permission", () => 
 });
 
 test("staff provisioning accepts only literal-boolean Sales create and discount grants", () => {
-  assert.match(migration, /e\.key not in \(''create'',''discount'\') or jsonb_typeof\(e\.value\)<>''boolean''/);
+  assert.ok(migration.includes("e.key not in (''create'',''discount'') or jsonb_typeof(e.value)<>''boolean''"));
   assert.match(migration, /v_sales:=jsonb_build_object/);
   assert.match(invitation, /const salesActions = \["create", "discount"\]/);
   assert.match(invitation, /salesActions\.map\(\(key\) => \[key, salesInput\[key\] === true\]\)/);
