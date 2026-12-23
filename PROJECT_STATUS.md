@@ -209,3 +209,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - No production database, staff membership, branch, product, stock, grant, policy, or business data was changed during this review.
 - Full module/action permission rollout remains a shop-readiness blocker; do not treat inventory permission controls as complete staff authorization across the whole suite.
 - Additional read-only production RPC privilege audit (2026-12-23): all 36 public-schema `SECURITY DEFINER` functions have a fixed function-level `search_path`; none is executable by `anon` or `PUBLIC`. Authenticated execution remains enabled only where the application requires it; internal provisioning/trigger functions remain non-callable by end users. This is a positive grant/search-path finding, not proof that every function's business authorization is correct.
+
+## Cloud-only staff management UI — merged PR #42 (2026-12-23)
+
+- PR: https://github.com/assyed159-lab/al-syed-business-suite/pull/42
+- Branch: `fix/cloud-only-staff-management`; tested head `b9c599a8595b6c9ff559c1203628b846de39f5b4`; squash merge commit `ae13b10f51ebc654574f72f4938baa6e93ff19cc`.
+- Replaced the obsolete local username/PIN staff management screen with the existing Supabase Auth email-invitation and cloud branch-membership workflow as the single staff-management path.
+- Existing browser-only local records are not read, modified, or deleted; the screen explains that such records are not cloud login accounts.
+- Retained legacy branch-level permissions and separate Inventory module/action permission controls. Explicitly tells administrators that Sales, Refund, Cash Approval, and Reports module/action permissions are not yet complete.
+- Added `tests/userManagementCloudOnly.test.js` to guard cloud-only staff management, legacy record preservation, and independent Inventory permission controls.
+- All 8 PR checks passed: build/test suite, business settings RLS, cloud stock transfers, support tickets RLS, supplier-payment backup, branch financial read RLS, cloud backup export, and inventory permissions PostgreSQL integration.
+- No production Supabase schema, Auth users, branch memberships, permissions, or business data were changed. Deployment is triggered by the merge and must be verified before calling this change live.
