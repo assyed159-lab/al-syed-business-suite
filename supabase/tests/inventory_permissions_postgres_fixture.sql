@@ -49,7 +49,7 @@ begin
    raise exception 'Branch create permission required';
  end if;
  v_manual_discount:=coalesce(nullif(p_payload->>'manual_discount','')::numeric,0);
- v_discount:=round(v_manual_discount + v_voucher_discount, 2);
+ v_discount := round(v_manual_discount + v_voucher_discount, 2);
  return jsonb_build_object('success',true,'discount',v_discount);
 end;
 $function$;
