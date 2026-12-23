@@ -29,3 +29,10 @@ test("context is allow-listed, bounded, and excludes arbitrary fields", () => {
   assert.equal(safe.secret, undefined);
   assert.equal(safe.currency, "PKR");
 });
+
+test("local assistant identifies itself as Hamdan Shah", () => {
+  assert.match(
+    buildLocalAgentReply("software mein madad chahiye"),
+    /Hamdan Shah/
+  );
+});
