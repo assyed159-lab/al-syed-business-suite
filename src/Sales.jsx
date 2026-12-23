@@ -63,6 +63,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherMessage, setVoucherMessage] = useState("");
   const [items, setItems] = useState([]);
+  const [cartQuantityDrafts, setCartQuantityDrafts] = useState({});
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
   const [cameraMessage, setCameraMessage] = useState("");
@@ -447,7 +448,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     const nextQuantity = parsePosQuantity(requestedQuantity);
     if (nextQuantity === null) {
       setScanMessage("Quantity 0.001 se 999999 tak aur maximum 3 decimal places honi chahiye.");
-      return;
+      return false;
     }
 
     const productMatches = products.filter(p => item.productId
@@ -455,7 +456,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       : String(p.code || "") === String(item.code || ""));
     if (productMatches.length !== 1) {
       alert("Product Inventory mein uniquely identify nahi hua. Stock refresh karein.");
-      return;
+      return false;
     }
     const product = productMatches[0];
 
@@ -467,15 +468,32 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
     if (nextQuantity + otherCartQuantity > Number(product.quantity || 0)) {
       alert(`Available stock sirf ${Math.max(0, Number(product.quantity || 0) - otherCartQuantity)} hai.`);
-      return;
+      return false;
     }
 
     setItems(old => old.map(i => i.id === id ? { ...i, quantity: nextQuantity } : i));
+    return true;
+  }
+
+  function commitCartQuantityDraft(id) {
+    const raw = cartQuantityDrafts[id];
+    if (raw === undefined) return;
+    setCartQuantityDrafts(old => {
+      const next = { ...old };
+      delete next[id];
+      return next;
+    });
+    setCartItemQuantity(id, raw);
   }
 
   function changeCartQuantity(id, amount) {
     const item = items.find(i => i.id === id);
     if (!item) return;
+    setCartQuantityDrafts(old => {
+      const next = { ...old };
+      delete next[id];
+      return next;
+    });
     setCartItemQuantity(id, item.quantity + amount);
   }
 
@@ -1328,8 +1346,9 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
                       max="999999"
                       step="0.001"
                       aria-label={`Quantity for ${item.name}`}
-                      value={item.quantity}
-                      onChange={event => setCartItemQuantity(item.id, event.target.value)}
+                      value={cartQuantityDrafts[item.id] ?? item.quantity}
+                      onChange={event => setCartQuantityDrafts(old => ({ ...old, [item.id]: event.target.value }))}
+                      onBlur={() => commitCartQuantityDraft(item.id)}
                       style={{ ...inputStyle, width: 88, padding: "8px 6px", textAlign: "center" }}
                     />
                     <button
