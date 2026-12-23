@@ -4,11 +4,12 @@ import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, Wallet,
   Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
-  Menu, X, LogOut, Database, Store, RotateCcw, Mail
+  Menu, X, LogOut, Database, Store, RotateCcw, Mail, Sparkles
 } from "lucide-react";
 
 import Login from "./Login.jsx";
 import ContactUs from "./ContactUs.jsx";
+import BusinessAgent from "./BusinessAgent.jsx";
 import SupportInbox from "./SupportInbox.jsx";
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
@@ -51,7 +52,8 @@ const menu = [
   [Database, "Backup & Restore"],
   [Users, "User Management"],
   [SettingsIcon, "Settings"],
-  [Mail, "Contact Us"]
+  [Mail, "Contact Us"],
+  [Sparkles, "AI Agent"]
 ];
 
 const staffPages = [
@@ -64,7 +66,8 @@ const staffPages = [
   "Suppliers",
   "Invoices",
   "Sales Returns",
-  "Contact Us"
+  "Contact Us",
+  "AI Agent"
 ];
 
 const money = value =>
@@ -604,6 +607,21 @@ export default function App() {
           <ContactUs authenticated={Boolean(user && !user.offline)} />
         ) : page === "Support Inbox" && isPlatformAdmin ? (
           <SupportInbox />
+        ) : page === "AI Agent" ? (
+          <BusinessAgent
+            user={user}
+            branchId={selectedBranchId}
+            online={networkOnline && !user?.offline}
+            context={{
+              branchName: branches.find(branch => branch.id === selectedBranchId)?.name || "",
+              todaySales: todayRevenue,
+              todayProfit,
+              todayExpenses: todayExpenseTotal,
+              productCount: cloudProductCount ?? 0,
+              customerCount: typeof totalCustomers === "number" ? totalCustomers : 0,
+              orderCount: sales.filter(sale => isInRange(sale, todayStart, todayEnd)).length
+            }}
+          />
         ) : page === "Dashboard" ? (
           <>
             <section className="welcome">
