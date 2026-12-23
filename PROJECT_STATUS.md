@@ -324,3 +324,21 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Current `review_cash_register_request` allows only business admins to approve/reject. It does not yet consume distinct `cash_register.approve` and `cash_register.reject` grants.
 - Cash Register is currently excluded from the staff navigation allow-list, and the component renders review actions only for admin users. Do not add staff invitation checkboxes until database RPC enforcement, membership permission loading, and UI visibility are implemented together.
 - Opening balance and daily closing remain admin-only and are not part of the staff approval grants.
+
+## Cash Register permission implementation — tested PR awaiting coordinated rollout (2026-12-23)
+
+- PR #61: https://github.com/assyed159-lab/al-syed-business-suite/pull/61
+- Branch: `feature/cash-register-module-permissions`
+- Latest tested head: `1d444ed38caa08bfb1ec6f59f30e3a6cb8612167`
+- Added separate `cash_register.view`, `request_cash_in`, `request_cash_out`, `approve`, and `reject` grants.
+- Existing cash request/review RPCs are patched in place; approval/rejection checks resolve the request's branch before evaluating the correct action.
+- Added a user-scoped RPC returning only the caller's own active branch permission document. Staff Cash Register page is available, but opening balances, ledger balances, and daily closings remain admin-only.
+- Invitation Edge Function accepts only the supported literal-boolean cash permissions.
+- Disposable PostgreSQL integration tests passed for provisioning, denied cash-out without grant, allowed cash-in, denied approval without grant, allowed approval with exactly one ledger entry, denied rejection without grant, allowed rejection with no ledger entry.
+- All 8 required CI checks passed, including Build and PostgreSQL integration. The first CI attempt exposed a test-regex syntax issue and JSX conditional-layout error; both were fixed and the latest full check run passed.
+- PR #61 is intentionally kept in Draft because its migration and invitation Edge Function update must be coordinated with the earlier Sales lifecycle permissions rollout. No production Supabase migration or Edge Function deployment has occurred.
+
+## Production rollout gate
+
+- PR #54 (purchase/expense/payment permissions), PR #59 (Sales return/refund/exchange permissions), and PR #61 (Cash Register permissions) contain production security changes that still require coordinated deployment and live verification.
+- GitHub Pages deployment does not apply Supabase database migrations or deploy Edge Functions. Do not describe these server-side permissions as active until both the database migration and corresponding invitation Edge Function version are applied and verified.
