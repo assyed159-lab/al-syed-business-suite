@@ -198,17 +198,15 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The report CSV formula-injection protection is already present in current `main` via `src/csvExportUtils.js` and `tests/csvExportUtils.test.js`; the old draft PR #29 is stale/duplicative and should not be merged or repeated.
 - This review was read-only. No production migration, function grant, RLS policy, Edge Function, business record, or user setting was changed.
 
-## Active-branch module permission follow-up — draft PR #41 (2026-12-23)
+## Active-branch module permission enforcement — merged and deployed (2026-12-23)
 
-- Draft PR: https://github.com/assyed159-lab/al-syed-business-suite/pull/41
-- Branch: `fix/inventory-permissions-active-branch`; tested head: `e0a3504e56d4018000d442effce684f960a27ca2`.
-- All 7 PR workflows passed: application build, inventory permission PostgreSQL integration, business settings RLS, cloud backup export, support tickets RLS, branch-scoped financial read RLS, and cloud stock transfer.
-- Read-only production review confirmed `branches.is_active` exists and is non-null. The live `has_branch_module_access` helper currently checks active membership and permission JSON but does not require the branch itself to be active. The proposed migration adds that check while preserving the business-admin bypass.
-- Production migration history still ends at `20261222161622 inventory_module_permission_enforcement`; proposed migration `20261222170000` is not applied. The PR remains draft because changing a production authorization function requires owner approval before merge/application.
-- Broader staff permission audit: inventory is currently the only module with explicit server-side module/action checks. POS sales, purchases, expenses, customer payments, returns/exchanges, supplier payments, and related transaction RPCs still rely on the general branch-level `view/create/edit/delete` permission contract. Cash request creation uses branch-level create permission; cash request review, opening balances, and daily closing have explicit business-admin checks. The UI permission catalogue in `src/permissionUtils.js` is not yet wired into these RPCs or staff assignment UI for those modules.
-- No production database, staff membership, branch, product, stock, grant, policy, or business data was changed during this review.
-- Full module/action permission rollout remains a shop-readiness blocker; do not treat inventory permission controls as complete staff authorization across the whole suite.
-- Additional read-only production RPC privilege audit (2026-12-23): all 36 public-schema `SECURITY DEFINER` functions have a fixed function-level `search_path`; none is executable by `anon` or `PUBLIC`. Authenticated execution remains enabled only where the application requires it; internal provisioning/trigger functions remain non-callable by end users. This is a positive grant/search-path finding, not proof that every function's business authorization is correct.
+- The earlier draft PR #41 was superseded and closed; its duplicate migration must not be applied separately.
+- PR #45 merged as `22d6f7529f42c7117d1010e0d1c70b07270f53ad`; all 8 CI checks passed.
+- Production migration `enforce_active_branch_module_permissions` was applied after owner authorization. Read-after-apply verification confirmed staff module access requires an active branch, anonymous execution is denied, and authenticated execution remains available.
+- No business rows, memberships, branch assignments, products, stock, sales, or cash records were modified.
+- Inventory remains the only module with explicit server-side module/action checks. POS sales, purchases, expenses, customer payments, returns/exchanges, supplier payments, and related transaction RPCs still rely on the broader branch-level permission contract. Cash request review, opening balances, and daily closing have explicit business-admin checks.
+- Full module/action permission rollout remains a shop-readiness blocker. Do not interpret inventory controls as complete staff authorization across the suite.
+- The read-only RPC privilege audit found fixed function-level `search_path` on the reviewed SECURITY DEFINER functions and no anonymous/PUBLIC execute grants. This is a grant/search-path finding, not blanket proof of correct business authorization.
 
 ## Cloud-only staff management UI — merged PR #42 (2026-12-23)
 
@@ -231,7 +229,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added `tests/staffInvitationPreflight.test.js`; all 8 PR checks passed (build/test suite, business settings RLS, cloud stock transfer, support tickets RLS, supplier payment backup, branch financial read RLS, cloud backup export, inventory permission PostgreSQL integration).
 - Supabase Edge Function `invite-branch-staff` deployed to production version 4 with `verify_jwt=true`. Read-after-deploy verification confirmed both the active-branch and group-link guards are present in deployed source. No secrets, Auth users, staff memberships, or business data were changed by deployment.
 - Read-only production audit: HS Jewelers and cosmetics is linked to an Al Syed Group and has one active branch; zero active branch staff memberships were found. The end-to-end invite email acceptance and first staff login test is still outstanding; do not mark staff onboarding fully shop-ready until that controlled test passes.
-- Broader Sales, Refund, Cash Approval, Reports, and other module/action staff permissions remain incomplete. Draft PR #41 (inactive-branch module helper) is still unmerged because it changes production authorization and requires owner approval before database migration rollout.
+- Broader Sales, Refund, Cash Approval, Reports, and other module/action staff permissions remain incomplete. The inactive-branch module helper was merged and applied through PR #45 with owner authorization; the old draft PR #41 is closed as superseded.
 
 ## Cloud backup read-only integrity inspector — merged and deployed (2026-12-23)
 
