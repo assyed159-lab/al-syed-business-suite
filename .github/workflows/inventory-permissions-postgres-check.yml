@@ -56,6 +56,9 @@ jobs:
       - name: Apply Sales return, refund and exchange permission migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223080000_sales_return_refund_exchange_permissions.sql
 
+      - name: Apply Cash Register module permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223090000_cash_register_module_permissions.sql
+
       - name: Run inventory and Sales permission integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/inventory_permissions_postgres.test.sql
 
