@@ -46,6 +46,7 @@ const initialPermissions = () => ({
     create_exchange: false
   },
   cash_register: {
+    view: false,
     request_cash_in: false,
     request_cash_out: false,
     approve: false,
@@ -153,7 +154,7 @@ export default function UserManagement({ branches = [] }) {
           Staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
         <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af", fontSize: 13, lineHeight: 1.55 }}>
-          <strong>Permission status:</strong> Inventory actions aur POS Sales create/discount actions alag control hote hain. Refund, Cash Approval, Purchases, Expenses aur Reports ke detailed action permissions abhi mukammal nahi; legacy branch-level permissions ko unka replacement na samjhein.
+          <strong>Permission status:</strong> Inventory actions aur POS Sales create/discount actions alag control hote hain. Cash Register aur Sales lifecycle ke action permissions alag hain; opening balance aur daily closing admin-only hain.
         </div>
 
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
@@ -205,6 +206,7 @@ export default function UserManagement({ branches = [] }) {
           <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Cash In request, Cash Out request, approval aur rejection alag controls hain. Approval sirf trusted manager ko dein; opening balance aur daily closing admin-only rahenge.</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
             {[
+              ["view", "View Cash Register"],
               ["request_cash_in", "Request Cash In"],
               ["request_cash_out", "Request Cash Out"],
               ["approve", "Approve Cash Request"],
