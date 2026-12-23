@@ -22,7 +22,7 @@ test("approval and rejection are distinct and checked against the request branch
 });
 
 test("staff provisioning validates and persists only supported literal boolean cash grants", () => {
-  assert.match(migration, /e\.key not in \(''view'',''request_cash_in'',''request_cash_out'',''approve'',''reject'\') or jsonb_typeof\(e\.value\)<>''boolean''/);
+  assert.ok(migration.includes("e.key not in (''view'',''request_cash_in'',''request_cash_out'',''approve'',''reject'') or jsonb_typeof(e.value)<>''boolean''"));
   assert.match(migration, /''view'',coalesce\(\(p_permissions#>>''\{cash_register,view\}''\)::boolean,false\)/);
   assert.match(invitation, /const cashRegisterActions = \["view", "request_cash_in", "request_cash_out", "approve", "reject"\]/);
   assert.match(invitation, /cashRegisterActions\.map\(\(key\) => \[key, cashInput\[key\] === true\]\)/);
