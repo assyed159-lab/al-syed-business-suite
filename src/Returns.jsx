@@ -42,7 +42,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     try {
       const session = getCloudSessionContext();
       if (!session.online || !branchId) throw new Error("Online Supabase login aur active branch zaroori hai.");
-      const [cloudSales, cloudReturns, cloudProducts] = await Promise.all([
+      const [cloudSales, cloudReturns, cloudProducts, cloudExchanges] = await Promise.all([
         getCloudBranchSales(branchId),
         getCloudBranchSalesReturns(branchId),
         getCloudBranchProducts(branchId),
