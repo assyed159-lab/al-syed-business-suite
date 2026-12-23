@@ -170,3 +170,15 @@ PR #40 merged to `main` as commit `d396415d7c3cc1a3eb3b869ba794dcb58ceb27be`.
 - GitHub Pages deployment run #51243360299 completed successfully for main commit `19b92fb062ab73e7032f7aac13e96602bec807c6`, which includes the POS fix merged as PR #40 (merge commit `d396415d7c3cc1a3eb3b869ba794dcb58ceb27be`).
 - The earlier deployment attempt for the merge commit was cancelled when the newer main-branch deployment superseded it; the final deployment for the newer main commit succeeded.
 - No owner action, database migration, or repeat setup is required for this code deployment.
+
+## Production verification of cloud stock transfers and backup RPC — 2026-12-23
+
+A read-only review of the live Supabase project confirmed that the stock-transfer and legacy supplier-payment backup database migrations are already recorded in production migration history:
+
+- `20261222101016 cloud_stock_transfers_atomic`, followed by `20261222101049 restrict_stock_transfer_rpc_execute` and `20261222101202 stock_transfer_fk_indexes`.
+- `20261222102020 supplier_payments_admin_backup_rpc`.
+- The live `stock_transfers` table exists with RLS enabled and a business-admin-only SELECT policy.
+- The live `commit_stock_transfer` RPC is SECURITY DEFINER with an empty search path; authenticated execution is allowed and anonymous execution is denied.
+- The legacy supplier-payment backup RPC is also SECURITY DEFINER with an empty search path; authenticated execution is allowed and anonymous execution is denied.
+- Current `main` already contains the cloud stock-transfer UI/client and cloud backup export code. Draft PR #2 and PR #3 are stale/diverged historical implementation branches; do not merge them blindly or repeat their migrations.
+- This review was read-only. No production schema, permissions, business rows, stock, or backup files were changed or exported.
