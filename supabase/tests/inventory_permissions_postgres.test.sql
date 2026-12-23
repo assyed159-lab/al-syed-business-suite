@@ -97,3 +97,36 @@ begin
 end;
 $rls$;
 commit;
+
+-- Staff module permissions must stop granting access when their branch is inactive.
+update public.branches
+set is_active = false
+where id = '20000000-0000-4000-8000-000000000001';
+
+do $inactive_branch$
+begin
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  if public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'inventory','view','view'
+  ) then
+    raise exception 'Staff must not retain module access to an inactive branch';
+  end if;
+
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  if not public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'inventory','view','view'
+  ) then
+    raise exception 'Business admin access behavior changed for an inactive branch';
+  end if;
+end;
+$inactive_branch$;
+
+update public.branches
+set is_active = true
+where id = '20000000-0000-4000-8000-000000000001';
+
+select 'inactive branch module permission checks passed' as result;
