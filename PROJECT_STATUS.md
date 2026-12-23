@@ -182,3 +182,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The legacy supplier-payment backup RPC is also SECURITY DEFINER with an empty search path; authenticated execution is allowed and anonymous execution is denied.
 - Current `main` already contains the cloud stock-transfer UI/client and cloud backup export code. Draft PR #2 and PR #3 are stale/diverged historical implementation branches; do not merge them blindly or repeat their migrations.
 - This review was read-only. No production schema, permissions, business rows, stock, or backup files were changed or exported.
+
+## Supabase security advisor review — 2026-12-23
+
+- Current Supabase security checks report leaked-password protection disabled. This is an Auth-level security setting and must be enabled by the project owner before public self-registration or broad external rollout; it was not changed during this review.
+- The advisor also flags 34 authenticated-callable SECURITY DEFINER functions. This warning is not by itself proof of an authorization bypass: several are intentional transaction RPCs with explicit business/branch checks and a fixed empty search path. Continue function-by-function review, especially administrative helpers, before public SaaS onboarding.
+- No security setting, function grant, RLS policy, or production data was changed during this review.
