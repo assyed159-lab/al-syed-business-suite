@@ -1,14 +1,25 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://assyed159-lab.github.io",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Content-Type": "application/json"
-};
+const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") || "https://assyed159-lab.github.io")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
-function json(status: number, body: Record<string, unknown>) {
-  return new Response(JSON.stringify(body), { status, headers: corsHeaders });
+function corsHeaders(origin: string | null) {
+  const allowed = Boolean(origin && allowedOrigins.includes(origin));
+  return {
+    "Access-Control-Allow-Origin": allowed ? origin! : "null",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin"
+  };
+}
+
+function json(status: number, body: Record<string, unknown>, origin: string | null) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json" }
+  });
 }
 
 function cleanContext(input: unknown) {
@@ -29,39 +40,44 @@ async function readJson(response: Response) {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+  const origin = req.headers.get("Origin");
+  const headers = corsHeaders(origin);
+  if (!allowedOrigins.length || !origin || !allowedOrigins.includes(origin)) {
+    return json(403, { error: "origin_not_allowed" }, origin);
+  }
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
+  if (req.method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
 
   const authorization = req.headers.get("Authorization") || "";
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
   const apiKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-  if (!token || !apiKey || !supabaseUrl) return json(401, { error: "unauthorized" });
+  if (!token || !apiKey || !supabaseUrl) return json(401, { error: "unauthorized" }, origin);
 
   let body: Record<string, unknown>;
-  try { body = await req.json(); } catch { return json(400, { error: "invalid_json" }); }
+  try { body = await req.json(); } catch { return json(400, { error: "invalid_json" }, origin); }
   const message = String(body.message || "").trim();
   const branchId = String(body.branch_id || "").trim();
   if (!message || message.length > 1200 || !branchId || branchId.length > 80) {
-    return json(400, { error: "invalid_request", message: "Sawal 1,200 characters tak aur active branch zaroori hai." });
+    return json(400, { error: "invalid_request", message: "Sawal 1,200 characters tak aur active branch zaroori hai." }, origin);
   }
 
   const headers = { apikey: apiKey, Authorization: `Bearer ${token}`, Accept: "application/json" };
   try {
     const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, { headers });
-    if (!userResponse.ok) return json(401, { error: "invalid_session" });
+    if (!userResponse.ok) return json(401, { error: "invalid_session" }, origin);
     const user = await readJson(userResponse);
-    if (!user?.id) return json(401, { error: "invalid_session" });
+    if (!user?.id) return json(401, { error: "invalid_session" }, origin);
 
     const membershipUrl = new URL(`${supabaseUrl}/rest/v1/business_members`);
     membershipUrl.searchParams.set("select", "business_id,role");
     membershipUrl.searchParams.set("user_id", `eq.${user.id}`);
     membershipUrl.searchParams.set("limit", "2");
     const membershipResponse = await fetch(membershipUrl, { headers });
-    if (!membershipResponse.ok) return json(403, { error: "membership_unavailable" });
+    if (!membershipResponse.ok) return json(403, { error: "membership_unavailable" }, origin);
     const memberships = await readJson(membershipResponse);
     if (!Array.isArray(memberships) || memberships.length !== 1 || !["admin", "staff"].includes(memberships[0]?.role)) {
-      return json(403, { error: "business_access_required" });
+      return json(403, { error: "business_access_required" }, origin);
     }
     const businessId = String(memberships[0].business_id);
 
@@ -72,9 +88,9 @@ Deno.serve(async (req: Request) => {
     branchUrl.searchParams.set("is_active", "eq.true");
     branchUrl.searchParams.set("limit", "1");
     const branchResponse = await fetch(branchUrl, { headers });
-    if (!branchResponse.ok) return json(403, { error: "branch_access_denied" });
+    if (!branchResponse.ok) return json(403, { error: "branch_access_denied" }, origin);
     const branches = await readJson(branchResponse);
-    if (!Array.isArray(branches) || branches.length !== 1) return json(403, { error: "active_branch_required" });
+    if (!Array.isArray(branches) || branches.length !== 1) return json(403, { error: "active_branch_required" }, origin);
 
     if (memberships[0].role === "staff") {
       const assignmentUrl = new URL(`${supabaseUrl}/rest/v1/branch_memberships`);
@@ -86,7 +102,7 @@ Deno.serve(async (req: Request) => {
       assignmentUrl.searchParams.set("limit", "1");
       const assignmentResponse = await fetch(assignmentUrl, { headers });
       const assignments = assignmentResponse.ok ? await readJson(assignmentResponse) : null;
-      if (!Array.isArray(assignments) || assignments.length !== 1) return json(403, { error: "active_branch_assignment_required" });
+      if (!Array.isArray(assignments) || assignments.length !== 1) return json(403, { error: "active_branch_assignment_required" }, origin);
     }
 
     const context = cleanContext(body.context);
@@ -123,13 +139,13 @@ Deno.serve(async (req: Request) => {
     });
     const aiBody = await readJson(aiResponse);
     if (!aiResponse.ok) {
-      return json(502, { error: "ai_provider_error", message: "AI service abhi jawab nahi de saka. Thori dair baad dobara koshish karein." });
+      return json(502, { error: "ai_provider_error", message: "AI service abhi jawab nahi de saka. Thori dair baad dobara koshish karein." }, origin);
     }
     const reply = String(aiBody?.choices?.[0]?.message?.content || "").trim();
-    if (!reply) return json(502, { error: "empty_ai_response" });
-    return json(200, { mode: "ai", reply });
+    if (!reply) return json(502, { error: "empty_ai_response" }, origin);
+    return json(200, { mode: "ai", reply }, origin);
   } catch (error) {
     console.error("business-agent request failed", error);
-    return json(500, { error: "agent_unavailable", message: "Assistant abhi available nahi. Dobara koshish karein." });
+    return json(500, { error: "agent_unavailable", message: "Assistant abhi available nahi. Dobara koshish karein." }, origin);
   }
 });
