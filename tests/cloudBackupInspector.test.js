@@ -95,3 +95,17 @@ test("cloud backup inspection remains read-only and clearly disclaims restore", 
   assert.ok(report.warnings.some(item => item.includes("Read-only")));
   assert.ok(report.warnings.some(item => item.includes("not a one-click restore")));
 });
+
+
+test("cloud backup inspector respects the composite branch membership identity", () => {
+  const archive = sample({
+    branch_memberships: [
+      { branch_id: "branch-1", user_id: "staff-1" },
+      { branch_id: "branch-2", user_id: "staff-1" },
+      { branch_id: "branch-1", user_id: "staff-1" }
+    ]
+  });
+  const report = analyzeCloudBackup(archive);
+  assert.equal(report.duplicateStableIds, 1);
+  assert.equal(report.recordsWithoutStableId, 0);
+});
