@@ -66,7 +66,7 @@ begin
  end if;
  v_paid:=coalesce(nullif(p_payload->>'paid','')::numeric,0);
  if v_paid>v_total then raise exception 'Paid amount cannot exceed purchase total'; end if;
- v_remaining:=greatest(v_total-v_paid,0);
+ v_remaining := greatest(v_total - v_paid, 0);
  if v_paid > 0 then
   return jsonb_build_object('success',true,'paid',v_paid);
  end if;
