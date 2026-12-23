@@ -233,13 +233,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Read-only production audit: HS Jewelers and cosmetics is linked to an Al Syed Group and has one active branch; zero active branch staff memberships were found. The end-to-end invite email acceptance and first staff login test is still outstanding; do not mark staff onboarding fully shop-ready until that controlled test passes.
 - Broader Sales, Refund, Cash Approval, Reports, and other module/action staff permissions remain incomplete. Draft PR #41 (inactive-branch module helper) is still unmerged because it changes production authorization and requires owner approval before database migration rollout.
 
-## Cloud backup read-only integrity inspector — draft PR
+## Cloud backup read-only integrity inspector — merged and deployed (2026-12-23)
 
-- Branch: \`feature/cloud-backup-readonly-inspector\`, based on main commit \`733c003591094ea4c33d5d6625af60c254f7fb50\`.
+- PR #44: https://github.com/assyed159-lab/al-syed-business-suite/pull/44
+- Branch: `feature/cloud-backup-readonly-inspector`; tested head `fafda74e44bb824d1e919a6d44cf13a25e09c3ed`; squash merge commit `2ded07c636e3e2721d58dde47bc2de76251e0f9d`.
 - Adds an Admin Backup screen tool to inspect a downloaded Supabase cloud export without importing it or changing localStorage/database records.
 - Validates archive format/version, single-business identity, table names and row shapes, per-table record-count manifest, and total record count.
-- Reports duplicate stable IDs, rows missing a stable ID, and rows whose \`business_id\` differs from the archive's selected business.
+- Reports duplicate stable IDs, rows missing a stable ID, and rows whose `business_id` differs from the archive's selected business.
+- Branch membership duplicate detection uses the composite identity `(branch_id, user_id)`, so a staff member assigned to multiple branches is not falsely reported as a duplicate.
 - Explicitly warns that this is not a cloud restore, and does not verify all foreign keys, stock/cash reconciliation, Supabase Storage files, or Auth identities.
-- Adds regression coverage for valid archives, tampered manifests, malformed rows, duplicate/missing IDs, cross-business mismatches, and read-only behavior.
-- CI initially passed; an additional review caught and fixed a composite-key audit issue for staff assigned to multiple branches. The updated branch-membership check uses (branch_id, user_id), with a regression test. CI is rerunning for the corrected commit. It does not perform any Supabase writes and must not be treated as a restore solution.
-
+- All 8 PR checks passed, including application build and PostgreSQL integration checks. The merge commit's GitHub Pages build and deployment both completed successfully.
+- Read-only file inspection only: no Supabase RPCs, database writes, migrations, localStorage writes, or Edge Function changes. This feature must not be treated as a restore solution.
