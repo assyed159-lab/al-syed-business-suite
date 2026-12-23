@@ -263,3 +263,18 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #48 renamed the in-app assistant display name to **Hamdan Shah** and merged as commit `7533f0d517a55a1c4286ec42177d98b69a6aa82c`. The change updates the chat heading, welcome message, local assistant self-introduction, and accessibility label; it does not change the product brand **Al Syed Business Suite** or the agent's security boundaries.
 - PR #48 passed all 8 required CI checks. GitHub Pages Build and Deploy both completed successfully for the merge commit.
 - The assistant is deployed, but its advanced provider mode remains inactive until the owner separately approves and configures a provider secret.
+
+## POS Sales create and discount permissions — merged and deployed (2026-12-23)
+
+- PR #52: https://github.com/assyed159-lab/al-syed-business-suite/pull/52
+- Merged to `main` as `28b38b7310bacfe3f9d4d8046fb6408a056ed369` after all 8 required CI checks passed, including the dedicated disposable-PostgreSQL permission integration test.
+- Staff invitation UI now exposes separate `Create Sale` and `Apply Discount` controls. The invitation Edge Function validates only the supported literal-boolean Sales grants and sends them through the trusted service-role-only membership provisioning RPC.
+- Production migration `sales_create_discount_permissions` was applied successfully; Supabase migration history records version `20261223060244`.
+- POS checkout now requires the explicit nested `sales.create` grant when that Sales permission object is present. A non-zero final manual/voucher discount additionally requires `sales.discount`.
+- Explicit nested denials are preserved. Legacy memberships that have no nested Sales permission object retain the existing branch-level create fallback for compatibility; existing staff memberships were not bulk-modified. Therefore this is not yet a blanket reauthorization of all historic staff accounts.
+- Supabase Edge Function `invite-branch-staff` deployed as version 5 with JWT verification enabled. Read-after-deploy verification confirmed the new Sales grant validation is active.
+- Read-after-apply database checks confirmed the POS sale and discount guards are active, the provisioning RPC persists Sales grants, `service_role` can execute it, and `authenticated` / `anon` cannot.
+- GitHub Pages Build and Deploy both completed successfully for the merge commit.
+- No staff invitation, membership, existing sale, stock, cash, or other business record was changed during rollout.
+- Controlled end-to-end invitation acceptance and first staff login testing remains outstanding and requires an owner-approved test email.
+- Other detailed module/action permissions (Purchases, Expenses, Customer Payments, Returns/Exchanges, Refunds, Cash Approval, Reports) remain unfinished. Do not describe all staff permissions as complete or call the suite shop-ready yet.
