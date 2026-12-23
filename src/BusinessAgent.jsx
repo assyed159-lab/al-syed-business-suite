@@ -13,7 +13,7 @@ const quickQuestions = [
 export default function BusinessAgent({ user, branchId, context = {}, online = true }) {
   const [messages, setMessages] = useState([{
     role: "assistant",
-    text: "Assalam-o-alaikum! Main Al Syed Business Suite Assistant hoon. Aap sales, profit, stock, customers ya software ke modules ke bare mein pooch sakte hain."
+    text: "Assalam-o-alaikum! Main Hamdan Shah hoon. Aap sales, profit, stock, customers ya software ke modules ke bare mein pooch sakte hain."
   }]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -77,7 +77,7 @@ export default function BusinessAgent({ user, branchId, context = {}, online = t
             <Sparkles size={26} />
           </div>
           <div style={{ flex: 1 }}>
-            <h2 style={{ margin: 0, fontSize: 21 }}>Al Syed AI Agent</h2>
+            <h2 style={{ margin: 0, fontSize: 21 }}>Hamdan Shah</h2>
             <p style={{ margin: "5px 0 0", color: "#dbeafe", fontSize: 13 }}>
               Business assistant · {context.branchName || "Selected branch"}
             </p>
@@ -110,7 +110,7 @@ export default function BusinessAgent({ user, branchId, context = {}, online = t
         )}
 
         <form onSubmit={event => { event.preventDefault(); sendMessage(); }} style={{ display: "flex", gap: 10, padding: 18, borderTop: "1px solid #e2e8f0" }}>
-          <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} maxLength={1200} rows={2} placeholder="Apna sawal yahan likhein..." aria-label="Ask the Al Syed AI Agent" style={{ flex: 1, resize: "vertical", minWidth: 0, border: "1px solid #cbd5e1", borderRadius: 13, padding: "12px 14px", font: "inherit", fontSize: 14, outlineColor: "#2563eb" }} />
+          <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} maxLength={1200} rows={2} placeholder="Apna sawal yahan likhein..." aria-label="Ask the Hamdan Shah" style={{ flex: 1, resize: "vertical", minWidth: 0, border: "1px solid #cbd5e1", borderRadius: 13, padding: "12px 14px", font: "inherit", fontSize: 14, outlineColor: "#2563eb" }} />
           <button type="submit" disabled={busy || !draft.trim() || !online} aria-label="Send message" style={{ alignSelf: "stretch", minWidth: 52, border: 0, borderRadius: 13, background: busy || !draft.trim() || !online ? "#94a3b8" : "#1d4ed8", color: "#fff", cursor: busy || !draft.trim() || !online ? "not-allowed" : "pointer" }}><Send size={19} /></button>
         </form>
         {error && <p role="alert" style={{ margin: "0 18px 16px", color: "#b45309", fontSize: 13 }}>{!online ? <WifiOff size={14} style={{ verticalAlign: "middle", marginRight: 5 }} /> : null}{error}</p>}
