@@ -40,7 +40,10 @@ const initialPermissions = () => ({
   },
   sales: {
     create: false,
-    discount: false
+    discount: false,
+    create_return: false,
+    confirm_refund_payout: false,
+    create_exchange: false
   }
 });
 
@@ -193,9 +196,9 @@ export default function UserManagement({ branches = [] }) {
           </div>
 
           <strong>POS Sales permissions</strong>
-          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>In permissions se staff ko POS sale banane aur discount dene ka ikhtiyar milega. Dono alag control hain.</p>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Sale banana, discount, return, refund payout aur exchange har aik ka alag ikhtiyar hai. Refund payout ko sirf bharosemand staff ko dein.</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
-            {["create", "discount"].map(permission => (
+            {["create", "discount", "create_return", "confirm_refund_payout", "create_exchange"].map(permission => (
               <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <input
                   type="checkbox"
@@ -206,7 +209,13 @@ export default function UserManagement({ branches = [] }) {
                   }))}
                   aria-label={`POS Sales ${permission}`}
                 />
-                {permission === "create" ? "Create Sale" : "Apply Discount"}
+                {{
+                  create: "Create Sale",
+                  discount: "Apply Discount",
+                  create_return: "Create Return",
+                  confirm_refund_payout: "Confirm Refund Payout",
+                  create_exchange: "Create Exchange"
+                }[permission]}
               </label>
             ))}
           </div>
