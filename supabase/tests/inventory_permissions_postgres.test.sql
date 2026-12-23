@@ -220,3 +220,97 @@ end;
 $sales_granted$;
 
 select 'Sales create and discount permission checks passed' as result;
+
+
+-- Purchase, expense and customer/supplier payment actions require their own nested grants.
+do $financial_provisioning$
+declare v_result jsonb;
+begin
+ perform set_config('request.jwt.claim.role','service_role',false);
+ v_result:=public.assign_branch_staff_membership(
+  '10000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  '40000000-0000-4000-8000-000000000002',
+  'staff',
+  '{"view":true,"create":true,"edit":true,"delete":false,
+    "inventory":{"view":true,"create":false,"edit":false,"delete":false,"adjust_stock":false},
+    "sales":{"create":true,"discount":true},
+    "purchases":{"create":false},"expenses":{"create":false},
+    "supplier_payments":{"create":false},"customer_payments":{"create":false}}'::jsonb
+ );
+ if v_result->'permissions'->'purchases'->>'create'<>'false'
+    or v_result->'permissions'->'expenses'->>'create'<>'false'
+    or v_result->'permissions'->'supplier_payments'->>'create'<>'false'
+    or v_result->'permissions'->'customer_payments'->>'create'<>'false' then
+  raise exception 'Financial module provisioning did not preserve explicit denials';
+ end if;
+end;
+$financial_provisioning$;
+
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+
+do $financial_denials$
+begin
+ begin
+  perform public.commit_purchase('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','paid',0));
+  raise exception 'Unexpected purchase without purchases.create';
+ exception when others then
+  if sqlerrm<>'Purchase create permission required' then raise; end if;
+ end;
+ begin
+  perform public.commit_expense('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+  raise exception 'Unexpected expense without expenses.create';
+ exception when others then
+  if sqlerrm<>'Expense create permission required' then raise; end if;
+ end;
+ begin
+  perform public.commit_supplier_payment('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+  raise exception 'Unexpected supplier payment without supplier_payments.create';
+ exception when others then
+  if sqlerrm<>'Supplier payment create permission required' then raise; end if;
+ end;
+ begin
+  perform public.commit_customer_payment('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+  raise exception 'Unexpected customer payment without customer_payments.create';
+ exception when others then
+  if sqlerrm<>'Customer payment create permission required' then raise; end if;
+ end;
+end;
+$financial_denials$;
+
+update public.branch_memberships set permissions=
+ jsonb_set(jsonb_set(jsonb_set(jsonb_set(permissions,
+  '{purchases,create}','true'::jsonb,true),
+  '{expenses,create}','true'::jsonb,true),
+  '{supplier_payments,create}','true'::jsonb,true),
+  '{customer_payments,create}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+ and user_id='40000000-0000-4000-8000-000000000002';
+
+do $financial_grants$
+declare v_result jsonb;
+begin
+ v_result:=public.commit_purchase('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','paid',0));
+ if v_result->>'success'<>'true' then raise exception 'Explicit purchases.create grant was not honored'; end if;
+ v_result:=public.commit_purchase('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','paid',10));
+ if v_result->>'success'<>'true' then raise exception 'Explicit supplier_payments.create grant should allow initial purchase payment'; end if;
+ v_result:=public.commit_expense('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+ if v_result->>'success'<>'true' then raise exception 'Explicit expenses.create grant was not honored'; end if;
+ v_result:=public.commit_supplier_payment('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+ if v_result->>'success'<>'true' then raise exception 'Explicit supplier_payments.create grant was not honored'; end if;
+ v_result:=public.commit_customer_payment('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+ if v_result->>'success'<>'true' then raise exception 'Explicit customer_payments.create grant was not honored'; end if;
+end;
+$financial_grants$;
+
+select 'purchase, expense and payment permission checks passed' as result;
