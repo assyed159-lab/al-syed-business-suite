@@ -164,3 +164,9 @@ PR #40 merged to `main` as commit `d396415d7c3cc1a3eb3b869ba794dcb58ceb27be`.
 - All seven PR checks passed, including application storage tests/build and the existing PostgreSQL integration checks.
 - No database migration or production business-data changes were made.
 - GitHub Pages deployment for commit `d396415d7c3cc1a3eb3b869ba794dcb58ceb27be` must be verified before this POS fix is described as live.
+
+## POS fractional quantity and bank transfer fix — deployed 2026-12-23
+
+- GitHub Pages deployment run #51243360299 completed successfully for main commit `19b92fb062ab73e7032f7aac13e96602bec807c6`, which includes the POS fix merged as PR #40 (merge commit `d396415d7c3cc1a3eb3b869ba794dcb58ceb27be`).
+- The earlier deployment attempt for the merge commit was cancelled when the newer main-branch deployment superseded it; the final deployment for the newer main commit succeeded.
+- No owner action, database migration, or repeat setup is required for this code deployment.
