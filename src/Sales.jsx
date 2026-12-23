@@ -9,6 +9,7 @@ import { Html5Qrcode } from "html5-qrcode";
 import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
+import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -62,6 +63,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherMessage, setVoucherMessage] = useState("");
   const [items, setItems] = useState([]);
+  const [cartQuantityDrafts, setCartQuantityDrafts] = useState({});
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
   const [cameraMessage, setCameraMessage] = useState("");
@@ -198,7 +200,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   }
 
   function addItem(product, requestedQuantity = quantity) {
-    const qty = Number(requestedQuantity);
+    const qty = parsePosQuantity(requestedQuantity);
     const latestProducts = products;
 
     const productMatches = product.id
@@ -212,8 +214,8 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     }
     const currentProduct = productMatches[0];
 
-    if (!Number.isInteger(qty) || qty < 1) {
-      alert("Valid quantity enter karein.");
+    if (qty === null) {
+      alert("Quantity 0.001 se 999999 tak ho sakti hai aur maximum 3 decimal places honi chahiye.");
       return false;
     }
 
@@ -439,43 +441,60 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
   const loyaltyPointsEarned = calculateLoyaltyPoints(total, selectedCustomer?.id ?? selectedCustomer?._id);
 
-  function changeCartQuantity(id, amount) {
+  function setCartItemQuantity(id, requestedQuantity) {
     const item = items.find(i => i.id === id);
     if (!item) return;
 
-    const nextQuantity = item.quantity + amount;
-    if (nextQuantity < 1) return;
-
-    const latestProducts = products;
-    const product = latestProducts.find(p => p.code === item.code);
-
-    if (!product) {
-      alert("Product Inventory mein nahi mila.");
-      return;
+    const nextQuantity = parsePosQuantity(requestedQuantity);
+    if (nextQuantity === null) {
+      setScanMessage("Quantity 0.001 se 999999 tak aur maximum 3 decimal places honi chahiye.");
+      return false;
     }
+
+    const productMatches = products.filter(p => item.productId
+      ? String(p.id || "") === String(item.productId)
+      : String(p.code || "") === String(item.code || ""));
+    if (productMatches.length !== 1) {
+      alert("Product Inventory mein uniquely identify nahi hua. Stock refresh karein.");
+      return false;
+    }
+    const product = productMatches[0];
 
     const otherCartQuantity = items
-      .filter(i => i.code === item.code && i.id !== id)
+      .filter(i => i.id !== id && (item.productId
+        ? String(i.productId || "") === String(item.productId)
+        : (!i.productId && String(i.code || "") === String(item.code || ""))))
       .reduce((sum, i) => sum + i.quantity, 0);
 
-    if (
-      nextQuantity + otherCartQuantity >
-      Number(product.quantity || 0)
-    ) {
-      alert(
-        `Available stock sirf ${Math.max(
-          0,
-          Number(product.quantity || 0) - otherCartQuantity
-        )} hai.`
-      );
-      return;
+    if (nextQuantity + otherCartQuantity > Number(product.quantity || 0)) {
+      alert(`Available stock sirf ${Math.max(0, Number(product.quantity || 0) - otherCartQuantity)} hai.`);
+      return false;
     }
 
-    setItems(old =>
-      old.map(i =>
-        i.id === id ? { ...i, quantity: nextQuantity } : i
-      )
-    );
+    setItems(old => old.map(i => i.id === id ? { ...i, quantity: nextQuantity } : i));
+    return true;
+  }
+
+  function commitCartQuantityDraft(id) {
+    const raw = cartQuantityDrafts[id];
+    if (raw === undefined) return;
+    setCartQuantityDrafts(old => {
+      const next = { ...old };
+      delete next[id];
+      return next;
+    });
+    setCartItemQuantity(id, raw);
+  }
+
+  function changeCartQuantity(id, amount) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    setCartQuantityDrafts(old => {
+      const next = { ...old };
+      delete next[id];
+      return next;
+    });
+    setCartItemQuantity(id, item.quantity + amount);
   }
 
   function removeItem(id) {
@@ -567,7 +586,7 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       manual_discount: Number(manualDiscountAmount.toFixed(2)),
       voucher_code: appliedVoucher?.code || null,
       received: Number(receivedAmount.toFixed(2)),
-      payment_method: String(paymentMethod || "Cash").toLowerCase(),
+      payment_method: normalizePosPaymentMethod(paymentMethod),
       items: items.map(item => ({
         product_id: item.productId,
         quantity: Number(item.quantity)
@@ -1154,8 +1173,9 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
               </label>
               <input
                 type="number"
-                min="1"
-                step="1"
+                min="0.001"
+                max="999999"
+                step="0.001"
                 value={quantity}
                 onChange={e => setQuantity(e.target.value)}
                 style={{ ...inputStyle, marginTop: 6 }}
@@ -1320,7 +1340,17 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
                     >
                       <Minus size={14} />
                     </button>
-                    <strong>{item.quantity}</strong>
+                    <input
+                      type="number"
+                      min="0.001"
+                      max="999999"
+                      step="0.001"
+                      aria-label={`Quantity for ${item.name}`}
+                      value={cartQuantityDrafts[item.id] ?? item.quantity}
+                      onChange={event => setCartQuantityDrafts(old => ({ ...old, [item.id]: event.target.value }))}
+                      onBlur={() => commitCartQuantityDraft(item.id)}
+                      style={{ ...inputStyle, width: 88, padding: "8px 6px", textAlign: "center" }}
+                    />
                     <button
                       type="button"
                       style={buttonStyle}
