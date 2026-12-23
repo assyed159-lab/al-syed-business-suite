@@ -19,3 +19,9 @@ test("staff provisioning RPC remains service-role only",()=>{
 test("nested inventory permission whitelist rejects unknown action keys",()=>{
  assert.match(migration,/where e\.key not in \('view','create','edit','delete','adjust_stock'\) or jsonb_typeof\(e\.value\)<>'boolean'/);
 });
+
+test("staff invitation accepts only the supported literal-boolean Sales grants",()=>{
+ assert.match(source,/const salesActions = \["create", "discount"\]/);
+ assert.match(source,/salesActions\.map\(\(key\) => \[key, salesInput\[key\] === true\]\)/);
+ assert.match(source,/!Array\.isArray\(input\.permissions\.sales\)/);
+});
