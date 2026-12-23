@@ -353,7 +353,7 @@ begin
     '{"view":true,"create":true,"edit":false,"delete":false,
       "inventory":{"view":true,"create":false,"edit":false,"delete":false,"adjust_stock":false},
       "sales":{"create":true,"discount":false,"create_return":false,"confirm_refund_payout":false,"create_exchange":false},
-      "cash_register":{"request_cash_in":true,"request_cash_out":false,"approve":false,"reject":false}}'::jsonb
+      "cash_register":{"view":true,"request_cash_in":true,"request_cash_out":false,"approve":false,"reject":false}}'::jsonb
   );
   if v_result->'permissions'->'cash_register'->>'request_cash_in'<>'true'
      or v_result->'permissions'->'cash_register'->>'request_cash_out'<>'false'
