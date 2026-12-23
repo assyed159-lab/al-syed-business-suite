@@ -1,6 +1,6 @@
 # Al Syed Business Suite — Project Status
 
-Last reviewed: 2026-12-22
+Last reviewed: 2026-12-23
 Repository: `assyed159-lab/al-syed-business-suite`
 Production URL: https://assyed159-lab.github.io/al-syed-business-suite/
 
@@ -151,3 +151,16 @@ A new draft implementation is being prepared on branch `feature/inventory-server
 - GitHub Pages build and deployment for PR #38 commit completed successfully.
 - Existing staff permissions were not bulk-modified; legacy flat permission documents retain backward-compatible behavior. New inventory grants are assigned through the staff invitation flow.
 - Production schema and Edge Function are live; no staff invitation or permission assignment was sent as part of this deployment.
+
+
+## POS fractional quantities and payment mapping — merged 2026-12-23
+
+PR #40 merged to `main` as commit `d396415d7c3cc1a3eb3b869ba794dcb58ceb27be`.
+
+- POS now accepts fractional sale quantities from 0.001 to 999999 with up to three decimal places, matching the existing PostgreSQL `numeric(14,3)` sale-item quantity contract.
+- Cart quantities can be edited directly; stock validation uses stable product IDs where available, avoiding ambiguous duplicate product-code matches.
+- The POS payment label `Bank Transfer` is normalized to the server RPC value `bank`, so it is no longer silently categorized as `other`.
+- Added unit tests for valid/invalid fractional quantities and payment-method normalization.
+- All seven PR checks passed, including application storage tests/build and the existing PostgreSQL integration checks.
+- No database migration or production business-data changes were made.
+- GitHub Pages deployment for commit `d396415d7c3cc1a3eb3b869ba794dcb58ceb27be` must be verified before this POS fix is described as live.
