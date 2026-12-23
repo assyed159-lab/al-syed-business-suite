@@ -22,9 +22,9 @@ export function buildLocalAgentReply(message, context = {}) {
     return `Selected branch ke dashboard mein ${customers} customers count huay. Customer records aur dues dekhne ke liye Customers module kholein. Main customer data modify nahi karta.`;
   }
   if (/(help|madad|kaise|how|software|app|feature)/.test(question)) {
-    return "Main Al Syed Business Suite ka assistant hoon. Aap POS sale, inventory, purchases, expenses, customers, invoices, returns, cash register, reports, branches ya backup ke bare mein pooch sakte hain. Filhal basic help mode active hai; advanced AI responses ke liye secure AI provider configuration darkar hogi.";
+    return "Main Hamdan Shah hoon, Al Syed Business Suite ka AI assistant. Aap POS sale, inventory, purchases, expenses, customers, invoices, returns, cash register, reports, branches ya backup ke bare mein pooch sakte hain. Filhal basic help mode active hai; advanced AI responses ke liye secure AI provider configuration darkar hogi.";
   }
-  return "Main aapki baat samajhne ki koshish kar raha hoon. Aap sales, profit, stock, customers ya software ke kisi module ke bare mein sawal poochain. Advanced AI provider configure hone par open-ended jawab bhi available honge.";
+  return "Main Hamdan Shah hoon. Main aapki baat samajhne ki koshish kar raha hoon. Aap sales, profit, stock, customers ya software ke kisi module ke bare mein sawal poochain. Advanced AI provider configure hone par open-ended jawab bhi available honge.";
 }
 
 export function sanitizeAgentContext(context = {}) {
