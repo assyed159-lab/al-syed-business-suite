@@ -216,7 +216,7 @@ export default function CashRegister({ user, branchId = "" }) {
       {!permissionsLoading && !canView && <div role="alert" style={{ padding: 14, borderRadius: 9, background: "#fff7ed", color: "#9a3412" }}>Aapko Cash Register dekhne ki permission nahi di gayi. Business admin se access enable karwayein.</div>}
       {canView && (error || message) && <div role="status" style={{ padding: 12, borderRadius: 9, marginBottom: 16, background: error ? "#fef2f2" : "#ecfdf5", color: error ? "#b91c1c" : "#047857" }}>{error || message}</div>}
 
-      {canView && <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 20 }}>
+      {isAdmin && <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 20 }}>
         <h3 style={{ margin: "0 0 6px" }}>Actual Ledger Balances</h3>
         <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Balances approved aur recorded ledger movements se calculate hotay hain. Cash physical drawer hai; JazzCash, Easypaisa aur Bank alag rehte hain.</p>
         {!branchId ? <p style={{ color: "#b45309" }}>Ledger balance dekhne ke liye branch select karein.</p> : !ledgerSummary ? <p style={{ color: "#64748b" }}>Ledger summary available nahi.</p> : <>
