@@ -241,5 +241,5 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Reports duplicate stable IDs, rows missing a stable ID, and rows whose \`business_id\` differs from the archive's selected business.
 - Explicitly warns that this is not a cloud restore, and does not verify all foreign keys, stock/cash reconciliation, Supabase Storage files, or Auth identities.
 - Adds regression coverage for valid archives, tampered manifests, malformed rows, duplicate/missing IDs, cross-business mismatches, and read-only behavior.
-- This is a draft feature until CI passes and the UI is reviewed. It does not perform any Supabase writes and must not be treated as a restore solution.
+- CI initially passed; an additional review caught and fixed a composite-key audit issue for staff assigned to multiple branches. The updated branch-membership check uses (branch_id, user_id), with a regression test. CI is rerunning for the corrected commit. It does not perform any Supabase writes and must not be treated as a restore solution.
 
