@@ -2,9 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   makeCloudBackup,
+  makeBackup,
+  restoreBusinessData,
   validateBackup,
   CLOUD_BACKUP_FORMAT
 } from "./backupUtils.js";
+
+function createMemoryStorage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    get length() { return values.size; },
+    key(index) { return [...values.keys()][index] ?? null; },
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(String(key), String(value)); },
+    removeItem(key) { values.delete(String(key)); },
+    snapshot() { return Object.fromEntries(values); }
+  };
+}
 
 test("cloud backup uses a separate archive format and records table counts", () => {
   const backup = makeCloudBackup(
@@ -89,4 +103,71 @@ test("legacy backup dry-run rejects cloud exports and malformed backups", async 
     exportedAt: new Date().toISOString(),
     data: { products: [] }
   }), /Backup format valid nahi hai/);
+});
+
+
+test("local restore replaces business sections but preserves session and unrelated keys", () => {
+  const storage = createMemoryStorage({
+    alsyed_suite_sales: JSON.stringify([{ id: "old-sale" }]),
+    alsyed_suite_products: JSON.stringify([{ id: "old-product" }]),
+    alsyed_suite_session: JSON.stringify({ user: "keep" }),
+    alsyed_suite_supabase_session: JSON.stringify({ token: "keep" }),
+    unrelated_preference: "keep"
+  });
+  const backup = makeBackup({
+    alsyed_suite_sales: JSON.stringify([{ id: "restored-sale" }]),
+    alsyed_suite_settings: JSON.stringify({ currency: "PKR" })
+  });
+
+  const result = restoreBusinessData(backup, storage);
+  const after = storage.snapshot();
+
+  assert.equal(result.success, true);
+  assert.equal(result.restoredSections, 2);
+  assert.deepEqual(JSON.parse(after.alsyed_suite_sales), [{ id: "restored-sale" }]);
+  assert.equal(after.alsyed_suite_products, undefined);
+  assert.deepEqual(JSON.parse(after.alsyed_suite_settings), { currency: "PKR" });
+  assert.deepEqual(JSON.parse(after.alsyed_suite_session), { user: "keep" });
+  assert.deepEqual(JSON.parse(after.alsyed_suite_supabase_session), { token: "keep" });
+  assert.equal(after.unrelated_preference, "keep");
+});
+
+test("local restore rolls back all prior business sections after an incoming write fails", () => {
+  const storage = createMemoryStorage({
+    alsyed_suite_sales: JSON.stringify([{ id: "original-sale" }]),
+    alsyed_suite_products: JSON.stringify([{ id: "original-product" }]),
+    alsyed_suite_session: JSON.stringify({ user: "keep" })
+  });
+  const before = storage.snapshot();
+  const backup = makeBackup({
+    alsyed_suite_sales: JSON.stringify([{ id: "new-sale" }]),
+    alsyed_suite_products: JSON.stringify([{ id: "new-product" }]),
+    alsyed_suite_settings: JSON.stringify({ currency: "PKR" })
+  });
+  const originalSetItem = storage.setItem;
+  let failOnce = true;
+  storage.setItem = (key, value) => {
+    if (key === "alsyed_suite_products" && failOnce) {
+      failOnce = false;
+      throw new Error("Simulated storage quota failure");
+    }
+    originalSetItem(key, value);
+  };
+
+  const result = restoreBusinessData(backup, storage);
+
+  assert.equal(result.success, false);
+  assert.equal(result.rollbackSucceeded, true);
+  assert.match(result.error, /Simulated storage quota failure/);
+  assert.deepEqual(storage.snapshot(), before);
+});
+
+test("invalid local restore input is rejected without mutating existing business data", () => {
+  const storage = createMemoryStorage({
+    alsyed_suite_sales: JSON.stringify([{ id: "safe-sale" }])
+  });
+  const before = storage.snapshot();
+
+  assert.throws(() => restoreBusinessData({ format: "wrong" }, storage));
+  assert.deepEqual(storage.snapshot(), before);
 });
