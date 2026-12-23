@@ -11,6 +11,7 @@ import {
   MAX_FILE_SIZE
 } from "./backupUtils.js";
 import { getCloudBusinessBackup } from "./supabase.js";
+import CloudBackupInspector from "./CloudBackupInspector.jsx";
 import {
   Database,
   Download,
@@ -451,6 +452,8 @@ export default function Backup({ user }) {
           </p>
         </section>
 
+
+        <div style={{ gridColumn: "1 / -1" }}><CloudBackupInspector /></div>
 
         <section style={{ ...cardStyle, gridColumn: "1 / -1" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
