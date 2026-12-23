@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
     membershipUrl.searchParams.set("select", "business_id,role");
     membershipUrl.searchParams.set("user_id", `eq.${user.id}`);
     membershipUrl.searchParams.set("limit", "2");
-    const membershipResponse = await fetch(membershipUrl, { headers });
+    const membershipResponse = await fetch(membershipUrl, { headers: authHeaders });
     if (!membershipResponse.ok) return json(403, { error: "membership_unavailable" }, origin);
     const memberships = await readJson(membershipResponse);
     if (!Array.isArray(memberships) || memberships.length !== 1 || !["admin", "staff"].includes(memberships[0]?.role)) {
@@ -87,7 +87,7 @@ Deno.serve(async (req: Request) => {
     branchUrl.searchParams.set("business_id", `eq.${businessId}`);
     branchUrl.searchParams.set("is_active", "eq.true");
     branchUrl.searchParams.set("limit", "1");
-    const branchResponse = await fetch(branchUrl, { headers });
+    const branchResponse = await fetch(branchUrl, { headers: authHeaders });
     if (!branchResponse.ok) return json(403, { error: "branch_access_denied" }, origin);
     const branches = await readJson(branchResponse);
     if (!Array.isArray(branches) || branches.length !== 1) return json(403, { error: "active_branch_required" }, origin);
@@ -100,7 +100,7 @@ Deno.serve(async (req: Request) => {
       assignmentUrl.searchParams.set("user_id", `eq.${user.id}`);
       assignmentUrl.searchParams.set("is_active", "eq.true");
       assignmentUrl.searchParams.set("limit", "1");
-      const assignmentResponse = await fetch(assignmentUrl, { headers });
+      const assignmentResponse = await fetch(assignmentUrl, { headers: authHeaders });
       const assignments = assignmentResponse.ok ? await readJson(assignmentResponse) : null;
       if (!Array.isArray(assignments) || assignments.length !== 1) return json(403, { error: "active_branch_assignment_required" }, origin);
     }
