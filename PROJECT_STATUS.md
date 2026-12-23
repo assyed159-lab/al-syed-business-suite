@@ -198,17 +198,15 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The report CSV formula-injection protection is already present in current `main` via `src/csvExportUtils.js` and `tests/csvExportUtils.test.js`; the old draft PR #29 is stale/duplicative and should not be merged or repeated.
 - This review was read-only. No production migration, function grant, RLS policy, Edge Function, business record, or user setting was changed.
 
-## Active-branch module permission follow-up — draft PR #41 (2026-12-23)
+## Active-branch module permission enforcement — merged and deployed (2026-12-23)
 
-- Draft PR: https://github.com/assyed159-lab/al-syed-business-suite/pull/41
-- Branch: `fix/inventory-permissions-active-branch`; tested head: `e0a3504e56d4018000d442effce684f960a27ca2`.
-- All 7 PR workflows passed: application build, inventory permission PostgreSQL integration, business settings RLS, cloud backup export, support tickets RLS, branch-scoped financial read RLS, and cloud stock transfer.
-- Read-only production review confirmed `branches.is_active` exists and is non-null. The live `has_branch_module_access` helper currently checks active membership and permission JSON but does not require the branch itself to be active. The proposed migration adds that check while preserving the business-admin bypass.
-- Production migration history still ends at `20261222161622 inventory_module_permission_enforcement`; proposed migration `20261222170000` is not applied. The PR remains draft because changing a production authorization function requires owner approval before merge/application.
-- Broader staff permission audit: inventory is currently the only module with explicit server-side module/action checks. POS sales, purchases, expenses, customer payments, returns/exchanges, supplier payments, and related transaction RPCs still rely on the general branch-level `view/create/edit/delete` permission contract. Cash request creation uses branch-level create permission; cash request review, opening balances, and daily closing have explicit business-admin checks. The UI permission catalogue in `src/permissionUtils.js` is not yet wired into these RPCs or staff assignment UI for those modules.
-- No production database, staff membership, branch, product, stock, grant, policy, or business data was changed during this review.
-- Full module/action permission rollout remains a shop-readiness blocker; do not treat inventory permission controls as complete staff authorization across the whole suite.
-- Additional read-only production RPC privilege audit (2026-12-23): all 36 public-schema `SECURITY DEFINER` functions have a fixed function-level `search_path`; none is executable by `anon` or `PUBLIC`. Authenticated execution remains enabled only where the application requires it; internal provisioning/trigger functions remain non-callable by end users. This is a positive grant/search-path finding, not proof that every function's business authorization is correct.
+- The earlier draft PR #41 was superseded and closed; its duplicate migration must not be applied separately.
+- PR #45 merged as `22d6f7529f42c7117d1010e0d1c70b07270f53ad`; all 8 CI checks passed.
+- Production migration `enforce_active_branch_module_permissions` was applied after owner authorization. Read-after-apply verification confirmed staff module access requires an active branch, anonymous execution is denied, and authenticated execution remains available.
+- No business rows, memberships, branch assignments, products, stock, sales, or cash records were modified.
+- Inventory remains the only module with explicit server-side module/action checks. POS sales, purchases, expenses, customer payments, returns/exchanges, supplier payments, and related transaction RPCs still rely on the broader branch-level permission contract. Cash request review, opening balances, and daily closing have explicit business-admin checks.
+- Full module/action permission rollout remains a shop-readiness blocker. Do not interpret inventory controls as complete staff authorization across the suite.
+- The read-only RPC privilege audit found fixed function-level `search_path` on the reviewed SECURITY DEFINER functions and no anonymous/PUBLIC execute grants. This is a grant/search-path finding, not blanket proof of correct business authorization.
 
 ## Cloud-only staff management UI — merged PR #42 (2026-12-23)
 
@@ -231,7 +229,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added `tests/staffInvitationPreflight.test.js`; all 8 PR checks passed (build/test suite, business settings RLS, cloud stock transfer, support tickets RLS, supplier payment backup, branch financial read RLS, cloud backup export, inventory permission PostgreSQL integration).
 - Supabase Edge Function `invite-branch-staff` deployed to production version 4 with `verify_jwt=true`. Read-after-deploy verification confirmed both the active-branch and group-link guards are present in deployed source. No secrets, Auth users, staff memberships, or business data were changed by deployment.
 - Read-only production audit: HS Jewelers and cosmetics is linked to an Al Syed Group and has one active branch; zero active branch staff memberships were found. The end-to-end invite email acceptance and first staff login test is still outstanding; do not mark staff onboarding fully shop-ready until that controlled test passes.
-- Broader Sales, Refund, Cash Approval, Reports, and other module/action staff permissions remain incomplete. Draft PR #41 (inactive-branch module helper) is still unmerged because it changes production authorization and requires owner approval before database migration rollout.
+- Broader Sales, Refund, Cash Approval, Reports, and other module/action staff permissions remain incomplete. The inactive-branch helper was subsequently merged and applied through PR #45 with owner authorization; the old draft PR #41 is closed as superseded.
 
 ## Cloud backup read-only integrity inspector — merged and deployed (2026-12-23)
 
@@ -255,13 +253,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - No business rows, staff memberships, branch assignments, products, stock, sales, or cash records were modified by this migration.
 - PR #45 merge commit GitHub Pages Build and Deploy both passed.
 
-## In-app Al Syed Business Agent — active development
+## In-app Business Agent — merged and deployed (2026-12-23)
 
-- Branch: `feature/in-app-ai-agent-foundation`.
-- Adds an AI Agent entry in the main app navigation for admin and staff workspaces.
-- Adds a responsive chat UI, Roman Urdu quick prompts, local fallback answers for dashboard sales/profit/product/customer summaries, and a read-only authenticated Supabase Edge Function endpoint.
-- Edge Function requires Supabase JWT verification, checks the caller's single business membership, selected active branch, and active branch assignment for staff. It uses the caller JWT and RLS for authorization, does not use a service-role key, and does not write business data.
-- Only allow-listed aggregate dashboard values and the user's question are sent to an optional AI provider. Customer names, phone numbers, addresses, invoice line items, and other PII are not sent.
-- Advanced AI responses require a server-side `OPENAI_API_KEY` secret (optional `OPENAI_MODEL`). No provider secret has been configured, and no paid AI usage has been started. Until then, the in-app assistant provides clearly labeled basic mode with local answers.
-- Added tests for local agent replies, context allow-listing, and Edge Function security contract.
-- Not merged or deployed yet. Next steps: complete all CI checks, deploy the JWT-protected Edge Function with `verify_jwt=true`, verify basic mode, and deploy the web app only after checks pass. Do not claim advanced AI is active until a provider secret is configured and an authenticated end-to-end test passes.
+- PR #46 merged to `main` as `608a8b6cdc8f81ff7ed46e98e23095c6591116e3`; the authenticated Edge Function is deployed with JWT verification enabled.
+- PR #48 renamed the in-app assistant to **Hamdan Shah** and merged as `7533f0d517a55a1c4286ec42177d98b69a6aa82c`.
+- PR #48 passed all 8 required CI checks; the resulting main-branch GitHub Pages Build and Deploy workflows both completed successfully.
+- The assistant remains read-only, uses the caller JWT/RLS, checks business and active-branch access, and sends only allow-listed aggregate dashboard context to an optional provider. It does not write sales, inventory, payments, or business settings.
+- No provider secret is configured and no paid AI usage has started. Basic mode is available; advanced provider-backed AI remains inactive until an owner-approved server-side provider secret and authenticated end-to-end verification are completed.
