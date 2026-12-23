@@ -255,13 +255,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - No business rows, staff memberships, branch assignments, products, stock, sales, or cash records were modified by this migration.
 - PR #45 merge commit GitHub Pages Build and Deploy both passed.
 
-## In-app Al Syed Business Agent — active development
+## In-app Business Agent — deployed; display name Hamdan Shah
 
-- Branch: `feature/in-app-ai-agent-foundation`.
-- Adds an AI Agent entry in the main app navigation for admin and staff workspaces.
-- Adds a responsive chat UI, Roman Urdu quick prompts, local fallback answers for dashboard sales/profit/product/customer summaries, and a read-only authenticated Supabase Edge Function endpoint.
-- Edge Function requires Supabase JWT verification, checks the caller's single business membership, selected active branch, and active branch assignment for staff. It uses the caller JWT and RLS for authorization, does not use a service-role key, and does not write business data.
-- Only allow-listed aggregate dashboard values and the user's question are sent to an optional AI provider. Customer names, phone numbers, addresses, invoice line items, and other PII are not sent.
-- Advanced AI responses require a server-side `OPENAI_API_KEY` secret (optional `OPENAI_MODEL`). No provider secret has been configured, and no paid AI usage has been started. Until then, the in-app assistant provides clearly labeled basic mode with local answers.
-- Added tests for local agent replies, context allow-listing, and Edge Function security contract.
-- Not merged or deployed yet. Next steps: complete all CI checks, deploy the JWT-protected Edge Function with `verify_jwt=true`, verify basic mode, and deploy the web app only after checks pass. Do not claim advanced AI is active until a provider secret is configured and an authenticated end-to-end test passes.
+- PR #46: https://github.com/assyed159-lab/al-syed-business-suite/pull/46
+- PR #46 merged to `main` as commit `608a8b6cdc8f81ff7ed46e98e23095c6591116e3`; its JWT-protected Supabase Edge Function and web UI were deployed after all 8 CI checks passed.
+- The backend verifies the Supabase JWT, allow-listed origin, business membership, selected active branch, and active branch assignment for staff. It uses caller authorization/RLS and does not use a service-role key for business access.
+- Only allow-listed aggregate dashboard values are available to the optional provider; customer names, phone numbers, addresses, invoice line items, and other PII are excluded. The assistant is read-only and must not claim to create sales, edit stock, approve cash, issue refunds, send messages, or change settings.
+- Basic mode works without a paid provider secret. `OPENAI_API_KEY` remains unconfigured; advanced AI provider usage is not active and no paid AI usage has been started.
+- PR #48 renamed the in-app assistant display name to **Hamdan Shah** and merged as commit `7533f0d517a55a1c4286ec42177d98b69a6aa82c`. The change updates the chat heading, welcome message, local assistant self-introduction, and accessibility label; it does not change the product brand **Al Syed Business Suite** or the agent's security boundaries.
+- PR #48 passed all 8 required CI checks. GitHub Pages Build and Deploy both completed successfully for the merge commit.
+- The assistant is deployed, but its advanced provider mode remains inactive until the owner separately approves and configures a provider secret.
