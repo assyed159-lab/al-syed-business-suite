@@ -343,7 +343,8 @@ export default function CashRegister({ user, branchId = "" }) {
         {user?.offline && <p style={{ color: "#b45309", marginBottom: 0 }}>Offline mode mein cash request submit nahi ho sakti. Internet reconnect karein.</p>}
       </form>}
 
-      {canView && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+      {canView && (<>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
         <h3 style={{ margin: 0 }}>Transaction Requests</h3>
         <button onClick={load} disabled={loading} style={{ ...buttonStyle, background: "#475569" }}>Refresh</button>
       </div>
@@ -368,7 +369,7 @@ export default function CashRegister({ user, branchId = "" }) {
           ))}
         </div>
       )}
-      </div>}
+      </>)}
       {canView && <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Request totals approval history hain. Actual available balance upar unified ledger se calculate hota hai; purani unlinked payments aur opening balances automatically add nahi kiye gaye.</p>}
     </div>
   );
