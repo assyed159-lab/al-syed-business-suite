@@ -54,3 +54,44 @@ begin
  return jsonb_build_object('success',true,'discount',v_discount);
 end;
 $function$;
+
+
+-- Minimal RPC fixtures retain the exact authorization anchors used by the
+-- production definitions; business transaction behavior is intentionally stubbed.
+create function public.commit_sales_return(p_business_id uuid,p_idempotency_key uuid,p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_branch_id uuid;
+begin
+ v_branch_id:=nullif(p_payload->>'branch_id','')::uuid;
+ if not public.has_branch_access(p_business_id,v_branch_id,'create') then
+  raise exception 'Branch create permission required';
+ end if;
+ return jsonb_build_object('success',true);
+end;
+$function$;
+
+create function public.confirm_sales_return_refund(p_business_id uuid,p_idempotency_key uuid,p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_branch_id uuid; v_return_id uuid;
+begin
+ v_branch_id:=nullif(p_payload->>'branch_id','')::uuid;
+ v_return_id:=nullif(p_payload->>'return_id','')::uuid;
+ if v_branch_id is null or v_return_id is null
+    or not public.has_branch_access(p_business_id,v_branch_id,'create') then
+  raise exception 'Branch permission required';
+ end if;
+ return jsonb_build_object('success',true);
+end;
+$function$;
+
+create function public.commit_sales_exchange(p_business_id uuid,p_idempotency_key uuid,p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_branch_id uuid;
+begin
+ v_branch_id:=nullif(p_payload->>'branch_id','')::uuid;
+ if not public.has_branch_access(p_business_id,v_branch_id,'create') then
+  raise exception 'Branch create permission required';
+ end if;
+ return jsonb_build_object('success',true);
+end;
+$function$;

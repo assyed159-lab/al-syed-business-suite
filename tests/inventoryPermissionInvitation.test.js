@@ -21,7 +21,7 @@ test("nested inventory permission whitelist rejects unknown action keys",()=>{
 });
 
 test("staff invitation accepts only the supported literal-boolean Sales grants",()=>{
- assert.match(source,/const salesActions = \["create", "discount"\]/);
+ assert.match(source,/const salesActions = \["create", "discount", "create_return", "confirm_refund_payout", "create_exchange"\]/);
  assert.match(source,/salesActions\.map\(\(key\) => \[key, salesInput\[key\] === true\]\)/);
  assert.match(source,/!Array\.isArray\(input\.permissions\.sales\)/);
 });

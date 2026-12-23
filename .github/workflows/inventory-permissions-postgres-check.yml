@@ -53,6 +53,9 @@ jobs:
       - name: Apply Sales create and discount permission migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223060000_sales_create_discount_permissions.sql
 
+      - name: Apply Sales return, refund and exchange permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223080000_sales_return_refund_exchange_permissions.sql
+
       - name: Run inventory and Sales permission integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/inventory_permissions_postgres.test.sql
 

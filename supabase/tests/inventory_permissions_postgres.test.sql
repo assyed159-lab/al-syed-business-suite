@@ -220,3 +220,121 @@ end;
 $sales_granted$;
 
 select 'Sales create and discount permission checks passed' as result;
+
+
+-- Return creation, refund payout confirmation and exchanges are separate grants.
+do $sales_lifecycle_denied$
+begin
+  if public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+    'sales','create_return','create'
+  ) then raise exception 'sales.create_return must default to denied'; end if;
+  if public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+    'sales','confirm_refund_payout','create'
+  ) then raise exception 'sales.confirm_refund_payout must default to denied'; end if;
+  if public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+    'sales','create_exchange','create'
+  ) then raise exception 'sales.create_exchange must default to denied'; end if;
+
+  begin
+    perform public.commit_sales_return(
+      '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+      jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001')
+    );
+    raise exception 'Unexpected return creation without sales.create_return';
+  exception when others then
+    if sqlerrm<>'Sales return permission required' then raise; end if;
+  end;
+  begin
+    perform public.confirm_sales_return_refund(
+      '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+      jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','return_id','60000000-0000-4000-8000-000000000001')
+    );
+    raise exception 'Unexpected refund payout without sales.confirm_refund_payout';
+  exception when others then
+    if sqlerrm<>'Sales refund payout permission required' then raise; end if;
+  end;
+  begin
+    perform public.commit_sales_exchange(
+      '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+      jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001')
+    );
+    raise exception 'Unexpected exchange without sales.create_exchange';
+  exception when others then
+    if sqlerrm<>'Sales exchange permission required' then raise; end if;
+  end;
+end;
+$sales_lifecycle_denied$;
+
+-- Only the trusted provisioning RPC may assign the explicit lifecycle grants.
+select set_config('request.jwt.claim.role','service_role',false);
+do $sales_lifecycle_provisioning$
+declare v_result jsonb;
+begin
+  v_result:=public.assign_branch_staff_membership(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000002',
+    'staff',
+    '{"view":true,"create":true,"edit":true,"delete":false,
+      "inventory":{"view":true,"create":false,"edit":false,"delete":false,"adjust_stock":true},
+      "sales":{"create":true,"discount":true,"create_return":true,
+               "confirm_refund_payout":false,"create_exchange":true}}'::jsonb
+  );
+  if v_result->'permissions'->'sales'->>'create_return'<>'true'
+     or v_result->'permissions'->'sales'->>'confirm_refund_payout'<>'false'
+     or v_result->'permissions'->'sales'->>'create_exchange'<>'true' then
+    raise exception 'Staff provisioning did not persist independent Sales lifecycle grants';
+  end if;
+end;
+$sales_lifecycle_provisioning$;
+
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+
+do $sales_lifecycle_granted$
+declare v_result jsonb;
+begin
+  v_result:=public.commit_sales_return(
+    '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+    jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001')
+  );
+  if v_result->>'success'<>'true' then raise exception 'Explicit sales.create_return grant was not honored'; end if;
+
+  begin
+    perform public.confirm_sales_return_refund(
+      '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+      jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','return_id','60000000-0000-4000-8000-000000000001')
+    );
+    raise exception 'Unexpected refund payout with explicit deny';
+  exception when others then
+    if sqlerrm<>'Sales refund payout permission required' then raise; end if;
+  end;
+
+  v_result:=public.commit_sales_exchange(
+    '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+    jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001')
+  );
+  if v_result->>'success'<>'true' then raise exception 'Explicit sales.create_exchange grant was not honored'; end if;
+end;
+$sales_lifecycle_granted$;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{sales,confirm_refund_payout}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+do $refund_payout_granted$
+declare v_result jsonb;
+begin
+  v_result:=public.confirm_sales_return_refund(
+    '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+    jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','return_id','60000000-0000-4000-8000-000000000001')
+  );
+  if v_result->>'success'<>'true' then raise exception 'Explicit refund payout grant was not honored'; end if;
+end;
+$refund_payout_granted$;
+
+select 'Sales return, refund payout and exchange permission checks passed' as result;
