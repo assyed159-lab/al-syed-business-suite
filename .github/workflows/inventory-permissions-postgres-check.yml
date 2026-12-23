@@ -47,10 +47,13 @@ jobs:
       - name: Apply inventory module permission migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222140000_inventory_module_permission_enforcement.sql
 
+      - name: Apply active branch module permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222170000_enforce_active_branch_module_permissions.sql
+
       - name: Run inventory permission and stock audit integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/inventory_permissions_postgres.test.sql
 
       - name: Run inventory migration regression tests
         run: |
           npm install --no-audit --no-fund
-          node --test tests/inventoryPermissionMigration.test.js tests/inventoryPermissionInvitation.test.js
+          node --test tests/inventoryPermissionMigration.test.js tests/inventoryPermissionInvitation.test.js tests/activeBranchModulePermissions.test.js
