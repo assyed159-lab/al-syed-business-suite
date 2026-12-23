@@ -90,6 +90,22 @@ Deno.serve(async (req: Request) => {
     );
   }
 
+  const financialModules: Record<string, string[]> = {
+    purchases: ["create"],
+    expenses: ["create"],
+    supplier_payments: ["create"],
+    customer_payments: ["create"],
+  };
+  for (const [module, actions] of Object.entries(financialModules)) {
+    const value = input.permissions?.[module];
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const moduleInput = value as Record<string, unknown>;
+      permissions[module] = Object.fromEntries(
+        actions.map((key) => [key, moduleInput[key] === true]),
+      );
+    }
+  }
+
   const callerClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
