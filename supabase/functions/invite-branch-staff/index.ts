@@ -83,10 +83,18 @@ Deno.serve(async (req: Request) => {
   }
 
   const salesActions = ["create", "discount", "create_return", "confirm_refund_payout", "create_exchange"];
+  const cashRegisterActions = ["request_cash_in", "request_cash_out", "approve", "reject"];
   if (input.permissions?.sales && typeof input.permissions.sales === "object" && !Array.isArray(input.permissions.sales)) {
     const salesInput = input.permissions.sales as Record<string, unknown>;
     permissions.sales = Object.fromEntries(
       salesActions.map((key) => [key, salesInput[key] === true]),
+    );
+  }
+
+  if (input.permissions?.cash_register && typeof input.permissions.cash_register === "object" && !Array.isArray(input.permissions.cash_register)) {
+    const cashInput = input.permissions.cash_register as Record<string, unknown>;
+    permissions.cash_register = Object.fromEntries(
+      cashRegisterActions.map((key) => [key, cashInput[key] === true]),
     );
   }
 
