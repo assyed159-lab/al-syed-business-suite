@@ -53,7 +53,7 @@ begin
   v_definition := pg_catalog.replace(v_definition,v_old,v_new);
 
   v_old := 'if exists(select 1 from jsonb_each(coalesce(p_permissions->''sales'',''{}''::jsonb)) e where e.key not in (''create'',''discount'',''create_return'',''confirm_refund_payout'',''create_exchange'') or jsonb_typeof(e.value)<>''boolean'') then raise exception ''Invalid Sales permission''; end if;';
-  v_new := v_old || E'\n if jsonb_typeof(p_permissions->''cash_register'') is not null and jsonb_typeof(p_permissions->''cash_register'')<>''object'' then raise exception ''Cash Register permissions must be an object''; end if;\n if exists(select 1 from jsonb_each(coalesce(p_permissions->''cash_register'',''{}''::jsonb)) e where e.key not in (''request_cash_in'',''request_cash_out'',''approve'',''reject'') or jsonb_typeof(e.value)<>''boolean'') then raise exception ''Invalid Cash Register permission''; end if;';
+  v_new := v_old || E'\n if jsonb_typeof(p_permissions->''cash_register'') is not null and jsonb_typeof(p_permissions->''cash_register'')<>''object'' then raise exception ''Cash Register permissions must be an object''; end if;\n if exists(select 1 from jsonb_each(coalesce(p_permissions->''cash_register'',''{}''::jsonb)) e where e.key not in (''view'',''request_cash_in'',''request_cash_out'',''approve'',''reject'') or jsonb_typeof(e.value)<>''boolean'') then raise exception ''Invalid Cash Register permission''; end if;';
   v_count := (pg_catalog.length(v_definition)-pg_catalog.length(pg_catalog.replace(v_definition,v_old,'')))/pg_catalog.length(v_old);
   if v_count <> 1 then raise exception 'Expected one Sales validation block; found %',v_count; end if;
   v_definition := pg_catalog.replace(v_definition,v_old,v_new);
