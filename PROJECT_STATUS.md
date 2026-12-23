@@ -255,13 +255,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - No business rows, staff memberships, branch assignments, products, stock, sales, or cash records were modified by this migration.
 - PR #45 merge commit GitHub Pages Build and Deploy both passed.
 
-## In-app Al Syed Business Agent — active development
+## In-app Al Syed Business Agent — merged and deployed (2026-12-23)
 
-- Branch: `feature/in-app-ai-agent-foundation`.
-- Adds an AI Agent entry in the main app navigation for admin and staff workspaces.
-- Adds a responsive chat UI, Roman Urdu quick prompts, local fallback answers for dashboard sales/profit/product/customer summaries, and a read-only authenticated Supabase Edge Function endpoint.
-- Edge Function requires Supabase JWT verification, checks the caller's single business membership, selected active branch, and active branch assignment for staff. It uses the caller JWT and RLS for authorization, does not use a service-role key, and does not write business data.
-- Only allow-listed aggregate dashboard values and the user's question are sent to an optional AI provider. Customer names, phone numbers, addresses, invoice line items, and other PII are not sent.
-- Advanced AI responses require a server-side `OPENAI_API_KEY` secret (optional `OPENAI_MODEL`). No provider secret has been configured, and no paid AI usage has been started. Until then, the in-app assistant provides clearly labeled basic mode with local answers.
-- Added tests for local agent replies, context allow-listing, and Edge Function security contract.
-- Not merged or deployed yet. Next steps: complete all CI checks, deploy the JWT-protected Edge Function with `verify_jwt=true`, verify basic mode, and deploy the web app only after checks pass. Do not claim advanced AI is active until a provider secret is configured and an authenticated end-to-end test passes.
+- PR #46: https://github.com/assyed159-lab/al-syed-business-suite/pull/46
+- Branch: `feature/in-app-ai-agent-foundation`; tested head `ad7e06af0cf5c8987e6c074bcc4e7cc580052158`; squash merge commit `608a8b6cdc8f81ff7ed46e98e23095c6591116e3`.
+- Adds the responsive AI Agent chat to the signed-in app navigation for business admin and staff workspaces, with Roman Urdu quick prompts and local basic-mode replies.
+- Adds authenticated `business-agent` Supabase Edge Function. It validates the allowed app origin, caller JWT, exactly one business membership, selected active branch, and active branch assignment for staff. Deployed as active version 1 with JWT verification enabled.
+- The assistant receives only allow-listed aggregate branch context (today's sales/profit/expenses and product/customer/order counts). Customer names, phone numbers, addresses, and invoice line items are not sent.
+- The assistant is read-only and must not claim to execute sales, edit stock, approve cash, issue refunds, send messages, or change settings.
+- Advanced AI responses remain optional and inactive until the owner configures a secure `OPENAI_API_KEY`; no paid AI provider usage has been started.
+- All 8 PR checks passed, including build, inventory permissions, business settings, stock transfers, supplier-payment backup, support-ticket RLS, branch financial RLS, and cloud backup export. The merge commit's GitHub Pages Build and Deploy workflows both completed successfully.
+- No business transactions, stock, customer records, staff memberships, or production database schema were changed by the AI Agent rollout.
