@@ -2057,3 +2057,29 @@ export async function updatePlatformSupportTicket({ ticketId, status, adminNote 
   if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("Ticket update nahi hui. Platform admin permission check karein.");
   return rows[0];
 }
+
+
+export async function askBusinessAgent({ message, branchId, context = {} }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("AI Agent ke liye online Supabase login zaroori hai.");
+  }
+  const cleanMessage = String(message || "").trim();
+  const cleanBranchId = String(branchId || "").trim();
+  if (!cleanMessage || cleanMessage.length > 1200) {
+    throw new Error("Sawal 1,200 characters se chhota hona chahiye.");
+  }
+  if (!cleanBranchId) throw new Error("Active branch select nahi hui.");
+  return request(
+    "/functions/v1/business-agent",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        message: cleanMessage,
+        branch_id: cleanBranchId,
+        context
+      })
+    },
+    session.access_token
+  );
+}
