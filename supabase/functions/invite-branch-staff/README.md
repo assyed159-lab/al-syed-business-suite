@@ -54,7 +54,7 @@ The current `src/supabase.js` login resolver intentionally supports branch staff
 - A business row with a non-null `group_id`.
 - At least one active `branch_memberships` row attached to an active branch.
 
-The applied migration `202612210042_staff_membership_provisioning` creates the business staff row and branch membership, and rejects provisioning onto an inactive branch. The current production Supabase project reports this migration as applied. The production Edge Function `invite-branch-staff` is active at version 3.
+The applied migration `202612210042_staff_membership_provisioning` creates the business staff row and branch membership, and rejects provisioning onto an inactive branch. The current production Supabase project reports this migration as applied. The production Edge Function `invite-branch-staff` is active at version 4.
 
 ## Important rollout notes
 
@@ -72,6 +72,6 @@ The applied migration `202612210042_staff_membership_provisioning` creates the b
 
 The live business for HS Jewelers and cosmetics is linked to an Al Syed Group and has one active branch. No active branch staff assignments were found during the read-only audit. The invitation prerequisites are therefore satisfied for that business, but a full email-acceptance and first-login test has not yet been performed.
 
-The current production Edge Function version 3 checks that a branch belongs to the business, but it does not preflight `branches.is_active` or `businesses.group_id` before creating the Auth invite. The proposed change in PR #43 adds those checks first, preventing orphaned invitations for inactive branches or unlinked businesses. Do not deploy the PR change until its checks pass and the exact production function configuration/secrets have been reviewed.
+The production Edge Function version 4 now preflights `branches.is_active` and `businesses.group_id` before creating the Auth invite. Read-after-deploy inspection confirmed both guards are present. A controlled email acceptance and first-login test remains outstanding.
 
 **Status:** Existing function active in Supabase; identity contract and live prerequisites verified read-only. End-to-end staff invitation/login remains untested. Proposed preflight hardening is in PR #43 and is not deployed.
