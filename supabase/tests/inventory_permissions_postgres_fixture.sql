@@ -10,10 +10,11 @@ as $function$
 $function$;
 
 create table public.business_members (
+ id uuid primary key default gen_random_uuid(),
  business_id uuid not null references public.businesses(id),
  user_id uuid not null,
  role text not null,
- primary key (business_id,user_id)
+ unique (business_id,user_id)
 );
 
 create table public.branch_memberships (
