@@ -346,7 +346,13 @@ export function analyzeCloudBackup(parsed) {
     let tableMissingIds = 0;
     let tableBusinessMismatches = 0;
     for (const row of rows) {
-      const id = row.id ?? row.user_id ?? null;
+      // Some exported tables use composite primary keys rather than an id column.
+      // branch_memberships is keyed by (branch_id, user_id); counting user_id
+      // alone would incorrectly flag staff assigned to multiple branches.
+      const compositeKey = name === "branch_memberships" && row.branch_id && row.user_id
+        ? `${String(row.branch_id)}:${String(row.user_id)}`
+        : null;
+      const id = row.id ?? compositeKey ?? null;
       if (id === null || id === undefined || String(id).trim() === "") {
         tableMissingIds += 1;
       } else {
