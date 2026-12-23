@@ -1,0 +1,135 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "https://assyed159-lab.github.io",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json"
+};
+
+function json(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), { status, headers: corsHeaders });
+}
+
+function cleanContext(input: unknown) {
+  const source = input && typeof input === "object" ? input as Record<string, unknown> : {};
+  const numericKeys = ["todaySales", "todayProfit", "todayExpenses", "productCount", "customerCount", "orderCount"];
+  const safe: Record<string, number | string> = { currency: "PKR" };
+  for (const key of numericKeys) {
+    const value = Number(source[key]);
+    safe[key] = Number.isFinite(value) && value >= 0 ? Math.min(value, 1e12) : 0;
+  }
+  safe.branchName = String(source.branchName || "").slice(0, 80);
+  return safe;
+}
+
+async function readJson(response: Response) {
+  const raw = await response.text();
+  try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+
+  const authorization = req.headers.get("Authorization") || "";
+  const token = authorization.replace(/^Bearer\s+/i, "").trim();
+  const apiKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  if (!token || !apiKey || !supabaseUrl) return json(401, { error: "unauthorized" });
+
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return json(400, { error: "invalid_json" }); }
+  const message = String(body.message || "").trim();
+  const branchId = String(body.branch_id || "").trim();
+  if (!message || message.length > 1200 || !branchId || branchId.length > 80) {
+    return json(400, { error: "invalid_request", message: "Sawal 1,200 characters tak aur active branch zaroori hai." });
+  }
+
+  const headers = { apikey: apiKey, Authorization: `Bearer ${token}`, Accept: "application/json" };
+  try {
+    const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, { headers });
+    if (!userResponse.ok) return json(401, { error: "invalid_session" });
+    const user = await readJson(userResponse);
+    if (!user?.id) return json(401, { error: "invalid_session" });
+
+    const membershipUrl = new URL(`${supabaseUrl}/rest/v1/business_members`);
+    membershipUrl.searchParams.set("select", "business_id,role");
+    membershipUrl.searchParams.set("user_id", `eq.${user.id}`);
+    membershipUrl.searchParams.set("limit", "2");
+    const membershipResponse = await fetch(membershipUrl, { headers });
+    if (!membershipResponse.ok) return json(403, { error: "membership_unavailable" });
+    const memberships = await readJson(membershipResponse);
+    if (!Array.isArray(memberships) || memberships.length !== 1 || !["admin", "staff"].includes(memberships[0]?.role)) {
+      return json(403, { error: "business_access_required" });
+    }
+    const businessId = String(memberships[0].business_id);
+
+    const branchUrl = new URL(`${supabaseUrl}/rest/v1/branches`);
+    branchUrl.searchParams.set("select", "id,name,is_active");
+    branchUrl.searchParams.set("id", `eq.${branchId}`);
+    branchUrl.searchParams.set("business_id", `eq.${businessId}`);
+    branchUrl.searchParams.set("is_active", "eq.true");
+    branchUrl.searchParams.set("limit", "1");
+    const branchResponse = await fetch(branchUrl, { headers });
+    if (!branchResponse.ok) return json(403, { error: "branch_access_denied" });
+    const branches = await readJson(branchResponse);
+    if (!Array.isArray(branches) || branches.length !== 1) return json(403, { error: "active_branch_required" });
+
+    if (memberships[0].role === "staff") {
+      const assignmentUrl = new URL(`${supabaseUrl}/rest/v1/branch_memberships`);
+      assignmentUrl.searchParams.set("select", "branch_id");
+      assignmentUrl.searchParams.set("branch_id", `eq.${branchId}`);
+      assignmentUrl.searchParams.set("business_id", `eq.${businessId}`);
+      assignmentUrl.searchParams.set("user_id", `eq.${user.id}`);
+      assignmentUrl.searchParams.set("is_active", "eq.true");
+      assignmentUrl.searchParams.set("limit", "1");
+      const assignmentResponse = await fetch(assignmentUrl, { headers });
+      const assignments = assignmentResponse.ok ? await readJson(assignmentResponse) : null;
+      if (!Array.isArray(assignments) || assignments.length !== 1) return json(403, { error: "active_branch_assignment_required" });
+    }
+
+    const context = cleanContext(body.context);
+    context.branchName = String(branches[0].name || "").slice(0, 80);
+
+    const apiKeyForAi = Deno.env.get("OPENAI_API_KEY");
+    if (!apiKeyForAi) {
+      return json(200, {
+        mode: "basic",
+        reply: "Al Syed Business Suite basic assistant active hai. Aapke selected branch ka context load ho gaya. Advanced AI chat activate karne ke liye secure AI provider key configure karna abhi baqi hai. Main filhal POS, inventory, reports aur software navigation mein basic madad de sakta hoon.",
+        context
+      });
+    }
+
+    const model = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
+    const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKeyForAi}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        max_tokens: 550,
+        messages: [
+          {
+            role: "system",
+            content: "You are Al Syed Business Suite's business assistant. Reply in the user's language (often Roman Urdu). Use only the supplied branch summary; it is approximate dashboard context, not a complete ledger. Never invent numbers. You are read-only: never claim to create sales, edit stock, approve cash, refund money, send messages, or change settings. For those tasks, direct the user to the relevant module and explain that the user must confirm the action there. Do not ask for passwords, API keys, or private credentials. Keep answers clear and concise."
+          },
+          {
+            role: "user",
+            content: `Selected branch summary (PKR): ${JSON.stringify(context)}\n\nUser question: ${message}`
+          }
+        ]
+      })
+    });
+    const aiBody = await readJson(aiResponse);
+    if (!aiResponse.ok) {
+      return json(502, { error: "ai_provider_error", message: "AI service abhi jawab nahi de saka. Thori dair baad dobara koshish karein." });
+    }
+    const reply = String(aiBody?.choices?.[0]?.message?.content || "").trim();
+    if (!reply) return json(502, { error: "empty_ai_response" });
+    return json(200, { mode: "ai", reply });
+  } catch (error) {
+    console.error("business-agent request failed", error);
+    return json(500, { error: "agent_unavailable", message: "Assistant abhi available nahi. Dobara koshish karein." });
+  }
+});
