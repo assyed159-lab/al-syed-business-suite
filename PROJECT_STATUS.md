@@ -278,3 +278,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - No staff invitation, membership, existing sale, stock, cash, or other business record was changed during rollout.
 - Controlled end-to-end invitation acceptance and first staff login testing remains outstanding and requires an owner-approved test email.
 - Other detailed module/action permissions (Purchases, Expenses, Customer Payments, Returns/Exchanges, Refunds, Cash Approval, Reports) remain unfinished. Do not describe all staff permissions as complete or call the suite shop-ready yet.
+
+## Returns / Exchanges cloud loading fix — merged (2026-12-23)
+
+- PR #55: https://github.com/assyed159-lab/al-syed-business-suite/pull/55
+- Merge commit: `16a197dc8d5c3b77a5a238ca33e598e5ad51d9b7`
+- Fixed the Returns screen loader to capture all four results from `Promise.all`, including cloud sales exchanges, before updating component state.
+- Added `tests/returnsCloudLoad.test.js` regression coverage for the fourth result, exchange fetch, and state update.
+- All 8 required PR CI checks passed. Main-branch production build passed.
+- GitHub Pages deployment initially encountered a transient artifact metadata lookup failure after successful build and artifact upload. A retry was started; final deployment retry status must be checked before treating the site deployment as confirmed.
+- No Supabase schema, permissions, or business records were changed.
