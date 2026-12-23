@@ -12,7 +12,7 @@ Set these function secrets in the target Supabase project:
 - `APP_ALLOWED_ORIGINS` — comma-separated exact browser origins, for example `https://assyed159-lab.github.io`. Do not include URL paths or a trailing slash.
 - `STAFF_INVITE_REDIRECT_URL` — optional approved app URL used for the invitation callback.
 
-The function fails closed if `APP_ALLOWED_ORIGINS` is missing or the request Origin is not an exact match. Add every legitimate production/staging origin explicitly.
+The function uses `APP_ALLOWED_ORIGINS` when configured; otherwise the current source defaults to `https://assyed159-lab.github.io`. Requests from origins outside the resulting exact allowlist are denied. Configure every legitimate production/staging origin explicitly.
 
 Deploy from a trusted development environment with the Supabase CLI after linking the intended project:
 
@@ -64,7 +64,7 @@ The applied migration `202612210042_staff_membership_provisioning` creates the b
 - Configure the Auth allowed redirect URL and email provider before inviting staff.
 - If Auth invitation succeeds but assignment fails, the function returns the invited user ID so an administrator can reconcile the pending invitation.
 - The service-role key is never sent to the browser.
-- CORS uses an exact `APP_ALLOWED_ORIGINS` allowlist. This is browser-origin protection, not a replacement for authentication, authorization, or RLS.
+- CORS uses an exact origin allowlist (configured by `APP_ALLOWED_ORIGINS`, with the GitHub Pages origin as the current source default). This is browser-origin protection, not a replacement for authentication, authorization, or RLS.
 - Before general shop rollout, run a controlled end-to-end test with a dedicated test account: invite, email acceptance, password setup, first login, active-branch access, inactive-branch denial, non-admin denial, duplicate invite handling, origin denial, and branch RLS.
 - Do not use a real employee account for the first test; use an authorized test email and confirm the invitation email provider/redirect configuration first.
 
