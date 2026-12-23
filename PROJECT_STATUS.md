@@ -306,3 +306,21 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Reports and Cash Register are admin-only in the current app navigation. They are not exposed as staff pages.
 - Do not expose new staff permission toggles until matching database RPC enforcement and PostgreSQL denial/grant tests are implemented.
 - PR #54 (Purchases, Expenses, Supplier Payments, Customer Payments) remains unmerged pending explicit owner approval for the production security migration. Its CI checks passed; no production migration or Edge Function change has been applied.
+
+## Sales return, refund payout and exchange permission enforcement — merged and deployed (2026-12-23)
+
+- PR #59: https://github.com/assyed159-lab/al-syed-business-suite/pull/59
+- Merge commit: `392180e5fcb8ccefa2b68ce1d34f999efc5bc1bb`
+- Added separate staff actions: `sales.create_return`, `sales.confirm_refund_payout`, and `sales.create_exchange`.
+- Database migration patches the existing transaction RPC guards in place with exact-one anchor checks, preserving their underlying return/refund/exchange transaction logic.
+- Trusted staff provisioning RPC validates and persists the three literal-boolean grants; the invitation Edge Function whitelist and Staff Management UI expose independent controls.
+- Disposable PostgreSQL integration fixture covers denied-by-default, explicit allow, explicit deny, and provisioning persistence for all three actions. Invitation/UI/migration regression tests were added.
+- All 8 required CI checks passed, including the disposable PostgreSQL integration job. Main Build and GitHub Pages Deploy both passed for merge commit `392180e5`.
+- Production Supabase migration and Edge Function deployment have **not** been applied. They remain pending coordinated owner authorization and live verification.
+
+## Cash Register permission audit — remaining work (2026-12-23)
+
+- Current `create_cash_register_request` uses the generic legacy branch `create` grant for both cash-in and cash-out requests; separate `cash_register.request_cash_in` and `cash_register.request_cash_out` enforcement is not yet wired.
+- Current `review_cash_register_request` allows only business admins to approve/reject. It does not yet consume distinct `cash_register.approve` and `cash_register.reject` grants.
+- Cash Register is currently excluded from the staff navigation allow-list, and the component renders review actions only for admin users. Do not add staff invitation checkboxes until database RPC enforcement, membership permission loading, and UI visibility are implemented together.
+- Opening balance and daily closing remain admin-only and are not part of the staff approval grants.
