@@ -41,11 +41,11 @@ async function readJson(response: Response) {
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");
-  const headers = corsHeaders(origin);
+  const cors = corsHeaders(origin);
   if (!allowedOrigins.length || !origin || !allowedOrigins.includes(origin)) {
     return json(403, { error: "origin_not_allowed" }, origin);
   }
-  if (req.method === "OPTIONS") return new Response("ok", { headers });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
 
   const authorization = req.headers.get("Authorization") || "";
@@ -62,9 +62,9 @@ Deno.serve(async (req: Request) => {
     return json(400, { error: "invalid_request", message: "Sawal 1,200 characters tak aur active branch zaroori hai." }, origin);
   }
 
-  const headers = { apikey: apiKey, Authorization: `Bearer ${token}`, Accept: "application/json" };
+  const authHeaders = { apikey: apiKey, Authorization: `Bearer ${token}`, Accept: "application/json" };
   try {
-    const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, { headers });
+    const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, { headers: authHeaders });
     if (!userResponse.ok) return json(401, { error: "invalid_session" }, origin);
     const user = await readJson(userResponse);
     if (!user?.id) return json(401, { error: "invalid_session" }, origin);
@@ -114,7 +114,7 @@ Deno.serve(async (req: Request) => {
         mode: "basic",
         reply: "Al Syed Business Suite basic assistant active hai. Aapke selected branch ka context load ho gaya. Advanced AI chat activate karne ke liye secure AI provider key configure karna abhi baqi hai. Main filhal POS, inventory, reports aur software navigation mein basic madad de sakta hoon.",
         context
-      });
+      }, origin);
     }
 
     const model = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
