@@ -25,3 +25,11 @@ test("staff invitation accepts only the supported literal-boolean Sales grants",
  assert.match(source,/salesActions\.map\(\(key\) => \[key, salesInput\[key\] === true\]\)/);
  assert.match(source,/!Array\.isArray\(input\.permissions\.sales\)/);
 });
+
+test("staff invitation accepts only the supported financial module create grants",()=>{
+ assert.match(source,/const financialModules: Record<string, string\[\]>/);
+ for (const module of ["purchases","expenses","supplier_payments","customer_payments"]) {
+  assert.ok(source.includes(module));
+ }
+ assert.match(source,/actions\.map\(\(key\) => \[key, moduleInput\[key\] === true\]\)/);
+});
