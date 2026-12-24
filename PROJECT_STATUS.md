@@ -664,3 +664,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Read-only live checks confirm there are currently no `business_subscriptions`, `business_subscription_payments`, `business_devices`, or `platform_admin_audit_logs` tables, and no Auth account has immutable `app_metadata.platform_admin=true`.
 - Do not apply those production migrations, deploy privileged Edge Functions, grant platform-admin access, send owner invitations, or activate subscriptions until the platform owner explicitly approves the exact admin identity and production activation procedure. SMTP/verified sender and Resend secrets also require confirmation.
 - The integration code and disposable PostgreSQL tests remain draft-only; no live account, payment, subscription, or business data has been changed.
+## Complete Reports cash-ledger history display — merged and deployed (2026-12-24)
+
+- PR #120: https://github.com/assyed159-lab/al-syed-business-suite/pull/120; squash-merged to `main` as `3b1e2d3cb7e14b4238b798a41e692bc17962437a`.
+- Removed the Reports UI's hard display caps of 200 cloud cash-ledger entries and 100 reconstructed cash movements. Both lists now reveal 100 rows at a time with visible/total counts and a Load next control.
+- The full loaded record sets and report totals remain unchanged; visible-page state resets when branch or reporting period changes.
+- Added unit tests for bounded initial pages, successive pages exposing all rows, empty input, and invalid/custom page values. All 8 PR checks passed.
+- Main Build #1650 and GitHub Pages Deploy #720 both completed successfully for merge commit `3b1e2d3cb7e14b4238b798a41e692bc17962437a`.
+- UI-only rendering change: no financial calculations, cash ledger records, payment methods, balances, Supabase schema, RLS, or production data were modified.
