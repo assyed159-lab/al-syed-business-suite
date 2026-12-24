@@ -84,6 +84,7 @@ Deno.serve(async (req: Request) => {
 
   const salesActions = ["create", "discount", "create_return", "confirm_refund_payout", "create_exchange"];
   const cashRegisterActions = ["view", "request_cash_in", "request_cash_out", "approve", "reject"];
+  const reportsActions = ["view", "export"];
   if (input.permissions?.sales && typeof input.permissions.sales === "object" && !Array.isArray(input.permissions.sales)) {
     const salesInput = input.permissions.sales as Record<string, unknown>;
     permissions.sales = Object.fromEntries(
@@ -95,6 +96,13 @@ Deno.serve(async (req: Request) => {
     const cashInput = input.permissions.cash_register as Record<string, unknown>;
     permissions.cash_register = Object.fromEntries(
       cashRegisterActions.map((key) => [key, cashInput[key] === true]),
+    );
+  }
+
+  if (input.permissions?.reports && typeof input.permissions.reports === "object" && !Array.isArray(input.permissions.reports)) {
+    const reportsInput = input.permissions.reports as Record<string, unknown>;
+    permissions.reports = Object.fromEntries(
+      reportsActions.map((key) => [key, reportsInput[key] === true]),
     );
   }
 
