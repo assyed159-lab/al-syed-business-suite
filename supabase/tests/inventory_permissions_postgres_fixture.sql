@@ -240,6 +240,7 @@ $function$;
 -- Existing permissive branch policy is represented here so the restrictive
 -- module-view policy added by the migration can be tested independently.
 alter table public.cash_register_transactions enable row level security;
+grant select on public.cash_register_transactions to authenticated;
 create policy "Cash Register fixture branch read"
   on public.cash_register_transactions
   as permissive
