@@ -562,3 +562,15 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Kept "Classic POS" as the original-layout label.
 - This is a display-name-only change: stored preference values, default layout, component behavior, cart protection, and checkout logic are unchanged.
 - Branch: `ui/modern-pos-professional-label`; pending CI and deployment review.
+
+## Paid white-label shop branding — draft implementation (2026-12-24)
+
+- PR #102: https://github.com/assyed159-lab/al-syed-business-suite/pull/102; branch `feature/paid-white-label-branding`.
+- Added a staged Supabase migration for per-business subscription entitlements, per-business branding records, and a restricted business-logo Storage bucket. Entitlement writes are reserved for trusted server-side workflows; browser users cannot grant themselves paid access.
+- Added Settings controls for active paid white-label accounts to upload/change/remove PNG, JPG, or WEBP logos (maximum 1 MiB). Added paid-logo display in the authenticated workspace sidebar and invoice preview/print output, with default Al Syed branding fallback and Al Syed Group attribution retained in invoice footers.
+- Logo files use business-scoped paths and random object names. Storage RLS policies constrain uploads and reads; business admins can clean up their own logo files even after entitlement expiry.
+- Live Supabase audit found no subscription/billing table and no Storage buckets. The migration has NOT been applied to production. No payment configuration, account entitlements, or live business data were changed.
+- The PR remains draft and is not production-ready. A dedicated PostgreSQL 16 workflow now applies the migration to a disposable Supabase-like fixture and tests entitlement write denial, tenant path isolation, paid uploads, and expired-logo cleanup. The first test run exposed a cleanup visibility issue; the migration and removal flow were corrected, and the latest workflow run is pending.
+- Expired admins can clear their old branding reference and clean only objects in their own business logo folder. The app clears the displayed reference before best-effort Storage cleanup, preserving the Al Syed fallback if object deletion fails.
+- Browser and bucket checks enforce declared MIME type and 1 MiB size, but actual image signatures are not yet sanitized/re-encoded server-side. This remains a required security gate because direct REST uploads can bypass browser validation.
+- Remaining before production: trusted subscription activation/expiry service (payment webhook or reviewed platform-admin flow), real staging migration/RLS/Storage verification, server-side image sanitization, pre-auth login branding lookup, and final security review. Do not deploy the migration or activate subscriptions until these gates pass.
