@@ -8,8 +8,8 @@ import {
 } from "../src/offlinePosStorage.js";
 
 const uuid = "8f14e45f-ea3d-4b4a-9f2d-123456789abc";
-const saleInput = (branchId = "branch-1") => ({
-  businessId: "business-1", branchId, userId: "user-1",
+const saleInput = (branchId = "branch-1", userId = "user-1", businessId = "business-1") => ({
+  businessId, branchId, userId,
   items: [{ productId: "product-1", quantity: 2, unitPrice: 100 }],
   subtotal: 200, discount: 10, total: 190, received: 200,
   paymentMethod: "cash", customerName: "Walk-in"
@@ -104,4 +104,76 @@ test("sale cannot be marked synced without server confirmation", async () => {
 test("missing outbox record fails instead of silently succeeding", async () => {
   await resetDatabase();
   await assert.rejects(() => updateOfflineSaleStatus({ id: uuid, businessId: "business-1", branchId: "branch-1", userId: "user-1" }, { status: "pending" }));
+});
+
+test("safe logout cleanup removes user snapshots and synced rows but preserves every unsynced sale", async () => {
+  await resetDatabase();
+  await saveOfflineBranchSnapshot({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1",
+    products: [{ id: "p1" }]
+  });
+  await saveOfflineBranchSnapshot({
+    businessId: "business-1", branchId: "branch-1", userId: "user-2",
+    products: [{ id: "p2" }]
+  });
+  await saveOfflineBranchSnapshot({
+    businessId: "business-2", branchId: "branch-1", userId: "user-1",
+    products: [{ id: "p3" }]
+  });
+
+  const pendingId = uuid;
+  const syncingId = "8f14e45f-ea3d-4b4a-9f2d-123456789001";
+  const conflictId = "8f14e45f-ea3d-4b4a-9f2d-123456789002";
+  const syncedId = "8f14e45f-ea3d-4b4a-9f2d-123456789003";
+  const otherUserId = "8f14e45f-ea3d-4b4a-9f2d-123456789004";
+
+  await enqueueOfflineSale(saleInput("branch-1"), { id: pendingId });
+  await enqueueOfflineSale(saleInput("branch-2"), { id: syncingId });
+  await enqueueOfflineSale(saleInput("branch-3"), { id: conflictId });
+  await enqueueOfflineSale(saleInput("branch-4"), { id: syncedId });
+  await enqueueOfflineSale(saleInput("branch-1", "user-2"), { id: otherUserId });
+
+  await updateOfflineSaleStatus(
+    { id: syncingId, businessId: "business-1", branchId: "branch-2", userId: "user-1" },
+    { status: "syncing" }
+  );
+  await updateOfflineSaleStatus(
+    { id: conflictId, businessId: "business-1", branchId: "branch-3", userId: "user-1" },
+    { status: "conflict" }
+  );
+  await updateOfflineSaleStatus(
+    { id: syncedId, businessId: "business-1", branchId: "branch-4", userId: "user-1" },
+    { status: "synced", serverSaleId: "server-sale-1", invoiceNumber: "INV-101" }
+  );
+
+  const result = await clearOfflineUserCache({ businessId: "business-1", userId: "user-1" });
+  assert.deepEqual(result, {
+    snapshotsDeleted: 1,
+    syncedSalesDeleted: 1,
+    unsyncedSalesPreserved: 3
+  });
+
+  assert.equal(
+    await getOfflineBranchSnapshot({ businessId: "business-1", branchId: "branch-1", userId: "user-1" }),
+    undefined
+  );
+  assert.equal(
+    (await getOfflineBranchSnapshot({ businessId: "business-1", branchId: "branch-1", userId: "user-2" })).products[0].id,
+    "p2"
+  );
+  assert.equal(
+    (await getOfflineBranchSnapshot({ businessId: "business-2", branchId: "branch-1", userId: "user-1" })).products[0].id,
+    "p3"
+  );
+
+  assert.equal((await listOfflineSales({ businessId: "business-1", branchId: "branch-1", userId: "user-1" })).length, 1);
+  assert.equal((await listOfflineSales({ businessId: "business-1", branchId: "branch-2", userId: "user-1" }))[0].status, "syncing");
+  assert.equal((await listOfflineSales({ businessId: "business-1", branchId: "branch-3", userId: "user-1" }))[0].status, "conflict");
+  assert.equal((await listOfflineSales({ businessId: "business-1", branchId: "branch-4", userId: "user-1", statuses: ["synced"] })).length, 0);
+  assert.equal((await listOfflineSales({ businessId: "business-1", branchId: "branch-1", userId: "user-2" })).length, 1);
+});
+
+test("offline cleanup requires both business and user scope", async () => {
+  await assert.rejects(() => clearOfflineUserCache({ businessId: "business-1" }));
+  await assert.rejects(() => clearOfflineUserCache({ userId: "user-1" }));
 });
