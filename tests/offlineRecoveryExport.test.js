@@ -56,4 +56,12 @@ test("refuses empty, invalid, synced, and out-of-scope recovery exports", () => 
   assert.throws(() => createOfflineRecoveryExport({ ...scope, sales: [{ ...sale, status: "synced" }] }));
   assert.throws(() => createOfflineRecoveryExport({ ...scope, sales: [{ ...sale, branchId: "branch-2" }] }));
   assert.throws(() => createOfflineRecoveryExport({ ...scope, sales: [{ ...sale, sale: null }] }));
+  assert.throws(() => createOfflineRecoveryExport({
+    ...scope,
+    sales: [{ ...sale, sale: { ...sale.sale, total: 999 } }]
+  }));
+  assert.throws(() => createOfflineRecoveryExport({
+    ...scope,
+    sales: [{ ...sale, sale: { ...sale.sale, items: [{ productId: "", quantity: 0, unitPrice: -1 }] } }]
+  }));
 });
