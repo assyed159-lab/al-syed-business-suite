@@ -973,13 +973,13 @@ export async function getCloudBranchProducts(branchId) {
     throw new Error("Offline session mein cloud inventory load nahi ho sakti.");
   }
 
-  const rows = await request(
-    `/rest/v1/products?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&is_active=eq.true&order=name.asc`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/products?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&is_active=eq.true&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
-  );
+  ));
 
-  return (Array.isArray(rows) ? rows : []).map(product => ({
+  return rows.map(product => ({
     ...product,
     purchase: Number(product.purchase_price || 0),
     sale: Number(product.sale_price || 0),
@@ -989,7 +989,7 @@ export async function getCloudBranchProducts(branchId) {
     sku: product.sku || "",
     cloud_id: product.id,
     id: product.id
-  }));
+  })).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
 }
 
 function requireBusinessAdminSession(session, action = "Stock transfers") {
@@ -1084,18 +1084,18 @@ export async function getCloudBranchCustomers(branchId) {
     throw new Error("Offline session mein cloud customers load nahi ho sakte.");
   }
 
-  const rows = await request(
-    `/rest/v1/customers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=name.asc`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/customers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
-  );
+  ));
 
-  return (Array.isArray(rows) ? rows : []).map(customer => ({
+  return rows.map(customer => ({
     ...customer,
     cloud_id: customer.id,
     id: customer.id,
     membership: customer.membership || "Basic"
-  }));
+  })).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
 }
 
 
@@ -1119,12 +1119,12 @@ export async function getCloudBranchVouchers(branchId) {
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
-  const rows = await request(
-    `/rest/v1/vouchers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=code.asc`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/vouchers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
-  );
-  return (Array.isArray(rows) ? rows : []).map(voucher => ({
+  ));
+  return rows.map(voucher => ({
     ...voucher,
     type: voucher.discount_type,
     value: Number(voucher.discount_value),
@@ -1133,7 +1133,7 @@ export async function getCloudBranchVouchers(branchId) {
     usedCount: Number(voucher.used_count || 0),
     expiresOn: voucher.expires_on,
     active: voucher.is_active
-  }));
+  })).sort((a, b) => String(a.code || "").localeCompare(String(b.code || "")));
 }
 
 
@@ -1735,17 +1735,17 @@ export async function getCloudBranchSuppliers(branchId) {
     throw new Error("Offline session mein cloud suppliers load nahi ho sakte.");
   }
 
-  const rows = await request(
-    `/rest/v1/suppliers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=name.asc`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/suppliers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
-  );
+  ));
 
-  return (Array.isArray(rows) ? rows : []).map(supplier => ({
+  return rows.map(supplier => ({
     ...supplier,
     cloud_id: supplier.id,
     id: supplier.id
-  }));
+  })).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
 }
 
 export async function saveCloudSupplier({ branchId, supplierId = null, payload }) {
