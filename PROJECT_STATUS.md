@@ -62,7 +62,7 @@ A fresh exact-count SQL read against the active Al Syed Supabase project confirm
 - Inventory/audit evidence: 0 stock-movement rows; 0 returns, exchanges, stock transfers, and cash-register transactions.
 - All 35 listed public application tables reported Row Level Security enabled in the Supabase table inventory.
 
-**Real-inventory readiness gate:** do not treat the existing 3 product rows or historic sales/purchases as reconciled live-shop data. Before the owner starts practical shop testing, validate stock balances and opening quantities, and reconcile existing sales/purchase/payment records with the correct branch and ledger evidence. Preserve all existing rows; do not manufacture missing payment or stock history.
+**Real-inventory readiness gate:** all 3 active product rows are assigned to the single branch and have a category and item code; none has zero or negative stock, and their aggregate quantity is 33. However, there are still zero stock-movement rows, so the provenance of those opening quantities and historic stock changes is not verified. Do not treat the aggregate 33 as an audited opening balance. Before practical shop testing, reconcile stock balances and opening quantities, and reconcile existing sales/purchase/payment records with the correct branch and ledger evidence. Preserve all existing rows; do not manufacture missing payment or stock history.
 
 ## Legacy browser backup inspection (implemented and deployed)
 
@@ -583,3 +583,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The migration has NOT been applied to production. The live Supabase project has not been changed by this work.
 - Remaining security/product gates: trusted subscription activation and expiry, server-side image signature validation/re-encoding, real Supabase staging Storage/RLS verification, pre-authentication login branding, and final security review.
 - Do not merge or deploy the migration until those gates and owner authorization are complete.
+
+
+## Fractional inventory quantity support — draft PR #111 (2026-12-24)
+
+- PR #111: https://github.com/assyed159-lab/al-syed-business-suite/pull/111; branch `fix/fractional-inventory-stock-quantities`.
+- Inventory opening stock, manual additions, and manual adjustments now accept up to three decimal places, matching the existing stock-adjustment RPC precision. Minimum-stock alert thresholds remain whole numbers.
+- Shared input parsing rejects negative, malformed, blank, and over-precision values. Focused unit tests cover accepted and rejected inputs.
+- The pull-request application Build check passed. PostgreSQL/RLS regression workflows are still running; this change is not merged or deployed.
+- UI/validation only: no production schema, inventory quantity, or business data was changed.
