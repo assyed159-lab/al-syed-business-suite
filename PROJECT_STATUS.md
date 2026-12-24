@@ -400,3 +400,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All 7 PR CI checks passed. Main-branch Build run `51489463344` and GitHub Pages Deploy run `51489462727` both completed successfully.
 - CSS-only change: no navigation permissions, routes, authentication, POS checkout, Supabase schema, or live business data changed.
 - Physical-device acceptance is still pending; users should close/reopen the installed PWA or hard-refresh the browser before checking the full menu scroll.
+
+
+## Verification checkpoint and superseded draft cleanup (2026-12-24)
+
+- PR #74 recorded the sidebar scroll fix milestone; merged to `main` as `fa1c3ecb961e01db68abcaba97f57c2755c79361`. Main Build run `51490533944` and GitHub Pages Deploy run `51490533891` both completed successfully.
+- PR #68 (Pakistan business-date voucher expiry) latest head `c20dc9c758f57eedf09160661e736b759238da5f`: all 8 pull-request workflows completed successfully, including the dedicated PostgreSQL 16 migration test. Production function migration remains unapplied and requires explicit owner authorization before rollout.
+- PR #67 (Cash Register and Reports staff permissions) latest head `805b073db91b3caea63212887b5e6ace41bc7bda`: all 7 pull-request workflows completed successfully. Production migrations and the matching invitation Edge Function rollout remain gated on coordinated owner authorization and live verification.
+- Closed superseded draft PR #29 after confirming its CSV formula-injection helper and tests are already present on `main` in `src/csvExportUtils.js`, `src/Reports.jsx`, and `tests/csvExportUtils.test.js`. No code was removed or changed by closing the duplicate.
+- No production Supabase schema, function, Edge Function, account, payment, or business data was changed during this checkpoint.
