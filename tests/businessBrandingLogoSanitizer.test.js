@@ -16,6 +16,7 @@ test("logo upload is server-side authorized and uses a pinned WASM raster decode
   assert.match(functionSource, /SUPABASE_SECRET_KEYS/);
   assert.match(functionSource, /SUPABASE_PUBLISHABLE_KEYS/);
   assert.match(functionSource, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(functionSource, /serviceRoleKey\.startsWith\("sb_secret_"\)/);
   assert.match(migration, /All uploads must pass through business-branding-logo/);
   assert.doesNotMatch(migration, /create policy "Paid business admins can upload business logos"/);
 });
