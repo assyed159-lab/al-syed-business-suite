@@ -28,6 +28,12 @@ test("Cash Register requests, approvals and rejections use separate branch grant
   assert.match(migration, /c\.branch_id/);
 });
 
+test("combined provisioning migration accepts both live Sales permission schema versions", () => {
+  assert.match(migration, /Expected one supported Sales validation block/);
+  assert.match(migration, /e\.key not in \(''create'',''discount'',''create_return'',''confirm_refund_payout'',''create_exchange''\)/);
+  assert.match(migration, /e\.key not in \(''create'',''discount''\)/);
+});
+
 test("one provisioning rewrite validates and stores all module permission objects", () => {
   for (const module of ["purchases", "expenses", "supplier_payments", "customer_payments", "cash_register", "reports"]) {
     assert.ok(migration.includes(module), `Missing ${module} in combined provisioning RPC`);
