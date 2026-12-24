@@ -454,11 +454,56 @@ begin
     raise exception 'Failed amount check activated the subscription';
   end if;
 
+  -- Audit persistence is part of the approval transaction: a simulated audit
+  -- write failure must roll back both payment status and subscription activation.
+  create or replace function public.test_fail_online_payment_audit()
+  returns trigger
+  language plpgsql
+  set search_path = ''
+  as $trigger$
+  begin
+    if new.action='online_payment_approved'
+       and pg_catalog.current_setting('test.fail_online_payment_audit',true)='true' then
+      raise exception 'synthetic audit insert failure';
+    end if;
+    return new;
+  end;
+  $trigger$;
+  create trigger test_fail_online_payment_audit
+    before insert on public.platform_admin_audit_logs
+    for each row execute function public.test_fail_online_payment_audit();
+  perform set_config('test.fail_online_payment_audit','true',false);
+  begin
+    perform public.review_business_subscription_payment(
+      v_payment_id,'approved','40000000-0000-4000-8000-000000000002',
+      'Verified in synthetic fixture',2500,30,2
+    );
+    raise exception 'Audit failure did not stop payment approval';
+  exception when others then
+    if sqlerrm='Audit failure did not stop payment approval' then raise; end if;
+    if position('synthetic audit insert failure' in sqlerrm)=0 then raise; end if;
+  end;
+  perform set_config('test.fail_online_payment_audit','false',false);
+  drop trigger test_fail_online_payment_audit on public.platform_admin_audit_logs;
+  drop function public.test_fail_online_payment_audit();
+  if (select status from public.business_subscription_payments where id=v_payment_id)<>'pending'
+     or (select status from public.business_subscriptions where business_id=v_business_id)<>'trialing'
+     or exists(select 1 from public.platform_admin_audit_logs where request_id=v_payment_id) then
+    raise exception 'Failed audit write did not roll back payment, entitlement and audit together';
+  end if;
+
   v_result := public.review_business_subscription_payment(
     v_payment_id,'approved','40000000-0000-4000-8000-000000000002',
     'Verified in synthetic fixture',2500,30,2
   );
   if v_result->>'status'<>'approved' then raise exception 'Valid payment approval failed: %',v_result; end if;
+  if not exists(select 1 from public.platform_admin_audit_logs
+      where request_id=v_payment_id and actor_user_id='40000000-0000-4000-8000-000000000002'
+        and action='online_payment_approved' and target_business_id=v_business_id
+        and details->>'verified_amount'='2500'
+        and details->>'payment_id'=v_payment_id::text) then
+    raise exception 'Approved payment and verified amount were not atomically audited';
+  end if;
   if not exists(select 1 from public.business_subscriptions
       where business_id=v_business_id and plan_code='basic' and status='active' and max_devices=2
         and current_period_starts_at is not null and current_period_ends_at > now()+interval '29 days') then
@@ -496,6 +541,12 @@ begin
     'Rejected in synthetic fixture',null,null,null
   );
   if v_result->>'status'<>'rejected' then raise exception 'Payment rejection failed: %',v_result; end if;
+  if not exists(select 1 from public.platform_admin_audit_logs
+      where request_id=v_payment_id and actor_user_id='40000000-0000-4000-8000-000000000002'
+        and action='online_payment_rejected' and target_business_id=v_business_id
+        and details->>'decision'='rejected') then
+    raise exception 'Rejected payment decision was not atomically audited';
+  end if;
   if (select status from public.business_subscription_payments where id=v_payment_id)<>'rejected' then
     raise exception 'Rejected payment status was not persisted';
   end if;
