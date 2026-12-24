@@ -53,20 +53,8 @@ do $expiry_test$
 declare
   v_count integer;
 begin
-  -- Delete the exact current logo while the branding row still points to it.
-  delete from storage.objects
-  where bucket_id = 'business-logos'
-    and name = '10000000-0000-4000-8000-000000000001/logo/first-logo.png';
-  get diagnostics v_count = row_count;
-  if v_count <> 1 then
-    raise exception 'Business admin could not clean up logo storage after expiry (folders=%, admin=%, role=%, uid=%, delete_grant=%)',
-      storage.foldername('10000000-0000-4000-8000-000000000001/logo/first-logo.png'),
-      public.is_business_admin('10000000-0000-4000-8000-000000000001'),
-      current_user,
-      auth.uid(),
-      has_table_privilege(current_user, 'storage.objects', 'DELETE');
-  end if;
-
+  -- Clear the customer-facing reference after expiry; the business admin can
+  -- still list/delete only objects inside this business's logo folder.
   update public.business_branding
   set logo_path = null, updated_at = now()
   where business_id = '10000000-0000-4000-8000-000000000001';
@@ -81,6 +69,19 @@ begin
   get diagnostics v_count = row_count;
   if v_count <> 0 then
     raise exception 'Expired entitlement unexpectedly allowed a new logo path';
+  end if;
+
+  delete from storage.objects
+  where bucket_id = 'business-logos'
+    and name = '10000000-0000-4000-8000-000000000001/logo/first-logo.png';
+  get diagnostics v_count = row_count;
+  if v_count <> 1 then
+    raise exception 'Business admin could not clean up logo storage after expiry (folders=%, admin=%, role=%, uid=%, delete_grant=%)',
+      storage.foldername('10000000-0000-4000-8000-000000000001/logo/first-logo.png'),
+      public.is_business_admin('10000000-0000-4000-8000-000000000001'),
+      current_user,
+      auth.uid(),
+      has_table_privilege(current_user, 'storage.objects', 'DELETE');
   end if;
 end;
 $expiry_test$;
