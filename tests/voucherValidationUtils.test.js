@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateVoucher, getLocalDateKey, isValidDateKey } from "../src/voucherValidationUtils.js";
+import { evaluateVoucher, getLocalDateKey, getPakistanBusinessDateKey, isValidDateKey } from "../src/voucherValidationUtils.js";
 
 const today = "2026-12-19";
 
@@ -38,4 +38,12 @@ test("date keys are strict calendar dates", () => {
   assert.equal(isValidDateKey("19-12-2026"), false);
   const local = new Date(2026, 11, 19, 0, 5);
   assert.equal(getLocalDateKey(local), "2026-12-19");
+});
+
+
+test("Pakistan business date follows Asia/Karachi midnight independently of device timezone", () => {
+  assert.equal(getPakistanBusinessDateKey(new Date("2026-12-18T18:59:59.999Z")), "2026-12-18");
+  assert.equal(getPakistanBusinessDateKey(new Date("2026-12-18T19:00:00.000Z")), "2026-12-19");
+  assert.equal(getPakistanBusinessDateKey(new Date("2026-12-19T18:59:59.999Z")), "2026-12-19");
+  assert.equal(getPakistanBusinessDateKey(new Date("2026-12-19T19:00:00.000Z")), "2026-12-20");
 });
