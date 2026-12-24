@@ -1261,8 +1261,15 @@ export async function removeCloudBusinessLogo() {
   const logoPath = Array.isArray(brandingRows) ? brandingRows[0]?.logo_path : "";
   if (!logoPath) return getCloudBusinessBranding();
 
-  // Delete while the branding row still references this exact object. The
-  // Storage cleanup SELECT policy uses that reference to permit expiry cleanup.
+  // Clear the customer-facing reference first. If Storage cleanup is temporarily
+  // unavailable, the app still falls back to Al Syed branding instead of a
+  // broken image. The admin can safely retry cleanup within this business folder.
+  await request(
+    `/rest/v1/business_branding?business_id=eq.${encodeURIComponent(session.business_id)}`,
+    { method: "PATCH", body: JSON.stringify({ logo_path: null, updated_at: new Date().toISOString() }) },
+    session.access_token
+  );
+
   await request(
     "/storage/v1/object/business-logos",
     {
@@ -1270,13 +1277,8 @@ export async function removeCloudBusinessLogo() {
       body: JSON.stringify({ prefixes: [logoPath] })
     },
     session.access_token
-  );
+  ).catch(error => console.warn("Removed shop logo object cleanup failed:", error));
 
-  await request(
-    `/rest/v1/business_branding?business_id=eq.${encodeURIComponent(session.business_id)}`,
-    { method: "PATCH", body: JSON.stringify({ logo_path: null, updated_at: new Date().toISOString() }) },
-    session.access_token
-  );
   return getCloudBusinessBranding();
 }
 
