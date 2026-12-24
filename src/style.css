@@ -33,8 +33,6 @@
 body {
   min-width: 320px;
   min-height: 100vh;
-  height: 100%;
-  overflow: hidden;
   background: #f4f6fa;
   color: #17243a;
 }
