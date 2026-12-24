@@ -456,22 +456,22 @@ begin
 
   -- Audit persistence is part of the approval transaction: a simulated audit
   -- write failure must roll back both payment status and subscription activation.
-  create or replace function public.test_fail_online_payment_audit()
-  returns trigger
-  language plpgsql
-  set search_path = ''
-  as $trigger$
-  begin
-    if new.action='online_payment_approved'
-       and pg_catalog.current_setting('test.fail_online_payment_audit',true)='true' then
-      raise exception 'synthetic audit insert failure';
-    end if;
-    return new;
-  end;
-  $trigger$;
-  create trigger test_fail_online_payment_audit
-    before insert on public.platform_admin_audit_logs
-    for each row execute function public.test_fail_online_payment_audit();
+  execute $ddl$
+    create or replace function public.test_fail_online_payment_audit()
+    returns trigger
+    language plpgsql
+    set search_path = ''
+    as $trigger$
+    begin
+      if new.action='online_payment_approved'
+         and pg_catalog.current_setting('test.fail_online_payment_audit',true)='true' then
+        raise exception 'synthetic audit insert failure';
+      end if;
+      return new;
+    end;
+    $trigger$;
+  $ddl$;
+  execute 'create trigger test_fail_online_payment_audit before insert on public.platform_admin_audit_logs for each row execute function public.test_fail_online_payment_audit()';
   perform set_config('test.fail_online_payment_audit','true',false);
   begin
     perform public.review_business_subscription_payment(
@@ -484,8 +484,8 @@ begin
     if position('synthetic audit insert failure' in sqlerrm)=0 then raise; end if;
   end;
   perform set_config('test.fail_online_payment_audit','false',false);
-  drop trigger test_fail_online_payment_audit on public.platform_admin_audit_logs;
-  drop function public.test_fail_online_payment_audit();
+  execute 'drop trigger test_fail_online_payment_audit on public.platform_admin_audit_logs';
+  execute 'drop function public.test_fail_online_payment_audit()';
   if (select status from public.business_subscription_payments where id=v_payment_id)<>'pending'
      or (select status from public.business_subscriptions where business_id=v_business_id)<>'trialing'
      or exists(select 1 from public.platform_admin_audit_logs where request_id=v_payment_id) then
