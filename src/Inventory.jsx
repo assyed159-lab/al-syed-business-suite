@@ -9,6 +9,7 @@ import {
   deleteCloudInventoryCategory
 } from "./supabase.js";
 import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
+import { parseInventoryQuantity } from "./inventoryQuantityUtils.js";
 
 const colors = {
   primary: "#6d28d9",
@@ -229,9 +230,9 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     );
     if (answer === null) return;
 
-    const quantity = Number(answer.trim());
-    if (answer.trim() === "" || !Number.isInteger(quantity) || quantity < 0) {
-      alert("Please enter a valid whole number (0 or more).");
+    const quantity = parseInventoryQuantity(answer);
+    if (quantity === null) {
+      alert("Please enter a valid stock quantity (0 or more, up to 3 decimal places).");
       return;
     }
     if (quantity === current) {
@@ -259,9 +260,9 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     );
     if (answer === null) return;
 
-    const amount = Number(answer.trim());
-    if (answer.trim() === "" || !Number.isInteger(amount) || amount <= 0) {
-      alert("Please enter a valid whole number greater than 0.");
+    const amount = parseInventoryQuantity(answer);
+    if (amount === null || amount <= 0) {
+      alert("Please enter a valid stock quantity greater than 0 (up to 3 decimal places).");
       return;
     }
 
@@ -392,10 +393,10 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     }
     const purchase = Number(form.purchase);
     const sale = Number(form.sale);
-    const quantity = Number(form.quantity);
+    const quantity = parseInventoryQuantity(form.quantity);
     const minimumStock = Number(form.minimumStock);
     if (!Number.isFinite(purchase) || purchase < 0 || !Number.isFinite(sale) || sale < 0 ||
-        !Number.isInteger(quantity) || quantity < 0 || !Number.isInteger(minimumStock) || minimumStock < 0) {
+        quantity === null || !Number.isInteger(minimumStock) || minimumStock < 0) {
       alert("Please enter valid prices and stock quantities.");
       return;
     }
@@ -783,7 +784,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
 
             <label>
               {editingProductId ? "Current Stock (managed separately)" : "Opening Stock"}
-              <input required type="number" min="0" step="1" value={form.quantity}
+              <input required type="number" min="0" step="0.001" value={form.quantity}
                 onChange={e => update("quantity", e.target.value)} placeholder="0" style={inputStyle}
                 disabled={Boolean(editingProductId)} />
             </label>

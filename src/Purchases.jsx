@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { parseInventoryQuantity } from "./inventoryQuantityUtils.js";
 import {
   getCloudSessionContext,
   createCloudIdempotencyKey,
@@ -124,11 +125,11 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
     p => String(p.id ?? p.code ?? p.name) === selectedProduct
   );
 
-  const draftQty = Number(qty);
+  const draftQty = parseInventoryQuantity(qty);
   const draftPrice = Number(price);
   const draftValid =
     !!selectedProductData &&
-    Number.isFinite(draftQty) && draftQty > 0 &&
+    draftQty !== null && draftQty > 0 &&
     price !== "" && Number.isFinite(draftPrice) && draftPrice >= 0;
 
   const draftTotal = draftValid ? draftQty * draftPrice : 0;
@@ -173,7 +174,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   const addItem = () => {
     if (!draftValid) {
       if (!selectedProductData) return alert("Please select a product.");
-      if (!Number.isFinite(draftQty) || draftQty <= 0) return alert("Enter a valid quantity.");
+      if (draftQty === null || draftQty <= 0) return alert("Enter a valid quantity (up to 3 decimal places).");
       return alert("Enter a valid purchase price.");
     }
 
@@ -459,7 +460,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
               ))}
             </select>
           </div>
-          <Field label="Quantity" type="number" min="1" value={qty} onChange={setQty} />
+          <Field label="Quantity" type="number" min="0.001" step="0.001" value={qty} onChange={setQty} />
           <Field label="Purchase Price (Editable)" type="number" min="0" value={price} onChange={setPrice} placeholder="Price per item" />
         </div>
 
@@ -609,11 +610,11 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   );
 }
 
-function Field({ label, value, onChange, placeholder, type = "text", min }) {
+function Field({ label, value, onChange, placeholder, type = "text", min, step }) {
   return (
     <div className="purchase-field">
       <label>{label}</label>
-      <input type={type} min={min} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder || ""} />
+      <input type={type} min={min} step={step} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder || ""} />
     </div>
   );
 }
