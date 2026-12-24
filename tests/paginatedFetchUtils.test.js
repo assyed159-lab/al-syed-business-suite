@@ -37,7 +37,7 @@ test("fetchAllPages rejects invalid sources and page sizes", async () => {
 
 test("cloud inventory fetches all stock movements in stable ascending pages then returns newest first", () => {
   const source = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
-  assert.equal(source.split("fetchAllPages(({ offset, limit })").length - 1, 15);
+  assert.equal(source.split("fetchAllPages(({ offset, limit })").length - 1, 20);
   assert.match(source, /products\?select=\*&business_id=eq\.\$\{business\}&branch_id=eq\.\$\{branch\}&is_active=eq\.true&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
   assert.match(source, /product_categories\?select=id,name,created_at&business_id=eq\.\$\{business\}&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
   assert.match(source, /stock_movements\?select=\*&business_id=eq\.\$\{business\}&branch_id=eq\.\$\{branch\}&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
@@ -67,4 +67,9 @@ test("transaction histories and child records use stable paginated reads", () =>
   assert.match(source, /eventRows\.sort/);
   assert.ok(source.includes("customer_store_credits?select=*&business_id=eq."));
   assert.ok(source.includes("customer_store_credit_transactions?select=*&business_id=eq."));
+  assert.ok(source.includes("cash_register_transactions?select=*&business_id=eq."));
+  assert.ok(source.includes("stock_transfers?select=*&business_id=eq."));
+  assert.ok(source.includes("expenses?select=*&business_id=eq."));
+  assert.ok(source.includes("cash_register_closings?select=*&business_id=eq."));
+  assert.ok(source.includes("cash_ledger_entries?select=*&business_id=eq."));
 });
