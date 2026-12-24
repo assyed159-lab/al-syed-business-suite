@@ -154,7 +154,7 @@ begin
   v_definition:=pg_catalog.replace(v_definition,v_old,v_new);
 
   -- Validate all five Sales actions, four financial modules, Cash Register and Reports.
-  v_old := 'if exists(select 1 from jsonb_each(coalesce(p_permissions->''sales'',''{}''::jsonb)) e where e.key not in (''create'',''discount'') or jsonb_typeof(e.value)<>''boolean'') then raise exception ''Invalid Sales permission''; end if;';
+  v_old := 'if exists(select 1 from jsonb_each(coalesce(p_permissions->''sales'',''{}''::jsonb)) e where e.key not in (''create'',''discount'',''create_return'',''confirm_refund_payout'',''create_exchange'') or jsonb_typeof(e.value)<>''boolean'') then raise exception ''Invalid Sales permission''; end if;';
   v_new := 'if jsonb_typeof(p_permissions->''sales'') is not null and jsonb_typeof(p_permissions->''sales'')<>''object'' then raise exception ''Sales permissions must be an object''; end if;' ||
     E'\n if exists(select 1 from jsonb_each(coalesce(p_permissions->''sales'',''{}''::jsonb)) e where e.key not in (''create'',''discount'',''create_return'',''confirm_refund_payout'',''create_exchange'') or jsonb_typeof(e.value)<>''boolean'') then raise exception ''Invalid Sales permission''; end if;' ||
     E'\n foreach v_module in array array[''purchases'',''expenses'',''supplier_payments'',''customer_payments''] loop' ||
