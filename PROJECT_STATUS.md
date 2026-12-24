@@ -463,5 +463,15 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The POS warns that exported files contain customer and sale details and should be stored securely. The file is generated locally; nothing is uploaded automatically.
 - Export rejects empty, synced, malformed, and out-of-scope records. Offline checkout and automatic replay remain disabled.
 - Added unit tests for scope validation, content preservation, and exclusion of session secrets.
-- PR checks and deployment are pending; do not treat this feature as live until all required checks pass and the merge deployment is verified.
+- PR #85 passed all 8 required GitHub Actions checks. Main-branch Build and GitHub Pages Deploy both completed successfully after merge; the manual recovery download is live.
 - PR #84 documentation checkpoint merged as `2c002c14cacf40aaf6fb02fc8badb2c173dfb91e`; all 8 checks passed. Main Build and GitHub Pages Deploy both completed successfully.
+
+
+## Offline recovery export validation parity — merged (2026-12-24)
+
+- PR #86: https://github.com/assyed159-lab/al-syed-business-suite/pull/86; squash-merged as `5f4648d9ce7728684d5cf5a67a8b3e41c6155411`.
+- Aligned the export validator with the existing `createOfflineSaleEnvelope` contract: sale total may be less than or equal to subtotal minus discount; exported item quantities and unit prices must reproduce the stored subtotal.
+- Added regression tests for a valid partial-total sale and a mismatched subtotal.
+- All 8 required GitHub Actions checks passed, including storage tests, application build, and PostgreSQL integration checks.
+- Main-branch Build and GitHub Pages Deploy were triggered for this merge; deployment status must be verified before describing the validation change as live.
+- This is a local export-validation correction only. No records are imported, uploaded, replayed, or deleted. No Supabase schema/RPC, Edge Function, or live business data changed.
