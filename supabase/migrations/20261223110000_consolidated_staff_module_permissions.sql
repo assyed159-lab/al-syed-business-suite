@@ -180,8 +180,17 @@ begin
     E'\n if jsonb_typeof(p_permissions->''reports'') is not null and jsonb_typeof(p_permissions->''reports'')<>''object'' then raise exception ''Reports permissions must be an object''; end if;' ||
     E'\n if exists(select 1 from jsonb_each(coalesce(p_permissions->''reports'',''{}''::jsonb)) e where e.key not in (''view'',''export'') or jsonb_typeof(e.value)<>''boolean'') then raise exception ''Invalid Reports permission''; end if;';
   v_count := (pg_catalog.length(v_definition)-pg_catalog.length(pg_catalog.replace(v_definition,v_old,'')))/pg_catalog.length(v_old);
-  if v_count<>1 then raise exception 'Expected one Sales validation block; found %',v_count; end if;
-  v_definition:=pg_catalog.replace(v_definition,v_old,v_new);
+  if v_count = 1 then
+    v_definition:=pg_catalog.replace(v_definition,v_old,v_new);
+  else
+    -- Production may still have the earlier Sales create/discount-only provisioning
+    -- function because the Sales lifecycle migration is separately gated. Accept
+    -- either known exact definition and upgrade both to the same combined validator.
+    v_old := 'if exists(select 1 from jsonb_each(coalesce(p_permissions->''sales'',''{}''::jsonb)) e where e.key not in (''create'',''discount'') or jsonb_typeof(e.value)<>''boolean'') then raise exception ''Invalid Sales permission''; end if;';
+    v_count := (pg_catalog.length(v_definition)-pg_catalog.length(pg_catalog.replace(v_definition,v_old,'')))/pg_catalog.length(v_old);
+    if v_count<>1 then raise exception 'Expected one supported Sales validation block; found %',v_count; end if;
+    v_definition:=pg_catalog.replace(v_definition,v_old,v_new);
+  end if;
 
   -- The preceding Sales lifecycle migration already persists all five Sales actions.
   v_old := E'  v_permissions:=v_permissions||jsonb_build_object(''sales'',v_sales);\n end if;\n insert into public.branch_memberships';
