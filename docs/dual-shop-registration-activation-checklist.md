@@ -44,6 +44,7 @@ The first platform-admin grant is a separate, owner-authorized operation. The ap
   `$env:PLATFORM_ADMIN_EXPECTED_EMAIL = "<same account's confirmed email>"`
   Then run:
   `node scripts/grant-platform-admin.mjs --confirm-platform-admin-bootstrap`
+  After success, clear the temporary secrets from that PowerShell session: `Remove-Item Env:SUPABASE_SERVICE_ROLE_KEY,Env:PLATFORM_ADMIN_USER_ID,Env:PLATFORM_ADMIN_EXPECTED_EMAIL,Env:SUPABASE_URL`.
 - The script fails closed if the confirmation flag, required values, exact account identity, matching email, or confirmed-email state is missing. It does not read or modify `user_metadata`. It is idempotent for the already-authorized account.
 - After successful verification, close the terminal and remove the temporary environment variables. Keep the service-role key server-side; do not add it to Vite variables or GitHub source.
 - This script has **not** been run against production. No account has been granted platform-admin access by this change.
