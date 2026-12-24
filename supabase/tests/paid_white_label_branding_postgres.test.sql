@@ -61,14 +61,13 @@ begin
     raise exception 'Business admin could not clear an expired logo reference';
   end if;
 
-  begin
-    update public.business_branding
-    set logo_path = '10000000-0000-4000-8000-000000000001/logo/renewed.png'
-    where business_id = '10000000-0000-4000-8000-000000000001';
+  update public.business_branding
+  set logo_path = '10000000-0000-4000-8000-000000000001/logo/renewed.png'
+  where business_id = '10000000-0000-4000-8000-000000000001';
+  get diagnostics v_count = row_count;
+  if v_count <> 0 then
     raise exception 'Expired entitlement unexpectedly allowed a new logo path';
-  exception when insufficient_privilege then
-    null;
-  end;
+  end if;
 
   delete from storage.objects
   where bucket_id = 'business-logos'
