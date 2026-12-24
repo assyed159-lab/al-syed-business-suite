@@ -42,6 +42,24 @@ end;
 $test$;
 
 reset role;
+-- Direct authenticated Storage uploads must be denied; only the trusted Edge Function
+-- uses the service role after raster decode/re-encode validation.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', false);
+do $direct_upload_test$
+begin
+  begin
+    insert into storage.objects (bucket_id, name)
+    values ('business-logos', '10000000-0000-4000-8000-000000000001/logo/direct-bypass.png');
+    raise exception 'Authenticated client unexpectedly bypassed sanitized logo upload';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$direct_upload_test$;
+reset role;
+
+
 update public.business_subscription_entitlements
 set ends_at = now() - interval '1 second'
 where business_id = '10000000-0000-4000-8000-000000000001';
@@ -85,23 +103,5 @@ begin
   end if;
 end;
 $expiry_test$;
-
-
--- Direct authenticated Storage uploads must be denied; only the trusted Edge Function
--- uses the service role after raster decode/re-encode validation.
-set role authenticated;
-select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', false);
-do $direct_upload_test$
-begin
-  begin
-    insert into storage.objects (bucket_id, name)
-    values ('business-logos', '10000000-0000-4000-8000-000000000001/logo/direct-bypass.png');
-    raise exception 'Authenticated client unexpectedly bypassed sanitized logo upload';
-  exception when insufficient_privilege then
-    null;
-  end;
-end;
-$direct_upload_test$;
-reset role;
 
 select 'Paid white-label branding RLS and Storage policy checks passed' as result;
