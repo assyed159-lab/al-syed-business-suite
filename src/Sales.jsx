@@ -1,6 +1,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ClassicSales from "./SalesClassic.jsx";
+import { canSwitchPosDesign, readPosDesign, writePosDesign } from "./posDesignUtils.js";
 import {
   ShoppingCart, Plus, Minus, Trash2, Receipt, Search, Download,
   RefreshCw, UserRound, Camera, CameraOff, ScanBarcode,
@@ -1735,26 +1736,13 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 }
 
 
-const POS_DESIGN_KEY = "alsyed_pos_design";
-
 export default function Sales(props) {
   const [cartCount, setCartCount] = useState(0);
-  const [design, setDesign] = useState(() => {
-    try {
-      return window.localStorage.getItem(POS_DESIGN_KEY) === "classic"
-        ? "classic"
-        : "screenshot";
-    } catch (error) {
-      return "screenshot";
-    }
-  });
+  const [design, setDesign] = useState(() => readPosDesign(() => window.localStorage));
+  const switchDisabled = !canSwitchPosDesign(cartCount);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(POS_DESIGN_KEY, design);
-    } catch (error) {
-      // Keep the current selection for this session when storage is unavailable.
-    }
+    writePosDesign(() => window.localStorage, design);
   }, [design]);
 
   return (
@@ -1784,7 +1772,7 @@ export default function Sales(props) {
             type="button"
             aria-pressed={design === "classic"}
             onClick={() => setDesign("classic")}
-            disabled={cartCount > 0}
+            disabled={switchDisabled}
             style={{
               border: design === "classic" ? "1px solid #b58a3a" : "1px solid #cbd5e1",
               background: design === "classic" ? "#172554" : "#fff",
@@ -1794,8 +1782,8 @@ export default function Sales(props) {
               minHeight: 38,
               fontSize: 12,
               fontWeight: 750,
-              cursor: cartCount > 0 ? "not-allowed" : "pointer",
-              opacity: cartCount > 0 ? 0.55 : 1
+              cursor: switchDisabled ? "not-allowed" : "pointer",
+              opacity: switchDisabled ? 0.55 : 1
             }}
           >
             Classic POS
@@ -1804,7 +1792,7 @@ export default function Sales(props) {
             type="button"
             aria-pressed={design === "screenshot"}
             onClick={() => setDesign("screenshot")}
-            disabled={cartCount > 0}
+            disabled={switchDisabled}
             style={{
               border: design === "screenshot" ? "1px solid #b58a3a" : "1px solid #cbd5e1",
               background: design === "screenshot" ? "#172554" : "#fff",
@@ -1814,8 +1802,8 @@ export default function Sales(props) {
               minHeight: 38,
               fontSize: 12,
               fontWeight: 750,
-              cursor: cartCount > 0 ? "not-allowed" : "pointer",
-              opacity: cartCount > 0 ? 0.55 : 1
+              cursor: switchDisabled ? "not-allowed" : "pointer",
+              opacity: switchDisabled ? 0.55 : 1
             }}
           >
             Screenshot POS
