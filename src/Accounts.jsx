@@ -9,7 +9,7 @@ import {
   getCloudBranchSupplierPayments,
   getCloudCashLedgerEntries
 } from "./supabase.js";
-import { calculateReceivedForPeriod, calculateSalesPaymentDetailGap } from "./paymentReportUtils.js";
+import { calculateReceivedForPeriod, calculateSalesPaymentDetailGap, calculateExpenseLedgerDetailGap } from "./paymentReportUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -224,6 +224,7 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
   }, {});
   const purchasePaymentDetailGap = purchases.reduce((sum, item) => sum + Number(item.paymentDetailGap || 0), 0);
   const salesPaymentDetailGap = calculateSalesPaymentDetailGap(sales);
+  const expenseLedgerDetailGap = calculateExpenseLedgerDetailGap(expenses, ledgerEntries);
 
   const allPurchaseDue = purchases.reduce(
     (sum, item) => sum + Number(item.remaining || 0), 0
@@ -295,6 +296,12 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
         <div role="status" style={{ padding: 14, border: "1px solid #f0d7a8", borderRadius: 10, background: "#fff8e9", color: "#805b1d" }}>
           <strong>Earlier purchase payments without detail: {money(purchasePaymentDetailGap)}</strong>
           <div>Yeh paid amounts purchases mein maujood hain, lekin matching supplier payment allocation record nahi mila. Cash ledger mein add nahi kiye gaye.</div>
+        </div>
+      )}
+      {cloudStatus === "ready" && expenseLedgerDetailGap > 0.01 && (
+        <div role="status" style={{ padding: 14, border: "1px solid #f0d7a8", borderRadius: 10, background: "#fff8e9", color: "#805b1d" }}>
+          <strong>Expenses without matching cash-ledger detail: {money(expenseLedgerDetailGap)}</strong>
+          <div>Yeh expenses record mein maujood hain, lekin matching audited Money Out entry verify nahi hui. Is amount ko kisi payment method ya cash balance mein assume nahi kiya gaya.</div>
         </div>
       )}
       <div
