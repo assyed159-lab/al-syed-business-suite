@@ -11,6 +11,7 @@ import {
 import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
 import { buildCsv } from "./csvExportUtils.js";
 import { parseInventoryQuantity } from "./inventoryQuantityUtils.js";
+import { getVisibleStockMovements } from "./stockMovementHistoryUtils.js";
 
 const colors = {
   primary: "#6d28d9",
@@ -94,6 +95,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     return true;
   });
 
+  const visibleStockMovements = getVisibleStockMovements(filteredStockMovements, stockMovementVisible);
   const movementNetChange = filteredStockMovements.reduce((sum, item) => sum + Number(item.quantityChange || 0), 0);
 
   function exportStockMovements() {
@@ -990,7 +992,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
                 {["Date & Time", "Product", "Type", "Previous", "Change", "New Stock", "Qty / Reference", "Reason"].map(h => <th key={h} style={cellStyle}>{h}</th>)}
               </tr></thead>
               <tbody>
-                {filteredStockMovements.slice(0, stockMovementVisible).map(movement => (
+                {visibleStockMovements.map(movement => (
                   <tr key={movement.id}>
                     <td style={cellStyle}>{movement.createdAt ? new Date(movement.createdAt).toLocaleString() : "—"}</td>
                     <td style={cellStyle}>{movement.productName || "—"}<div style={{ color: "#64748b", fontSize: 12 }}>{movement.productCode || ""}</div></td>
@@ -1005,7 +1007,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
               </tbody>
             </table>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 10 }}>
-              <p style={{ color: "#64748b", margin: 0 }}>Showing {Math.min(stockMovementVisible, filteredStockMovements.length)} of {filteredStockMovements.length} filtered movements. CSV export includes all filtered entries.</p>
+              <p style={{ color: "#64748b", margin: 0 }}>Showing {visibleStockMovements.length} of {filteredStockMovements.length} filtered movements. CSV export includes all filtered entries.</p>
               {filteredStockMovements.length > stockMovementVisible && <button type="button" onClick={() => setStockMovementVisible(current => Math.min(current + 200, filteredStockMovements.length))} style={buttonStyle(colors.primary)}>Load next 200</button>}
             </div>
           </div>
