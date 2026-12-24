@@ -46,7 +46,10 @@ export function getRecordDate(record) {
         return null;
       }
 
-      return new Date(year, month - 1, day);
+      const result = new Date(0);
+      result.setFullYear(year, month - 1, day);
+      result.setHours(0, 0, 0, 0);
+      return result;
     }
 
     const date = toPakistanBusinessDate(value);
