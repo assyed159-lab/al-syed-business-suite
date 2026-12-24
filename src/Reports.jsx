@@ -27,7 +27,7 @@ import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
 import { calculatePaidRefundTotal, calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
 import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./storeCreditReportUtils.js";
 import { buildCashMovementLedger, summarizeCashMovementLedger } from "./cashMovementLedgerUtils.js";
-import { getRecordDate, isInRange } from "./reportDateUtils.js";
+import { getPakistanBusinessToday, getRecordDate, isInRange } from "./reportDateUtils.js";
 import { calculateCurrentCustomerOutstanding } from "./customerOutstandingReportUtils.js";
 import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 import { buildCsv } from "./csvExportUtils.js";
@@ -203,7 +203,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     ? "Cloud sales, purchases aur supplier records load ho rahe hain..."
     : cloudBusinessStatus === "error" ? cloudBusinessError : "";
 
-  const today = new Date();
+  const today = getPakistanBusinessToday();
 
   const start = new Date(
     today.getFullYear(),

@@ -76,3 +76,26 @@ test("damaged returned items are not restocked", () => {
   assert.equal(result.products[0].quantity, 2);
   assert.equal(result.products[1].quantity, 3);
 });
+
+
+test("replacement lines and exchange stock preserve fractional jewelry quantities", () => {
+  const line = getReplacementLine(products[1], "0.125");
+  assert.equal(line.ok, true);
+  assert.equal(line.item.quantity, 0.125);
+  assert.equal(line.item.total, 93.75);
+  assert.equal(line.item.cost, 56.25);
+
+  const result = calculateExchangeStock(
+    [{ ...products[0], quantity: 1 }, { ...products[1], quantity: 2 }],
+    [{ productId: "p1", quantity: 0.375, restock: true }],
+    [{ productId: "p2", quantity: 0.625 }]
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.products[0].quantity, 1.375);
+  assert.equal(result.products[1].quantity, 1.375);
+});
+
+test("exchange quantities reject precision beyond three decimal places", () => {
+  assert.equal(getReplacementLine(products[1], "0.0001").ok, false);
+  assert.equal(calculateExchangeStock(products, [], [{ productId: "p2", quantity: 0.0001 }]).error, "invalid_quantity");
+});

@@ -1,6 +1,7 @@
 import { calculateExchangeStock, getReplacementLine } from "./exchangeUtils.js";
 import { getReturnLineAmounts, getReturnableQuantity } from "./returnUtils.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
+import { parsePosQuantity } from "./posQuantityUtils.js";
 
 const round = value => Number(Number(value || 0).toFixed(2));
 
@@ -13,8 +14,8 @@ function validateReturnedItems(sale, returnedItems) {
       return { ok: false, error: "invalid_return_line" };
     }
     const line = sale.items[index];
-    const quantity = Number(item?.quantity);
-    if (!Number.isInteger(quantity) || quantity <= 0) {
+    const quantity = parsePosQuantity(item?.quantity);
+    if (quantity === null) {
       return { ok: false, error: "invalid_return_quantity" };
     }
     const totalQuantity = (totalsByLine.get(index) || 0) + quantity;

@@ -1,4 +1,5 @@
 import { resolveInventoryProductIndex } from "./stockIdentityUtils.js";
+import { parsePosQuantity } from "./posQuantityUtils.js";
 
 const round = value => Number(Number(value || 0).toFixed(2));
 
@@ -20,10 +21,10 @@ export function calculateExchangeSettlement(returnValue, replacementValue) {
 }
 
 export function getReplacementLine(product, quantity) {
-  const qty = Number(quantity);
+  const qty = parsePosQuantity(quantity);
   const price = Number(product?.salePrice ?? product?.price ?? product?.sellingPrice ?? 0);
   const costEach = Number(product?.purchasePrice ?? product?.costPrice ?? 0);
-  if (!Number.isInteger(qty) || qty <= 0 || !Number.isFinite(price) || price <= 0 || !Number.isFinite(costEach) || costEach < 0) {
+  if (qty === null || !Number.isFinite(price) || price <= 0 || !Number.isFinite(costEach) || costEach < 0) {
     return { ok: false, error: "Replacement product, quantity ya price valid nahi." };
   }
   return {
@@ -54,16 +55,16 @@ export function calculateExchangeStock(products, returnedItems, replacementItems
   };
   try {
     for (const item of returnedItems || []) {
-      const qty = Number(item?.quantity || 0);
-      if (!Number.isInteger(qty) || qty <= 0) throw new Error("invalid_quantity");
+      const qty = parsePosQuantity(item?.quantity);
+      if (qty === null) throw new Error("invalid_quantity");
       if (item.restock !== false) {
         const index = resolve(item);
         deltas.set(index, (deltas.get(index) || 0) + qty);
       }
     }
     for (const item of replacementItems || []) {
-      const qty = Number(item?.quantity || 0);
-      if (!Number.isInteger(qty) || qty <= 0) throw new Error("invalid_quantity");
+      const qty = parsePosQuantity(item?.quantity);
+      if (qty === null) throw new Error("invalid_quantity");
       const index = resolve(item);
       deltas.set(index, (deltas.get(index) || 0) - qty);
     }

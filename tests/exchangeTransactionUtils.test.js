@@ -113,3 +113,29 @@ test("exchange rejects invalid invoice line references and product mismatches", 
   });
   assert.equal(mismatch.error, "return_product_mismatch");
 });
+
+
+test("exchange transaction supports fractional jewelry return and replacement quantities", () => {
+  const result = prepareExchange({
+    sale,
+    products: [{ ...products[0], quantity: 0 }, { ...products[1], quantity: 2 }],
+    returnedItems: [{ lineIndex: 0, productId: "p1", code: "R", quantity: 0.5, amount: 375, cost: 225, profit: 150, restock: true }],
+    replacementItems: [{ productId: "p2", code: "C", quantity: 0.25, total: 187.5, cost: 112.5, profit: 75 }]
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.products[0].quantity, 0.5);
+  assert.equal(result.products[1].quantity, 1.75);
+  assert.equal(result.updatedSale.items[0].returnedQuantity, 0.5);
+  assert.equal(result.updatedSale.total, 1312.5);
+  assert.equal(result.newDue, 812.5);
+});
+
+test("exchange transaction rejects quantity precision beyond three decimals", () => {
+  const result = prepareExchange({
+    sale, products,
+    returnedItems: [{ lineIndex: 0, productId: "p1", code: "R", quantity: 0.0001, amount: 0.15, cost: 0.09, profit: 0.06, restock: true }],
+    replacementItems: [{ productId: "p2", code: "C", quantity: 1, total: 600, cost: 350, profit: 250 }]
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "invalid_return_quantity");
+});

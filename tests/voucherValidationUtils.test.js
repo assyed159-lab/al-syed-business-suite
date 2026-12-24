@@ -40,7 +40,8 @@ test("date keys are strict calendar dates", () => {
   assert.equal(getLocalDateKey(local), "2026-12-19");
 });
 
-test("Pakistan business date follows Asia/Karachi midnight, independent of UTC", () => {
+
+test("Pakistan business date follows Asia/Karachi midnight independently of device timezone", () => {
   assert.equal(getPakistanBusinessDateKey(new Date("2026-12-18T18:59:59.999Z")), "2026-12-18");
   assert.equal(getPakistanBusinessDateKey(new Date("2026-12-18T19:00:00.000Z")), "2026-12-19");
   assert.equal(getPakistanBusinessDateKey(new Date("2026-12-19T18:59:59.999Z")), "2026-12-19");

@@ -1,8 +1,26 @@
+## Voucher expiry Pakistan business-date correction — merged and deployed (2026-12-24)
+
+- PR #98: https://github.com/assyed159-lab/al-syed-business-suite/pull/98; squash-merged to `main` as `777eb15e7a4e68f2f5da434fc488654246aa0684`.
+- Voucher default expiry evaluation and the Vouchers screen now use the `Asia/Karachi` business date rather than the device's local timezone.
+- Added regression tests for the UTC instants immediately before and at Pakistan midnight.
+- All 8 PR CI workflows passed. Main Build run #51530524425 and GitHub Pages Deploy run #51530524366 both completed successfully for the merge commit.
+- Frontend and test changes only. No Supabase migration, RPC, Edge Function, authentication, payment, or production business data changed.
+- The server-side `commit_pos_sale` expiry guard remains a separate pending migration and still requires live-schema revalidation and explicit owner authorization before production rollout.
+
 # Al Syed Business Suite — Project Status
 
 Last reviewed: 2026-12-24
 Repository: `assyed159-lab/al-syed-business-suite`
 Production URL: https://assyed159-lab.github.io/al-syed-business-suite/
+
+## Reports date-only parsing correction — merged and deployed (2026-12-24)
+
+- PR #94: https://github.com/assyed159-lab/al-syed-business-suite/pull/94; merged to `main` as `1cf1c588cd1b5c5b5d51ce7519ffc563653cef6e`.
+- Corrected the strict `YYYY-MM-DD` date-only matcher in `src/reportDateUtils.js`, preserving the entered business date instead of falling through to timestamp parsing.
+- All 7 PR CI workflows completed successfully. Main Build run #1517 completed successfully.
+- GitHub Pages Deploy run #685 initially could not find its uploaded artifact; retry attempt 2 completed successfully. Live deployment is confirmed for the merge commit.
+- No Supabase schema/RPC, Edge Function, authentication, payment, or live business data changed.
+
 
 ## Release status
 
@@ -475,3 +493,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All 7 PR CI workflows passed. Main Build run #1492 and GitHub Pages Deploy run #681 both completed successfully for the merge commit.
 - This is local export validation and regression coverage only. No sale data is mutated, uploaded, replayed, or deleted; no Supabase schema/RPC, Edge Function, authentication, or production business data changed.
 - Offline checkout and automatic replay remain disabled.
+
+
+## Offline POS architecture re-audit — 2026-12-24
+
+- Re-audited the current `main` POS flow, PWA cache configuration, cached-session behavior, IndexedDB storage primitives, and recovery export.
+- IndexedDB branch-snapshot and sales-outbox primitives exist, but the active POS does not yet enqueue offline checkouts, operate from cached snapshots, or replay sales to Supabase.
+- POS checkout still requires an online Supabase session and commits through the server-side `commit_pos_sale` RPC. Manual recovery export is available for unconfirmed local records; automatic upload/replay remains disabled.
+- Full offline POS is therefore **not ready** and must not be used for real sales during an internet outage.
+- Updated architecture, testing sequence, and data-safety requirements are documented in `docs/offline-pos-readiness.md`.
+- No live business data, production checkout behavior, Supabase schema, or Edge Function was changed.
