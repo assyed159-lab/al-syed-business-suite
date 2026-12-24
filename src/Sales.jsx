@@ -851,7 +851,30 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
           padding:12px 0;
           border-bottom:1px solid #e8edf4;
         }
-        .pos-cart-controls { justify-content:flex-end; }
+        .pos-cart-controls { justify-content:flex-start; flex-wrap:nowrap; gap:5px; }
+        .pos-cart-columns {
+          display:grid; grid-template-columns:minmax(0,1fr) auto 105px 120px;
+          gap:10px; padding:9px 0; color:#64748b; font-size:11px;
+          font-weight:800; text-transform:uppercase; letter-spacing:.05em;
+          border-bottom:1px solid #dbe3ef;
+        }
+        .pos-cart-product { min-width:0; display:grid; gap:4px; }
+        .pos-cart-product strong { color:#172554; font-size:13px; overflow-wrap:anywhere; }
+        .pos-cart-product small { color:#64748b; font-size:11px; }
+        .pos-cart-price { color:#475569; font-size:13px; white-space:nowrap; }
+        .pos-cart-amount { color:#1d4ed8; font-size:13px; white-space:nowrap; }
+        .pos-payment-methods {
+          display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+        }
+        .pos-payment-methods button {
+          min-height:42px; border:1px solid #cbd5e1; border-radius:9px;
+          padding:9px 10px; background:#fff; color:#334155;
+          font-size:12px; font-weight:700; cursor:pointer;
+        }
+        .pos-payment-methods button.is-selected {
+          color:#fff; background:#172554; border-color:#172554;
+          box-shadow:0 0 0 2px rgba(23,37,84,.12);
+        }
         .pos-products {
           display:grid;
           grid-template-columns:repeat(auto-fill,minmax(165px,1fr));
@@ -928,7 +951,12 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
           .pos-layout { grid-template-columns:minmax(0,1fr); }
           .pos-products { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
           .pos-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-          .pos-cart-row { align-items:flex-start; flex-direction:column; }
+          .pos-cart-columns { display:none; }
+          .pos-cart-row { grid-template-columns:minmax(0,1fr); align-items:stretch; gap:8px; }
+          .pos-cart-controls { width:100%; justify-content:flex-start; }
+          .pos-cart-price, .pos-cart-amount { display:inline-block; }
+          .pos-cart-amount { font-size:15px; }
+          .pos-payment-methods { grid-template-columns:repeat(2,minmax(0,1fr)); }
           .pos-cart-controls { width:100%; justify-content:space-between; }
 
           .pos-customer-mobile-toggle {
@@ -1339,65 +1367,60 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
                 </span>
               </div>
             ) : (
-              items.map(item => (
-                <div className="pos-cart-row" key={item.id}>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <strong style={{ overflowWrap: "anywhere" }}>
-                      {item.name}
-                    </strong>
-                    <div style={{ color: "#64748b", fontSize: 12, marginTop: 4 }}>
-                      Code: {item.code}
-                    </div>
-                    <div style={{ fontSize: 12, marginTop: 4 }}>
-                      Rs. {money(item.price)} each
-                    </div>
-                    <strong style={{
-                      display: "block",
-                      marginTop: 5,
-                      color: "#1d4ed8"
-                    }}>
-                      Rs. {money(item.price * item.quantity)}
-                    </strong>
-                  </div>
-
-                  <div className="pos-cart-controls">
-                    <button
-                      type="button"
-                      style={buttonStyle}
-                      onClick={() => changeCartQuantity(item.id, -1)}
-                      disabled={item.quantity <= 1}
-                    >
-                      <Minus size={14} />
-                    </button>
-                    <input
-                      type="number"
-                      min="0.001"
-                      max="999999"
-                      step="0.001"
-                      aria-label={`Quantity for ${item.name}`}
-                      value={cartQuantityDrafts[item.id] ?? item.quantity}
-                      onChange={event => setCartQuantityDrafts(old => ({ ...old, [item.id]: event.target.value }))}
-                      onBlur={() => commitCartQuantityDraft(item.id)}
-                      style={{ ...inputStyle, width: 88, padding: "8px 6px", textAlign: "center" }}
-                    />
-                    <button
-                      type="button"
-                      style={buttonStyle}
-                      onClick={() => changeCartQuantity(item.id, 1)}
-                    >
-                      <Plus size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      title="Remove item"
-                      style={{ ...buttonStyle, color: "#b91c1c" }}
-                      onClick={() => removeItem(item.id)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
+              <>
+                <div className="pos-cart-columns" aria-hidden="true">
+                  <span>Product</span><span>Quantity</span><span>Price</span><span>Amount</span>
                 </div>
-              ))
+                {items.map(item => (
+                  <div className="pos-cart-row" key={item.id}>
+                    <div className="pos-cart-product">
+                      <strong>{item.name}</strong>
+                      <small>Code: {item.code}</small>
+                    </div>
+                    <div className="pos-cart-controls">
+                      <button
+                        type="button"
+                        aria-label={`Decrease ${item.name} quantity`}
+                        style={buttonStyle}
+                        onClick={() => changeCartQuantity(item.id, -1)}
+                        disabled={item.quantity <= 1}
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <input
+                        type="number"
+                        min="0.001"
+                        max="999999"
+                        step="0.001"
+                        aria-label={`Quantity for ${item.name}`}
+                        value={cartQuantityDrafts[item.id] ?? item.quantity}
+                        onChange={event => setCartQuantityDrafts(old => ({ ...old, [item.id]: event.target.value }))}
+                        onBlur={() => commitCartQuantityDraft(item.id)}
+                        style={{ ...inputStyle, width: 76, padding: "8px 5px", textAlign: "center" }}
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Increase ${item.name} quantity`}
+                        style={buttonStyle}
+                        onClick={() => changeCartQuantity(item.id, 1)}
+                      >
+                        <Plus size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        title="Remove item"
+                        aria-label={`Remove ${item.name}`}
+                        style={{ ...buttonStyle, color: "#b91c1c", padding: "8px" }}
+                        onClick={() => removeItem(item.id)}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                    <span className="pos-cart-price">Rs. {money(item.price)}</span>
+                    <strong className="pos-cart-amount">Rs. {money(item.price * item.quantity)}</strong>
+                  </div>
+                ))}
+              </>
             )}
           </section>
 
@@ -1600,15 +1623,24 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
               style={{ ...inputStyle, marginTop: 6 }}
             />
 
-            <label style={{ display: "block", fontSize: 13, fontWeight: 650, marginTop: 14 }}>
-              Payment Method
-              <select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)} style={{ ...inputStyle, marginTop: 6 }}>
-                <option value="Cash">Cash</option>
-                <option value="JazzCash">JazzCash</option>
-                <option value="Easypaisa">Easypaisa</option>
-                <option value="Bank Transfer">Bank Transfer</option>
-              </select>
-            </label>
+            <div style={{ marginTop: 14 }}>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
+                Payment Method
+              </label>
+              <div className="pos-payment-methods">
+                {["Cash", "JazzCash", "Easypaisa", "Card", "Bank Transfer"].map(method => (
+                  <button
+                    key={method}
+                    type="button"
+                    aria-pressed={paymentMethod === method}
+                    onClick={() => setPaymentMethod(method)}
+                    className={paymentMethod === method ? "is-selected" : ""}
+                  >
+                    {method}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <div style={{
               display: "grid",
