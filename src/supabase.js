@@ -1398,3 +1398,688 @@ export async function getCloudBranchStoreCredits(branchId) {
     history.set(String(row.credit_id), list);
   }
   return (Array.isArray(credits) ? credits : []).map(row => ({
+    ...row,
+    cloudCreditId: row.id,
+    customerId: row.customer_id,
+    saleId: row.source_sale_id || "",
+    exchangeId: row.reference || "",
+    amount: Number(row.original_amount || 0),
+    remaining: Number(row.remaining || 0),
+    date: row.created_at,
+    status: row.status,
+    history: history.get(String(row.id)) || []
+  }));
+}
+
+export async function issueCustomerStoreCredit({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("issue_customer_store_credit", {
+    businessId, idempotencyKey, payload
+  });
+}
+
+export async function redeemCustomerStoreCredit({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("redeem_customer_store_credit", {
+    businessId, idempotencyKey, payload
+  });
+}
+
+export async function commitCustomerProfile({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_customer_profile", {
+    businessId, idempotencyKey, payload
+  });
+}
+
+export async function commitCustomerPayment({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_customer_payment", {
+    businessId, idempotencyKey, payload
+  });
+}
+
+export async function commitExpense({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_expense", {
+    businessId, idempotencyKey, payload
+  });
+}
+
+export async function getCloudBranchExpenses(branchId, limit = 2000) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const safeLimit = Math.min(5000, Math.max(1, Number(limit) || 2000));
+  const rows = await request(
+    `/rest/v1/expenses?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=expense_date.desc,created_at.desc&limit=${safeLimit}`,
+    {},
+    session.access_token
+  );
+  return (Array.isArray(rows) ? rows : []).map(item => ({
+    ...item,
+    date: item.expense_date,
+    createdAt: item.created_at,
+    amount: Number(item.amount || 0)
+  }));
+}
+
+export async function commitSupplierPayment({ businessId, idempotencyKey, payload }) {
+  return callCloudTransactionRpc("commit_supplier_payment", {
+    businessId, idempotencyKey, payload
+  });
+}
+
+
+export async function closeCashRegisterDay({ branchId, closingDate, countedBalances, note = "" }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(closingDate || ""))) {
+    throw new Error("Closing date durust nahi.");
+  }
+  const allowed = ["cash", "jazzcash", "easypaisa", "bank", "card", "other"];
+  const cleanCounts = {};
+  for (const method of allowed) {
+    const raw = countedBalances?.[method];
+    if (raw === "" || raw === null || raw === undefined) continue;
+    const amount = Number(raw);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 999999999999) {
+      throw new Error("Counted amount durust nahi: " + method);
+    }
+    cleanCounts[method] = Math.round(amount * 100) / 100;
+  }
+  if (!Object.keys(cleanCounts).length) throw new Error("Kam az kam aik account ka counted balance enter karein.");
+  const cleanNote = String(note || "").trim();
+  if (cleanNote.length > 1000) throw new Error("Closing note 1000 characters se zyada nahi ho sakta.");
+  const result = await request(
+    "/rest/v1/rpc/close_cash_register_day",
+    { method: "POST", body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_branch_id: branchId,
+      p_closing_date: closingDate,
+      p_counted_balances: cleanCounts,
+      p_note: cleanNote || null
+    }) },
+    session.access_token
+  );
+  if (!result?.success || !result.closing_id || !result.variances) {
+    throw new Error("Daily closing save confirm nahi ho saka.");
+  }
+  return result;
+}
+
+export async function createCashOpeningBalance({ branchId, paymentMethod, amount, reference = "" }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const value = Number(amount);
+  const method = String(paymentMethod || "").trim().toLowerCase();
+  const cleanReference = String(reference || "").trim();
+  if (!Number.isFinite(value) || value <= 0 || value > 999999999999) {
+    throw new Error("Opening balance ki valid amount enter karein.");
+  }
+  if (!["cash", "jazzcash", "easypaisa", "bank", "card", "other"].includes(method)) {
+    throw new Error("Payment method durust nahi.");
+  }
+  if (cleanReference.length > 160) throw new Error("Reference 160 characters se zyada nahi ho sakta.");
+  const result = await request(
+    "/rest/v1/rpc/create_cash_opening_balance",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        p_business_id: session.business_id,
+        p_branch_id: branchId,
+        p_payment_method: method,
+        p_amount: Math.round(value * 100) / 100,
+        p_idempotency_key: createCloudIdempotencyKey(),
+        p_reference: cleanReference || null
+      })
+    },
+    session.access_token
+  );
+  if (!result?.success || !result.entry_id) {
+    throw new Error("Opening balance save confirm nahi ho saka.");
+  }
+  return result;
+}
+
+export async function getCashRegisterClosings(branchId, limit = 100) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const safeLimit = Math.min(250, Math.max(1, Number(limit) || 100));
+  const rows = await request(
+    `/rest/v1/cash_register_closings?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=closing_date.desc,closed_at.desc&limit=${safeLimit}`,
+    {},
+    session.access_token
+  );
+  return Array.isArray(rows) ? rows : [];
+}
+
+export async function getCashLedgerSummary(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const result = await request(
+    "/rest/v1/rpc/get_cash_ledger_summary",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        p_business_id: session.business_id,
+        p_branch_id: branchId
+      })
+    },
+    session.access_token
+  );
+  if (!result || result.branch_id !== branchId || !Array.isArray(result.methods) || !result.totals) {
+    throw new Error("Cash ledger summary response verify nahi ho saka.");
+  }
+  return result;
+}
+
+export async function getCloudCashLedgerEntries(branchId, limit = 2000) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const safeLimit = Math.min(5000, Math.max(1, Number(limit) || 2000));
+  const rows = await request(
+    `/rest/v1/cash_ledger_entries?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=occurred_at.desc,created_at.desc&limit=${safeLimit}`,
+    {},
+    session.access_token
+  );
+  return (Array.isArray(rows) ? rows : []).map(entry => ({
+    ...entry,
+    date: entry.occurred_at || entry.created_at,
+    type: entry.entry_type,
+    paymentMethod: entry.payment_method,
+    referenceLabel: entry.reference || entry.source_table,
+    party: entry.party_label || "",
+    amount: Number(entry.amount || 0)
+  }));
+}
+
+export async function getCloudBranchPurchases(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const filter = `business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`;
+  const [purchaseRows, supplierRows] = await Promise.all([
+    request(`/rest/v1/purchases?select=*&${filter}&order=purchase_date.desc,created_at.desc&limit=1000`, {}, session.access_token),
+    getCloudBranchSuppliers(branchId)
+  ]);
+  const purchaseIds = (Array.isArray(purchaseRows) ? purchaseRows : []).map(row => row.id);
+  const itemRows = purchaseIds.length
+    ? await request(
+        `/rest/v1/purchase_items?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&purchase_id=in.(${purchaseIds.map(encodeURIComponent).join(",")})&order=created_at.asc&limit=5000`,
+        {},
+        session.access_token
+      )
+    : [];
+  const allocationRows = purchaseIds.length
+    ? await request(
+        `/rest/v1/supplier_payment_allocations?select=purchase_id,amount&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&purchase_id=in.(${purchaseIds.map(encodeURIComponent).join(",")})&limit=5000`,
+        {},
+        session.access_token
+      )
+    : [];
+  const suppliersById = new Map(supplierRows.map(item => [String(item.id), item]));
+  const itemsByPurchase = new Map();
+  for (const item of Array.isArray(itemRows) ? itemRows : []) {
+    const key = String(item.purchase_id);
+    if (!itemsByPurchase.has(key)) itemsByPurchase.set(key, []);
+    itemsByPurchase.get(key).push({
+      productId: item.product_id,
+      productName: item.product_name,
+      code: item.product_code || "",
+      qty: Number(item.quantity || 0),
+      purchasePrice: Number(item.purchase_price || 0),
+      total: Number(item.line_total || 0)
+    });
+  }
+  const allocatedByPurchase = new Map();
+  for (const allocation of Array.isArray(allocationRows) ? allocationRows : []) {
+    const key = String(allocation.purchase_id);
+    allocatedByPurchase.set(key, (allocatedByPurchase.get(key) || 0) + Number(allocation.amount || 0));
+  }
+  return (Array.isArray(purchaseRows) ? purchaseRows : []).map(purchase => {
+    const supplier = suppliersById.get(String(purchase.supplier_id));
+    const paid = Number(purchase.paid || 0);
+    const recordedPaid = Number((allocatedByPurchase.get(String(purchase.id)) || 0).toFixed(2));
+    return {
+      ...purchase,
+      id: purchase.id,
+      supplierId: purchase.supplier_id,
+      supplier: purchase.supplier_name || supplier?.name || "Unknown supplier",
+      phone: purchase.supplier_phone || supplier?.phone || "",
+      address: purchase.supplier_address || supplier?.address || "",
+      invoiceNo: purchase.invoice_number || "",
+      date: purchase.purchase_date,
+      total: Number(purchase.total || 0),
+      paid,
+      remaining: Number(purchase.remaining || 0),
+      recordedPaid,
+      paymentDetailGap: Number(Math.max(0, paid - recordedPaid).toFixed(2)),
+      items: itemsByPurchase.get(String(purchase.id)) || []
+    };
+  });
+}
+
+export async function getCloudBranchSupplierPayments(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  const [events, suppliers, purchases] = await Promise.all([
+    request(
+      `/rest/v1/supplier_payment_events?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=payment_date.desc,created_at.desc&limit=2000`,
+      {},
+      session.access_token
+    ),
+    getCloudBranchSuppliers(branchId),
+    getCloudBranchPurchases(branchId)
+  ]);
+  const eventRows = Array.isArray(events) ? events : [];
+  const eventIds = eventRows.map(event => event.id).filter(Boolean);
+  const allocationRows = eventIds.length
+    ? await request(
+        `/rest/v1/supplier_payment_allocations?select=payment_event_id,purchase_id,amount&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&payment_event_id=in.(${eventIds.map(encodeURIComponent).join(",")})&limit=5000`,
+        {},
+        session.access_token
+      )
+    : [];
+  const supplierById = new Map(suppliers.map(item => [String(item.id), item]));
+  const purchaseById = new Map(purchases.map(item => [String(item.id), item]));
+  const allocationsByEvent = new Map();
+  for (const allocation of Array.isArray(allocationRows) ? allocationRows : []) {
+    const key = String(allocation.payment_event_id);
+    const purchase = purchaseById.get(String(allocation.purchase_id));
+    if (!allocationsByEvent.has(key)) allocationsByEvent.set(key, []);
+    allocationsByEvent.get(key).push({
+      purchaseId: allocation.purchase_id,
+      invoiceNo: purchase?.invoiceNo || String(allocation.purchase_id).slice(0, 8),
+      amount: Number(allocation.amount || 0)
+    });
+  }
+  return eventRows.map(event => {
+    const supplier = supplierById.get(String(event.supplier_id));
+    const allocations = allocationsByEvent.get(String(event.id)) || [];
+    const allocatedAmount = Number(allocations.reduce((sum, item) => sum + item.amount, 0).toFixed(2));
+    return {
+      ...event,
+      id: event.id,
+      supplierId: event.supplier_id,
+      supplier: event.supplier_name || supplier?.name || "Unknown supplier",
+      phone: supplier?.phone || "",
+      amount: Number(event.amount || 0),
+      allocatedAmount,
+      allocationGap: Number(Math.max(0, Number(event.amount || 0) - allocatedAmount).toFixed(2)),
+      allocations,
+      method: event.payment_method || "cash",
+      date: event.payment_date,
+      note: event.note || "",
+      reference: event.reference || ""
+    };
+  });
+}
+
+export async function getCloudBranchSuppliers(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId) {
+    throw new Error("Online login aur branch select karna zaroori hai.");
+  }
+  if (session.offline) {
+    throw new Error("Offline session mein cloud suppliers load nahi ho sakte.");
+  }
+
+  const rows = await request(
+    `/rest/v1/suppliers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=name.asc`,
+    {},
+    session.access_token
+  );
+
+  return (Array.isArray(rows) ? rows : []).map(supplier => ({
+    ...supplier,
+    cloud_id: supplier.id,
+    id: supplier.id
+  }));
+}
+
+export async function saveCloudSupplier({ branchId, supplierId = null, payload }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Supplier save karne ke liye online cloud session aur active branch zaroori hai.");
+  }
+  const body = {
+    name: String(payload?.name || "").trim(),
+    phone: String(payload?.phone || "").trim() || null,
+    company: String(payload?.company || "").trim() || null,
+    address: String(payload?.address || "").trim() || null,
+    notes: String(payload?.notes || "").trim() || null,
+    updated_at: new Date().toISOString()
+  };
+  if (!body.name) throw new Error("Supplier name required hai.");
+
+  const path = supplierId
+    ? `/rest/v1/suppliers?id=eq.${encodeURIComponent(supplierId)}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`
+    : "/rest/v1/suppliers";
+  const response = await request(path, {
+    method: supplierId ? "PATCH" : "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(supplierId ? body : {
+      ...body,
+      business_id: session.business_id,
+      branch_id: branchId
+    })
+  }, session.access_token);
+  if (!Array.isArray(response) || !response[0]?.id) {
+    throw new Error("Supplier save confirm nahi hua. Permission aur branch access check karein.");
+  }
+  return response[0];
+}
+
+export async function deleteCloudSupplier({ branchId, supplierId }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || !supplierId || session.offline) {
+    throw new Error("Supplier remove karne ke liye online cloud session aur active branch zaroori hai.");
+  }
+  await request(
+    `/rest/v1/suppliers?id=eq.${encodeURIComponent(supplierId)}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`,
+    { method: "DELETE", headers: { Prefer: "return=minimal" } },
+    session.access_token
+  );
+  return true;
+}
+
+// Cloud inventory APIs. Product stock is changed only through the audited RPC.
+export async function getCloudBranchInventory(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Online login aur active branch inventory load karne ke liye zaroori hai.");
+  }
+  const business = encodeURIComponent(session.business_id);
+  const branch = encodeURIComponent(branchId);
+  const [productRows, categoryRows, movementRows] = await Promise.all([
+    request(`/rest/v1/products?select=*&business_id=eq.${business}&branch_id=eq.${branch}&is_active=eq.true&order=name.asc`, {}, session.access_token),
+    request(`/rest/v1/product_categories?select=id,name&business_id=eq.${business}&order=name.asc`, {}, session.access_token),
+    request(`/rest/v1/stock_movements?select=*&business_id=eq.${business}&branch_id=eq.${branch}&order=created_at.desc&limit=1000`, {}, session.access_token)
+  ]);
+  const categoryById = new Map((Array.isArray(categoryRows) ? categoryRows : []).map(row => [String(row.id), row.name]));
+  const products = (Array.isArray(productRows) ? productRows : []).map(row => ({
+    ...row,
+    cloud_id: row.id,
+    category: categoryById.get(String(row.category_id)) || "",
+    purchase: Number(row.purchase_price || 0),
+    sale: Number(row.sale_price || 0),
+    quantity: Number(row.quantity || 0),
+    minimumStock: Number(row.minimum_stock ?? 5)
+  }));
+  const stockMovements = (Array.isArray(movementRows) ? movementRows : []).map(row => ({
+    id: row.id,
+    productId: row.product_id,
+    productName: row.product_name,
+    productCode: row.product_code || "",
+    movementType: row.movement_type,
+    previousQuantity: Number(row.previous_quantity),
+    quantityChange: Number(row.quantity_change),
+    newQuantity: Number(row.new_quantity),
+    reason: row.reason,
+    createdAt: row.created_at
+  }));
+  return {
+    products,
+    categories: (Array.isArray(categoryRows) ? categoryRows : []).map(row => row.name),
+    categoryRows: Array.isArray(categoryRows) ? categoryRows : [],
+    stockMovements
+  };
+}
+
+export async function saveCloudInventoryProduct({ branchId, product }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Product save karne ke liye online cloud session aur active branch zaroori hai.");
+  }
+  const categories = await request(
+    `/rest/v1/product_categories?select=id,name&business_id=eq.${encodeURIComponent(session.business_id)}&name=eq.${encodeURIComponent(String(product?.category || ""))}&limit=1`,
+    {}, session.access_token
+  );
+  if (!Array.isArray(categories) || !categories[0]?.id) {
+    throw new Error("Selected category cloud database mein nahi mili. Inventory refresh karein.");
+  }
+  const payload = {
+    p_business_id: session.business_id,
+    p_branch_id: branchId,
+    p_product_id: product.id,
+    p_name: String(product.name || "").trim(),
+    p_code: String(product.code || "").trim(),
+    p_barcode: String(product.barcode || "").trim() || null,
+    p_sku: String(product.sku || "").trim() || null,
+    p_category_id: categories[0].id,
+    p_purchase_price: Number(product.purchase || 0),
+    p_sale_price: Number(product.sale || 0),
+    p_minimum_stock: Number(product.minimumStock ?? 5),
+    p_opening_quantity: Number(product.quantity || 0)
+  };
+  const result = await request("/rest/v1/rpc/save_inventory_product", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  }, session.access_token);
+  if (!result?.success || !result?.product?.id) {
+    throw new Error("Cloud product save confirm nahi ho saka.");
+  }
+  return result.product;
+}
+
+export async function adjustCloudInventoryStock({ branchId, productId, expectedQuantity, newQuantity, reason, movementType, idempotencyKey }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    throw new Error("Stock update ke liye online cloud session aur active branch zaroori hai.");
+  }
+  const result = await request("/rest/v1/rpc/adjust_inventory_stock", {
+    method: "POST",
+    body: JSON.stringify({
+      target_business_id: session.business_id,
+      target_branch_id: branchId,
+      target_product_id: productId,
+      target_expected_quantity: Number(expectedQuantity),
+      target_new_quantity: Number(newQuantity),
+      target_reason: String(reason || "").trim(),
+      target_movement_type: movementType,
+      target_idempotency_key: idempotencyKey
+    })
+  }, session.access_token);
+  if (!result?.success || !result?.movement_id) {
+    throw new Error("Cloud stock adjustment confirm nahi ho saki.");
+  }
+  return result;
+}
+
+export async function archiveCloudInventoryProduct({ branchId, productId }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || !productId || session.offline) {
+    throw new Error("Product archive karne ke liye online cloud session aur active branch zaroori hai.");
+  }
+  const result = await request("/rest/v1/rpc/archive_inventory_product", {
+    method: "POST",
+    body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_branch_id: branchId,
+      p_product_id: productId
+    })
+  }, session.access_token);
+  if (!result?.success) throw new Error("Product archive confirm nahi hua.");
+  return true;
+}
+
+export async function saveCloudInventoryCategory({ name, oldName = "" }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Category update ke liye online cloud session zaroori hai.");
+  }
+  const cleanName = String(name || "").trim();
+  if (!cleanName || cleanName.length > 100) throw new Error("Category name 1 se 100 characters ka hona chahiye.");
+  const business = encodeURIComponent(session.business_id);
+  const existing = await request(
+    `/rest/v1/product_categories?select=id,name&business_id=eq.${business}&name=eq.${encodeURIComponent(cleanName)}&limit=1`,
+    {}, session.access_token
+  );
+  if (Array.isArray(existing) && existing.length && existing[0].name.toLowerCase() !== String(oldName).toLowerCase()) {
+    throw new Error("Ye category pehle se maujood hai.");
+  }
+  if (oldName) {
+    const oldRows = await request(
+      `/rest/v1/product_categories?select=id&business_id=eq.${business}&name=eq.${encodeURIComponent(String(oldName))}&limit=1`,
+      {}, session.access_token
+    );
+    if (!Array.isArray(oldRows) || !oldRows[0]?.id) throw new Error("Purani category cloud database mein nahi mili.");
+    const rows = await request(
+      `/rest/v1/product_categories?id=eq.${encodeURIComponent(oldRows[0].id)}&business_id=eq.${business}`,
+      { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ name: cleanName }) },
+      session.access_token
+    );
+    if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("Category rename save nahi hui.");
+    return rows[0];
+  }
+  const rows = await request("/rest/v1/product_categories", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ business_id: session.business_id, name: cleanName })
+  }, session.access_token);
+  if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("Category save nahi hui.");
+  return rows[0];
+}
+
+export async function deleteCloudInventoryCategory(name) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Category delete ke liye online cloud session zaroori hai.");
+  }
+  const business = encodeURIComponent(session.business_id);
+  const rows = await request(
+    `/rest/v1/product_categories?select=id&business_id=eq.${business}&name=eq.${encodeURIComponent(String(name || ""))}&limit=1`,
+    {}, session.access_token
+  );
+  if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("Category cloud database mein nahi mili.");
+  const products = await request(
+    `/rest/v1/products?select=id&business_id=eq.${business}&category_id=eq.${encodeURIComponent(rows[0].id)}&limit=1`,
+    {}, session.access_token
+  );
+  if (Array.isArray(products) && products.length) throw new Error("Is category mein products hain. Pehle products ki category change karein.");
+  await request(
+    `/rest/v1/product_categories?id=eq.${encodeURIComponent(rows[0].id)}&business_id=eq.${business}`,
+    { method: "DELETE", headers: { Prefer: "return=minimal" } },
+    session.access_token
+  );
+  return true;
+}
+
+
+
+
+
+// Support tickets are business-scoped for submitters and platform-admin-only for
+// cross-business administration. PostgreSQL RLS is the final authorization layer.
+export async function createSupportTicket({ name, contact, subject, message }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.user?.id || !session?.business_id || session.offline) {
+    throw new Error("Support ticket submit karne ke liye online business login zaroori hai.");
+  }
+  const payload = {
+    business_id: session.business_id,
+    created_by: session.user.id,
+    requester_name: String(name || "").trim(),
+    requester_contact: String(contact || "").trim(),
+    subject: String(subject || "General inquiry").trim() || "General inquiry",
+    message: String(message || "").trim()
+  };
+  if (!payload.requester_name || payload.requester_name.length > 120) throw new Error("Name 1 se 120 characters ka hona chahiye.");
+  if (payload.requester_contact.length < 3 || payload.requester_contact.length > 160) throw new Error("Phone/email 3 se 160 characters ka hona chahiye.");
+  if (!payload.subject || payload.subject.length > 160) throw new Error("Subject 1 se 160 characters ka hona chahiye.");
+  if (!payload.message || payload.message.length > 5000) throw new Error("Message 1 se 5000 characters ka hona chahiye.");
+
+  const rows = await request("/rest/v1/support_tickets", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(payload)
+  }, session.access_token);
+  if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("Support ticket database mein save confirm nahi hui.");
+  return rows[0];
+}
+
+export async function getMySupportTickets() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.user?.id || !session?.business_id || session.offline) {
+    throw new Error("Apni support tickets dekhne ke liye online login zaroori hai.");
+  }
+  const rows = await request(
+    "/rest/v1/support_tickets?select=id,subject,message,status,admin_reply,created_at,updated_at&order=created_at.desc&limit=50",
+    {},
+    session.access_token
+  );
+  if (!Array.isArray(rows)) throw new Error("Aapki support tickets ka response durust nahi.");
+  return rows;
+}
+
+export async function getPlatformSupportTickets() {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Support Inbox sirf verified platform admin ke liye available hai.");
+  }
+  const rows = await request(
+    "/rest/v1/support_tickets?select=id,business_id,created_by,requester_name,requester_contact,subject,message,status,admin_reply,created_at,updated_at&order=created_at.desc&limit=200",
+    {},
+    session.access_token
+  );
+  if (!Array.isArray(rows)) throw new Error("Support tickets ka response durust nahi.");
+  return rows;
+}
+
+export async function updatePlatformSupportTicket({ ticketId, status, adminNote }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Support ticket update sirf verified platform admin kar sakta hai.");
+  }
+  if (!ticketId) throw new Error("Ticket ID missing hai.");
+  if (!["open", "in_progress", "resolved"].includes(status)) throw new Error("Ticket status durust nahi.");
+  const note = String(adminNote || "").trim();
+  if (note.length > 5000) throw new Error("Admin note 5000 characters se zyada nahi ho sakta.");
+  const rows = await request(
+    `/rest/v1/support_tickets?id=eq.${encodeURIComponent(ticketId)}`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ status, admin_reply: note || null, updated_at: new Date().toISOString() })
+    },
+    session.access_token
+  );
+  if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("Ticket update nahi hui. Platform admin permission check karein.");
+  return rows[0];
+}
+
+
+export async function askBusinessAgent({ message, branchId, context = {} }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("AI Agent ke liye online Supabase login zaroori hai.");
+  }
+  const cleanMessage = String(message || "").trim();
+  const cleanBranchId = String(branchId || "").trim();
+  if (!cleanMessage || cleanMessage.length > 1200) {
+    throw new Error("Sawal 1,200 characters se chhota hona chahiye.");
+  }
+  if (!cleanBranchId) throw new Error("Active branch select nahi hui.");
+  return request(
+    "/functions/v1/business-agent",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        message: cleanMessage,
+        branch_id: cleanBranchId,
+        context
+      })
+    },
+    session.access_token
+  );
+}
