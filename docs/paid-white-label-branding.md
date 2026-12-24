@@ -38,3 +38,17 @@ The logo is public once its URL is known because login pages and customer invoic
 ## Rollout gate
 
 This branch is review-only. Do not apply the migration to the live Supabase project or deploy a partially wired UI. Production rollout requires an owner-reviewed subscription activation path, staging RLS/Storage tests, and a restorable backup. GitHub Pages deployment alone does not apply Supabase migrations.
+
+## Frontend wiring added in the draft branch
+
+- Settings now checks the authoritative subscription entitlement and shows the shop logo upload/remove controls only when the active paid white-label entitlement is present. Uploads are restricted in the client to PNG/JPG/WEBP up to 1 MiB; database and Storage RLS remain the enforcement boundary.
+- The authenticated workspace sidebar replaces the default Al Syed logo/text with the paid shop logo when the entitlement is active. If the entitlement is missing, expired, or unavailable, it safely falls back to Al Syed branding.
+- Invoice preview and print/PDF output use the paid shop logo when available; the invoice footer retains Al Syed Group / Al Syed Business Suite attribution.
+- Logo replacement uses a fresh random object name, preventing accidental overwrite of the previous object. Explicit removal deletes the current object and clears the business branding record.
+
+## Verification still required
+
+- The PR remains draft. The GitHub Actions workflow has not yet produced a run for the branch; local build/test could not be run from this execution environment.
+- No staging Supabase project is connected, so the migration has not been executed or policy-tested.
+- Login-screen branding before authentication is not wired yet; current branding is loaded after successful business login.
+- Payment provider/webhook or secure platform-admin activation for paid subscriptions is not implemented. Until that exists, no account can self-activate this feature from the browser.
