@@ -409,3 +409,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #67 (Cash Register and Reports staff permissions) latest head `805b073db91b3caea63212887b5e6ace41bc7bda`: all 7 pull-request workflows completed successfully. Production migrations and the matching invitation Edge Function rollout remain gated on coordinated owner authorization and live verification.
 - Closed superseded draft PR #29 after confirming its CSV formula-injection helper and tests are already present on `main` in `src/csvExportUtils.js`, `src/Reports.jsx`, and `tests/csvExportUtils.test.js`. No code was removed or changed by closing the duplicate.
 - No production Supabase schema, function, Edge Function, account, payment, or business data was changed during this checkpoint.
+
+
+## Offline POS future-state preservation regression test — merged (2026-12-24)
+
+- PR #76: https://github.com/assyed159-lab/al-syed-business-suite/pull/76
+- Squash-merged to `main` as `43e3f519eab655f631b1ae81fd87c44726b5005b`.
+- Added an IndexedDB regression test that injects a future/unknown outbox status (`review_required`) and verifies scoped cleanup preserves the entire unconfirmed sale record.
+- All 8 GitHub Actions checks passed on the PR head, including the application build and PostgreSQL regression suites.
+- The change is test-only. It does not wire cleanup into logout, enable offline checkout/replay, or alter Supabase schema/RPCs, Edge Functions, or live business data.
+- Main-branch Build and Pages Deploy checks are running for the merge commit; deployment is not yet confirmed.
