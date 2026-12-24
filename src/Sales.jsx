@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import ClassicSales from "./SalesClassic.jsx";
 import {
   ShoppingCart, Plus, Minus, Trash2, Receipt, Search, Download,
   RefreshCw, UserRound, Camera, CameraOff, ScanBarcode,
@@ -44,7 +45,7 @@ const buttonStyle = {
   fontSize: 13
 };
 
-export default function Sales({ branchId = "", branchIsDefault = false }) {
+function ScreenshotSales({ branchId = "", branchIsDefault = false }) {
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
@@ -1727,6 +1728,102 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+
+const POS_DESIGN_KEY = "alsyed_pos_design";
+
+export default function Sales(props) {
+  const [design, setDesign] = useState(() => {
+    try {
+      return window.localStorage.getItem(POS_DESIGN_KEY) === "classic"
+        ? "classic"
+        : "screenshot";
+    } catch (error) {
+      return "screenshot";
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(POS_DESIGN_KEY, design);
+    } catch (error) {
+      // Keep the current selection for this session when storage is unavailable.
+    }
+  }, [design]);
+
+  const switchButton = (value, label) => ({
+    type: "button",
+    onClick: () => setDesign(value),
+    "aria-pressed": design === value
+  });
+
+  return (
+    <div className="pos-design-shell">
+      <div
+        role="group"
+        aria-label="Choose POS design"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+          margin: "0 0 14px",
+          padding: "10px 12px",
+          border: "1px solid #e2e8f0",
+          borderRadius: 12,
+          background: "linear-gradient(110deg,#f8fafc 0%,#fff 65%,#fffbeb 100%)"
+        }}
+      >
+        <div style={{ display: "grid", gap: 2 }}>
+          <strong style={{ color: "#172554", fontSize: 13 }}>POS DISPLAY</strong>
+          <span style={{ color: "#64748b", fontSize: 11 }}>Apni pasand ka billing layout select karein</span>
+        </div>
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            aria-pressed={design === "classic"}
+            onClick={() => setDesign("classic")}
+            style={{
+              border: design === "classic" ? "1px solid #b58a3a" : "1px solid #cbd5e1",
+              background: design === "classic" ? "#172554" : "#fff",
+              color: design === "classic" ? "#fff" : "#172554",
+              borderRadius: 9,
+              padding: "9px 13px",
+              minHeight: 38,
+              fontSize: 12,
+              fontWeight: 750,
+              cursor: "pointer"
+            }}
+          >
+            Classic POS
+          </button>
+          <button
+            type="button"
+            aria-pressed={design === "screenshot"}
+            onClick={() => setDesign("screenshot")}
+            style={{
+              border: design === "screenshot" ? "1px solid #b58a3a" : "1px solid #cbd5e1",
+              background: design === "screenshot" ? "#172554" : "#fff",
+              color: design === "screenshot" ? "#fff" : "#172554",
+              borderRadius: 9,
+              padding: "9px 13px",
+              minHeight: 38,
+              fontSize: 12,
+              fontWeight: 750,
+              cursor: "pointer"
+            }}
+          >
+            Screenshot POS
+          </button>
+        </div>
+      </div>
+      {design === "classic"
+        ? <ClassicSales {...props} />
+        : <ScreenshotSales {...props} />}
     </div>
   );
 }
