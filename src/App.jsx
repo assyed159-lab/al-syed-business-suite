@@ -757,7 +757,7 @@ export default function App() {
         ) : page === "Cash Register" ? (
           <CashRegister user={user} branchId={selectedBranchId} />
         ) : page === "Accounts" && isAdmin ? (
-          <Accounts branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Accounts user={user} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Reports" && canViewReports ? (
           <Reports key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canExport={canExportReports} />
         ) : page === "Backup & Restore" && isAdmin ? (
