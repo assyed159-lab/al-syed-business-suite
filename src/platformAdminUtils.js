@@ -82,3 +82,13 @@ export function filterPlatformAdminShops(shops = [], query = "", filter = "all",
     }
   });
 }
+
+
+export function parseVerifiedPaymentAmount(value) {
+  const normalized = String(value ?? "").trim();
+  if (!normalized) return null;
+  const amount = Number(normalized);
+  return Number.isFinite(amount) && amount > 0 && amount <= 9999999999.99
+    ? Number(amount.toFixed(2))
+    : null;
+}
