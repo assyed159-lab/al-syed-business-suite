@@ -556,9 +556,18 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Re-running the isolated PostgreSQL migration/RLS workflow after the fix. Do not apply this migration to production until the full review and owner authorization are complete.
 
 
-## POS naming polish (2026-12-24)
+## POS naming polish — merged and deployed (2026-12-24)
 
-- Replaced the customer-facing label "Screenshot POS" with "Modern POS".
-- Kept "Classic POS" as the original-layout label.
+- PR #105 was squash-merged to `main` as `5529bcc4f0268217ecfa42b9f1d5c3253a5bfb75`.
+- Replaced the customer-facing label "Screenshot POS" with "Modern POS"; kept "Classic POS" as the original-layout label.
 - This is a display-name-only change: stored preference values, default layout, component behavior, cart protection, and checkout logic are unchanged.
-- Branch: `ui/modern-pos-professional-label`; pending CI and deployment review.
+- Main Build run #51539878370 and GitHub Pages Deploy run #51539878178 both completed successfully for the merge commit.
+
+## Paid white-label shop branding — latest draft verification (2026-12-24)
+
+- PR #108: `feature/paid-white-label-branding-final`; remains draft and unmerged.
+- Latest head `f476f82f133617d5fdee552d7538a9c8946f1f46` passed all 10 reported GitHub Actions checks, including the dedicated PostgreSQL 16 entitlement/RLS/Storage-policy fixture and application build.
+- The draft implements business-scoped shop logo upload/change/removal, paid-entitlement gating, Al Syed fallback branding, and Al Syed Group attribution in invoice output.
+- The migration has NOT been applied to production. The live Supabase project has not been changed by this work.
+- Remaining security/product gates: trusted subscription activation and expiry, server-side image signature validation/re-encoding, real Supabase staging Storage/RLS verification, pre-authentication login branding, and final security review.
+- Do not merge or deploy the migration until those gates and owner authorization are complete.
