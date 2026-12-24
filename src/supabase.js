@@ -27,7 +27,102 @@ function saveSession(session) {
   }
 }
 
-async function request(path, options = {}, token = null) {
+let refreshInFlight = null;
+
+function isExpiredAccessTokenResponse(status, body) {
+  if (status !== 401) return false;
+  const message = String(
+    body?.msg || body?.message || body?.error_description || body?.error || ""
+  ).toLowerCase();
+  const code = String(body?.code || "").toLowerCase();
+  return (
+    message.includes("jwt expired") ||
+    message.includes("token is expired") ||
+    message.includes("access token expired") ||
+    code === "jwt_expired"
+  );
+}
+
+function parseResponseBody(raw) {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return { message: raw };
+  }
+}
+
+async function refreshSessionAccessToken(staleAccessToken) {
+  const current = getCurrentSession();
+  // Another request/tab may already have refreshed the token.
+  if (current?.access_token && current.access_token !== staleAccessToken) {
+    return current.access_token;
+  }
+  if (!current?.refresh_token || !current?.user?.id) {
+    throw new Error("Login session expire ho gayi. Dobara login karein.");
+  }
+
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      let response;
+      try {
+        response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+          method: "POST",
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Accept: "application/json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ refresh_token: current.refresh_token })
+        });
+      } catch {
+        throw new Error("Supabase connection nahi ho saka. Internet check karein.");
+      }
+
+      const body = parseResponseBody(await response.text());
+      if (!response.ok) {
+        const code = String(body?.code || body?.error || "").toLowerCase();
+        const message = String(body?.msg || body?.message || body?.error_description || "").toLowerCase();
+        const refreshRejected = response.status === 400 &&
+          (code.includes("invalid_grant") || message.includes("refresh token") ||
+           message.includes("invalid grant") || message.includes("session not found"));
+        if (refreshRejected) {
+          saveSession(null);
+          window.dispatchEvent(new Event("authSessionExpired"));
+          throw new Error("Login session expire ho gayi. Dobara login karein.");
+        }
+        throw new Error(body?.msg || body?.message || body?.error_description || `Session refresh failed (${response.status})`);
+      }
+
+      if (!body?.access_token || !body?.refresh_token || body?.user?.id !== current.user.id) {
+        saveSession(null);
+        window.dispatchEvent(new Event("authSessionExpired"));
+        throw new Error("Login session verify nahi ho saki. Dobara login karein.");
+      }
+
+      const latest = getCurrentSession();
+      const updated = {
+        ...(latest?.user?.id === current.user.id ? latest : current),
+        access_token: body.access_token,
+        refresh_token: body.refresh_token,
+        expires_at: Date.now() + Number(body.expires_in || 3600) * 1000,
+        token_type: body.token_type || "bearer",
+        user: { id: body.user.id, email: body.user.email || current.user.email || null },
+        email: body.user.email || current.email || null,
+        offline: false,
+        session_status: "online"
+      };
+      saveSession(updated);
+      return updated.access_token;
+    })().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+
+  return refreshInFlight;
+}
+
+async function request(path, options = {}, token = null, alreadyRetried = false) {
   const headers = new Headers(options.headers || {});
 
   headers.set("apikey", SUPABASE_ANON_KEY);
@@ -52,18 +147,19 @@ async function request(path, options = {}, token = null) {
     throw new Error("Supabase connection nahi ho saka. Internet check karein.");
   }
 
-  const raw = await response.text();
-  let body = null;
-
-  if (raw) {
-    try {
-      body = JSON.parse(raw);
-    } catch {
-      body = { message: raw };
-    }
-  }
+  const body = parseResponseBody(await response.text());
 
   if (!response.ok) {
+    if (
+      !alreadyRetried &&
+      token &&
+      !path.startsWith("/auth/v1/") &&
+      isExpiredAccessTokenResponse(response.status, body)
+    ) {
+      const refreshedToken = await refreshSessionAccessToken(token);
+      return request(path, options, refreshedToken, true);
+    }
+
     throw new Error(
       body?.msg ||
       body?.message ||
