@@ -672,3 +672,17 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added unit tests for bounded initial pages, successive pages exposing all rows, empty input, and invalid/custom page values. All 8 PR checks passed.
 - Main Build #1650 and GitHub Pages Deploy #720 both completed successfully for merge commit `3b1e2d3cb7e14b4238b798a41e692bc17962437a`.
 - UI-only rendering change: no financial calculations, cash ledger records, payment methods, balances, Supabase schema, RLS, or production data were modified.
+## Complete Inventory stock movement history display — merged and deployed (2026-12-24)
+
+- PR #121: https://github.com/assyed159-lab/al-syed-business-suite/pull/121; squash-merged to `main` as `7099d03ad01c49cbabd10a12de62248e9a9c88ae`.
+- Replaced the Inventory Stock Movement History screen's hard 200-row display cap with incremental 200-row pages. Visible/total filtered counts are shown and filters/branch changes reset the displayed page.
+- CSV export continues to include every filtered stock movement; movement retrieval, sorting, net-change calculations and stock data are unchanged.
+- Added tests for initial bounds, successive expansion, empty/invalid inputs, and zero-row requests. All 8 PR checks passed.
+- Main Build #1653 and GitHub Pages Deploy #722 both completed successfully for merge commit `7099d03ad01c49cbabd10a12de62248e9a9c88ae`.
+- UI-only change: no stock quantities, movement records, schema, RLS, or production data were modified.
+
+## Customer support ticket display pagination — PR #122 in validation
+
+- PR #122 adds 50-at-a-time ticket history display, visible/total counts and Load older tickets; new ticket submission no longer truncates the in-memory history to 50.
+- Server-side ticket retrieval and creation are unchanged. No support tickets or production data are modified.
+- Automated checks are pending; this work is not merged or live.
