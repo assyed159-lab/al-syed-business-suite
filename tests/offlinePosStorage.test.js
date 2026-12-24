@@ -94,7 +94,7 @@ test("sale cannot be marked synced without server confirmation", async () => {
   await updateOfflineSaleStatus(uuid, {
     status: "synced", serverSaleId: "server-sale-1", invoiceNumber: "INV-100"
   });
-  assert.equal(await getOfflineOutboxCount({ businessId: "business-1", branchId: "branch-1" }), 0);
+  assert.equal(await getOfflineOutboxCount({ businessId: "business-1", branchId: "branch-1", userId: "user-1" }), 0);
   const synced = await listOfflineSales({ businessId: "business-1", branchId: "branch-1", userId: "user-1", statuses: ["synced"] });
   assert.equal(synced[0].serverSaleId, "server-sale-1");
   assert.equal(synced[0].invoiceNumber, "INV-100");
