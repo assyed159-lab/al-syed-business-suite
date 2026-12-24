@@ -134,7 +134,7 @@ Deno.serve(async (req: Request) => {
 
     const inputBytes = new Uint8Array(await file.arrayBuffer());
     const headerDimensions = readRasterDimensions(inputBytes, file.type);
-    if (!isSafeLogoDimensions(headerDimensions)) {
+    if (!headerDimensions || !isSafeLogoDimensions(headerDimensions)) {
       return json(400, { success: false, message: "Logo file ka actual image header ya dimensions valid nahi hain." }, origin);
     }
     const cleanPng = await normalizeLogo(inputBytes, file.type, headerDimensions);
