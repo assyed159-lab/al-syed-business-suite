@@ -625,3 +625,43 @@ end;
 $new_module_default_deny$;
 
 select 'new module default-deny regression checks passed' as result;
+
+
+-- Cash Register SELECT visibility is controlled by cash_register.view.
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{cash_register,view}','false'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $cash_view_denied$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.cash_register_transactions
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000001';
+  if v_count<>0 then raise exception 'Cash Register rows visible without cash_register.view'; end if;
+end;
+$cash_view_denied$;
+commit;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{cash_register,view}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $cash_view_granted$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.cash_register_transactions
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000001';
+  if v_count=0 then raise exception 'Explicit cash_register.view grant did not expose branch requests'; end if;
+end;
+$cash_view_granted$;
+commit;
+
+select 'Cash Register view RLS checks passed' as result;
