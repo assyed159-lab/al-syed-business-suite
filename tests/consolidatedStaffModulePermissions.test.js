@@ -117,3 +117,25 @@ test("new module permissions do not inherit legacy branch create grants", () => 
   assert.match(migration, /then jsonb_typeof\(bm\.permissions -> p_module\) = 'object'/);
   assert.match(postgres, /Legacy create permission leaked into a new staff module/);
 });
+
+const purchasesUi = readFileSync(new URL("../src/Purchases.jsx", import.meta.url), "utf8");
+const expensesUi = readFileSync(new URL("../src/Expenses.jsx", import.meta.url), "utf8");
+const suppliersUi = readFileSync(new URL("../src/Suppliers.jsx", import.meta.url), "utf8");
+const customersUi = readFileSync(new URL("../src/Customers.jsx", import.meta.url), "utf8");
+
+test("financial write forms and payment actions are gated by their own grants", () => {
+  assert.match(app, /canCreateExpense = isAdmin \|\| branchPermissions\.expenses\?\.create === true/);
+  assert.match(app, /canCreatePurchase = isAdmin \|\| branchPermissions\.purchases\?\.create === true/);
+  assert.match(app, /canCreateSupplierPayment = isAdmin \|\| branchPermissions\.supplier_payments\?\.create === true/);
+  assert.match(app, /canCreateCustomerPayment = isAdmin \|\| branchPermissions\.customer_payments\?\.create === true/);
+  assert.match(purchasesUi, /if \(!canCreatePurchase\) return alert/);
+  assert.match(purchasesUi, /if \(!canCreateSupplierPayment\) return alert/);
+  assert.match(purchasesUi, /\{canCreatePurchase && <div className="purchase-card">/);
+  assert.match(purchasesUi, /canCreateSupplierPayment \? <>/);
+  assert.match(expensesUi, /if \(!canCreate\) return alert/);
+  assert.match(expensesUi, /\{canCreate && <>/);
+  assert.match(suppliersUi, /if \(!canCreatePayment\) return alert/);
+  assert.match(suppliersUi, /\{canCreatePayment && <section className="supplier-card">/);
+  assert.match(customersUi, /if \(!canCreatePayment\) return window\.alert/);
+  assert.match(customersUi, /\{canCreatePayment && Number\(sale\.remaining \|\| 0\)/);
+});
