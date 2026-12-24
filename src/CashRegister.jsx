@@ -7,7 +7,8 @@ import {
   getCashLedgerSummary,
   createCashOpeningBalance,
   closeCashRegisterDay,
-  getCashRegisterClosings
+  getCashRegisterClosings,
+  getCurrentBranchPermissions
 } from "./supabase.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -23,6 +24,17 @@ const buttonStyle = {
 export default function CashRegister({ user, branchId = "" }) {
   const isAdmin = user?.role === "admin";
   const [rows, setRows] = useState([]);
+  const branchPermissionContextKey = `${user?.user?.id || user?.id || ""}:${branchId}`;
+  const [branchPermissionsState, setBranchPermissionsState] = useState({ contextKey: "", permissions: {} });
+  const [permissionsLoading, setPermissionsLoading] = useState(!isAdmin);
+  const branchPermissions = branchPermissionsState.contextKey === branchPermissionContextKey
+    ? branchPermissionsState.permissions
+    : {};
+  const canView = isAdmin || branchPermissions.cash_register?.view === true;
+  const canRequestCashIn = isAdmin || branchPermissions.cash_register?.request_cash_in === true;
+  const canRequestCashOut = isAdmin || branchPermissions.cash_register?.request_cash_out === true;
+  const canApprove = isAdmin || branchPermissions.cash_register?.approve === true;
+  const canReject = isAdmin || branchPermissions.cash_register?.reject === true;
   const [ledgerSummary, setLedgerSummary] = useState(null);
   const [closingHistory, setClosingHistory] = useState([]);
   const [branches, setBranches] = useState([]);
@@ -55,8 +67,8 @@ export default function CashRegister({ user, branchId = "" }) {
     try {
       const [result, summary, history] = await Promise.all([
         getCashRegisterTransactions(branchId),
-        branchId ? getCashLedgerSummary(branchId) : Promise.resolve(null),
-        branchId ? getCashRegisterClosings(branchId) : Promise.resolve([])
+        isAdmin && branchId ? getCashLedgerSummary(branchId) : Promise.resolve(null),
+        isAdmin && branchId ? getCashRegisterClosings(branchId) : Promise.resolve([])
       ]);
       if (requestId !== loadSequence.current) return;
       setRows(Array.isArray(result) ? result : []);
@@ -69,9 +81,44 @@ export default function CashRegister({ user, branchId = "" }) {
     } finally {
       if (requestId === loadSequence.current) setLoading(false);
     }
-  }, [branchId]);
+  }, [branchId, isAdmin]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    if (isAdmin) {
+      setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: {} });
+      setPermissionsLoading(false);
+      return () => { active = false; };
+    }
+    setPermissionsLoading(true);
+    setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: {} });
+    getCurrentBranchPermissions(branchId)
+      .then(permissions => {
+        if (active) setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: permissions || {} });
+      })
+      .catch(e => {
+        if (active) setError(e.message || "Cash Register permissions load nahi ho sakin.");
+      })
+      .finally(() => {
+        if (active) setPermissionsLoading(false);
+      });
+    return () => { active = false; };
+  }, [branchId, isAdmin, branchPermissionContextKey]);
+
+  useEffect(() => {
+    if (isAdmin || canView) load();
+    else if (!permissionsLoading) {
+      setRows([]);
+      setLedgerSummary(null);
+      setClosingHistory([]);
+      setLoading(false);
+    }
+  }, [load, isAdmin, canView, permissionsLoading]);
+
+  useEffect(() => {
+    if (type === "cash_in" && !canRequestCashIn && canRequestCashOut) setType("cash_out");
+    if (type === "cash_out" && !canRequestCashOut && canRequestCashIn) setType("cash_in");
+  }, [type, canRequestCashIn, canRequestCashOut]);
 
   useEffect(() => {
     let active = true;
@@ -97,6 +144,9 @@ export default function CashRegister({ user, branchId = "" }) {
     event.preventDefault();
     setBusy(true); setError(""); setMessage("");
     try {
+      if ((type === "cash_in" && !canRequestCashIn) || (type === "cash_out" && !canRequestCashOut)) {
+        throw new Error("Is Cash Register action ki permission nahi di gayi.");
+      }
       await createCashRegisterRequest({ transactionType: type, amount, reason, notes, branchId });
       setAmount(""); setReason(""); setNotes("");
       setMessage("Cash request Pending mein save ho gayi.");
@@ -109,6 +159,9 @@ export default function CashRegister({ user, branchId = "" }) {
   async function review(row, status) {
     setBusy(true); setError(""); setMessage("");
     try {
+      if ((status === "approved" && !canApprove) || (status === "rejected" && !canReject)) {
+        throw new Error("Is review action ki permission nahi di gayi.");
+      }
       await reviewCashRegisterRequest(row.id, status, reviewNotes[row.id] || "");
       setMessage(status === "approved" ? "Cash request approve ho gayi aur ledger mein post ho gayi." : "Cash request reject ho gayi.");
       await load();
@@ -163,9 +216,11 @@ export default function CashRegister({ user, branchId = "" }) {
         <p style={{ color: "#64748b", margin: "6px 0 0" }}>Cash In / Cash Out requests aur approval history.</p>
       </div>
 
-      {(error || message) && <div role="status" style={{ padding: 12, borderRadius: 9, marginBottom: 16, background: error ? "#fef2f2" : "#ecfdf5", color: error ? "#b91c1c" : "#047857" }}>{error || message}</div>}
+      {permissionsLoading && <p style={{ color: "#64748b" }}>Cash Register permissions load ho rahi hain...</p>}
+      {!permissionsLoading && !canView && <div role="alert" style={{ padding: 14, borderRadius: 9, background: "#fff7ed", color: "#9a3412" }}>Aapko Cash Register dekhne ki permission nahi di gayi. Business admin se access enable karwayein.</div>}
+      {canView && (error || message) && <div role="status" style={{ padding: 12, borderRadius: 9, marginBottom: 16, background: error ? "#fef2f2" : "#ecfdf5", color: error ? "#b91c1c" : "#047857" }}>{error || message}</div>}
 
-      <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 20 }}>
+      {isAdmin && <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 20 }}>
         <h3 style={{ margin: "0 0 6px" }}>Actual Ledger Balances</h3>
         <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Balances approved aur recorded ledger movements se calculate hotay hain. Cash physical drawer hai; JazzCash, Easypaisa aur Bank alag rehte hain.</p>
         {!branchId ? <p style={{ color: "#b45309" }}>Ledger balance dekhne ke liye branch select karein.</p> : !ledgerSummary ? <p style={{ color: "#64748b" }}>Ledger summary available nahi.</p> : <>
@@ -184,13 +239,13 @@ export default function CashRegister({ user, branchId = "" }) {
           </div>
           <small style={{ display: "block", color: "#64748b", marginTop: 8 }}>Opening balance tab tak zero rahega jab tak approved opening-balance entry record na ho. Card/Other methods separate ledger totals mein aa sakte hain.</small>
         </>}
-      </section>
+      </section>}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12, marginBottom: 20 }}>
+      {canView && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12, marginBottom: 20 }}>
         <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}><small>Approved Cash In</small><h3>{money(totals.cashIn)}</h3></div>
         <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}><small>Approved Cash Out</small><h3>{money(totals.cashOut)}</h3></div>
         <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}><small>Pending Requests</small><h3>{totals.pending}</h3></div>
-      </div>
+      </div>}
 
       {isAdmin && (
         <form onSubmit={submitOpeningBalance} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
@@ -242,6 +297,7 @@ export default function CashRegister({ user, branchId = "" }) {
         </section>
       )}
 
+      {isAdmin && (
       <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div>
@@ -276,20 +332,22 @@ export default function CashRegister({ user, branchId = "" }) {
           </div>
         )}
       </section>
+      )}
 
-      <form onSubmit={submitRequest} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
+      {canView && (canRequestCashIn || canRequestCashOut) && <form onSubmit={submitRequest} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
         <h3 style={{ marginTop: 0 }}>New Cash Request</h3>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           
-          <label>Type<select value={type} onChange={e => setType(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}><option value="cash_out">Cash Out</option><option value="cash_in">Cash In</option></select></label>
+          <label>Type<select value={type} onChange={e => setType(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}>{canRequestCashOut && <option value="cash_out">Cash Out</option>}{canRequestCashIn && <option value="cash_in">Cash In</option>}</select></label>
           <label>Amount (PKR)<input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter amount" /></label>
           <label>Reason<input required value={reason} onChange={e => setReason(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. Shop expense / opening cash" /></label>
           <label>Notes (optional)<input value={notes} onChange={e => setNotes(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Additional details" /></label>
         </div>
         <button disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Submit Request"}</button>
         {user?.offline && <p style={{ color: "#b45309", marginBottom: 0 }}>Offline mode mein cash request submit nahi ho sakti. Internet reconnect karein.</p>}
-      </form>
+      </form>}
 
+      {canView && (<>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
         <h3 style={{ margin: 0 }}>Transaction Requests</h3>
         <button onClick={load} disabled={loading} style={{ ...buttonStyle, background: "#475569" }}>Refresh</button>
@@ -304,18 +362,19 @@ export default function CashRegister({ user, branchId = "" }) {
                 <strong style={{ color: row.status === "approved" ? "#047857" : row.status === "rejected" ? "#b91c1c" : "#b45309", textTransform: "capitalize" }}>{row.status}</strong>
               </div>
               {row.review_note && <p style={{ marginBottom: 0, color: "#64748b" }}>Admin note: {row.review_note}</p>}
-              {isAdmin && row.status === "pending" && (
+              {(canApprove || canReject) && row.status === "pending" && (
                 <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: "minmax(180px,1fr) auto auto", gap: 8 }}>
-                  <input value={reviewNotes[row.id] || ""} onChange={e => setReviewNotes(v => ({ ...v, [row.id]: e.target.value }))} style={fieldStyle} placeholder="Admin review note (optional)" />
-                  <button disabled={busy} onClick={() => review(row, "approved")} style={{ ...buttonStyle, background: "#047857" }}>Approve</button>
-                  <button disabled={busy} onClick={() => review(row, "rejected")} style={{ ...buttonStyle, background: "#b91c1c" }}>Reject</button>
+                  <input value={reviewNotes[row.id] || ""} onChange={e => setReviewNotes(v => ({ ...v, [row.id]: e.target.value }))} style={fieldStyle} placeholder="Review note (optional)" />
+                  {canApprove && <button disabled={busy} onClick={() => review(row, "approved")} style={{ ...buttonStyle, background: "#047857" }}>Approve</button>}
+                  {canReject && <button disabled={busy} onClick={() => review(row, "rejected")} style={{ ...buttonStyle, background: "#b91c1c" }}>Reject</button>}
                 </div>
               )}
             </article>
           ))}
         </div>
       )}
-      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Request totals approval history hain. Actual available balance upar unified ledger se calculate hota hai; purani unlinked payments aur opening balances automatically add nahi kiye gaye.</p>
+      </>)}
+      {canView && <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Request totals approval history hain. Actual available balance upar unified ledger se calculate hota hai; purani unlinked payments aur opening balances automatically add nahi kiye gaye.</p>}
     </div>
   );
 }
