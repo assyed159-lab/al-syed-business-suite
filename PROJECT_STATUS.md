@@ -390,3 +390,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added IndexedDB tests for user/business isolation, synced cleanup, and preservation of pending/syncing/conflict sales. All 7 GitHub Actions checks passed on the final PR head.
 - This helper is not wired into logout or POS UI. Offline checkout/replay remains disabled; session integration requires real-browser testing and explicit pending-sale recovery UX.
 - No Supabase schema, RPC, Edge Function, or live business data changes.
+
+
+## Other Features sidebar scroll fix — merged and deployed (2026-12-24)
+
+- PR #73: https://github.com/assyed159-lab/al-syed-business-suite/pull/73
+- Squash-merged to `main` as `39fecb4f1cd23eabf83331a7ce00e06528df46db`.
+- Prevented sidebar brand, menu label, and navigation entries from shrinking inside the fixed-height layout; added contained, touch-friendly vertical scrolling for desktop and mobile sidebar layouts.
+- All 7 PR CI checks passed. Main-branch Build run `51489463344` and GitHub Pages Deploy run `51489462727` both completed successfully.
+- CSS-only change: no navigation permissions, routes, authentication, POS checkout, Supabase schema, or live business data changed.
+- Physical-device acceptance is still pending; users should close/reopen the installed PWA or hard-refresh the browser before checking the full menu scroll.
