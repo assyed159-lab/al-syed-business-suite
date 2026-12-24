@@ -4,7 +4,7 @@
 
 - **Active branch:** `integration/subscription-licensing-review`
 - **Latest feature commit:** `722af90b4213460e450038def6dd5aaea021ab00`
-- **Latest status/documentation commit:** `5e9886398848a13df459477660fd7fefa97da007` (documentation-only; its Build, Subscription PostgreSQL and POS/Purchase PostgreSQL workflows all passed).
+- **Latest status/documentation commit:** `c995711028bf250c4bce170e4c7dce319a7f3bb7` (documentation-only; Build, Subscription PostgreSQL and POS/Purchase PostgreSQL workflows all passed).
 - **PR #13:** open, draft, unmerged and not deployed. It remains conflicted (`mergeable_state=dirty`), with 131 changed files and 601 commits at the last PR inspection. Do not blind-merge, rebase, force-push, or deploy this branch.
 - **Completed improvement:** Super Admin payment approval uses an accessible in-app dialog for independently verified amount entry. Cancel/invalid amount leaves payment pending; already-approved email retries do not repeat amount verification.
 - **New secure-bootstrap tooling:** `scripts/grant-platform-admin.mjs` is a guarded, one-time local script. It requires explicit `--confirm-platform-admin-bootstrap`, an exact Auth UUID and matching confirmed email, preserves existing `app_metadata`, modifies only immutable `app_metadata.platform_admin`, and reads the user back to verify. It does not trust or change `user_metadata`. Tests are in `tests/grantPlatformAdmin.test.js`; owner-only setup instructions and secret cleanup are in `docs/dual-shop-registration-activation-checklist.md`.
