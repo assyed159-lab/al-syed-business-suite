@@ -1334,3 +1334,97 @@ footer {
   .branch-item-actions { width: 100%; }
   .branch-item-actions .workspace-button { flex: 1; }
 }
+
+
+/* SOFT PREMIUM FINISH — calm surfaces, clear hierarchy, accessible contrast */
+:root {
+  --as-bg: #f5f6f4;
+  --as-border: #e3e7e2;
+  --as-shadow: 0 5px 18px rgba(28, 39, 53, .045);
+}
+body { background: #f5f6f4; }
+.main {
+  background: #f5f6f4;
+}
+.topbar {
+  padding: 3px 0 14px;
+  border-bottom: 1px solid #e5e8e3;
+}
+.topbar h2 { letter-spacing: -.45px; }
+.topbar p { color: #778294; }
+.user-role,
+.topbar-actions select {
+  border: 1px solid #e3e7ed;
+  box-shadow: 0 2px 8px rgba(28,39,53,.035);
+}
+.panel,
+.stat-card,
+.growth-card {
+  border-color: #e3e7e2;
+  box-shadow: 0 5px 18px rgba(28,39,53,.045);
+}
+.panel {
+  background: #fff;
+}
+.panel:hover,
+.stat-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(28,39,53,.07);
+}
+.stat-card {
+  background: linear-gradient(145deg, #fff 0%, #fcfcfa 100%);
+}
+.stat-card::after {
+  width: 3px;
+  background: linear-gradient(180deg, #d8c18e, #b09258);
+}
+.panel h2 {
+  padding-bottom: 13px;
+  border-bottom: 1px solid #edf0eb;
+}
+th {
+  background: #f4f6f3;
+  color: #526075;
+  border-bottom-color: #e4e8e2;
+}
+td { border-bottom-color: #edf0eb; }
+tbody tr:hover { background: #faf9f5; }
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  border-color: #dfe5df;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(28,39,53,.025);
+}
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus {
+  border-color: #b99b61;
+  box-shadow: 0 0 0 3px rgba(185,155,97,.13);
+}
+.quick-actions button {
+  border-color: #e4e8e2;
+  box-shadow: 0 2px 8px rgba(28,39,53,.03);
+}
+.quick-actions button:hover {
+  transform: translateY(-1px);
+  background: #fbf8f0;
+  box-shadow: 0 5px 13px rgba(167,126,53,.09);
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid rgba(185,155,97,.32);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+@media (max-width: 650px) {
+  .topbar { border-bottom: 0; padding-bottom: 0; }
+  .panel, .stat-card { box-shadow: 0 3px 12px rgba(28,39,53,.04); }
+}
