@@ -44,7 +44,7 @@ const buttonStyle = {
   fontSize: 13
 };
 
-function ClassicSales({ branchId = "", branchIsDefault = false }) {
+function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChange = () => {} }) {
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
@@ -65,6 +65,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false }) {
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherMessage, setVoucherMessage] = useState("");
   const [items, setItems] = useState([]);
+
+  useEffect(() => { onCartStateChange(items.length); }, [items.length, onCartStateChange]);
   const [cartQuantityDrafts, setCartQuantityDrafts] = useState({});
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
