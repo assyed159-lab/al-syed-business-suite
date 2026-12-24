@@ -45,3 +45,5 @@ A source-level review found that the existing atomic POS RPC already has busines
 - Branch snapshots now require and key by the authenticated user ID as well as business and branch.
 - Outbox listing and pending counts require the same user/business/branch tuple; tests verify another user cannot list or read the first user's local records through these APIs.
 - This is application-level local scoping, not encryption or a substitute for server authorization. Keep the APIs unwired until logout/account-switch handling, stale-cache controls, and real-browser tests are complete.
+
+- Outbox status updates also require and verify the authenticated user/business/branch tuple; another user's record cannot be mutated by ID alone.

@@ -119,8 +119,8 @@ export async function listOfflineSales({ businessId, branchId, userId, statuses 
   ));
 }
 
-export async function updateOfflineSaleStatus(id, update) {
-  if (!id || !update || !["pending", "syncing", "conflict", "synced"].includes(update.status)) {
+export async function updateOfflineSaleStatus({ id, businessId, branchId, userId }, update) {
+  if (!id || !businessId || !branchId || !userId || !update || !["pending", "syncing", "conflict", "synced"].includes(update.status)) {
     throw new Error("Offline sale status update durust nahi.");
   }
   if (update.status === "synced" && (!update.serverSaleId || !update.invoiceNumber)) {
@@ -131,7 +131,7 @@ export async function updateOfflineSaleStatus(id, update) {
     const request = store.get(id);
     request.onsuccess = () => {
       const current = request.result;
-      if (!current) {
+      if (!current || current.businessId !== businessId || current.branchId !== branchId || current.userId !== userId) {
         tx.abort();
         return;
       }
