@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - test/cloud-backup-export-coverage
   pull_request:
     branches:
       - main
