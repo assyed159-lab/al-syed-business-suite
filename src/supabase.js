@@ -1420,17 +1420,19 @@ export async function getCloudBranchStoreCredits(branchId) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
   const [credits, transactions] = await Promise.all([
-    request(
-      `/rest/v1/customer_store_credits?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.desc&limit=2000`,
+    fetchAllPages(({ offset, limit }) => request(
+      `/rest/v1/customer_store_credits?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
       {},
       session.access_token
-    ),
-    request(
-      `/rest/v1/customer_store_credit_transactions?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.desc&limit=5000`,
+    )),
+    fetchAllPages(({ offset, limit }) => request(
+      `/rest/v1/customer_store_credit_transactions?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
       {},
       session.access_token
-    )
+    ))
   ]);
+  credits.reverse();
+  transactions.reverse();
   const history = new Map();
   for (const row of Array.isArray(transactions) ? transactions : []) {
     const list = history.get(String(row.credit_id)) || [];
