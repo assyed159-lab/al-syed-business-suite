@@ -538,3 +538,19 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Extracts browser preference read/write and unsaved-cart switch guard into `src/posDesignUtils.js`.
 - Adds Node regression tests for default/invalid design values, persistence, inaccessible browser storage, and blocking a switch while a cart is non-empty.
 - This follow-up is testability and UI-safety hardening only; not yet merged or deployed.
+
+
+## POS design selector safety tests — merged and deployed (2026-12-24)
+
+- PR #104: https://github.com/assyed159-lab/al-syed-business-suite/pull/104; squash-merged as `6dae691e98cc6e4417d084b34c4d84147f1a8c73`.
+- Extracted POS layout preference handling and unsaved-cart switch guard into `src/posDesignUtils.js`.
+- Added regression tests for default/invalid design values, preference persistence, browser storage failures, and blocking layout changes while the cart contains unsaved items.
+- All 9 PR checks passed. Main Build run #51538938900 and Deploy run #51538938886 completed successfully.
+- UI safety/testability only; no checkout, stock, customer, payment, invoice, Supabase schema, or live business data changes.
+
+## Paid white-label branding — additional isolated security verification
+
+- Draft PR #102 remains unmerged and not deployed. Its migration is not applied to production.
+- A disposable PostgreSQL 16 CI test exposed and helped fix an expiry-cleanup issue: the Storage read policy must allow the owning business admin to locate their own expired logo object before deleting it.
+- The updated policy remains restricted to the owning business admin and the business-logo folder; upload remains entitlement-gated.
+- Re-running the isolated PostgreSQL migration/RLS workflow after the fix. Do not apply this migration to production until the full review and owner authorization are complete.
