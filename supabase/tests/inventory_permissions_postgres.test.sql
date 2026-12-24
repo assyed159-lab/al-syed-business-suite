@@ -629,7 +629,7 @@ select 'new module default-deny regression checks passed' as result;
 
 -- Cash Register SELECT visibility is controlled by cash_register.view.
 update public.branch_memberships
-set permissions=jsonb_set(permissions,'{cash_register,view}','false'::jsonb,true)
+set permissions=permissions || jsonb_build_object('cash_register',jsonb_build_object('view',false))
 where branch_id='20000000-0000-4000-8000-000000000001'
   and user_id='40000000-0000-4000-8000-000000000002';
 begin;
@@ -647,7 +647,7 @@ $cash_view_denied$;
 commit;
 
 update public.branch_memberships
-set permissions=jsonb_set(permissions,'{cash_register,view}','true'::jsonb,true)
+set permissions=permissions || jsonb_build_object('cash_register',jsonb_build_object('view',true))
 where branch_id='20000000-0000-4000-8000-000000000001'
   and user_id='40000000-0000-4000-8000-000000000002';
 begin;
