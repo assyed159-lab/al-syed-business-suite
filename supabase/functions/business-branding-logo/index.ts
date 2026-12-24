@@ -69,6 +69,10 @@ Deno.serve(async (req: Request) => {
   }
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return json(405, { success: false, message: "Method allowed nahi." }, origin);
+  const declaredRequestLength = Number(req.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredRequestLength) && declaredRequestLength > 1_100_000) {
+    return json(413, { success: false, message: "Logo upload request size limit se bari hai." }, origin);
+  }
 
   const authorization = req.headers.get("Authorization") || "";
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
