@@ -6,7 +6,7 @@ on:
       - main
   push:
     branches:
-      - feature/paid-white-label-branding
+      - security/paid-branding-sanitized-upload
   workflow_dispatch:
 
 permissions:
@@ -47,7 +47,15 @@ jobs:
       - name: Verify entitlement, tenant isolation and expired-logo cleanup
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/paid_white_label_branding_postgres.test.sql
 
-      - name: Run migration contract tests
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check trusted image sanitizer
+        run: deno check --config supabase/functions/business-branding-logo/deno.json supabase/functions/business-branding-logo/index.ts
+
+      - name: Run migration and sanitizer contract tests
         run: |
           npm install --no-audit --no-fund
-          node --test tests/paidWhiteLabelBrandingMigration.test.js
+          node --test tests/paidWhiteLabelBrandingMigration.test.js tests/businessBrandingLogoSanitizer.test.js
