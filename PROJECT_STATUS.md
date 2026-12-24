@@ -630,3 +630,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Stable `created_at,id` paging order is used and existing newest-first transaction-history ordering is preserved with deterministic tie-breakers.
 - Confirmed all required `created_at` and primary-key columns against the live Supabase schema using read-only introspection. No production schema, RLS, payments, stock, or business records were modified.
 - All 8 PR checks passed, including the application test/build workflow and PostgreSQL/RLS regression workflows. Main Build run #1636 and GitHub Pages Deploy run #710 both completed successfully for documentation commit `bd84fa5c97d807d00201e9854c5794b45039818e`, which contains the merged code.
+
+## Complete financial, cash-register and stock-transfer history pagination — merged (2026-12-24)
+
+- PR #117: https://github.com/assyed159-lab/al-syed-business-suite/pull/117; squash-merged to `main` as `de8b6202bf564e7e2ce37abfee8fcc5e57e59063`.
+- Expenses and cash-ledger history now load all pages for Dashboard, Accounts and Reports, preserving newest-first business-date ordering.
+- Cash register request history, daily closing history and business-wide stock transfer history no longer stop at their former 500/100/250-row limits.
+- All 8 PR checks passed, including application tests/build and PostgreSQL/RLS regression workflows. Main Build and GitHub Pages Deploy were triggered for the merge and are being verified.
+- Read-only retrieval change: no production schema, RLS, payments, cash balances, stock quantities, or business records were modified.
