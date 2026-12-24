@@ -511,8 +511,6 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
           <div className="purchase-balance"><span>Remaining Balance</span><span>{money(balance)}</span></div>
           <button className="purchase-btn purchase-btn-gold" type="button" onClick={savePurchase} disabled={cloudStatus !== "ready" || savingPurchase} style={{opacity:cloudStatus === "ready" && !savingPurchase ? 1 : .55}}>✓ {savingPurchase ? "Saving Cloud Purchase..." : "Save Cloud Purchase & Update Stock"}</button>
         </div>
-      </div>
-
       </div>}
 
       <div className="purchase-card">
