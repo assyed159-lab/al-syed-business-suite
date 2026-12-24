@@ -44,6 +44,18 @@ $function$;
 revoke all on function public.has_branch_module_access(uuid,uuid,text,text,text) from public,anon;
 grant execute on function public.has_branch_module_access(uuid,uuid,text,text,text) to authenticated;
 
+-- Cash Register reads require the explicit view grant as well as the existing
+-- permissive branch/business policies. A restrictive policy prevents a broad
+-- legacy SELECT policy from bypassing the module grant.
+alter table public.cash_register_transactions enable row level security;
+drop policy if exists "Cash Register module view required" on public.cash_register_transactions;
+create policy "Cash Register module view required"
+  on public.cash_register_transactions
+  as restrictive
+  for select
+  to authenticated
+  using (public.has_branch_module_access(business_id, branch_id, 'cash_register', 'view', null));
+
 -- Consolidated staff module authorization migration.
 -- Applies after Sales create/discount and Sales lifecycle permission migrations.
 -- Keeps the staff provisioning RPC's allow-list, validation and persistence in one
