@@ -324,3 +324,15 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Current `review_cash_register_request` allows only business admins to approve/reject. It does not yet consume distinct `cash_register.approve` and `cash_register.reject` grants.
 - Cash Register is currently excluded from the staff navigation allow-list, and the component renders review actions only for admin users. Do not add staff invitation checkboxes until database RPC enforcement, membership permission loading, and UI visibility are implemented together.
 - Opening balance and daily closing remain admin-only and are not part of the staff approval grants.
+
+## Business Reports staff access and export controls — stacked draft PR (2026-12-24)
+
+- PR #63: https://github.com/assyed159-lab/al-syed-business-suite/pull/63
+- Branch: `feature/reports-staff-view-export-permissions`
+- Latest implementation tested before this documentation update: `d8f728b475fcdc27a087cbab35c83581b52e4874`
+- Adds independent `reports.view` and `reports.export` grants, both default false.
+- The trusted staff assignment RPC validates and persists only literal boolean values; the invitation Edge Function allowlist accepts only `view` and `export`.
+- Staff Management exposes separate controls. Reports navigation/direct rendering requires `reports.view`; PDF/CSV/print controls require `reports.export`. Admin access remains unchanged.
+- Build workflow passed. Disposable PostgreSQL workflow applied the new migration and passed the Reports provisioning assertions. All Reports-specific Node regression tests passed.
+- Scope limitation: these are Reports page and export/print UI permissions. Existing branch-scoped table RLS remains the data-access boundary; this PR does not revoke raw REST reads already permitted by a staff member's existing branch/module access, and does not claim `reports.view` is a new database confidentiality boundary.
+- PR #63 is stacked on draft PR #61 and must remain Draft until the prerequisite staff permission RPC change is approved and merged. No production database migration or Edge Function deployment has occurred.
