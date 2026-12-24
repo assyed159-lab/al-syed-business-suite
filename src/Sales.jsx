@@ -45,7 +45,7 @@ const buttonStyle = {
   fontSize: 13
 };
 
-function ScreenshotSales({ branchId = "", branchIsDefault = false }) {
+function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateChange = () => {} }) {
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
@@ -66,6 +66,8 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false }) {
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherMessage, setVoucherMessage] = useState("");
   const [items, setItems] = useState([]);
+
+  useEffect(() => { onCartStateChange(items.length); }, [items.length, onCartStateChange]);
   const [cartQuantityDrafts, setCartQuantityDrafts] = useState({});
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
@@ -1736,6 +1738,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false }) {
 const POS_DESIGN_KEY = "alsyed_pos_design";
 
 export default function Sales(props) {
+  const [cartCount, setCartCount] = useState(0);
   const [design, setDesign] = useState(() => {
     try {
       return window.localStorage.getItem(POS_DESIGN_KEY) === "classic"
@@ -1781,6 +1784,7 @@ export default function Sales(props) {
             type="button"
             aria-pressed={design === "classic"}
             onClick={() => setDesign("classic")}
+            disabled={cartCount > 0}
             style={{
               border: design === "classic" ? "1px solid #b58a3a" : "1px solid #cbd5e1",
               background: design === "classic" ? "#172554" : "#fff",
@@ -1790,7 +1794,8 @@ export default function Sales(props) {
               minHeight: 38,
               fontSize: 12,
               fontWeight: 750,
-              cursor: "pointer"
+              cursor: cartCount > 0 ? "not-allowed" : "pointer",
+              opacity: cartCount > 0 ? 0.55 : 1
             }}
           >
             Classic POS
@@ -1799,6 +1804,7 @@ export default function Sales(props) {
             type="button"
             aria-pressed={design === "screenshot"}
             onClick={() => setDesign("screenshot")}
+            disabled={cartCount > 0}
             style={{
               border: design === "screenshot" ? "1px solid #b58a3a" : "1px solid #cbd5e1",
               background: design === "screenshot" ? "#172554" : "#fff",
@@ -1814,10 +1820,11 @@ export default function Sales(props) {
             Screenshot POS
           </button>
         </div>
+        {cartCount > 0 && <span role="status" style={{ flexBasis: "100%", color: "#92400e", fontSize: 11 }}>Pehle current cart ki sale complete ya clear karein; unsaved items ke dauran design switch lock hai.</span>}
       </div>
       {design === "classic"
-        ? <ClassicSales {...props} />
-        : <ScreenshotSales {...props} />}
+        ? <ClassicSales {...props} onCartStateChange={setCartCount} />
+        : <ScreenshotSales {...props} onCartStateChange={setCartCount} />}
     </div>
   );
 }
