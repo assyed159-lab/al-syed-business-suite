@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, MapPin, Phone, Mail, MessageCircle, Send } from "lucide-react";
 import { createSupportTicket, getMySupportTickets } from "./supabase.js";
-import { getVisibleSupportTickets, SUPPORT_TICKET_PAGE_SIZE } from "./supportTicketHistoryUtils.js";
+import { getVisibleSupportTickets, mergeSupportTickets, SUPPORT_TICKET_PAGE_SIZE } from "./supportTicketHistoryUtils.js";
 
 const CONTACT = {
   phone: "03257967143",
@@ -24,7 +24,7 @@ export default function ContactUs({ onBack, authenticated = false }) {
     let active = true;
     setTicketsLoading(true);
     getMySupportTickets()
-      .then(rows => { if (active) setTickets(rows); })
+      .then(rows => { if (active) setTickets(current => mergeSupportTickets(current, rows)); })
       .catch(error => { if (active) setTicketsError(error.message || "Support history load nahi ho saki."); })
       .finally(() => { if (active) setTicketsLoading(false); });
     return () => { active = false; };
