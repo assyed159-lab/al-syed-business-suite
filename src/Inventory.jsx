@@ -160,6 +160,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   const [newCategory, setNewCategory] = useState("");
   const [editingProductId, setEditingProductId] = useState("");
   const [activeTab, setActiveTab] = useState("all");
+  const [showProductForm, setShowProductForm] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -190,10 +191,11 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       quantity: String(product.quantity ?? 0),
       minimumStock: String(product.minimumStock ?? 5)
     });
-    document.getElementById("inventory-product-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setShowProductForm(true);
   }
 
   function cancelEditProduct() {
+    setShowProductForm(false);
     setEditingProductId("");
     setForm({
       name: "", code: "", barcode: "", sku: "", category: "",
@@ -544,6 +546,12 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
         </div>
       )}
 
+      <div style={{ display: "flex", justifyContent: "flex-end", margin: "8px 0 18px" }}>
+        <button type="button" onClick={() => { cancelEditProduct(); setShowProductForm(true); }} style={{ ...buttonStyle(colors.primary), padding: "12px 20px" }}>
+          + Add New Product
+        </button>
+      </div>
+
       <section style={cardStyle}>
         <h3>Stock Overview</h3>
         <div style={{
@@ -735,7 +743,16 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
         </div>
       </section>
 
-      <section id="inventory-product-form" style={cardStyle}>
+      {showProductForm && (
+        <div onClick={() => { setShowProductForm(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,.48)", display: "flex", justifyContent: "flex-end" }}>
+          <div onClick={event => event.stopPropagation()} style={{ width: "min(620px, 100vw)", height: "100%", overflowY: "auto", background: "#f8fafc", boxShadow: "-18px 0 48px rgba(15,23,42,.18)", padding: "22px clamp(16px, 3vw, 30px)", boxSizing: "border-box" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 18 }}>
+              <div>
+                <h2 style={{ margin: 0, color: colors.dark }}>{editingProductId ? "Edit Product" : "New Product"}</h2>
+                <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>Product details and stock settings</p>
+              </div>
+              <button type="button" onClick={cancelEditProduct} aria-label="Close product form" style={{ ...buttonStyle("#e2e8f0"), color: colors.dark, fontSize: 20, padding: "7px 13px" }}>×</button>
+            </div>
         <h3>{editingProductId ? "Edit Product Details" : "Add New Product"}</h3>
 
         <form onSubmit={addProduct}>
@@ -814,7 +831,9 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
             )}
           </div>
         </form>
-      </section>
+          </div>
+        </div>
+      )}
 
       <section style={cardStyle}>
         <div style={{
