@@ -74,7 +74,12 @@ begin
     and name = '10000000-0000-4000-8000-000000000001/logo/first-logo.png';
   get diagnostics v_count = row_count;
   if v_count <> 1 then
-    raise exception 'Business admin could not clean up logo storage after expiry';
+    raise exception 'Business admin could not clean up logo storage after expiry (folders=%, admin=%, role=%, uid=%, delete_grant=%)',
+      storage.foldername('10000000-0000-4000-8000-000000000001/logo/first-logo.png'),
+      public.is_business_admin('10000000-0000-4000-8000-000000000001'),
+      current_user,
+      auth.uid(),
+      has_table_privilege(current_user, 'storage.objects', 'DELETE');
   end if;
 end;
 $expiry_test$;
