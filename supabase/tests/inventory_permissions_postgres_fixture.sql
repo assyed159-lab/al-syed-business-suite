@@ -235,3 +235,14 @@ begin
  return jsonb_build_object('success',true,'request_id',p_request_id,'status',p_status,'ledger_entry_id',v_ledger_id);
 end;
 $function$;
+
+
+-- Existing permissive branch policy is represented here so the restrictive
+-- module-view policy added by the migration can be tested independently.
+alter table public.cash_register_transactions enable row level security;
+create policy "Cash Register fixture branch read"
+  on public.cash_register_transactions
+  as permissive
+  for select
+  to authenticated
+  using (true);
