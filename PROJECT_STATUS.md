@@ -647,3 +647,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - A read-only production audit found historical sales, purchase and expense records without corresponding receipt/payment/ledger event evidence. Those records were not modified or backfilled, and no payment method or cash movement was inferred.
 - All 8 PR checks passed, including the application test/build and PostgreSQL/RLS regression workflows. Main Build #1643 and GitHub Pages Deploy #715 both completed successfully for documentation commit `11db8b2eaf8ff28a171b7ec150996a91a17fafff`, which contains the merged code.
 - Read-only Accounts UI/reconciliation change: no production schema, RLS, expense, payment, ledger, or cash-balance data was changed.
+
+## Complete support ticket history pagination — merged (2026-12-24)
+
+- PR #119: https://github.com/assyed159-lab/al-syed-business-suite/pull/119; squash-merged to `main` as `0f42faec423b291029725289d9670ebb6ee3f435`.
+- Customer support history and the platform support inbox now load all pages instead of stopping at 50 and 200 tickets.
+- Stable `created_at,id` paging preserves newest-first display order. The live support-ticket schema columns were verified read-only.
+- All 8 PR checks passed, including application tests/build and PostgreSQL/RLS regression workflows. Main deployment verification is pending.
+- Read-only retrieval change only; no support tickets, replies, statuses, RLS policies, or business records were modified.
