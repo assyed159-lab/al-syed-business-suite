@@ -1,3 +1,22 @@
+# Current handover — 2026-12-24 (latest verified integration snapshot)
+
+> This block supersedes older snapshot values further below. Verify live refs and checks before continuing.
+
+- **Active branch:** `integration/subscription-licensing-review`
+- **Latest feature commit:** `722af90b4213460e450038def6dd5aaea021ab00`
+- **Latest status-only follow-up:** pending in the next commit after the current feature tests.
+- **PR #13:** open, draft, unmerged and not deployed. It remains conflicted (`mergeable_state=dirty`), with 131 changed files and 601 commits at the last PR inspection. Do not blind-merge, rebase, force-push, or deploy this branch.
+- **Completed improvement:** Super Admin payment approval uses an accessible in-app dialog for independently verified amount entry. Cancel/invalid amount leaves payment pending; already-approved email retries do not repeat amount verification.
+- **New secure-bootstrap tooling:** `scripts/grant-platform-admin.mjs` is a guarded, one-time local script. It requires explicit `--confirm-platform-admin-bootstrap`, an exact Auth UUID and matching confirmed email, preserves existing `app_metadata`, modifies only immutable `app_metadata.platform_admin`, and reads the user back to verify. It does not trust or change `user_metadata`. Tests are in `tests/grantPlatformAdmin.test.js`; owner-only setup instructions and secret cleanup are in `docs/dual-shop-registration-activation-checklist.md`.
+- **Verification on feature commit `722af90`:** Build, Subscription PostgreSQL, POS/Purchase PostgreSQL, Sales Returns/Exchanges PostgreSQL and Cash Register PostgreSQL all passed:
+  - Build: [51544744900](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51544744900)
+  - Subscription PostgreSQL: [51544744845](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51544744845)
+  - POS/Purchase PostgreSQL: [51544744846](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51544744846)
+- **Production safety:** The bootstrap script has not been run. No production Auth metadata changed, no Supabase migration applied, no Edge Function deployed, no subscription activated, and no customer cash/payment accepted by this work.
+- **Next:** continue security review and prepare a dependency-aware clean integration path from current `main`. Do not merge PR #13 until conflicts and owner-only setup are resolved and reviewed.
+
+---
+
 # Current handover — 2026-12-24 (authoritative latest snapshot)
 
 > This block supersedes older snapshot values further below. Keep the historical notes for context, but always verify live refs and checks before continuing.
