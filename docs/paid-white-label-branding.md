@@ -1,62 +1,43 @@
 # Paid white-label branding — staged implementation
 
-## User-facing behavior
+## Product behavior
 
-- Free and trial businesses keep the Al Syed Business Suite identity.
-- A business with an active paid subscription and the server-managed `white_label_enabled` entitlement can use its own shop logo.
-- Branding is business-scoped (all branches under that business share the shop identity); branch data remains isolated independently.
-- If the entitlement is absent, inactive, or expired, the app must fall back to the Al Syed identity even if an old logo file remains.
-- Preserve Al Syed Group attribution in About/footer/legal surfaces.
+- Free and trial businesses retain the standard Al Syed Business Suite branding.
+- A business may use its own shop logo only when a trusted server-managed entitlement has `status = active`, `white_label_enabled = true`, and a valid date window.
+- Branding is scoped to the business, so its branches share the same shop identity while other businesses remain isolated.
+- If the entitlement is absent, inactive, expired, or cannot be loaded, the app falls back to Al Syed branding.
+- Keep Al Syed Group / Al Syed Business Suite attribution in the invoice footer and platform-owned About, billing, security, and support surfaces.
 
-## Live environment audit (2026-12-24)
+## Implementation in PR #108
 
-- The connected project has `business_settings`, but no subscription/plan/billing table.
-- The connected Storage project currently has no buckets.
-- `business_settings` currently contains only shop profile, currency, date, invoice-footer and receipt-message fields.
-- Existing business membership/admin helpers are available and RLS is enabled on the existing business tables.
-- There is no payment provider or subscription activation workflow in the current app. A successful payment must not be inferred from a client-side plan selector.
+- Added `business_subscription_entitlements`; authenticated clients can read their own business entitlement but cannot insert, update, or delete entitlements.
+- Added `business_branding` with RLS that restricts non-null logo references to business admins with an active paid entitlement. Business admins can clear an old reference after expiry.
+- Added a public-read, non-listable `business-logos` Storage bucket with PNG/JPEG/WebP metadata restrictions and a 1 MiB limit. Upload and cleanup policies are scoped to the business's own `<business-id>/logo/` folder.
+- Added Settings controls to preview, upload, replace, and remove a shop logo when the authoritative entitlement permits it.
+- Added the paid shop logo to the authenticated workspace sidebar and invoice preview/print output. The invoice retains Al Syed Group attribution.
+- Replacement uses a new random object name. Removal clears the database reference before best-effort object cleanup so a failed cleanup does not leave a broken customer-facing logo.
+- PR: https://github.com/assyed159-lab/al-syed-business-suite/pull/108
+- Branch: `feature/paid-white-label-branding-final`.
 
-## Security foundation in this branch
+## Verification (2026-12-24)
 
-Migration `202612240002_paid_white_label_branding.sql` introduces:
-- A server-managed `business_subscription_entitlements` table. Authenticated clients can read only their own business entitlement; they cannot grant or modify entitlements.
-- A `business_branding` row per business, with writes restricted by RLS to business admins with an active paid white-label entitlement.
-- A public-read, non-listable `business-logos` bucket limited to PNG/JPEG/WebP and 1 MiB uploads.
-- Storage upload/list/delete policies scoped to the business folder and active paid entitlement.
+- All 10 GitHub Actions checks on PR #108 completed successfully, including the application build and dedicated PostgreSQL 16 migration/RLS fixture.
+- The disposable PostgreSQL workflow verifies entitlement write denial for browser roles, business-folder isolation, paid upload authorization, and expired-logo cleanup.
+- PR #108 is still a draft and is not merged or deployed.
+- The connected production Supabase project was audited read-only: it has no subscription/billing table and no Storage buckets. This migration has not been applied, and no live business data, subscription entitlement, payment configuration, or Storage bucket has been changed.
+- The disposable PostgreSQL fixture is not a substitute for a real Supabase staging project and Storage API verification.
 
-The logo is public once its URL is known because login pages and customer invoices may need to render it before authentication. Never store private documents in this bucket. Use opaque random filenames; do not expose a bucket listing to public visitors.
+## Required before production rollout
 
-## Remaining work before feature completion
+1. Implement and review a trusted subscription activation/expiry workflow (verified payment webhook or owner-approved platform-admin service). Never let browser users grant themselves paid access.
+2. Add trusted server-side image signature validation and image re-encoding/sanitization. Browser MIME checks and Storage metadata restrictions alone can be bypassed by direct REST uploads. Reject SVG/HTML and active content.
+3. Verify migration, RLS, Storage upload/read/delete behavior, and rollback in a real staging Supabase project.
+4. Decide and implement pre-authentication login branding and any additional POS/customer-facing logo surfaces; these are not included in the current verified UI scope.
+5. Complete final security review, backup/restore rehearsal, and owner authorization before applying the migration or enabling paid entitlements.
 
-1. Add trusted server-side subscription activation/expiry management (payment webhook or platform-admin service) that writes entitlements. Do not expose entitlement writes to browser clients.
-2. Add client helpers to load entitlement and business branding, upload validated images, replace/delete previous assets, and handle expired entitlements with the default-brand fallback.
-3. Add a Settings UI section for logo preview/upload/remove that appears only when the authoritative entitlement allows it. Server RLS remains the enforcement boundary.
-4. Apply the custom identity consistently to login, app navigation/dashboard, POS, invoices, and supported customer-facing outputs; keep Al Syed attribution in About/footer/legal.
-5. Add tests for active/inactive/expired entitlement, unauthorized direct REST/Storage calls, cross-business path access, MIME/size restrictions, logo replacement, fallback behavior, and existing login/POS/invoice regression.
-6. Run Supabase security/performance advisors and verify all policies in a staging project before production rollout.
+## Security notes
 
-## Rollout gate
-
-This branch is review-only. Do not apply the migration to the live Supabase project or deploy a partially wired UI. Production rollout requires an owner-reviewed subscription activation path, staging RLS/Storage tests, and a restorable backup. GitHub Pages deployment alone does not apply Supabase migrations.
-
-## Frontend wiring added in the draft branch
-
-- Settings now checks the authoritative subscription entitlement and shows the shop logo upload/remove controls only when the active paid white-label entitlement is present. Uploads are restricted in the client to PNG/JPG/WEBP up to 1 MiB; database and Storage RLS remain the enforcement boundary.
-- The authenticated workspace sidebar replaces the default Al Syed logo/text with the paid shop logo when the entitlement is active. If the entitlement is missing, expired, or unavailable, it safely falls back to Al Syed branding.
-- Invoice preview and print/PDF output use the paid shop logo when available; the invoice footer retains Al Syed Group / Al Syed Business Suite attribution.
-- Logo replacement uses a fresh random object name, preventing accidental overwrite of the previous object. Explicit removal deletes the current object and clears the business branding record.
-
-## Verification still required
-
-- The PR remains draft. The GitHub Actions workflow has not yet produced a run for the branch; local build/test could not be run from this execution environment.
-- No staging Supabase project is connected, so the migration has not been executed or policy-tested.
-- Login-screen branding before authentication is not wired yet; current branding is loaded after successful business login.
-- Payment provider/webhook or secure platform-admin activation for paid subscriptions is not implemented. Until that exists, no account can self-activate this feature from the browser.
-
-
-## Additional security review — expiry cleanup and public image validation
-
-- The migration now permits a business admin to clear a stored logo reference after the paid entitlement expires. The expired logo object remains limited to that business's own `business-logos/<business-id>/logo/` folder for cleanup; other tenants' paths remain inaccessible.
-- The Settings cleanup flow clears the customer-facing database reference first, then attempts Storage object cleanup. If object cleanup fails, the app falls back to Al Syed branding rather than rendering a broken image; an orphaned public logo object may remain for later cleanup.
-- The browser upload validates declared MIME type and file size, and the bucket enforces its allowed MIME metadata and maximum size. This does **not** validate the actual file signature or re-encode the image. Before production, add a trusted server-side image sanitization/re-encoding path or an equivalent verified content-signature check; direct REST calls can bypass browser-only checks.
-- A disposable PostgreSQL 16 workflow now applies the migration and exercises entitlement write denial, business-path isolation, paid upload, and expired-logo cleanup. It is a regression fixture, not a substitute for a real staging Supabase Storage project.
+- The logo bucket is public-read because customer invoices may need to render a shop logo without an authenticated customer session. Store only public shop branding assets there; never store private documents. Object URLs may be accessed by anyone who knows the path.
+- The bucket is non-listable to public visitors. Authenticated business admins can list/clean only their own business logo folder, including after entitlement expiry.
+- No payment provider or trusted subscription activation workflow currently exists. A client-side plan selector or successful UI message must never be treated as proof of payment.
+- GitHub Pages deployment does not apply Supabase migrations. Keep this PR review-only until all rollout gates above are satisfied.
