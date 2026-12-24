@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const migration = readFileSync(new URL("../supabase/migrations/202612240001_voucher_pakistan_expiry.sql", import.meta.url), "utf8");
 
 test("voucher expiry migration patches exactly one server-side guard to Pakistan business date", () => {
-  assert.ok(migration.includes("public.commit_pos_sale(uuid,uuid,jsonb)::regprocedure"));
+  assert.ok(migration.includes("'public.commit_pos_sale(uuid,uuid,jsonb)'::regprocedure"));
   assert.ok(migration.includes("v_voucher.expires_on < current_date"));
   assert.ok(migration.includes("now() at time zone ''Asia/Karachi''"));
   assert.ok(migration.includes("if v_count <> 1 then"));
