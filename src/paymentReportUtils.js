@@ -51,3 +51,29 @@ export function calculateSalesPaymentDetailGap(sales = []) {
     return sum + Math.max(0, recorded - detailed);
   }, 0).toFixed(2));
 }
+
+
+/**
+ * Returns expense amounts without a matching audited Money Out ledger entry.
+ * This is a warning only: historical expense records are never backfilled or
+ * assigned an assumed payment method.
+ */
+export function calculateExpenseLedgerDetailGap(expenses = [], ledgerEntries = []) {
+  const recordedByExpense = new Map();
+  for (const entry of ledgerEntries) {
+    if (
+      String(entry?.source_table || "").toLowerCase() !== "expenses" ||
+      String(entry?.entry_type || entry?.type || "").toLowerCase() !== "expense_payment" ||
+      String(entry?.direction || "").toLowerCase() !== "out" ||
+      !entry?.source_id
+    ) continue;
+    const key = String(entry.source_id);
+    recordedByExpense.set(key, (recordedByExpense.get(key) || 0) + amount(entry.amount));
+  }
+
+  return Number(expenses.reduce((sum, expense) => {
+    if (!expense || typeof expense !== "object" || !expense.id) return sum;
+    const recorded = recordedByExpense.get(String(expense.id)) || 0;
+    return sum + Math.abs(amount(expense.amount) - recorded);
+  }, 0).toFixed(2));
+}
