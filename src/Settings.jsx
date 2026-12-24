@@ -612,6 +612,22 @@ export default function Settings() {
             <p style={{ color: "#64748b", fontSize: 13, margin: "7px 0 0", lineHeight: 1.6 }}>
               Aapke account par active paid white-label entitlement nahi mila. Subscription activate hone ke baad yahan logo upload kar sakenge.
             </p>
+            {branding?.logoPath && branding?.canManage && (
+              <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
+                <p style={{ color: "#92400e", fontSize: 12, margin: "0 0 9px", lineHeight: 1.5 }}>
+                  Purana shop logo subscription inactive/expired hone ki wajah se display nahi ho raha. Aap isay safely remove kar sakte hain.
+                </p>
+                <button type="button" onClick={handleLogoRemove} disabled={brandingBusy} style={{
+                  display: "inline-flex", alignItems: "center", gap: 8,
+                  padding: "9px 12px", borderRadius: 8, background: "#fff",
+                  color: "#b91c1c", border: "1px solid #fecaca",
+                  fontSize: 12, fontWeight: 700, cursor: brandingBusy ? "not-allowed" : "pointer",
+                  opacity: brandingBusy ? .6 : 1
+                }}>
+                  <Trash2 size={15} /> {brandingBusy ? "Please wait..." : "Remove Expired Shop Logo"}
+                </button>
+              </div>
+            )}
           </div>
         )}
         {brandingStatus === "ready" && branding?.enabled && (
