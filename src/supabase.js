@@ -645,11 +645,12 @@ export async function getCashRegisterTransactions(branchId = "") {
     throw new Error("Login session ya business access nahi mila.");
   }
 
-  return request(
-    `/rest/v1/cash_register_transactions?select=*&business_id=eq.${encodeURIComponent(session.business_id)}${branchId ? `&branch_id=eq.${encodeURIComponent(branchId)}` : ""}&order=created_at.desc&limit=500`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/cash_register_transactions?select=*&business_id=eq.${encodeURIComponent(session.business_id)}${branchId ? `&branch_id=eq.${encodeURIComponent(branchId)}` : ""}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
-  );
+  ));
+  return rows.reverse();
 }
 
 export async function createCashRegisterRequest({ transactionType, amount, reason, notes, branchId }) {
@@ -1027,12 +1028,13 @@ export async function getCloudStockTransfers() {
   }
   requireBusinessAdminSession(session);
 
-  const rows = await request(
-    `/rest/v1/stock_transfers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&order=created_at.desc&limit=500`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/stock_transfers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
-  );
-  return (Array.isArray(rows) ? rows : []).map(row => ({
+  ));
+  rows.reverse();
+  return rows.map(row => ({
     id: row.id,
     sourceBranchId: row.source_branch_id,
     destinationBranchId: row.destination_branch_id,
@@ -1491,18 +1493,22 @@ export async function commitExpense({ businessId, idempotencyKey, payload }) {
   });
 }
 
-export async function getCloudBranchExpenses(branchId, limit = 2000) {
+export async function getCloudBranchExpenses(branchId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
-  const safeLimit = Math.min(5000, Math.max(1, Number(limit) || 2000));
-  const rows = await request(
-    `/rest/v1/expenses?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=expense_date.desc,created_at.desc&limit=${safeLimit}`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/expenses?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
+  ));
+  rows.sort((a, b) =>
+    String(b.expense_date || "").localeCompare(String(a.expense_date || "")) ||
+    String(b.created_at || "").localeCompare(String(a.created_at || "")) ||
+    String(b.id || "").localeCompare(String(a.id || ""))
   );
-  return (Array.isArray(rows) ? rows : []).map(item => ({
+  return rows.map(item => ({
     ...item,
     date: item.expense_date,
     createdAt: item.created_at,
@@ -1592,18 +1598,21 @@ export async function createCashOpeningBalance({ branchId, paymentMethod, amount
   return result;
 }
 
-export async function getCashRegisterClosings(branchId, limit = 100) {
+export async function getCashRegisterClosings(branchId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
-  const safeLimit = Math.min(250, Math.max(1, Number(limit) || 100));
-  const rows = await request(
-    `/rest/v1/cash_register_closings?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=closing_date.desc,closed_at.desc&limit=${safeLimit}`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/cash_register_closings?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
+  ));
+  return rows.sort((a, b) =>
+    String(b.closing_date || "").localeCompare(String(a.closing_date || "")) ||
+    String(b.closed_at || "").localeCompare(String(a.closed_at || "")) ||
+    String(b.id || "").localeCompare(String(a.id || ""))
   );
-  return Array.isArray(rows) ? rows : [];
 }
 
 export async function getCashLedgerSummary(branchId) {
@@ -1628,18 +1637,22 @@ export async function getCashLedgerSummary(branchId) {
   return result;
 }
 
-export async function getCloudCashLedgerEntries(branchId, limit = 2000) {
+export async function getCloudCashLedgerEntries(branchId) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
-  const safeLimit = Math.min(5000, Math.max(1, Number(limit) || 2000));
-  const rows = await request(
-    `/rest/v1/cash_ledger_entries?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=occurred_at.desc,created_at.desc&limit=${safeLimit}`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/cash_ledger_entries?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
+  ));
+  rows.sort((a, b) =>
+    String(b.occurred_at || b.created_at || "").localeCompare(String(a.occurred_at || a.created_at || "")) ||
+    String(b.created_at || "").localeCompare(String(a.created_at || "")) ||
+    String(b.id || "").localeCompare(String(a.id || ""))
   );
-  return (Array.isArray(rows) ? rows : []).map(entry => ({
+  return rows.map(entry => ({
     ...entry,
     date: entry.occurred_at || entry.created_at,
     type: entry.entry_type,
