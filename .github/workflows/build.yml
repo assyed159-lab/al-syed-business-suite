@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - security/platform-subscription-review
+      - feature/cash-in-person-subscription-payments
   pull_request:
     branches:
       - main

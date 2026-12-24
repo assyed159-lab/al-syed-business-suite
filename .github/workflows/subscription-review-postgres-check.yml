@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - security/platform-subscription-review
+      - feature/cash-in-person-subscription-payments
   pull_request:
     branches:
       - feature/subscription-payment-requests

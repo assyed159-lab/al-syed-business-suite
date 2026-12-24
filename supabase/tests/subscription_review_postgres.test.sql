@@ -226,6 +226,28 @@ begin
     raise exception 'Expired subscription prevented renewal payment request';
   end if;
 
+  -- Cash received in person must carry an official receipt number and remain pending
+  -- until the trusted platform reviewer independently confirms collection.
+  v_result := public.submit_business_subscription_payment(
+    v_business_id,'pro',5000,'cash','CASH-RECEIPT-004','Collected in person by authorized representative'
+  );
+  if v_result->>'status'<>'pending' then
+    raise exception 'Cash receipt was not held for manual verification';
+  end if;
+  v_payment_id := (v_result->>'payment_id')::uuid;
+  if (select status from public.business_subscriptions where business_id=v_business_id)<>'active' then
+    raise exception 'Cash submission activated a subscription before verification';
+  end if;
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+  v_result := public.review_business_subscription_payment(
+    v_payment_id,'approved','40000000-0000-4000-8000-000000000002',
+    'Cash receipt independently checked in synthetic test',5000,30,2
+  );
+  if v_result->>'status'<>'approved' then
+    raise exception 'Verified cash payment could not be approved';
+  end if;
+
   -- Businesses without a subscription row are grandfathered and remain writable.
   insert into public.business_groups(id,name)
   values ('60000000-0000-4000-8000-000000000001','Legacy Group');

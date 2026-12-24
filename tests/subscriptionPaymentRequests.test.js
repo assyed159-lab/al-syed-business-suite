@@ -23,7 +23,7 @@ test("only business admins can submit payment requests through a validated RPC",
   assert.match(migration, /p_business_id uuid/);
   assert.match(migration, /public\.is_business_admin\(p_business_id\)/);
   assert.match(client, /p_business_id: session\.business_id/);
-  assert.match(migration, /p_payment_method not in \('jazzcash','easypaisa','bank'\)/);
+  assert.match(migration, /p_payment_method not in \('jazzcash','easypaisa','bank','cash'\)/);
   assert.match(migration, /p_amount is null or p_amount <= 0/);
   assert.match(migration, /unique \(business_id, payment_method, payment_reference\)/);
   assert.match(migration, /revoke all on function public\.submit_business_subscription_payment[\s\S]*from public, anon/);
@@ -38,6 +38,9 @@ test("subscription payment page submits a request and displays history without c
   assert.match(screen, /JazzCash/);
   assert.match(screen, /Easypaisa/);
   assert.match(screen, /Bank Transfer/);
+  assert.match(screen, /Cash \(in person\)/);
+  assert.match(screen, /Official cash receipt number/);
+  assert.match(screen, /payment khud-ba-khud approve nahi hoti/);
   assert.match(screen, /Payment Request History/);
   assert.match(screen, /Payment verify hone tak plan active nahi hoga/);
   assert.doesNotMatch(screen, /approveBusinessSubscriptionPayment/);

@@ -596,7 +596,7 @@ export async function submitBusinessSubscriptionPayment({
   const note = String(payerNote || "").trim();
   if (!["basic", "pro"].includes(requestedPlan)) throw new Error("Valid subscription plan select karein.");
   if (!Number.isFinite(value) || value <= 0 || value > 999999999999) throw new Error("Valid payment amount enter karein.");
-  if (!["jazzcash", "easypaisa", "bank"].includes(paymentMethod)) throw new Error("JazzCash, Easypaisa ya Bank select karein.");
+  if (!["jazzcash", "easypaisa", "bank", "cash"].includes(paymentMethod)) throw new Error("Cash, JazzCash, Easypaisa ya Bank select karein.");
   if (reference.length < 4 || reference.length > 120) throw new Error("Transaction/reference number 4 se 120 characters ka hona chahiye.");
   if (note.length > 500) throw new Error("Payment note 500 characters se chhota rakhein.");
 
