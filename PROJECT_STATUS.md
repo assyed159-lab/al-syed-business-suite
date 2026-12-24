@@ -366,5 +366,5 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Rebuilt the isolated IndexedDB storage/outbox foundation, validated sale-envelope utilities, tests, and design notes directly on current `main` commit `d1fef154a3d41ff0a34bb6744e5d63e7bff94d77`.
 - This is storage-only groundwork. POS UI, online checkout, Supabase schema/RPCs, Edge Functions, and live business data remain unchanged.
 - Offline replay remains disabled: the existing atomic POS RPC recalculates prices from the current catalog and requires a reviewed payload adapter plus explicit price-drift, stock-conflict, permission, and ambiguous-timeout handling.
-- Before wiring this into user sessions, add user-scoped access/cleanup, stale-cache controls, storage-quota handling, and real-browser tests. No offline customer or product data is being cached by the current app because these APIs are not wired into UI.
+- User/business/branch-scoped local access is now implemented. Before wiring this into user sessions, add logout/account-switch cleanup, stale-cache controls, storage-quota handling, and real-browser tests. No offline customer or product data is being cached by the current app because these APIs are not wired into UI.
 - Do not enable checkout or sync replay until the server contract and staged browser acceptance tests pass.
