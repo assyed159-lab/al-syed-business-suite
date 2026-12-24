@@ -97,7 +97,8 @@ The implementation's activation checklist is in `docs/dual-shop-registration-act
 
 PR #31 merged as commit `ce3a81c074088654b94be3940bf7d5e46b1faa68`. Root cause: migration `202612210043_remove_cross_branch_financial_policy_bypasses.sql` removed legacy permissive SELECT policies but left only restrictive branch policies. PostgreSQL therefore returned zero visible rows to authenticated users even though financial records existed.
 
-- Added branch-scoped permissive SELECT policies paired with the existing restrictive `has_branch_access(..., 'view')` checks for sales, sale items, expenses, purchases, purchase items, cash ledger entries, cash register transactions, and sale payment ledger rows.- Added PostgreSQL integration CI proving assigned-branch rows are visible and other-branch rows remain hidden.
+- Added branch-scoped permissive SELECT policies paired with the existing restrictive `has_branch_access(..., 'view')` checks for sales, sale items, expenses, purchases, purchase items, cash ledger entries, cash register transactions, and sale payment ledger rows.
+- Added PostgreSQL integration CI proving assigned-branch rows are visible and other-branch rows remain hidden.
 - All six PR workflows passed: build, branch financial read RLS, business settings RLS, support tickets RLS, cloud backup export, and cloud stock transfer.
 - Applied the migration to the live Supabase database and verified as the authenticated owner: 12 sales (Rs. 15,650 total, Rs. 2,920 recorded profit), 3 expenses (Rs. 701), 3 purchases (Rs. 3,300), and 14 sale-item rows are now visible under RLS.
 - No existing business records were modified. Today's sales can still correctly show zero when no sale was recorded on the current date; latest existing sale date in Pakistan timezone is 2026-12-19.
@@ -196,6 +197,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Draft PR #1 (`security/staff-module-permissions`) remains unmerged and must not be deployed as-is. Its migration filename is `20261221080000_staff_module_permissions.sql`, while production migration history already contains `20261222161622 inventory_module_permission_enforcement`; the proposed migration version is older than the latest applied production migration and needs a fresh, correctly ordered migration/rebase before any production rollout. Its existing CI fixture passing does not remove this live migration-order blocker.
 - The report CSV formula-injection protection is already present in current `main` via `src/csvExportUtils.js` and `tests/csvExportUtils.test.js`; the old draft PR #29 is stale/duplicative and should not be merged or repeated.
 - This review was read-only. No production migration, function grant, RLS policy, Edge Function, business record, or user setting was changed.
+
 ## Active-branch module permission enforcement — merged and deployed (2026-12-23)
 
 - The earlier draft PR #41 was superseded and closed; its duplicate migration must not be applied separately.
@@ -295,6 +297,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All 8 required CI checks passed. Main Build and GitHub Pages Deploy both passed for the merge commit.
 - This verifies the browser-local restore utility only. The Supabase cloud export remains an archive, not a one-click database restore. Cloud restore still needs a separate dependency-safe plan and isolated recovery test.
 - No Supabase schema, cloud records, or live shop data were changed.
+
 ## Remaining staff authorization gaps — audit finding (2026-12-23)
 
 - `permissionUtils.js` already defines action names for Sales returns, refund payout confirmation, exchanges, and cash-register request/review, but the live RPC guards do not yet enforce all of those module-specific actions.
