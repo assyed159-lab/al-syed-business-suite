@@ -142,7 +142,12 @@ Deno.serve(async (req: Request) => {
       return json(413, { success: false, message: "Sanitized logo 1 MB limit se bari hai." }, origin);
     }
 
-    const serviceHeaders = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` };
+    // Supabase secret keys are API keys, not JWTs: send them only via apikey.
+    // Keep the Bearer header only for legacy service_role JWT compatibility.
+    const serviceHeaders: Record<string, string> = { apikey: serviceRoleKey };
+    if (!serviceRoleKey.startsWith("sb_secret_")) {
+      serviceHeaders.Authorization = `Bearer ${serviceRoleKey}`;
+    }
     const logoPath = `${businessId}/logo/${crypto.randomUUID()}.png`;
     const cleanPngBuffer = new ArrayBuffer(cleanPng.byteLength);
     new Uint8Array(cleanPngBuffer).set(cleanPng);
