@@ -891,14 +891,6 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
           min-width:0;
         }
         .pos-product:disabled { opacity:.5; cursor:not-allowed; }
-        .pos-cart-row {
-          display:flex;
-          justify-content:space-between;
-          align-items:center;
-          gap:12px;
-          padding:13px 0;
-          border-bottom:1px solid #e8edf4;
-        }
         .pos-stat-grid {
           display:grid;
           grid-template-columns:repeat(3,minmax(0,1fr));
@@ -919,8 +911,9 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
         .pos-cart-controls {
           display:flex;
           align-items:center;
-          gap:7px;
-          flex-wrap:wrap;
+          justify-content:flex-start;
+          gap:5px;
+          flex-wrap:nowrap;
         }
         .pos-cart-controls button { min-width:34px; min-height:34px; }
 
