@@ -1,6 +1,6 @@
 # Al Syed Business Suite — Project Status
 
-Last reviewed: 2026-12-23
+Last reviewed: 2026-12-24
 Repository: `assyed159-lab/al-syed-business-suite`
 Production URL: https://assyed159-lab.github.io/al-syed-business-suite/
 
@@ -419,3 +419,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All 8 GitHub Actions checks passed on the PR head, including the application build and PostgreSQL regression suites.
 - The change is test-only. It does not wire cleanup into logout, enable offline checkout/replay, or alter Supabase schema/RPCs, Edge Functions, or live business data.
 - Main-branch Build and Pages Deploy checks are running for the merge commit; deployment is not yet confirmed.
+
+
+## Offline POS future-state recovery listing — merged (2026-12-24)
+
+- PR #78: https://github.com/assyed159-lab/al-syed-business-suite/pull/78; squash-merged as `1530d77e968aae638f4e1b67c89d64fcfca853b4`.
+- PR #78 changed the scoped offline outbox count to include every record whose status is not `synced`, including future/unknown states. Its regression test verifies `review_required` remains counted.
+- PR #79: https://github.com/assyed159-lab/al-syed-business-suite/pull/79; squash-merged as `fec09eed4ec0f1ccd753e4f578e6a2ffec86a9e3`.
+- PR #79 changed the default scoped recovery listing to return every non-synced sale, while preserving explicit status filters. Its regression test verifies `review_required` is visible in the default listing.
+- Both PRs passed all 8 required GitHub Actions checks. Main-branch Build and GitHub Pages Deploy were triggered for PR #79 merge commit; their completion must be verified before describing the latest change as live.
+- These changes are offline storage helper/count/list behavior only. They do not enable offline checkout, wire recovery into POS/logout, or enable automatic replay. No Supabase schema/RPC, Edge Function, or live business data changed.
+- Safe next steps remain: recovery UX, session/logout integration, storage-quota/stale-cache handling, real-browser IndexedDB acceptance, and a reviewed server replay contract before enabling offline sales.
