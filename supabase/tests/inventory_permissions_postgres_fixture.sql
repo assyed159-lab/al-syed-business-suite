@@ -174,6 +174,15 @@ create table public.cash_register_transactions (
  reviewed_at timestamptz,
  review_note text
 );
+alter table public.cash_register_transactions enable row level security;
+grant select on public.cash_register_transactions to authenticated;
+create policy "Branch access permits scoped cash register reads"
+ on public.cash_register_transactions as permissive for select to authenticated
+ using (public.has_branch_access(business_id,branch_id,'view'));
+create policy "Branch members can view cash register transactions"
+ on public.cash_register_transactions as restrictive for select to public
+ using (public.has_branch_access(business_id,branch_id,'view'));
+
 create table public.cash_ledger_entries (
  id uuid primary key default gen_random_uuid(),
  business_id uuid not null,
