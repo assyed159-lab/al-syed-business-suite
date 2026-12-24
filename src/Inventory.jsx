@@ -157,6 +157,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   }, [branchId]);
 
   const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
   const [newCategory, setNewCategory] = useState("");
   const [editingProductId, setEditingProductId] = useState("");
   const [activeTab, setActiveTab] = useState("all");
@@ -493,12 +494,13 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       p.category
     ].join(" ").toLowerCase();
 
-    const matchesSearch = searchable.includes(search.toLowerCase());
+    const matchesSearch = searchable.includes(search.trim().toLowerCase());
+    const matchesCategory = selectedCategory === "all" || p.category === selectedCategory;
 
     const qty = Number(p.quantity || 0);
     const minimum = minimumOf(p);
 
-    if (!matchesSearch) return false;
+    if (!matchesSearch || !matchesCategory) return false;
     if (activeTab === "low") return qty > 0 && qty <= minimum;
     if (activeTab === "out") return qty <= 0;
     if (activeTab === "reorder") return qty <= minimum;
@@ -856,12 +858,37 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           {tabButton("reorder", "Reorder", reorderProducts.length)}
         </div>
 
-        <input
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Search name, item code, barcode, SKU or category..."
-          style={{ ...inputStyle, marginBottom: 16 }}
-        />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10, marginBottom: 16, alignItems: "center" }}>
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search name, item code, barcode or SKU..."
+            aria-label="Search inventory products"
+            style={{ ...inputStyle, marginTop: 0 }}
+          />
+          <select
+            value={selectedCategory}
+            onChange={e => setSelectedCategory(e.target.value)}
+            aria-label="Filter products by category"
+            style={{ ...inputStyle, marginTop: 0 }}
+          >
+            <option value="all">All Categories ({products.length})</option>
+            {categories.map(category => (
+              <option key={category} value={category}>
+                {category} ({products.filter(product => product.category === category).length})
+              </option>
+            ))}
+          </select>
+          {(search || selectedCategory !== "all" || activeTab !== "all") && (
+            <button type="button" onClick={() => { setSearch(""); setSelectedCategory("all"); setActiveTab("all"); }} style={buttonStyle("#64748b")}>
+              Clear Filters
+            </button>
+          )}
+        </div>
+        <p style={{ color: "#64748b", fontSize: 13, margin: "-6px 0 12px" }}>
+          Showing {filtered.length} of {products.length} products
+          {selectedCategory !== "all" ? ` in ${selectedCategory}` : ""}.
+        </p>
 
         <div style={{ overflowX: "auto" }}>
           <table style={{
