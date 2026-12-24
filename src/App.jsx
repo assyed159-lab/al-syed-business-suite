@@ -290,6 +290,7 @@ export default function App() {
     await signOut();
     setUser(null);
     setPage("Dashboard");
+    setViewMode("workspace");
     setMobileMenuOpen(false);
   };
 
