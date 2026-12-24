@@ -747,6 +747,23 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
   return (
     <div className="panel" style={{ maxWidth: 1500, margin: "0 auto" }}>
+      <header aria-label="Al Syed Business Suite Point of Sale" className="pos-brand-header">
+        <img
+          src={`${import.meta.env.BASE_URL}al-syed-icon.svg`}
+          alt="Al Syed Group logo"
+          width="54"
+          height="54"
+        />
+        <div className="pos-brand-copy">
+          <strong>AL SYED</strong>
+          <span>BUSINESS SUITE</span>
+          <small>POINT OF SALE</small>
+        </div>
+        <div className="pos-brand-meta">
+          <span className="pos-live-dot" />
+          <span>Smart Billing & Checkout</span>
+        </div>
+      </header>
       <div role="status" style={{ margin: "0 0 14px", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : "#9a3412", border: "1px solid " + (cloudStatus === "ready" ? "#a7f3d0" : "#fed7aa"), fontSize: 13 }}>
         {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
       </div>
@@ -799,12 +816,42 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
         </div>
       )}
       <style>{`
+        .pos-brand-header {
+          display:flex; align-items:center; gap:13px;
+          padding:4px 2px 15px; margin-bottom:14px;
+          border-bottom:1px solid #e5e7eb;
+        }
+        .pos-brand-header > img {
+          display:block; width:54px; height:54px; object-fit:contain; flex:0 0 auto;
+        }
+        .pos-brand-copy { display:grid; gap:2px; min-width:0; }
+        .pos-brand-copy strong { color:#172554; font-size:19px; font-weight:850; letter-spacing:.12em; line-height:1.15; }
+        .pos-brand-copy span { color:#9a7435; font-size:11px; font-weight:800; letter-spacing:.16em; }
+        .pos-brand-copy small { color:#64748b; font-size:11px; letter-spacing:.12em; }
+        .pos-brand-meta {
+          display:flex; align-items:center; gap:8px; margin-left:auto;
+          color:#64748b; font-size:12px; font-weight:650;
+        }
+        .pos-live-dot { width:8px; height:8px; border-radius:50%; background:#16a34a; box-shadow:0 0 0 4px #dcfce7; }
         .pos-layout {
           display:grid;
-          grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr);
-          gap:18px;
+          grid-template-columns:minmax(0,1.25fr) minmax(320px,.75fr);
+          gap:16px;
           align-items:start;
         }
+        .pos-layout > div { min-width:0; }
+        .pos-layout > div:first-child { display:grid; gap:14px; align-content:start; }
+        .pos-layout > div:last-child { display:grid; gap:14px; align-content:start; }
+        .pos-layout section { min-width:0; }
+        .pos-cart-row {
+          display:grid;
+          grid-template-columns:minmax(0,1fr) auto;
+          align-items:center;
+          gap:12px;
+          padding:12px 0;
+          border-bottom:1px solid #e8edf4;
+        }
+        .pos-cart-controls { justify-content:flex-end; }
         .pos-products {
           display:grid;
           grid-template-columns:repeat(auto-fill,minmax(165px,1fr));
@@ -870,10 +917,15 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
         .pos-mobile-checkout { display:none; }
 
         @media(max-width:900px) {
-          .pos-layout { grid-template-columns:1fr; }
+          .pos-layout { grid-template-columns:minmax(0,1fr) minmax(300px,.85fr); gap:12px; }
         }
 
         @media(max-width:650px) {
+          .pos-brand-header { gap:9px; padding-bottom:11px; }
+          .pos-brand-header > img { width:43px; height:43px; }
+          .pos-brand-copy strong { font-size:16px; }
+          .pos-brand-meta { display:none; }
+          .pos-layout { grid-template-columns:minmax(0,1fr); }
           .pos-products { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
           .pos-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
           .pos-cart-row { align-items:flex-start; flex-direction:column; }
@@ -1041,6 +1093,100 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
         </button>
       </div>
 
+          <section style={{
+            ...cardStyle,
+            background: "#f8faff",
+            borderColor: "#dbeafe"
+          }}>
+            <h3 style={sectionTitle}>
+              <ScanBarcode size={19} /> Universal Product Search
+            </h3>
+
+            <form onSubmit={handleSearchSubmit}>
+              <div style={{ position: "relative" }}>
+                <Search size={18} style={{
+                  position: "absolute",
+                  left: 12,
+                  top: 13,
+                  color: "#64748b"
+                }} />
+                <input
+                  ref={scannerInputRef}
+                  value={search}
+                  onChange={e => handleSearchChange(e.target.value)}
+                  placeholder="Product name, item code, barcode or SKU..."
+                  autoComplete="off"
+                  style={{ ...inputStyle, paddingLeft: 40 }}
+                />
+              </div>
+            </form>
+
+            <div style={{
+              display: "flex",
+              gap: 8,
+              marginTop: 11,
+              flexWrap: "wrap"
+            }}>
+              {!cameraOpen ? (
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  disabled={cameraLoading}
+                  style={{
+                    ...buttonStyle,
+                    background: "#0f766e",
+                    color: "#fff",
+                    borderColor: "#0f766e"
+                  }}
+                >
+                  <Camera size={16} />
+                  {cameraLoading ? "Starting..." : "Open Camera"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={stopCamera}
+                  disabled={cameraLoading}
+                  style={{
+                    ...buttonStyle,
+                    background: "#b91c1c",
+                    color: "#fff",
+                    borderColor: "#b91c1c"
+                  }}
+                >
+                  <CameraOff size={16} /> Stop Camera
+                </button>
+              )}
+
+              <span style={{ ...buttonStyle, cursor: "default" }}>
+                <QrCode size={15} /> Barcode + QR
+              </span>
+            </div>
+
+            <div
+              id={scannerElementId}
+              style={{
+                display: cameraOpen || cameraLoading ? "block" : "none",
+                width: "100%",
+                maxWidth: 520,
+                marginTop: 14,
+                overflow: "hidden",
+                borderRadius: 10
+              }}
+            />
+
+            {cameraMessage && (
+              <p style={{ fontSize: 13, color: "#1d4ed8", marginBottom: 0 }}>
+                {cameraMessage}
+              </p>
+            )}
+
+            <p style={{ fontSize: 12, color: "#64748b", marginBottom: 0 }}>
+              Manual search mein product select karein. USB/Bluetooth scanner code type karke Enter bhejega.
+            </p>
+          </section>
+
+
       <div className="pos-layout">
         <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
           <section style={cardStyle}>
@@ -1158,97 +1304,101 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
             </div>
           </section>
 
-          <section style={{
-            ...cardStyle,
-            background: "#f8faff",
-            borderColor: "#dbeafe"
-          }}>
-            <h3 style={sectionTitle}>
-              <ScanBarcode size={19} /> Universal Product Search
-            </h3>
-
-            <form onSubmit={handleSearchSubmit}>
-              <div style={{ position: "relative" }}>
-                <Search size={18} style={{
-                  position: "absolute",
-                  left: 12,
-                  top: 13,
-                  color: "#64748b"
-                }} />
-                <input
-                  ref={scannerInputRef}
-                  value={search}
-                  onChange={e => handleSearchChange(e.target.value)}
-                  placeholder="Product name, item code, barcode or SKU..."
-                  autoComplete="off"
-                  style={{ ...inputStyle, paddingLeft: 40 }}
-                />
-              </div>
-            </form>
-
+          <section style={cardStyle}>
             <div style={{
               display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
               gap: 8,
-              marginTop: 11,
               flexWrap: "wrap"
             }}>
-              {!cameraOpen ? (
+              <h3 style={sectionTitle}>
+                <ShoppingCart size={19} /> Sale Cart ({totalQuantity})
+              </h3>
+              {items.length > 0 && (
                 <button
                   type="button"
-                  onClick={startCamera}
-                  disabled={cameraLoading}
-                  style={{
-                    ...buttonStyle,
-                    background: "#0f766e",
-                    color: "#fff",
-                    borderColor: "#0f766e"
-                  }}
+                  onClick={clearCart}
+                  style={{ ...buttonStyle, color: "#b91c1c" }}
                 >
-                  <Camera size={16} />
-                  {cameraLoading ? "Starting..." : "Open Camera"}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={stopCamera}
-                  disabled={cameraLoading}
-                  style={{
-                    ...buttonStyle,
-                    background: "#b91c1c",
-                    color: "#fff",
-                    borderColor: "#b91c1c"
-                  }}
-                >
-                  <CameraOff size={16} /> Stop Camera
+                  <Trash2 size={15} /> Clear Cart
                 </button>
               )}
-
-              <span style={{ ...buttonStyle, cursor: "default" }}>
-                <QrCode size={15} /> Barcode + QR
-              </span>
             </div>
 
-            <div
-              id={scannerElementId}
-              style={{
-                display: cameraOpen || cameraLoading ? "block" : "none",
-                width: "100%",
-                maxWidth: 520,
-                marginTop: 14,
-                overflow: "hidden",
-                borderRadius: 10
-              }}
-            />
+            {items.length === 0 ? (
+              <div style={{
+                textAlign: "center",
+                padding: "35px 12px",
+                color: "#94a3b8"
+              }}>
+                <ShoppingCart size={36} />
+                <p>Cart is empty</p>
+                <span style={{ fontSize: 12 }}>
+                  Inventory se product select ya scan karein.
+                </span>
+              </div>
+            ) : (
+              items.map(item => (
+                <div className="pos-cart-row" key={item.id}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <strong style={{ overflowWrap: "anywhere" }}>
+                      {item.name}
+                    </strong>
+                    <div style={{ color: "#64748b", fontSize: 12, marginTop: 4 }}>
+                      Code: {item.code}
+                    </div>
+                    <div style={{ fontSize: 12, marginTop: 4 }}>
+                      Rs. {money(item.price)} each
+                    </div>
+                    <strong style={{
+                      display: "block",
+                      marginTop: 5,
+                      color: "#1d4ed8"
+                    }}>
+                      Rs. {money(item.price * item.quantity)}
+                    </strong>
+                  </div>
 
-            {cameraMessage && (
-              <p style={{ fontSize: 13, color: "#1d4ed8", marginBottom: 0 }}>
-                {cameraMessage}
-              </p>
+                  <div className="pos-cart-controls">
+                    <button
+                      type="button"
+                      style={buttonStyle}
+                      onClick={() => changeCartQuantity(item.id, -1)}
+                      disabled={item.quantity <= 1}
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <input
+                      type="number"
+                      min="0.001"
+                      max="999999"
+                      step="0.001"
+                      aria-label={`Quantity for ${item.name}`}
+                      value={cartQuantityDrafts[item.id] ?? item.quantity}
+                      onChange={event => setCartQuantityDrafts(old => ({ ...old, [item.id]: event.target.value }))}
+                      onBlur={() => commitCartQuantityDraft(item.id)}
+                      style={{ ...inputStyle, width: 88, padding: "8px 6px", textAlign: "center" }}
+                    />
+                    <button
+                      type="button"
+                      style={buttonStyle}
+                      onClick={() => changeCartQuantity(item.id, 1)}
+                    >
+                      <Plus size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      title="Remove item"
+                      style={{ ...buttonStyle, color: "#b91c1c" }}
+                      onClick={() => removeItem(item.id)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+              ))
             )}
-
-            <p style={{ fontSize: 12, color: "#64748b", marginBottom: 0 }}>
-              Manual search mein product select karein. USB/Bluetooth scanner code type karke Enter bhejega.
-            </p>
           </section>
 
           <section style={cardStyle}>
@@ -1375,103 +1525,6 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
         </div>
 
         <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
-          <section style={cardStyle}>
-            <div style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 8,
-              flexWrap: "wrap"
-            }}>
-              <h3 style={sectionTitle}>
-                <ShoppingCart size={19} /> Sale Cart ({totalQuantity})
-              </h3>
-              {items.length > 0 && (
-                <button
-                  type="button"
-                  onClick={clearCart}
-                  style={{ ...buttonStyle, color: "#b91c1c" }}
-                >
-                  <Trash2 size={15} /> Clear Cart
-                </button>
-              )}
-            </div>
-
-            {items.length === 0 ? (
-              <div style={{
-                textAlign: "center",
-                padding: "35px 12px",
-                color: "#94a3b8"
-              }}>
-                <ShoppingCart size={36} />
-                <p>Cart is empty</p>
-                <span style={{ fontSize: 12 }}>
-                  Inventory se product select ya scan karein.
-                </span>
-              </div>
-            ) : (
-              items.map(item => (
-                <div className="pos-cart-row" key={item.id}>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <strong style={{ overflowWrap: "anywhere" }}>
-                      {item.name}
-                    </strong>
-                    <div style={{ color: "#64748b", fontSize: 12, marginTop: 4 }}>
-                      Code: {item.code}
-                    </div>
-                    <div style={{ fontSize: 12, marginTop: 4 }}>
-                      Rs. {money(item.price)} each
-                    </div>
-                    <strong style={{
-                      display: "block",
-                      marginTop: 5,
-                      color: "#1d4ed8"
-                    }}>
-                      Rs. {money(item.price * item.quantity)}
-                    </strong>
-                  </div>
-
-                  <div className="pos-cart-controls">
-                    <button
-                      type="button"
-                      style={buttonStyle}
-                      onClick={() => changeCartQuantity(item.id, -1)}
-                      disabled={item.quantity <= 1}
-                    >
-                      <Minus size={14} />
-                    </button>
-                    <input
-                      type="number"
-                      min="0.001"
-                      max="999999"
-                      step="0.001"
-                      aria-label={`Quantity for ${item.name}`}
-                      value={cartQuantityDrafts[item.id] ?? item.quantity}
-                      onChange={event => setCartQuantityDrafts(old => ({ ...old, [item.id]: event.target.value }))}
-                      onBlur={() => commitCartQuantityDraft(item.id)}
-                      style={{ ...inputStyle, width: 88, padding: "8px 6px", textAlign: "center" }}
-                    />
-                    <button
-                      type="button"
-                      style={buttonStyle}
-                      onClick={() => changeCartQuantity(item.id, 1)}
-                    >
-                      <Plus size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      title="Remove item"
-                      style={{ ...buttonStyle, color: "#b91c1c" }}
-                      onClick={() => removeItem(item.id)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </section>
-
           <section style={{
             ...cardStyle,
             background: "#f8fafc",
