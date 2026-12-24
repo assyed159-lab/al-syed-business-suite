@@ -858,7 +858,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           {tabButton("reorder", "Reorder", reorderProducts.length)}
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 2fr) minmax(180px, 1fr) auto", gap: 10, marginBottom: 16, alignItems: "center" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10, marginBottom: 16, alignItems: "center" }}>
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
