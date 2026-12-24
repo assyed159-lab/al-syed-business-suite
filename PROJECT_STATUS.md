@@ -351,3 +351,17 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a 50,000-row per-table boundary test proving the export fails closed when the next page contains additional data.
 - Build, Cloud Backup Export, and supplier-payment PostgreSQL checks passed on the feature branch.
 - The cloud archive remains export-only; safe dependency-aware cloud restore is still unfinished. No production business data, database schema, or Edge Function was changed by this test-only work.
+
+
+## Voucher expiry Pakistan timezone correction — tested PR #65 (2026-12-24)
+
+- PR #65: https://github.com/assyed159-lab/al-syed-business-suite/pull/65
+- Branch: `fix/voucher-pakistan-expiry-and-normalization`
+- Latest implementation commit before this status update: `e6a06cd01e525f7ca955ef9372ef4e9b89bee0e0`.
+- Client-side voucher validation and status now use the `Asia/Karachi` business date, independent of the device timezone.
+- Server-side `commit_pos_sale` voucher expiry guard is patched from PostgreSQL session `current_date` to the Pakistan business date. Migration aborts unless exactly one expected guard is found.
+- Fixed cloud voucher save whitespace normalization to use the intended whitespace regex.
+- Regression tests cover Pakistan midnight boundaries and migration anchor safety.
+- All 7 PR workflows passed on the implementation commit: Build, Inventory Permission PostgreSQL, Support Tickets PostgreSQL RLS, Cloud Backup Export, Cloud Stock Transfer, Branch-Scoped Financial Read RLS, and Business Settings PostgreSQL RLS.
+- Voucher max-use row locking, redemption counting and POS idempotent replay remain inside the existing atomic database transaction; this PR does not replace or weaken those controls.
+- PR #65 remains Draft and unmerged. No production migration, Edge Function, deployment, or business data was changed. Production rollout requires the usual owner approval.
