@@ -77,8 +77,10 @@ Deno.serve(async (req: Request) => {
   const authorization = req.headers.get("Authorization") || "";
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const publishableKeys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+  const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+  const anonKey = publishableKeys.default || Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const serviceRoleKey = secretKeys.default || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   if (!token || !supabaseUrl || !anonKey || !serviceRoleKey) {
     return json(503, { success: false, message: "Logo upload service abhi configure nahi." }, origin);
   }
