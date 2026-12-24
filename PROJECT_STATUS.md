@@ -427,6 +427,17 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #78 changed the scoped offline outbox count to include every record whose status is not `synced`, including future/unknown states. Its regression test verifies `review_required` remains counted.
 - PR #79: https://github.com/assyed159-lab/al-syed-business-suite/pull/79; squash-merged as `fec09eed4ec0f1ccd753e4f578e6a2ffec86a9e3`.
 - PR #79 changed the default scoped recovery listing to return every non-synced sale, while preserving explicit status filters. Its regression test verifies `review_required` is visible in the default listing.
-- Both PRs passed all 8 required GitHub Actions checks. Main-branch Build and GitHub Pages Deploy were triggered for PR #79 merge commit; their completion must be verified before describing the latest change as live.
+- Both PRs passed all 8 required GitHub Actions checks. Main-branch Build and GitHub Pages Deploy both completed successfully for PR #79 merge commit.
 - These changes are offline storage helper/count/list behavior only. They do not enable offline checkout, wire recovery into POS/logout, or enable automatic replay. No Supabase schema/RPC, Edge Function, or live business data changed.
 - Safe next steps remain: recovery UX, session/logout integration, storage-quota/stale-cache handling, real-browser IndexedDB acceptance, and a reviewed server replay contract before enabling offline sales.
+
+
+## Offline POS recovery documentation and read-only UI — merged (2026-12-24)
+
+- PR #80 updated this project status record for PRs #78 and #79; merged to `main` as `9c67eb31d0ef00b9847b9ca9997428b36bdc5744`.
+- PR #80 passed all 8 GitHub Actions checks. Main Build and GitHub Pages Deploy both completed successfully on the PR #80 merge commit.
+- PR #81: https://github.com/assyed159-lab/al-syed-business-suite/pull/81; merged to `main` as `821e5e5f26a59710c2f79ad39e3df18295f6bb02`.
+- Added a read-only Pending Offline Sales Recovery panel to POS. It loads non-synced local sales scoped to the active business, selected branch, and signed-in user, and displays customer label, item count, local timestamp, amount, and status.
+- The panel does not upload, retry, or delete sales. Offline checkout and automatic replay remain disabled. All 8 GitHub Actions checks passed on the PR #81 head, including storage regression tests, PostgreSQL integration suites, and application build.
+- Main-branch Build and GitHub Pages Deploy were triggered for PR #81 merge commit; deployment is pending verification at this checkpoint.
+- No Supabase schema/RPC, Edge Function, account/payment configuration, or live business data changed.
