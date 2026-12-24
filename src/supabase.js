@@ -1099,6 +1099,165 @@ export async function getCloudBranchCustomers(branchId) {
 
 
 
+
+function requireBrandingSession() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Logo branding ke liye online business login zaroori hai.");
+  }
+  if (!["admin", "owner"].includes(String(session.business_role || "").toLowerCase())) {
+    throw new Error("Shop logo sirf business admin change kar sakta hai.");
+  }
+  return session;
+}
+
+export async function getCloudBusinessBranding() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Branding status check karne ke liye online login zaroori hai.");
+  }
+
+  const [entitlements, brandingRows] = await Promise.all([
+    request(
+      `/rest/v1/business_subscription_entitlements?select=plan_code,status,starts_at,ends_at,white_label_enabled&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+      {},
+      session.access_token
+    ),
+    request(
+      `/rest/v1/business_branding?select=logo_path,updated_at&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+      {},
+      session.access_token
+    )
+  ]);
+
+  const entitlement = Array.isArray(entitlements) ? entitlements[0] : null;
+  const now = Date.now();
+  const active = Boolean(
+    entitlement &&
+    entitlement.status === "active" &&
+    entitlement.white_label_enabled === true &&
+    (!entitlement.starts_at || Date.parse(entitlement.starts_at) <= now) &&
+    (!entitlement.ends_at || Date.parse(entitlement.ends_at) > now)
+  );
+  const branding = Array.isArray(brandingRows) ? brandingRows[0] : null;
+  const logoUrl = active && branding?.logo_path
+    ? `${SUPABASE_URL}/storage/v1/object/public/business-logos/${branding.logo_path.split("/").map(encodeURIComponent).join("/")}`
+    : "";
+
+  return {
+    enabled: active,
+    planCode: entitlement?.plan_code || "",
+    status: entitlement?.status || "not_subscribed",
+    logoPath: active ? (branding?.logo_path || "") : "",
+    logoUrl
+  };
+}
+
+export async function uploadCloudBusinessLogo(file) {
+  const session = requireBrandingSession();
+  if (!(file instanceof Blob)) throw new Error("Valid image file select karein.");
+  const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error("Sirf PNG, JPG ya WEBP logo upload kar sakte hain.");
+  }
+  if (file.size <= 0 || file.size > 1024 * 1024) {
+    throw new Error("Logo file 1 MB se chhoti honi chahiye.");
+  }
+
+  const [entitlements] = await Promise.all([
+    request(
+      `/rest/v1/business_subscription_entitlements?select=status,starts_at,ends_at,white_label_enabled&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+      {},
+      session.access_token
+    )
+  ]);
+  const entitlement = Array.isArray(entitlements) ? entitlements[0] : null;
+  const now = Date.now();
+  const active = Boolean(
+    entitlement &&
+    entitlement.status === "active" &&
+    entitlement.white_label_enabled === true &&
+    (!entitlement.starts_at || Date.parse(entitlement.starts_at) <= now) &&
+    (!entitlement.ends_at || Date.parse(entitlement.ends_at) > now)
+  );
+  if (!active) throw new Error("Custom logo upload ke liye active paid subscription zaroori hai.");
+
+  const extensionByType = {
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/webp": "webp"
+  };
+  const fileName = `${globalThis.crypto.randomUUID()}.${extensionByType[file.type]}`;
+  const logoPath = `${session.business_id}/logo/${fileName}`;
+
+  await request(
+    `/storage/v1/object/business-logos/${logoPath.split("/").map(encodeURIComponent).join("/")}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": file.type,
+        "x-upsert": "false"
+      },
+      body: file
+    },
+    session.access_token
+  );
+
+  try {
+    await request(
+      "/rest/v1/business_branding?on_conflict=business_id",
+      {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+        body: JSON.stringify({
+          business_id: session.business_id,
+          logo_path: logoPath,
+          updated_at: new Date().toISOString()
+        })
+      },
+      session.access_token
+    );
+  } catch (error) {
+    await request(
+      "/storage/v1/object/business-logos",
+      {
+        method: "DELETE",
+        body: JSON.stringify({ prefixes: [logoPath] })
+      },
+      session.access_token
+    ).catch(() => {});
+    throw error;
+  }
+
+  return getCloudBusinessBranding();
+}
+
+export async function removeCloudBusinessLogo() {
+  const session = requireBrandingSession();
+  const brandingRows = await request(
+    `/rest/v1/business_branding?select=logo_path&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {},
+    session.access_token
+  );
+  const logoPath = Array.isArray(brandingRows) ? brandingRows[0]?.logo_path : "";
+  if (!logoPath) return getCloudBusinessBranding();
+
+  await request(
+    "/storage/v1/object/business-logos",
+    {
+      method: "DELETE",
+      body: JSON.stringify({ prefixes: [logoPath] })
+    },
+    session.access_token
+  );
+  await request(
+    `/rest/v1/business_branding?business_id=eq.${encodeURIComponent(session.business_id)}`,
+    { method: "PATCH", body: JSON.stringify({ logo_path: null, updated_at: new Date().toISOString() }) },
+    session.access_token
+  );
+  return getCloudBusinessBranding();
+}
+
 export function getCloudSessionContext() {
   const session = getCurrentSession();
   return {
