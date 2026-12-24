@@ -1814,7 +1814,8 @@ export default function Sales(props) {
               minHeight: 38,
               fontSize: 12,
               fontWeight: 750,
-              cursor: "pointer"
+              cursor: cartCount > 0 ? "not-allowed" : "pointer",
+              opacity: cartCount > 0 ? 0.55 : 1
             }}
           >
             Screenshot POS
