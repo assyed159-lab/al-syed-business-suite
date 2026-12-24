@@ -24,8 +24,12 @@ const buttonStyle = {
 export default function CashRegister({ user, branchId = "" }) {
   const isAdmin = user?.role === "admin";
   const [rows, setRows] = useState([]);
-  const [branchPermissions, setBranchPermissions] = useState({});
+  const branchPermissionContextKey = `${user?.user?.id || user?.id || ""}:${branchId}`;
+  const [branchPermissionsState, setBranchPermissionsState] = useState({ contextKey: "", permissions: {} });
   const [permissionsLoading, setPermissionsLoading] = useState(!isAdmin);
+  const branchPermissions = branchPermissionsState.contextKey === branchPermissionContextKey
+    ? branchPermissionsState.permissions
+    : {};
   const canView = isAdmin || branchPermissions.cash_register?.view === true;
   const canRequestCashIn = isAdmin || branchPermissions.cash_register?.request_cash_in === true;
   const canRequestCashOut = isAdmin || branchPermissions.cash_register?.request_cash_out === true;
@@ -82,15 +86,15 @@ export default function CashRegister({ user, branchId = "" }) {
   useEffect(() => {
     let active = true;
     if (isAdmin) {
-      setBranchPermissions({});
+      setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: {} });
       setPermissionsLoading(false);
       return () => { active = false; };
     }
     setPermissionsLoading(true);
-    setBranchPermissions({});
+    setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: {} });
     getCurrentBranchPermissions(branchId)
       .then(permissions => {
-        if (active) setBranchPermissions(permissions || {});
+        if (active) setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: permissions || {} });
       })
       .catch(e => {
         if (active) setError(e.message || "Cash Register permissions load nahi ho sakin.");
@@ -99,7 +103,7 @@ export default function CashRegister({ user, branchId = "" }) {
         if (active) setPermissionsLoading(false);
       });
     return () => { active = false; };
-  }, [branchId, isAdmin]);
+  }, [branchId, isAdmin, branchPermissionContextKey]);
 
   useEffect(() => {
     if (isAdmin || canView) load();
