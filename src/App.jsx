@@ -164,7 +164,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    if (!user || user.offline || user.role !== "admin") {
+    if (!user || user.offline) {
       setBusinessOptions([]);
       return () => { active = false; };
     }
@@ -585,7 +585,7 @@ export default function App() {
           </div>
 
           <div className="topbar-actions">
-            {isAdmin && businessOptions.length > 1 && (
+            {businessOptions.length > 1 && (
               <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, color: "#475569" }}>
                 <Store size={16} />
                 <select
