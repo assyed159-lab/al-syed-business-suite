@@ -592,3 +592,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Shared input parsing rejects negative, malformed, blank, and over-precision values. Focused unit tests cover accepted and rejected inputs.
 - The pull-request application Build check passed. PostgreSQL/RLS regression workflows are still running; this change is not merged or deployed.
 - UI/validation only: no production schema, inventory quantity, or business data was changed.
+
+
+## Inventory stock movement CSV formula safety — merged (2026-12-24)
+
+- PR #113: https://github.com/assyed159-lab/al-syed-business-suite/pull/113; squash-merged to `main` as `46e6360455c48e09fb2316444ed4ebb4513e9e50`.
+- Stock movement exports now reuse the existing shared `buildCsv` helper, which neutralizes spreadsheet formula prefixes in untrusted text while preserving numeric values and the existing UTF-8 BOM / CRLF format.
+- Added a regression test ensuring Inventory uses the shared formula-safe CSV builder. Existing helper tests cover formula-like cells, embedded quotes, and negative numeric values.
+- All 9 PR checks completed successfully before merge. Main-branch build/deploy verification is pending for this merge commit.
+- Frontend-only change: no Supabase migration, authentication, payment, or business data was changed.
