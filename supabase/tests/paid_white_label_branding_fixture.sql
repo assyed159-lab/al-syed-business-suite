@@ -35,7 +35,7 @@ $function$;
 create function storage.extension(name text) returns text
 language sql immutable
 as $function$
-  select lower(substring(name from '\\.([^.]*)$'));
+  select lower(reverse(split_part(reverse(name), '.', 1)));
 $function$;
 grant usage on schema storage to authenticated;
 grant select, insert, delete on storage.objects to authenticated;
