@@ -146,6 +146,8 @@ test("safe logout cleanup removes user snapshots and synced rows but preserves e
     { status: "synced", serverSaleId: "server-sale-1", invoiceNumber: "INV-101" }
   );
 
+  assert.equal(await getOfflineOutboxCount({ businessId: "business-1", branchId: "branch-1", userId: "user-1" }), 1);
+
   const result = await clearOfflineUserCache({ businessId: "business-1", userId: "user-1" });
   assert.deepEqual(result, {
     snapshotsDeleted: 1,
