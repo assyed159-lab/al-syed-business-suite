@@ -14,5 +14,6 @@ test("stock movement history shows a bounded first page and can reveal older rec
 test("stock movement history safely handles empty and invalid inputs", () => {
   assert.deepEqual(getVisibleStockMovements(null), []);
   assert.deepEqual(getVisibleStockMovements([1, 2, 3], -1), []);
+  assert.deepEqual(getVisibleStockMovements([1, 2, 3], 0), []);
   assert.deepEqual(getVisibleStockMovements([1, 2, 3], 2.9), [1, 2]);
 });
