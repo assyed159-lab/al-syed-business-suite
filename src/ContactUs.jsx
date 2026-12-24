@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, MapPin, Phone, Mail, MessageCircle, Send } from "lucide-react";
 import { createSupportTicket, getMySupportTickets } from "./supabase.js";
+import { getVisibleSupportTickets, mergeSupportTickets, SUPPORT_TICKET_PAGE_SIZE } from "./supportTicketHistoryUtils.js";
 
 const CONTACT = {
   phone: "03257967143",
@@ -14,6 +15,7 @@ export default function ContactUs({ onBack, authenticated = false }) {
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [tickets, setTickets] = useState([]);
+  const [ticketsVisible, setTicketsVisible] = useState(SUPPORT_TICKET_PAGE_SIZE);
   const [ticketsLoading, setTicketsLoading] = useState(false);
   const [ticketsError, setTicketsError] = useState("");
 
@@ -22,7 +24,7 @@ export default function ContactUs({ onBack, authenticated = false }) {
     let active = true;
     setTicketsLoading(true);
     getMySupportTickets()
-      .then(rows => { if (active) setTickets(rows); })
+      .then(rows => { if (active) setTickets(current => mergeSupportTickets(current, rows)); })
       .catch(error => { if (active) setTicketsError(error.message || "Support history load nahi ho saki."); })
       .finally(() => { if (active) setTicketsLoading(false); });
     return () => { active = false; };
@@ -39,7 +41,8 @@ export default function ContactUs({ onBack, authenticated = false }) {
       setLoading(true);
       try {
         const ticket = await createSupportTicket(form);
-        setTickets(current => [ticket, ...current].slice(0, 50));
+        setTickets(current => [ticket, ...current]);
+        setTicketsVisible(SUPPORT_TICKET_PAGE_SIZE);
         setFeedback({ type: "success", text: `Aapki support ticket submit ho gayi. Ticket ID: ${ticket.id}` });
         setForm({ name: "", contact: "", subject: "", message: "" });
       } catch (error) {
@@ -150,7 +153,7 @@ export default function ContactUs({ onBack, authenticated = false }) {
           <h2 style={{ marginTop: 0, color: "#17243a" }}>My Support Tickets</h2>
           {ticketsLoading ? <p style={{ color: "#64748b" }}>Support history load ho rahi hai...</p> : ticketsError ? <p role="alert" style={{ color: "#b91c1c" }}>{ticketsError}</p> : tickets.length === 0 ? <p style={{ color: "#64748b" }}>Abhi koi support ticket submit nahi ki.</p> : (
             <div style={{ display: "grid", gap: 12 }}>
-              {tickets.map(ticket => (
+              {getVisibleSupportTickets(tickets, ticketsVisible).map(ticket => (
                 <article key={ticket.id} style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: 13 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
                     <strong style={{ color: "#17243a" }}>{ticket.subject}</strong>
@@ -161,6 +164,10 @@ export default function ContactUs({ onBack, authenticated = false }) {
                   <small style={{ color: "#94a3b8" }}>Ticket ID: {ticket.id} · {new Date(ticket.created_at).toLocaleString()}</small>
                 </article>
               ))}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                <small style={{ color: "#64748b" }}>Showing {Math.min(ticketsVisible, tickets.length)} of {tickets.length} support tickets</small>
+                {tickets.length > ticketsVisible && <button type="button" onClick={() => setTicketsVisible(current => Math.min(current + SUPPORT_TICKET_PAGE_SIZE, tickets.length))}>Load older tickets</button>}
+              </div>
             </div>
           )}
         </div>
