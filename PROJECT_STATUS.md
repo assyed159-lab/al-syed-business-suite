@@ -694,3 +694,18 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added tests for bounded display pages, older-ticket reachability, invalid inputs and the fetch/create race. All 8 PR checks passed.
 - Main Build #1657 and GitHub Pages Deploy #724 both completed successfully for merge commit `69a0c4397c0c3d87e715d5d2cf20d7309dae1ce7`.
 - Client-side history display change only: no support tickets, replies, RLS policies, database schema, or production records were modified.
+## Multi-business workspace switching — merged; deployment verification in progress (2026-12-24)
+
+- PR #124: https://github.com/assyed159-lab/al-syed-business-suite/pull/124; squash-merged to `main` as `51920288647515797a0248847737bde7ede77a1e`.
+- Membership resolution now supports multiple business memberships and multiple group memberships for the same signed-in user. A selected business is accepted only when the user's live `business_members` row matches a `businesses.group_id` and a `business_group_members` row.
+- Added a per-user saved active-business selection, `getAvailableBusinessMemberships()` and `switchActiveBusiness()`; the workspace selector appears when an account has multiple authorized shops. Switching clears the previous branch selection and returns to Dashboard so business-scoped data reloads.
+- Preserved single-business login and branch-staff assignment checks. Staff accounts with multiple business assignments are listed only when each has an active branch assignment.
+- Added unit tests for multiple businesses in one group, multiple groups, invalid saved selections, cross-group mismatch, duplicate rows and invalid role handling. All 8 CI checks passed, including application build and existing PostgreSQL integration/RLS suites.
+- Read-only production schema inspection confirmed `business_members` and `business_group_members` use composite unique constraints (`business_id,user_id` and `group_id,user_id`), so the multi-membership design fits the existing schema. No database or RLS changes were made.
+- Main Build #1679 and GitHub Pages Deploy #726 are queued/running for the merge commit; verify both before calling this live.
+
+## Paid white-label branding — secure mainline candidate remains gated
+
+- PR #123: https://github.com/assyed159-lab/al-syed-business-suite/pull/123 remains draft. Its 9 CI checks passed, including Deno type-check, raster-header tests, migration/Storage PostgreSQL tests and app build.
+- The candidate includes paid logo controls in Settings, workspace sidebar and invoice preview/print; authenticated direct Storage INSERT is removed and uploads are routed through a server-side raster decoder/re-encoder.
+- No production migration, bucket, Edge Function, secret, entitlement or account change has been applied. Real Supabase staging verification, metadata/profile handling review, secret/origin configuration and owner authorization remain mandatory before production activation.
