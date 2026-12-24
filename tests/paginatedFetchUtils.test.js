@@ -37,7 +37,7 @@ test("fetchAllPages rejects invalid sources and page sizes", async () => {
 
 test("cloud inventory fetches all stock movements in stable ascending pages then returns newest first", () => {
   const source = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
-  assert.equal((source.match(/fetchAllPages\(\(\{ offset, limit \}\)/g) || []).length, 7);
+  assert.equal(source.split("fetchAllPages(({ offset, limit })").length - 1, 15);
   assert.match(source, /products\?select=\*&business_id=eq\.\$\{business\}&branch_id=eq\.\$\{branch\}&is_active=eq\.true&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
   assert.match(source, /product_categories\?select=id,name,created_at&business_id=eq\.\$\{business\}&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
   assert.match(source, /stock_movements\?select=\*&business_id=eq\.\$\{business\}&branch_id=eq\.\$\{branch\}&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
@@ -48,4 +48,23 @@ test("cloud inventory fetches all stock movements in stable ascending pages then
   assert.match(source, /categoriesByName = categoryRows\.slice\(\)\.sort/);
   assert.match(source, /localeCompare\(String\(b\.name \|\| \"\"\)\)/);
   assert.match(source, /localeCompare\(String\(b\.code \|\| \"\"\)\)/);
+});
+
+test("transaction histories and child records use stable paginated reads", () => {
+  const source = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
+  assert.match(source, /const batchSize = 100/);
+  assert.match(source, /sales\?select=\*&business_id=eq\.[\s\S]*order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
+  assert.match(source, /table: "sale_items", foreignKey: "sale_id"/);
+  assert.match(source, /table: "sale_payments", foreignKey: "sale_id"/);
+  assert.match(source, /table: "customer_store_credit_transactions", foreignKey: "sale_id"/);
+  assert.match(source, /table: "sales_return_items", foreignKey: "return_id"/);
+  assert.match(source, /table: "sales_exchange_items", foreignKey: "exchange_id"/);
+  assert.match(source, /table: "purchase_items", foreignKey: "purchase_id"/);
+  assert.match(source, /table: "supplier_payment_allocations", foreignKey: "purchase_id"/);
+  assert.match(source, /table: "supplier_payment_events"/);
+  assert.match(source, /foreignKey: "payment_event_id"/);
+  assert.match(source, /purchaseRows\.sort/);
+  assert.match(source, /eventRows\.sort/);
+  assert.ok(source.includes("customer_store_credits?select=*&business_id=eq."));
+  assert.ok(source.includes("customer_store_credit_transactions?select=*&business_id=eq."));
 });
