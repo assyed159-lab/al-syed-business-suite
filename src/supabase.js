@@ -1146,6 +1146,7 @@ export async function getCloudBusinessBranding() {
 
   return {
     enabled: active,
+    canManage: ["admin", "owner"].includes(String(session.business_role || "").toLowerCase()),
     planCode: entitlement?.plan_code || "",
     status: entitlement?.status || "not_subscribed",
     logoPath: active ? (branding?.logo_path || "") : "",
