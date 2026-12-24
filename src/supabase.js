@@ -1,6 +1,7 @@
 import { normalizeBranchPermissions } from "./permissionUtils.js";
 import { validateCloudTransactionInput } from "./cloudTransactionUtils.js";
 import { resolveAuthorizedMembership } from "./membershipUtils.js";
+import { fetchAllPages } from "./paginatedFetchUtils.js";
 
 
 /**
@@ -1802,12 +1803,20 @@ export async function getCloudBranchInventory(branchId) {
   const business = encodeURIComponent(session.business_id);
   const branch = encodeURIComponent(branchId);
   const [productRows, categoryRows, movementRows] = await Promise.all([
-    request(`/rest/v1/products?select=*&business_id=eq.${business}&branch_id=eq.${branch}&is_active=eq.true&order=name.asc`, {}, session.access_token),
+    fetchAllPages(({ offset, limit }) => request(
+      `/rest/v1/products?select=*&business_id=eq.${business}&branch_id=eq.${branch}&is_active=eq.true&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
+      {},
+      session.access_token
+    )),
     request(`/rest/v1/product_categories?select=id,name&business_id=eq.${business}&order=name.asc`, {}, session.access_token),
-    request(`/rest/v1/stock_movements?select=*&business_id=eq.${business}&branch_id=eq.${branch}&order=created_at.desc&limit=1000`, {}, session.access_token)
+    fetchAllPages(({ offset, limit }) => request(
+      `/rest/v1/stock_movements?select=*&business_id=eq.${business}&branch_id=eq.${branch}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
+      {},
+      session.access_token
+    ))
   ]);
   const categoryById = new Map((Array.isArray(categoryRows) ? categoryRows : []).map(row => [String(row.id), row.name]));
-  const products = (Array.isArray(productRows) ? productRows : []).map(row => ({
+  const products = productRows.map(row => ({
     ...row,
     cloud_id: row.id,
     category: categoryById.get(String(row.category_id)) || "",
@@ -1815,8 +1824,8 @@ export async function getCloudBranchInventory(branchId) {
     sale: Number(row.sale_price || 0),
     quantity: Number(row.quantity || 0),
     minimumStock: Number(row.minimum_stock ?? 5)
-  }));
-  const stockMovements = (Array.isArray(movementRows) ? movementRows : []).map(row => ({
+  })).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  const stockMovements = movementRows.slice().reverse().map(row => ({
     id: row.id,
     productId: row.product_id,
     productName: row.product_name,
