@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createOfflineSaleEnvelope, isRetryableOfflineSyncError } from "../src/offlinePosUtils.js";
+
+const validSale = {
+  businessId: "business-1",
+  branchId: "branch-1",
+  userId: "user-1",
+  items: [{ productId: "product-1", quantity: 2, unitPrice: 100 }],
+  subtotal: 200,
+  discount: 10,
+  total: 190,
+  received: 200,
+  paymentMethod: "cash",
+  customerName: "Walk-in"
+};
+const uuid = "8f14e45f-ea3d-4b4a-9f2d-123456789abc";
+
+test("offline sale envelope is versioned, branch-scoped, and starts pending", () => {
+  const sale = createOfflineSaleEnvelope(validSale, { id: uuid, createdAt: "2026-12-22T10:00:00.000Z" });
+  assert.equal(sale.id, uuid);
+  assert.equal(sale.schemaVersion, 1);
+  assert.equal(sale.status, "pending");
+  assert.equal(sale.businessId, "business-1");
+  assert.equal(sale.branchId, "branch-1");
+  assert.equal(sale.sale.items[0].quantity, 2);
+  assert.equal(sale.serverSaleId, null);
+});
+
+test("offline sale envelope rejects missing identity, empty cart, and invalid amounts", () => {
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, branchId: "" }, { id: uuid }));
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, items: [] }, { id: uuid }));
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, total: -1 }, { id: uuid }));
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, discount: 250 }, { id: uuid }));
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, subtotal: 199 }, { id: uuid }));
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, total: 180 }, { id: uuid }));
+});
+
+test("offline sale envelope rejects invalid product quantities and prices", () => {
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, items: [{ productId: "p1", quantity: 0, unitPrice: 1 }] }, { id: uuid }));
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, items: [{ productId: "p1", quantity: 1, unitPrice: -1 }] }, { id: uuid }));
+});
+
+test("offline sale envelope accepts fractional jewelry quantities and verifies line totals", () => {
+  const sale = createOfflineSaleEnvelope({ ...validSale, items: [{ productId: "gold-1", quantity: 1.25, unitPrice: 160 }], subtotal: 200 }, { id: uuid });
+  assert.equal(sale.sale.items[0].quantity, 1.25);
+});
+
+test("offline sale envelope rejects unsupported payment methods and non-UUID identifiers", () => {
+  assert.throws(() => createOfflineSaleEnvelope(validSale, { id: "not-a-uuid" }));
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, paymentMethod: "crypto" }, { id: uuid }));
+});
+
+test("offline sync retries transient errors but not ordinary validation errors", () => {
+  assert.equal(isRetryableOfflineSyncError(new Error("Network connection failed")), true);
+  assert.equal(isRetryableOfflineSyncError({ status: 503 }), true);
+  assert.equal(isRetryableOfflineSyncError({ status: 409, message: "Stock conflict" }), false);
+  assert.equal(isRetryableOfflineSyncError({ status: 403 }), false);
+});
+
+test("offline sale envelope rejects malformed timestamps and non-finite values", () => {
+  assert.throws(() => createOfflineSaleEnvelope(validSale, { id: uuid, createdAt: "not-a-date" }));
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, received: Infinity }, { id: uuid }));
+  assert.throws(() => createOfflineSaleEnvelope({ ...validSale, items: [{ productId: "p1", quantity: NaN, unitPrice: 1 }] }, { id: uuid }));
+});
+
+test("offline sync retries rate limits and timeouts but not stock conflicts", () => {
+  assert.equal(isRetryableOfflineSyncError({ status: 429 }), true);
+  assert.equal(isRetryableOfflineSyncError({ status: 408 }), true);
+  assert.equal(isRetryableOfflineSyncError({ status: 409, message: "Insufficient stock" }), false);
+});
