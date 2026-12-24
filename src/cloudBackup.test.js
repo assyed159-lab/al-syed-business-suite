@@ -51,7 +51,40 @@ test("cloud backup reads only the current business and group with the session to
     assert.ok(Object.keys(result.data).includes("business_members"));
     assert.equal(Object.keys(result.data).includes("business_group_members"), false);
     assert.equal(result.totalRecords, 0);
-    assert.ok(calls.length >= 30);
+    assert.deepEqual(Object.keys(result.data).sort(), [
+      "businesses",
+      "business_members",
+      "branch_memberships",
+      "branches",
+      "business_settings",
+      "cash_ledger_entries",
+      "cash_register_closings",
+      "cash_register_transactions",
+      "customer_store_credit_transactions",
+      "customer_store_credits",
+      "customers",
+      "expenses",
+      "product_categories",
+      "products",
+      "purchase_items",
+      "purchases",
+      "sale_items",
+      "sale_payments",
+      "sales",
+      "sales_exchange_items",
+      "sales_exchanges",
+      "sales_return_items",
+      "sales_returns",
+      "stock_movements",
+      "stock_transfers",
+      "supplier_payment_allocations",
+      "supplier_payment_events",
+      "supplier_payments",
+      "suppliers",
+      "voucher_redemptions",
+      "vouchers"
+    ].sort());
+    assert.equal(calls.length, 31);
     assert.ok(calls.every(call => call.authorization === "Bearer test-access-token"));
     assert.ok(calls.some(call => call.url.includes("/businesses?select=*&id=eq.business-123")));
     assert.ok(calls.some(call => call.url.includes("/sales?select=*&business_id=eq.business-123")));
@@ -108,6 +141,89 @@ test("cloud backup rejects staff and offline sessions before querying tables", a
     });
     await assert.rejects(getCloudBusinessBackup(), /online Supabase login/);
     assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = oldStorage;
+  }
+});
+
+
+test("cloud backup paginates a final partial page instead of truncating records", async () => {
+  const oldStorage = globalThis.localStorage;
+  const oldFetch = globalThis.fetch;
+  const calls = [];
+  installSession({
+    access_token: "test-access-token",
+    business_id: "business-123",
+    business_name: "Test Shop",
+    role: "admin",
+    business_role: "admin",
+    offline: false
+  });
+
+  globalThis.fetch = async (url, options) => {
+    const parsed = new URL(String(url));
+    calls.push(parsed);
+    if (parsed.pathname.endsWith("/businesses")) {
+      const offset = Number(parsed.searchParams.get("offset") || 0);
+      const rows = offset === 0
+        ? Array.from({ length: 500 }, (_, index) => ({ id: `business-row-${index}` }))
+        : [{ id: "business-row-500" }];
+      return new Response(JSON.stringify(rows), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    const result = await getCloudBusinessBackup();
+    assert.equal(result.data.businesses.length, 501);
+    assert.equal(result.totalRecords, 501);
+    assert.deepEqual(
+      calls.filter(url => url.pathname.endsWith("/businesses")).map(url => url.searchParams.get("offset")),
+      ["0", "500"]
+    );
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = oldStorage;
+  }
+});
+
+test("cloud backup fails closed rather than silently truncating a table above 50,000 rows", async () => {
+  const oldStorage = globalThis.localStorage;
+  const oldFetch = globalThis.fetch;
+  const businessOffsets = [];
+  installSession({
+    access_token: "test-access-token",
+    business_id: "business-123",
+    business_name: "Test Shop",
+    role: "admin",
+    business_role: "admin",
+    offline: false
+  });
+
+  globalThis.fetch = async url => {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/businesses")) {
+      const offset = Number(parsed.searchParams.get("offset") || 0);
+      businessOffsets.push(offset);
+      const rows = offset === 50000
+        ? [{ id: "overflow-row" }]
+        : Array.from({ length: 500 }, (_, index) => ({ id: `business-row-${offset + index}` }));
+      return new Response(JSON.stringify(rows), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    await assert.rejects(
+      getCloudBusinessBackup(),
+      /businesses 50,000 records se bari hai/
+    );
+    assert.equal(businessOffsets.length, 101);
+    assert.equal(businessOffsets[0], 0);
+    assert.equal(businessOffsets[100], 50000);
   } finally {
     globalThis.fetch = oldFetch;
     if (oldStorage === undefined) delete globalThis.localStorage;
