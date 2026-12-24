@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { readRasterDimensions, isSafeLogoDimensions } from "./logoImageHeader.js";
 import {
   ImageMagick,
   initializeImageMagick,
@@ -126,7 +127,11 @@ Deno.serve(async (req: Request) => {
     if (!active) return json(403, { success: false, message: "Custom logo ke liye active paid white-label subscription zaroori hai." }, origin);
 
     const inputBytes = new Uint8Array(await file.arrayBuffer());
-    const cleanPng = await normalizeLogo(inputBytes, file.type);
+    const headerDimensions = readRasterDimensions(inputBytes, file.type);
+    if (!isSafeLogoDimensions(headerDimensions)) {
+      return json(400, { success: false, message: "Logo file ka actual image header ya dimensions valid nahi hain." }, origin);
+    }
+    const cleanPng = await normalizeLogo(inputBytes, file.type, headerDimensions);
     if (!cleanPng.length || cleanPng.length > 1024 * 1024) {
       return json(413, { success: false, message: "Sanitized logo 1 MB limit se bari hai." }, origin);
     }
