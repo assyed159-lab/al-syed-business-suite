@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/inventory-server-permission-enforcement
+      - feature/reports-staff-view-export-permissions
   pull_request:
     branches:
       - main
