@@ -87,11 +87,12 @@ test("outbox is durable, branch-scoped, and prevents duplicate transaction IDs",
 test("sale cannot be marked synced without server confirmation", async () => {
   await resetDatabase();
   await enqueueOfflineSale(saleInput(), { id: uuid });
-  await assert.rejects(() => updateOfflineSaleStatus(uuid, { status: "synced" }));
-  await updateOfflineSaleStatus(uuid, { status: "syncing", incrementAttempt: true });
+  await assert.rejects(() => updateOfflineSaleStatus({ id: uuid, businessId: "business-1", branchId: "branch-1", userId: "user-2" }, { status: "synced" }));
+  await assert.rejects(() => updateOfflineSaleStatus({ id: uuid, businessId: "business-1", branchId: "branch-1", userId: "user-1" }, { status: "synced" }));
+  await updateOfflineSaleStatus({ id: uuid, businessId: "business-1", branchId: "branch-1", userId: "user-1" }, { status: "syncing", incrementAttempt: true });
   const pending = await listOfflineSales({ businessId: "business-1", branchId: "branch-1", userId: "user-1", statuses: ["syncing"] });
   assert.equal(pending[0].attempts, 1);
-  await updateOfflineSaleStatus(uuid, {
+  await updateOfflineSaleStatus({ id: uuid, businessId: "business-1", branchId: "branch-1", userId: "user-1" }, {
     status: "synced", serverSaleId: "server-sale-1", invoiceNumber: "INV-100"
   });
   assert.equal(await getOfflineOutboxCount({ businessId: "business-1", branchId: "branch-1", userId: "user-1" }), 0);
@@ -102,5 +103,5 @@ test("sale cannot be marked synced without server confirmation", async () => {
 
 test("missing outbox record fails instead of silently succeeding", async () => {
   await resetDatabase();
-  await assert.rejects(() => updateOfflineSaleStatus(uuid, { status: "pending" }));
+  await assert.rejects(() => updateOfflineSaleStatus({ id: uuid, businessId: "business-1", branchId: "branch-1", userId: "user-1" }, { status: "pending" }));
 });
