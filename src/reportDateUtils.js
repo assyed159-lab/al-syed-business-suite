@@ -29,7 +29,7 @@ export function getRecordDate(record) {
   // even when the device itself is configured for another timezone.
   if (record?.date) {
     const value = String(record.date);
-    const match = value.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (match) {
       return new Date(
         Number(match[1]),
