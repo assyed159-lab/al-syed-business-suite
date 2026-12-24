@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - feature/cloud-backup-export-v2
-      - test/cloud-backup-export-coverage
   pull_request:
     branches:
       - main
