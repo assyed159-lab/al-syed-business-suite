@@ -747,6 +747,20 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
 
   return (
     <div className="panel" style={{ maxWidth: 1500, margin: "0 auto" }}>
+      <header aria-label="Al Syed Business Suite Point of Sale" style={{ display: "flex", alignItems: "center", gap: 13, padding: "4px 2px 16px", marginBottom: 14, borderBottom: "1px solid #e2e8f0" }}>
+        <img
+          src={`${import.meta.env.BASE_URL}al-syed-icon.svg`}
+          alt="Al Syed Group logo"
+          width="52"
+          height="52"
+          style={{ display: "block", width: 52, height: 52, objectFit: "contain", flex: "0 0 auto" }}
+        />
+        <div style={{ minWidth: 0 }}>
+          <div style={{ color: "#172554", fontSize: 19, fontWeight: 850, letterSpacing: "0.12em", lineHeight: 1.2 }}>AL SYED</div>
+          <div style={{ color: "#9a7435", fontSize: 11, fontWeight: 750, letterSpacing: "0.16em", marginTop: 3 }}>BUSINESS SUITE</div>
+          <div style={{ color: "#64748b", fontSize: 12, marginTop: 3 }}>Point of Sale</div>
+        </div>
+      </header>
       <div role="status" style={{ margin: "0 0 14px", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : "#9a3412", border: "1px solid " + (cloudStatus === "ready" ? "#a7f3d0" : "#fed7aa"), fontSize: 13 }}>
         {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
       </div>
