@@ -521,6 +521,40 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Read-only live schema checks only. No production migration, invitation Edge Function deployment, staff permission change, or business data modification was applied.
 - PR #92 remains open pending coordinated production migration-chain review and explicit owner authorization. Reports page/export UI grants do not yet create a separate backend reports-only data-isolation boundary.
 
+
+## Dual POS design switch — merged and deployed (2026-12-24)
+
+- PR #103: https://github.com/assyed159-lab/al-syed-business-suite/pull/103; squash-merged to `main` as `4f604ea6d8624034e4b61adfb4ff8c3929258021`.
+- Preserved the original POS in `src/SalesClassic.jsx` and added the screenshot-inspired Al Syed navy/gold layout in `src/Sales.jsx`.
+- Added a Classic POS / Screenshot POS selector. The choice persists in browser local storage; Screenshot POS is the default for users without a saved choice.
+- Both layout choices are disabled while the active cart contains unsaved items, protecting the sale from being discarded during a layout change.
+- The screenshot POS keeps the top product/barcode search, customer/cart workspace, product/quantity/price/amount columns, and payment summary.
+- PR CI checks passed (8/8); main Build run #51538153719 and GitHub Pages Deploy run #51538153554 both completed successfully.
+- No Supabase schema/RPC, Edge Function, authentication, payment, inventory data, or production business records changed.
+
+## POS design selector regression coverage — in progress
+
+- Branch: `test/pos-design-switch-safety`.
+- Extracts browser preference read/write and unsaved-cart switch guard into `src/posDesignUtils.js`.
+- Adds Node regression tests for default/invalid design values, persistence, inaccessible browser storage, and blocking a switch while a cart is non-empty.
+- This follow-up is testability and UI-safety hardening only; not yet merged or deployed.
+
+
+## POS design selector safety tests — merged and deployed (2026-12-24)
+
+- PR #104: https://github.com/assyed159-lab/al-syed-business-suite/pull/104; squash-merged as `6dae691e98cc6e4417d084b34c4d84147f1a8c73`.
+- Extracted POS layout preference handling and unsaved-cart switch guard into `src/posDesignUtils.js`.
+- Added regression tests for default/invalid design values, preference persistence, browser storage failures, and blocking layout changes while the cart contains unsaved items.
+- All 9 PR checks passed. Main Build run #51538938900 and Deploy run #51538938886 completed successfully.
+- UI safety/testability only; no checkout, stock, customer, payment, invoice, Supabase schema, or live business data changes.
+
+## Paid white-label branding — additional isolated security verification
+
+- Draft PR #102 remains unmerged and not deployed. Its migration is not applied to production.
+- A disposable PostgreSQL 16 CI test exposed and helped fix an expiry-cleanup issue: the Storage read policy must allow the owning business admin to locate their own expired logo object before deleting it.
+- The updated policy remains restricted to the owning business admin and the business-logo folder; upload remains entitlement-gated.
+- Re-running the isolated PostgreSQL migration/RLS workflow after the fix. Do not apply this migration to production until the full review and owner authorization are complete.
+
 ## Paid white-label shop branding — draft implementation (2026-12-24)
 
 - PR #102: https://github.com/assyed159-lab/al-syed-business-suite/pull/102; branch `feature/paid-white-label-branding`.
