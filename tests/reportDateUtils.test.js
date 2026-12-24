@@ -74,3 +74,10 @@ test("date-only business dates accept valid leap days only in leap years", () =>
   assert.equal(leapDay.getDate(), 29);
   assert.equal(getRecordDate({ date: "2025-02-29" }), null);
 });
+
+test("date-only parser preserves four-digit years below 100", () => {
+  const result = getRecordDate({ date: "0099-01-02" });
+  assert.equal(result.getFullYear(), 99);
+  assert.equal(result.getMonth(), 0);
+  assert.equal(result.getDate(), 2);
+});
