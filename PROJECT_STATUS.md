@@ -3,15 +3,15 @@
 > This block supersedes older snapshot values further below. Keep the historical notes for context, but always verify live refs and checks before continuing.
 
 - **Active branch:** `integration/subscription-licensing-review`
-- **Latest branch commit:** `0fd8ecd951bb78dae6decb523645250963128e98`
+- **Latest branch commit:** `082c277850f2210c36b4db806ab26d5c8ff0cfe4`
 - **Active integration PR:** [#13](https://github.com/assyed159-lab/al-syed-business-suite/pull/13), open / draft / unmerged / not deployed.
 - **PR #13 merge state:** dirty (merge conflicts); 599 commits and 131 changed files at this snapshot. Do not attempt a blind merge, rebase, force-push or production deployment.
 - **Latest completed UI improvement:** Super Admin online-payment approval now uses an in-app verification dialog instead of the browser `window.prompt`. The dialog explains independent verification, shows the payment method/reference, validates a positive PKR amount and leaves the request pending when cancelled or invalid. Retrying a welcome email for an already-approved payment no longer asks for a second verification amount; the server treats it as an approved replay and only retries email delivery.
 - **Files changed in this step:** `src/SuperAdminDashboard.jsx`.
 - **Verification on exact latest commit:** all 5 checks completed successfully:
-  - `build` — run [51543810054](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51543810054)
-  - `subscription-postgres` — run [51543810055](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51543810055)
-  - `transaction-postgres`, `cash-register-postgres`, `sales-returns-exchanges-postgres` — run [51543809997](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51543809997)
+  - `build` — run [51544026864](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51544026864)
+  - `subscription-postgres` — run [51544026873](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51544026873)
+  - `transaction-postgres`, `cash-register-postgres`, `sales-returns-exchanges-postgres` — run [51544027010](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51544027010)
 - **Security gate still open:** Super Admin access is checked against immutable Auth `app_metadata.platform_admin`. There is deliberately no public self-service endpoint to grant this flag. The platform owner must designate the correct account through a trusted Supabase admin process before enabling the production Edge Functions. See `docs/dual-shop-registration-activation-checklist.md`.
 - **Production status:** no Supabase production migration applied, no Edge Function deployed, no Auth app metadata changed, no subscription activated and no customer cash/payment accepted by this integration work.
 - **Next work:** continue a focused security review and design a clean, dependency-aware integration path from current `main`; do not merge PR #13 while it remains dirty. Recheck all live refs and workflows before every subsequent change.
