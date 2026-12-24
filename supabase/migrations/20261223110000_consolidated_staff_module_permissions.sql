@@ -1,3 +1,5 @@
+begin;
+
 -- New modules must default-deny; legacy top-level create grants must not
 -- silently become Purchases/Expenses/Payments/Cash Register permissions.
 create or replace function public.has_branch_module_access(
@@ -202,3 +204,5 @@ grant execute on function public.get_current_branch_permissions(uuid,uuid) to au
 
 revoke all on function public.assign_branch_staff_membership(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
 grant execute on function public.assign_branch_staff_membership(uuid,uuid,uuid,text,jsonb) to service_role;
+
+commit;
