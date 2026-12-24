@@ -61,7 +61,15 @@ test("accepts a valid partial-total sale under the offline sale envelope rules",
   assert.equal(JSON.parse(json).sales[0].sale.total, 180);
 });
 
-test("refuses empty, invalid, synced, and out-of-scope recovery exports", () => {
+test("preserves unknown non-synced statuses for forward-compatible recovery", () => {
+  const json = createOfflineRecoveryExport({
+    ...scope,
+    sales: [{ ...sale, status: "review_required" }]
+  });
+  assert.equal(JSON.parse(json).sales[0].status, "review_required");
+});
+
+test("rejects empty, invalid, synced, and out-of-scope recovery exports", () => {
   assert.throws(() => createOfflineRecoveryExport({ ...scope, sales: [] }));
   assert.throws(() => createOfflineRecoveryExport({ businessId: scope.businessId, branchId: scope.branchId, sales: [sale] }));
   assert.throws(() => createOfflineRecoveryExport({ ...scope, sales: [{ ...sale, status: "synced" }] }));
@@ -79,4 +87,38 @@ test("refuses empty, invalid, synced, and out-of-scope recovery exports", () => 
     ...scope,
     sales: [{ ...sale, sale: { ...sale.sale, subtotal: 201 } }]
   }));
+});
+
+test("rejects empty carts, invalid timestamps, metadata, and unsupported payment methods", () => {
+  const invalidSales = [
+    { ...sale, sale: { ...sale.sale, items: [] } },
+    { ...sale, createdAt: "not-a-date" },
+    { ...sale, schemaVersion: 1.5 },
+    { ...sale, attempts: -1 },
+    { ...sale, attempts: 1.25 },
+    { ...sale, sale: { ...sale.sale, paymentMethod: "crypto" } }
+  ];
+  for (const invalidSale of invalidSales) {
+    assert.throws(() => createOfflineRecoveryExport({ ...scope, sales: [invalidSale] }));
+  }
+});
+
+test("accepts supported payment methods and fractional jewelry quantities", () => {
+  const json = createOfflineRecoveryExport({
+    ...scope,
+    sales: [{
+      ...sale,
+      sale: {
+        ...sale.sale,
+        items: [{ productId: "gold-1", quantity: 1.25, unitPrice: 160 }],
+        subtotal: 200,
+        discount: 0,
+        total: 200,
+        paymentMethod: "jazzcash"
+      }
+    }]
+  });
+  const result = JSON.parse(json);
+  assert.equal(result.sales[0].sale.items[0].quantity, 1.25);
+  assert.equal(result.sales[0].sale.paymentMethod, "jazzcash");
 });
