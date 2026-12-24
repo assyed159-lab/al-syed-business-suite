@@ -685,7 +685,10 @@ $cash_view_denied$;
 commit;
 
 update public.branch_memberships
-set permissions=permissions || jsonb_build_object('cash_register',jsonb_build_object('view',true))
+set permissions=jsonb_set(
+  permissions || jsonb_build_object('cash_register',jsonb_build_object('view',true)),
+  '{view}','false'::jsonb,true
+)
 where branch_id='20000000-0000-4000-8000-000000000001'
   and user_id='40000000-0000-4000-8000-000000000002';
 begin;
