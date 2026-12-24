@@ -1,7 +1,7 @@
 import { createOfflineSaleEnvelope } from "./offlinePosUtils.js";
 
 const DB_NAME = "alsyed_business_suite_offline";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const SNAPSHOTS = "branch_snapshots";
 const OUTBOX = "sales_outbox";
 
@@ -23,7 +23,9 @@ function openDatabase() {
       }
       if (!db.objectStoreNames.contains(OUTBOX)) {
         const store = db.createObjectStore(OUTBOX, { keyPath: "id" });
-        store.createIndex("by_branch_status", ["businessId", "branchId", "status"], { unique: false });
+        if (!store.indexNames.contains("by_branch_status")) {
+          store.createIndex("by_branch_status", ["businessId", "branchId", "userId", "status"], { unique: false });
+        }
         store.createIndex("by_created_at", "createdAt", { unique: false });
       }
     };
@@ -76,18 +78,18 @@ function requestResult(request) {
   });
 }
 
-function snapshotKey(businessId, branchId) {
-  if (!businessId || !branchId) throw new Error("Business aur branch ID zaroori hain.");
-  return businessId + ":" + branchId;
+function snapshotKey(businessId, branchId, userId) {
+  if (!businessId || !branchId || !userId) throw new Error("Business, branch aur user ID zaroori hain.");
+  return businessId + ":" + branchId + ":" + userId;
 }
 
-export async function saveOfflineBranchSnapshot({ businessId, branchId, products, customers = [], cachedAt = new Date().toISOString() }) {
-  const key = snapshotKey(businessId, branchId);
+export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, products, customers = [], cachedAt = new Date().toISOString() }) {
+  const key = snapshotKey(businessId, branchId, userId);
   if (!Array.isArray(products) || !Array.isArray(customers) || !Number.isFinite(Date.parse(cachedAt))) {
     throw new Error("Offline inventory/customer snapshot durust nahi.");
   }
   const record = {
-    key, businessId, branchId, cachedAt,
+    key, businessId, branchId, userId, cachedAt,
     products: structuredClone(products),
     customers: structuredClone(customers)
   };
@@ -95,8 +97,8 @@ export async function saveOfflineBranchSnapshot({ businessId, branchId, products
   return { key, cachedAt, productCount: products.length, customerCount: customers.length };
 }
 
-export async function getOfflineBranchSnapshot({ businessId, branchId }) {
-  const key = snapshotKey(businessId, branchId);
+export async function getOfflineBranchSnapshot({ businessId, branchId, userId }) {
+  const key = snapshotKey(businessId, branchId, userId);
   return runTransaction([SNAPSHOTS], "readonly", tx => requestResult(tx.objectStore(SNAPSHOTS).get(key)));
 }
 
@@ -106,10 +108,11 @@ export async function enqueueOfflineSale(input, options) {
   return envelope;
 }
 
-export async function listOfflineSales({ businessId, branchId, statuses = ["pending", "syncing", "conflict"] }) {
+export async function listOfflineSales({ businessId, branchId, userId, statuses = ["pending", "syncing", "conflict"] }) {
+  if (!businessId || !branchId || !userId) throw new Error("Business, branch aur user ID zaroori hain.");
   if (!Array.isArray(statuses) || statuses.length === 0) return [];
   return runTransaction([OUTBOX], "readonly", tx => requestResult(tx.objectStore(OUTBOX).getAll()).then(rows =>
-    rows.filter(row => row.businessId === businessId && row.branchId === branchId && statuses.includes(row.status))
+    rows.filter(row => row.businessId === businessId && row.branchId === branchId && row.userId === userId && statuses.includes(row.status))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   ));
 }
@@ -143,7 +146,7 @@ export async function updateOfflineSaleStatus(id, update) {
   });
 }
 
-export async function getOfflineOutboxCount({ businessId, branchId }) {
-  const rows = await listOfflineSales({ businessId, branchId, statuses: ["pending", "syncing", "conflict"] });
+export async function getOfflineOutboxCount({ businessId, branchId, userId }) {
+  const rows = await listOfflineSales({ businessId, branchId, userId, statuses: ["pending", "syncing", "conflict"] });
   return rows.length;
 }
