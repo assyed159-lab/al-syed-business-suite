@@ -10,6 +10,7 @@ import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
+import { listOfflineSales } from "./offlinePosStorage.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -68,6 +69,8 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
   const [cameraLoading, setCameraLoading] = useState(false);
   const [cameraMessage, setCameraMessage] = useState("");
   const [scanMessage, setScanMessage] = useState("");
+  const [offlineRecoverySales, setOfflineRecoverySales] = useState([]);
+  const [offlineRecoveryStatus, setOfflineRecoveryStatus] = useState("loading");
 
   const scannerRef = useRef(null);
   const scannerInputRef = useRef(null);
@@ -115,6 +118,30 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       }
     })();
 
+    return () => { active = false; };
+  }, [branchId, branchIsDefault]);
+
+  useEffect(() => {
+    let active = true;
+    const session = getCloudSessionContext();
+    if (!branchId || !session.businessId || !session.userId) {
+      setOfflineRecoverySales([]);
+      setOfflineRecoveryStatus("unavailable");
+      return () => { active = false; };
+    }
+    setOfflineRecoveryStatus("loading");
+    listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId })
+      .then(rows => {
+        if (!active) return;
+        setOfflineRecoverySales(Array.isArray(rows) ? rows : []);
+        setOfflineRecoveryStatus("ready");
+      })
+      .catch(error => {
+        if (!active) return;
+        console.warn("Offline sale recovery list could not be loaded:", error);
+        setOfflineRecoverySales([]);
+        setOfflineRecoveryStatus("error");
+      });
     return () => { active = false; };
   }, [branchId, branchIsDefault]);
 
@@ -698,6 +725,46 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
       <div role="status" style={{ margin: "0 0 14px", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : "#9a3412", border: "1px solid " + (cloudStatus === "ready" ? "#a7f3d0" : "#fed7aa"), fontSize: 13 }}>
         {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
       </div>
+      {offlineRecoverySales.length > 0 && (
+        <section style={{ ...cardStyle, marginBottom: 16, borderColor: "#fbbf24", background: "#fffbeb" }} aria-label="Offline sale recovery">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
+            <h3 style={{ ...sectionTitle, margin: 0, color: "#92400e" }}>
+              <Receipt size={18} /> Pending Offline Sales Recovery
+            </h3>
+            <span style={{ fontSize: 12, fontWeight: 700, color: "#92400e" }}>
+              {offlineRecoverySales.length} unconfirmed {offlineRecoverySales.length === 1 ? "sale" : "sales"}
+            </span>
+          </div>
+          <p style={{ margin: "0 0 12px", color: "#78350f", fontSize: 13 }}>
+            These sales are saved on this device but are not confirmed by the cloud. Keep them safe; automatic upload and deletion are disabled.
+          </p>
+          <div style={{ display: "grid", gap: 8 }}>
+            {offlineRecoverySales.map(sale => (
+              <div key={sale.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 12px", borderRadius: 9, border: "1px solid #fde68a", background: "#fff" }}>
+                <div style={{ minWidth: 0 }}>
+                  <strong style={{ display: "block", color: "#172554", fontSize: 13 }}>
+                    {sale.sale?.customerName || "Walk-in customer"}
+                  </strong>
+                  <span style={{ display: "block", color: "#64748b", fontSize: 12 }}>
+                    {Number(sale.sale?.items?.length || 0)} items · {sale.createdAt ? new Date(sale.createdAt).toLocaleString("en-PK") : "Date unavailable"}
+                  </span>
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <strong style={{ display: "block", color: "#172554", fontSize: 14 }}>Rs. {money(sale.sale?.total)}</strong>
+                  <span style={{ color: "#92400e", fontSize: 11, fontWeight: 700 }}>
+                    {String(sale.status || "unknown").replace(/_/g, " ").toUpperCase()}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {offlineRecoveryStatus === "error" && (
+        <div role="status" style={{ margin: "0 0 14px", padding: "9px 12px", borderRadius: 9, background: "#fff7ed", color: "#9a3412", fontSize: 12 }}>
+          Offline recovery list abhi load nahi ho saki. Aapki saved sales delete nahi ki gayi hain.
+        </div>
+      )}
       <style>{`
         .pos-layout {
           display:grid;
