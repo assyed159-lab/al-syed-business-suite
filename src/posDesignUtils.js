@@ -4,16 +4,22 @@ export function normalizePosDesign(value) {
   return value === "classic" ? "classic" : "screenshot";
 }
 
-export function readPosDesign(storage) {
+function resolveStorage(storageOrProvider) {
+  return typeof storageOrProvider === "function" ? storageOrProvider() : storageOrProvider;
+}
+
+export function readPosDesign(storageOrProvider) {
   try {
+    const storage = resolveStorage(storageOrProvider);
     return normalizePosDesign(storage?.getItem(POS_DESIGN_STORAGE_KEY));
   } catch {
     return "screenshot";
   }
 }
 
-export function writePosDesign(storage, value) {
+export function writePosDesign(storageOrProvider, value) {
   try {
+    const storage = resolveStorage(storageOrProvider);
     storage?.setItem(POS_DESIGN_STORAGE_KEY, normalizePosDesign(value));
     return true;
   } catch {
