@@ -204,6 +204,15 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     });
   }
 
+  useEffect(() => {
+    if (!showProductForm) return undefined;
+    const handleKeyDown = event => {
+      if (event.key === "Escape") cancelEditProduct();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showProductForm]);
+
   function refreshProducts() {
     refreshCloudInventory(true);
   }
@@ -746,11 +755,11 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       </section>
 
       {showProductForm && (
-        <div onClick={() => { setShowProductForm(false); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,.48)", display: "flex", justifyContent: "flex-end" }}>
-          <div onClick={event => event.stopPropagation()} style={{ width: "min(620px, 100vw)", height: "100%", overflowY: "auto", background: "#f8fafc", boxShadow: "-18px 0 48px rgba(15,23,42,.18)", padding: "22px clamp(16px, 3vw, 30px)", boxSizing: "border-box" }}>
+        <div onClick={cancelEditProduct} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,.48)", display: "flex", justifyContent: "flex-end" }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="inventory-product-drawer-title" onClick={event => event.stopPropagation()} style={{ width: "min(620px, 100vw)", height: "100%", overflowY: "auto", background: "#f8fafc", boxShadow: "-18px 0 48px rgba(15,23,42,.18)", padding: "22px clamp(16px, 3vw, 30px)", boxSizing: "border-box" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 18 }}>
               <div>
-                <h2 style={{ margin: 0, color: colors.dark }}>{editingProductId ? "Edit Product" : "New Product"}</h2>
+                <h2 id="inventory-product-drawer-title" style={{ margin: 0, color: colors.dark }}>{editingProductId ? "Edit Product" : "New Product"}</h2>
                 <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>Product details and stock settings</p>
               </div>
               <button type="button" onClick={cancelEditProduct} aria-label="Close product form" style={{ ...buttonStyle("#e2e8f0"), color: colors.dark, fontSize: 20, padding: "7px 13px" }}>×</button>
