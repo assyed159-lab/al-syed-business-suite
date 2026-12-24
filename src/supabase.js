@@ -75,6 +75,27 @@ async function request(path, options = {}, token = null) {
   return body;
 }
 
+// Read related rows in bounded parent-ID batches and paginate every batch.
+async function fetchRowsByForeignIds({ table, foreignKey, ids, businessId, accessToken, filters = [] }) {
+  const rows = [];
+  const batchSize = 100;
+  for (let index = 0; index < ids.length; index += batchSize) {
+    const idFilter = ids.slice(index, index + batchSize).map(id => encodeURIComponent(String(id))).join(",");
+    const queryFilters = [
+      `business_id=eq.${encodeURIComponent(businessId)}`,
+      `${foreignKey}=in.(${idFilter})`,
+      ...filters
+    ];
+    const batchRows = await fetchAllPages(({ offset, limit }) => request(
+      `/rest/v1/${table}?select=*&${queryFilters.join("&")}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
+      {},
+      accessToken
+    ));
+    rows.push(...batchRows);
+  }
+  return rows;
+}
+
 async function getAuthorizedMembership(userId, accessToken) {
   const userFilter = encodeURIComponent(userId);
 
@@ -1196,26 +1217,30 @@ export async function getCloudBranchSales(branchId) {
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
-  const rows = await request(
-    `/rest/v1/sales?select=*,sale_items(*)&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=sale_date.desc&limit=1000`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/sales?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
+  ));
+  rows.sort((a, b) =>
+    String(b.sale_date || "").localeCompare(String(a.sale_date || "")) ||
+    String(b.created_at || "").localeCompare(String(a.created_at || "")) ||
+    String(b.id || "").localeCompare(String(a.id || ""))
   );
-  const saleIds = (Array.isArray(rows) ? rows : []).map(sale => sale.id);
-  const [paymentRows, creditTransactionRows] = saleIds.length
+  const saleIds = rows.map(sale => sale.id);
+  const [saleItemRows, paymentRows, creditTransactionRows] = saleIds.length
     ? await Promise.all([
-        request(
-          `/rest/v1/sale_payments?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&sale_id=in.(${saleIds.map(encodeURIComponent).join(",")})&entry_type=eq.receipt&order=created_at.asc&limit=5000`,
-          {},
-          session.access_token
-        ),
-        request(
-          `/rest/v1/customer_store_credit_transactions?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&sale_id=in.(${saleIds.map(encodeURIComponent).join(",")})&transaction_type=eq.redeem&order=created_at.asc&limit=5000`,
-          {},
-          session.access_token
-        )
+        fetchRowsByForeignIds({ table: "sale_items", foreignKey: "sale_id", ids: saleIds, businessId: session.business_id, accessToken: session.access_token }),
+        fetchRowsByForeignIds({ table: "sale_payments", foreignKey: "sale_id", ids: saleIds, businessId: session.business_id, accessToken: session.access_token, filters: ["entry_type=eq.receipt"] }),
+        fetchRowsByForeignIds({ table: "customer_store_credit_transactions", foreignKey: "sale_id", ids: saleIds, businessId: session.business_id, accessToken: session.access_token, filters: ["transaction_type=eq.redeem"] })
       ])
-    : [[], []];
+    : [[], [], []];
+  const saleItemsBySale = new Map();
+  for (const item of saleItemRows) {
+    const list = saleItemsBySale.get(String(item.sale_id)) || [];
+    list.push(item);
+    saleItemsBySale.set(String(item.sale_id), list);
+  }
   const paymentsBySale = new Map();
   const storeCreditBySale = new Map();
   for (const transaction of Array.isArray(creditTransactionRows) ? creditTransactionRows : []) {
@@ -1261,7 +1286,7 @@ export async function getCloudBranchSales(branchId) {
     voucherDiscount: Number(sale.voucher_discount || 0),
     voucherCode: sale.voucher_code || "",
     loyaltyPointsEarned: Number(sale.loyalty_points_earned || 0),
-    items: (sale.sale_items || []).map(item => ({
+    items: (saleItemsBySale.get(String(sale.id)) || []).map(item => ({
       cloudSaleItemId: item.id,
       returnedQuantity: Number(item.returned_quantity || 0),
       name: item.product_name,
@@ -1284,12 +1309,23 @@ export async function getCloudBranchSalesReturns(branchId) {
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
-  const rows = await request(
-    `/rest/v1/sales_returns?select=*,sales_return_items(*)&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.desc&limit=2000`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/sales_returns?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
-  );
-  return (Array.isArray(rows) ? rows : []).map(row => ({
+  ));
+  rows.reverse();
+  const returnItemRows = await fetchRowsByForeignIds({
+    table: "sales_return_items", foreignKey: "return_id", ids: rows.map(row => row.id),
+    businessId: session.business_id, accessToken: session.access_token
+  });
+  const returnItemsByReturn = new Map();
+  for (const item of returnItemRows) {
+    const list = returnItemsByReturn.get(String(item.return_id)) || [];
+    list.push(item);
+    returnItemsByReturn.set(String(item.return_id), list);
+  }
+  return rows.map(row => ({
     id: row.id,
     cloudReturnId: row.id,
     saleId: row.invoice_number,
@@ -1305,7 +1341,7 @@ export async function getCloudBranchSalesReturns(branchId) {
     restocked: row.restocked,
     date: row.created_at,
     createdAt: row.created_at,
-    items: (row.sales_return_items || []).map(item => ({
+    items: (returnItemsByReturn.get(String(row.id)) || []).map(item => ({
       saleItemId: item.sale_item_id,
       productId: item.product_id,
       name: item.product_name,
@@ -1331,12 +1367,23 @@ export async function getCloudBranchSalesExchanges(branchId) {
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
-  const rows = await request(
-    `/rest/v1/sales_exchanges?select=*,sales_exchange_items(*)&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.desc&limit=2000`,
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/sales_exchanges?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
-  );
-  return (Array.isArray(rows) ? rows : []).map(row => ({
+  ));
+  rows.reverse();
+  const exchangeItemRows = await fetchRowsByForeignIds({
+    table: "sales_exchange_items", foreignKey: "exchange_id", ids: rows.map(row => row.id),
+    businessId: session.business_id, accessToken: session.access_token
+  });
+  const exchangeItemsByExchange = new Map();
+  for (const item of exchangeItemRows) {
+    const list = exchangeItemsByExchange.get(String(item.exchange_id)) || [];
+    list.push(item);
+    exchangeItemsByExchange.set(String(item.exchange_id), list);
+  }
+  return rows.map(row => ({
     id: row.id,
     exchangeNumber: "EXC-" + String(row.idempotency_key || row.id).replace(/-/g, "").slice(0, 12).toUpperCase(),
     saleId: row.invoice_number,
@@ -1352,7 +1399,7 @@ export async function getCloudBranchSalesExchanges(branchId) {
     newDue: Number(row.new_due || 0),
     reason: row.reason || "Exchange",
     date: row.created_at,
-    items: (row.sales_exchange_items || []).map(item => ({
+    items: (exchangeItemsByExchange.get(String(row.id)) || []).map(item => ({
       type: item.item_type,
       name: item.product_name,
       code: item.product_code || "",
@@ -1608,24 +1655,25 @@ export async function getCloudBranchPurchases(branchId) {
   }
   const filter = `business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}`;
   const [purchaseRows, supplierRows] = await Promise.all([
-    request(`/rest/v1/purchases?select=*&${filter}&order=purchase_date.desc,created_at.desc&limit=1000`, {}, session.access_token),
+    fetchAllPages(({ offset, limit }) => request(
+      `/rest/v1/purchases?select=*&${filter}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
+      {},
+      session.access_token
+    )),
     getCloudBranchSuppliers(branchId)
   ]);
-  const purchaseIds = (Array.isArray(purchaseRows) ? purchaseRows : []).map(row => row.id);
-  const itemRows = purchaseIds.length
-    ? await request(
-        `/rest/v1/purchase_items?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&purchase_id=in.(${purchaseIds.map(encodeURIComponent).join(",")})&order=created_at.asc&limit=5000`,
-        {},
-        session.access_token
-      )
-    : [];
-  const allocationRows = purchaseIds.length
-    ? await request(
-        `/rest/v1/supplier_payment_allocations?select=purchase_id,amount&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&purchase_id=in.(${purchaseIds.map(encodeURIComponent).join(",")})&limit=5000`,
-        {},
-        session.access_token
-      )
-    : [];
+  purchaseRows.sort((a, b) =>
+    String(b.purchase_date || "").localeCompare(String(a.purchase_date || "")) ||
+    String(b.created_at || "").localeCompare(String(a.created_at || "")) ||
+    String(b.id || "").localeCompare(String(a.id || ""))
+  );
+  const purchaseIds = purchaseRows.map(row => row.id);
+  const [itemRows, allocationRows] = purchaseIds.length
+    ? await Promise.all([
+        fetchRowsByForeignIds({ table: "purchase_items", foreignKey: "purchase_id", ids: purchaseIds, businessId: session.business_id, accessToken: session.access_token }),
+        fetchRowsByForeignIds({ table: "supplier_payment_allocations", foreignKey: "purchase_id", ids: purchaseIds, businessId: session.business_id, accessToken: session.access_token })
+      ])
+    : [[], []];
   const suppliersById = new Map(supplierRows.map(item => [String(item.id), item]));
   const itemsByPurchase = new Map();
   for (const item of Array.isArray(itemRows) ? itemRows : []) {
@@ -1673,24 +1721,25 @@ export async function getCloudBranchSupplierPayments(branchId) {
   if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
-  const [events, suppliers, purchases] = await Promise.all([
-    request(
-      `/rest/v1/supplier_payment_events?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=payment_date.desc,created_at.desc&limit=2000`,
+  const [eventRows, suppliers, purchases] = await Promise.all([
+    fetchAllPages(({ offset, limit }) => request(
+      `/rest/v1/supplier_payment_events?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
       {},
       session.access_token
-    ),
+    )),
     getCloudBranchSuppliers(branchId),
     getCloudBranchPurchases(branchId)
   ]);
-  const eventRows = Array.isArray(events) ? events : [];
+  eventRows.sort((a, b) =>
+    String(b.payment_date || "").localeCompare(String(a.payment_date || "")) ||
+    String(b.created_at || "").localeCompare(String(a.created_at || "")) ||
+    String(b.id || "").localeCompare(String(a.id || ""))
+  );
   const eventIds = eventRows.map(event => event.id).filter(Boolean);
-  const allocationRows = eventIds.length
-    ? await request(
-        `/rest/v1/supplier_payment_allocations?select=payment_event_id,purchase_id,amount&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&payment_event_id=in.(${eventIds.map(encodeURIComponent).join(",")})&limit=5000`,
-        {},
-        session.access_token
-      )
-    : [];
+  const allocationRows = await fetchRowsByForeignIds({
+    table: "supplier_payment_allocations", foreignKey: "payment_event_id", ids: eventIds,
+    businessId: session.business_id, accessToken: session.access_token
+  });
   const supplierById = new Map(suppliers.map(item => [String(item.id), item]));
   const purchaseById = new Map(purchases.map(item => [String(item.id), item]));
   const allocationsByEvent = new Map();
