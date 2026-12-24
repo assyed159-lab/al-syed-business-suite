@@ -1,3 +1,23 @@
+# Latest development checkpoint — 2026-12-24
+
+> This section supersedes older integration snapshot details below. Confirm current GitHub refs before continuing.
+
+- **Active branch:** `integration/subscription-licensing-review`
+- **Latest verified feature commit:** `0fba3848f9410b286c66c91d9e7e4f28259bfbfa`
+- **Completed security improvement:** online subscription payment decisions and immutable platform audit evidence are now written in the same PostgreSQL transaction. If the audit insert fails, payment status and subscription entitlement changes roll back together.
+- **Edge Function:** removed the separate post-transaction audit write; it now relies on the transactionally recorded audit evidence. Email delivery remains a separate post-approval operation and cannot roll back a verified payment.
+- **New migration:** `supabase/migrations/20261224100000_atomic_subscription_review_audit.sql`, applied only in disposable CI PostgreSQL. The subscription CI workflow applies it after the dual-shop/platform-admin migration.
+- **New tests:** successful approvals and rejections must create actor/payment/decision audit evidence; a synthetic audit insert failure must leave payment pending, subscription unchanged, and no audit row.
+- **Verification on exact feature commit `0fba384`:**
+  - Application build and 296 automated tests: [51546427393](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51546427393) — passed.
+  - Subscription onboarding/review PostgreSQL: [51546427396](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51546427396) — passed, including rollback-on-audit-failure test.
+  - POS/Purchase, Cash Register, Sales Returns/Exchanges PostgreSQL: [51546427401](https://github.com/assyed159-lab/al-syed-business-suite/actions/runs/51546427401) — all three jobs passed.
+- **PR #13 remains draft and unmerged.** Its base snapshot is stale at `e69d10b` while current `main` is `5529bcc`; the integration branch is 97 commits behind and 608 commits ahead of that old base, with 133 changed files. Do not blind-merge/rebase/force-push.
+- **Production safety:** no production migration, Edge Function deployment, account metadata change, subscription activation, or payment collection occurred. The new migration and Edge Function changes are not live.
+- **Next:** continue clean-integration planning and security review. Keep owner-only bootstrap and all production activation steps gated by explicit authorization.
+
+---
+
 # Current handover — 2026-12-24 (latest verified integration snapshot)
 
 > This block supersedes older snapshot values further below. Verify live refs and checks before continuing.
