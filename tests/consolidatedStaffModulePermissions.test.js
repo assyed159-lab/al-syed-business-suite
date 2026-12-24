@@ -22,7 +22,9 @@ test("Cash Register requests, approvals and rejections use separate branch grant
   assert.match(migration, /request_cash_out/);
   assert.match(migration, /case when p_status=''approved'' then ''approve'' else ''reject'' end/);
   assert.match(migration, /Cash Register review permission required/);
-  assert.match(migration, /as restrictive[\\s\\S]*for select[\\s\\S]*cash_register/);
+  assert.ok(migration.includes("as restrictive"));
+  assert.ok(migration.includes("for select"));
+  assert.ok(migration.includes("has_branch_module_access(business_id, branch_id, 'cash_register', 'view', null)"));
   assert.match(migration, /c\.branch_id/);
 });
 
