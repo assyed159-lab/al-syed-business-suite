@@ -99,7 +99,7 @@ function ReportCard({ title, value, icon: Icon, color }) {
   );
 }
 
-export default function Reports({ branchId = "", branchIsDefault = false }) {
+export default function Reports({ branchId = "", branchIsDefault = false, canExport = false }) {
   const [period, setPeriod] = useState("month");
   const [manualTransactions, setManualTransactions] = useState([]);
   const [manualLedgerError, setManualLedgerError] = useState("");
@@ -425,6 +425,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   }[period];
 
   const handleExcelExport = () => {
+    if (!canExport) return;
     const rows = [
       ["AL SYED BUSINESS SUITE"],
       ["Business Reports"],
@@ -512,6 +513,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   };
 
   const handlePrint = () => {
+    if (!canExport) return;
     window.print();
   };
 
@@ -591,7 +593,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
           <option value="all">All Time</option>
         </select>
 
-        <div
+        {canExport && <div
           className="report-actions"
           style={{
             display: "flex",
@@ -662,7 +664,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
             <Printer size={18} />
             Print Report
           </button>
-        </div>
+        </div>}
       </section>
 
       <section style={{
