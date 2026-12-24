@@ -23,6 +23,7 @@ create table storage.objects (
   bucket_id text not null,
   name text not null
 );
+alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[]
 language sql immutable
 as $function$
