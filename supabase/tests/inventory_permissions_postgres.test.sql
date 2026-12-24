@@ -604,7 +604,45 @@ end;
 $reports_permission_provisioning$;
 
 select set_config('request.jwt.claim.role','authenticated',false);
-select 'Reports permission provisioning checks passed' as result;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+
+do $reports_access$
+begin
+  if not public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'reports','view',null
+  ) then
+    raise exception 'Explicit reports.view grant was not honored';
+  end if;
+  if public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'reports','export',null
+  ) then
+    raise exception 'reports.export must remain denied when only reports.view is granted';
+  end if;
+end;
+$reports_access$;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{reports,view}','false'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+do $reports_view_denied$
+begin
+  if public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'reports','view',null
+  ) then
+    raise exception 'Reports page access remained enabled after explicit reports.view denial';
+  end if;
+end;
+$reports_view_denied$;
+
+select 'Reports view and export authorization checks passed' as result;
 
 
 -- Legacy top-level create grants must not imply any newly introduced module grants.
