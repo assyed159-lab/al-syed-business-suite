@@ -97,6 +97,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [page, setPage] = useState("Dashboard");
+  const [viewMode, setViewMode] = useState("workspace");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
   const [branches, setBranches] = useState([]);
@@ -254,6 +255,24 @@ export default function App() {
     ? menu
     : menu.filter(([, name]) => staffPages.includes(name));
   const visibleMenu = isPlatformAdmin ? [...allowedMenu, [Mail, "Support Inbox"]] : allowedMenu;
+  const navigationMenu = viewMode === "pos"
+    ? visibleMenu.filter(([, name]) => name === "Sales & POS")
+    : visibleMenu.filter(([, name]) => name !== "Sales & POS");
+
+  const switchToPos = () => {
+    if (!isAdmin && !staffPages.includes("Sales & POS")) return;
+    setViewMode("pos");
+    setPage("Sales & POS");
+    setMobileMenuOpen(false);
+    document.querySelector(".main")?.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const switchToWorkspace = () => {
+    setViewMode("workspace");
+    setPage("Dashboard");
+    setMobileMenuOpen(false);
+    document.querySelector(".main")?.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const selectPage = name => {
     if (!isAdmin && !(isPlatformAdmin && name === "Support Inbox") && !staffPages.includes(name)) {
@@ -262,14 +281,16 @@ export default function App() {
     }
 
     setPage(name);
+    setViewMode(name === "Sales & POS" ? "pos" : "workspace");
     setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector(".main")?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleLogout = async () => {
     await signOut();
     setUser(null);
     setPage("Dashboard");
+    setViewMode("workspace");
     setMobileMenuOpen(false);
   };
 
@@ -427,7 +448,7 @@ export default function App() {
   ];
 
   return (
-    <div className="app">
+    <div className={`app ${viewMode === "pos" ? "app-pos-mode" : "app-workspace-mode"}`} >
       {mobileMenuOpen && (
         <button
           className="mobile-menu-overlay"
@@ -460,7 +481,7 @@ export default function App() {
 
         <p className="menu-label">MAIN MENU</p>
 
-        {visibleMenu.map(([Icon, name]) => (
+        {navigationMenu.map(([Icon, name]) => (
           <button
             key={name}
             className={`nav-item ${page === name ? "active" : ""}`}
@@ -487,6 +508,14 @@ export default function App() {
               <h2>{page}</h2>
               <p>Al Syed Business Suite</p>
             </div>
+            <button
+              type="button"
+              className="view-switcher"
+              onClick={viewMode === "pos" ? switchToWorkspace : switchToPos}
+              aria-label={viewMode === "pos" ? "Switch to other business features" : "Switch to point of sale"}
+            >
+              {viewMode === "pos" ? "Other Features" : "Switch to POS"}
+            </button>
           </div>
 
           <div className="topbar-actions">
