@@ -149,7 +149,7 @@ create policy "Paid business admins can upload business logos"
   for insert to authenticated
   with check (
     bucket_id = 'business-logos'
-    and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
+    and (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     and (storage.foldername(name))[2] = 'logo'
     and array_length(storage.foldername(name), 1) = 2
     and storage.extension(name) in ('png', 'jpg', 'jpeg', 'webp')
@@ -171,7 +171,7 @@ create policy "Paid business admins can list business logos"
   for select to authenticated
   using (
     bucket_id = 'business-logos'
-    and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
+    and (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     and (storage.foldername(name))[2] = 'logo'
     and public.is_business_admin(((storage.foldername(name))[1])::uuid)
     and exists (
