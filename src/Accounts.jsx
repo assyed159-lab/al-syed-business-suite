@@ -10,6 +10,7 @@ import {
   getCloudCashLedgerEntries
 } from "./supabase.js";
 import { calculateReceivedForPeriod, calculateSalesPaymentDetailGap, calculateExpenseLedgerDetailGap } from "./paymentReportUtils.js";
+import { publishAppMessage } from "./MessageCenter.jsx";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -90,7 +91,7 @@ function StatCard({ title, value, icon: Icon, color, note }) {
   );
 }
 
-export default function Accounts({ branchId = "", branchIsDefault = false }) {
+export default function Accounts({ branchId = "", branchIsDefault = false, user }) {
   const [period, setPeriod] = useState("month");
 
   const [sales, setSales] = useState([]);
@@ -225,6 +226,19 @@ export default function Accounts({ branchId = "", branchIsDefault = false }) {
   const purchasePaymentDetailGap = purchases.reduce((sum, item) => sum + Number(item.paymentDetailGap || 0), 0);
   const salesPaymentDetailGap = calculateSalesPaymentDetailGap(sales);
   const expenseLedgerDetailGap = calculateExpenseLedgerDetailGap(expenses, ledgerEntries);
+  useEffect(() => {
+    if (cloudStatus !== "ready") return;
+    const scope = { userId: user?.user?.id || user?.id || "local", businessId: user?.business_id || branchId || "default" };
+    const notices = [
+      { id: "accounts-sales-payment-detail-gap", amount: salesPaymentDetailGap, title: "Sales receipts without payment detail", message: "Yeh amount sales invoices mein received record hai, lekin matching cloud payment-event detail nahi mili. Isay cash, JazzCash, Easypaisa ya bank balance mein assume nahi kiya gaya aur cash ledger mein add nahi kiya gaya." },
+      { id: "accounts-purchase-payment-detail-gap", amount: purchasePaymentDetailGap, title: "Earlier purchase payments without detail", message: "Yeh paid amounts purchases mein maujood hain, lekin matching supplier payment allocation record nahi mila. Cash ledger mein add nahi kiye gaye." },
+      { id: "accounts-expense-ledger-detail-gap", amount: expenseLedgerDetailGap, title: "Expenses without matching cash-ledger detail", message: "Yeh expenses record mein maujood hain, lekin matching audited Money Out entry verify nahi hui. Is amount ko kisi payment method ya cash balance mein assume nahi kiya gaya." }
+    ];
+    notices.forEach(notice => {
+      if (notice.amount > 0.01) publishAppMessage(`${money(notice.amount)} — ${notice.message}`, { scope, id: notice.id, title: notice.title, type: "warning", source: "Accounts reconciliation" });
+    });
+  }, [cloudStatus, branchId, user?.user?.id, user?.id, user?.business_id, salesPaymentDetailGap, purchasePaymentDetailGap, expenseLedgerDetailGap]);
+
 
   const allPurchaseDue = purchases.reduce(
     (sum, item) => sum + Number(item.remaining || 0), 0
