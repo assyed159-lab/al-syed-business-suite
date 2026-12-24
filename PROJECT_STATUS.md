@@ -351,3 +351,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a 50,000-row per-table boundary test proving the export fails closed when the next page contains additional data.
 - Build, Cloud Backup Export, and supplier-payment PostgreSQL checks passed on the feature branch.
 - The cloud archive remains export-only; safe dependency-aware cloud restore is still unfinished. No production business data, database schema, or Edge Function was changed by this test-only work.
+
+## Supabase security recheck — read-only (2026-12-24)
+
+- Supabase Security/Performance checks report leaked-password protection disabled; keep public owner registration gated until the project owner enables it.
+- The linter flags 34 SECURITY DEFINER functions as callable by authenticated users. A live ACL expansion found 34 with authenticated EXECUTE, zero with anon EXECUTE, zero with PUBLIC EXECUTE, and all 34 have an explicit function-level `search_path` setting. A source scan found an `auth.uid()` reference in all 34; this is only a screening result and does not prove each function's business/branch authorization is correct.
+- The same review found four tables with multiple permissive authenticated SELECT policies: `business_members`, `business_settings`, `businesses`, and `vouchers`. These are performance/policy-composition review items, not proof of cross-tenant exposure; the policies must be reviewed together because permissive policies combine with OR semantics.
+- No production database setting, function grant, RLS policy, migration, Edge Function, or business row was changed during this review.
+- Supabase changelog review found the Dec 21, 2026 `http` extension schema-install change, Dec 2 Storage signed-URL expiry-claim change, and Nov 4 CLI v3 local-by-default behavior. The current web client does not use custom Storage signed URL tokens or a self-hosted extension install workflow; no immediate app change was identified. Do not upgrade CI/CLI to v3 without reviewing its hosted-change confirmation behavior.
