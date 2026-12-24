@@ -30,3 +30,21 @@ The dual registration feature is implemented on the integration branch. It is in
 
 - This branch has not applied migrations to the live database, deployed the Edge Function, changed Auth app metadata, or sent a customer invitation.
 - Keep PR #13 draft until the owner confirms the Super Admin account, SMTP/email setup and production activation window.
+
+## Controlled first Super Admin bootstrap
+
+The first platform-admin grant is a separate, owner-authorized operation. The application never grants this role to itself, and browser-editable `user_metadata` is not an authorization source.
+
+- A guarded one-time script is available at `scripts/grant-platform-admin.mjs`. It requires the exact Supabase Auth user UUID and matching confirmed email to be supplied independently, preserves existing `app_metadata`, changes only `app_metadata.platform_admin`, and reads the account back to verify the result.
+- Run it only from a trusted local terminal after the platform owner has approved the exact account. Never run it in a browser, CI job, or public/shared computer. Never commit or paste the service-role key.
+- In PowerShell, set the environment variables in the current terminal session (do not save them in the repository):
+  `$env:SUPABASE_URL = "https://YOUR-PROJECT.supabase.co"`
+  `$env:SUPABASE_SERVICE_ROLE_KEY = "<service-role key>"`
+  `$env:PLATFORM_ADMIN_USER_ID = "<exact Auth user UUID>"`
+  `$env:PLATFORM_ADMIN_EXPECTED_EMAIL = "<same account's confirmed email>"`
+  Then run:
+  `node scripts/grant-platform-admin.mjs --confirm-platform-admin-bootstrap`
+- The script fails closed if the confirmation flag, required values, exact account identity, matching email, or confirmed-email state is missing. It does not read or modify `user_metadata`. It is idempotent for the already-authorized account.
+- After successful verification, close the terminal and remove the temporary environment variables. Keep the service-role key server-side; do not add it to Vite variables or GitHub source.
+- This script has **not** been run against production. No account has been granted platform-admin access by this change.
+
