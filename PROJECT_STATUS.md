@@ -585,12 +585,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Do not merge or deploy the migration until those gates and owner authorization are complete.
 
 
-## Fractional inventory quantity support — draft PR #111 (2026-12-24)
+## Fractional inventory and purchase quantity support — merged and deployed (2026-12-24)
 
-- PR #111: https://github.com/assyed159-lab/al-syed-business-suite/pull/111; branch `fix/fractional-inventory-stock-quantities`.
-- Inventory opening stock, manual additions, and manual adjustments now accept up to three decimal places, matching the existing stock-adjustment RPC precision. Minimum-stock alert thresholds remain whole numbers.
-- Shared input parsing rejects negative, malformed, blank, and over-precision values. Focused unit tests cover accepted and rejected inputs.
-- The pull-request application Build check passed. PostgreSQL/RLS regression workflows are still running; this change is not merged or deployed.
+- PR #112: https://github.com/assyed159-lab/al-syed-business-suite/pull/112; squash-merged to `main` as `51d73abdaae65a8385958f05e752fbff6187cdc3`.
+- Opening stock, manual stock additions, manual adjustments, and purchase quantities accept up to three decimal places, matching the existing database precision. Minimum-stock thresholds remain whole numbers.
+- Shared parsing rejects blank, negative, malformed, and over-precision values; regression tests cover valid/invalid values and Inventory/Purchases inputs.
+- PR checks and the main Build and GitHub Pages Deploy workflows completed successfully for the merge commit.
+- PR #111 was closed as superseded by #112; it was not merged independently.
 - UI/validation only: no production schema, inventory quantity, or business data was changed.
 
 
