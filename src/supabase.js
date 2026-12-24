@@ -59,6 +59,8 @@ async function refreshSessionAccessToken(staleAccessToken) {
     return current.access_token;
   }
   if (!current?.refresh_token || !current?.user?.id) {
+    saveSession(null);
+    window.dispatchEvent(new Event("authSessionExpired"));
     throw new Error("Login session expire ho gayi. Dobara login karein.");
   }
 
