@@ -36,7 +36,8 @@ const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { max
 const methodName = value => ({
   jazzcash: "JazzCash",
   easypaisa: "Easypaisa",
-  bank: "Bank Transfer"
+  bank: "Bank Transfer",
+  cash: "Cash (in person)"
 }[value] || value);
 const statusStyle = status => ({
   display: "inline-block",
@@ -142,7 +143,7 @@ export default function SubscriptionPayments() {
       <section style={{ ...card, marginBottom: 18 }}>
         <h3 style={{ marginTop: 0 }}>Request Paid Subscription</h3>
         <p style={{ color: "#64748b", fontSize: 13, lineHeight: 1.6 }}>
-          JazzCash, Easypaisa ya Bank se payment karne se pehle official payment details aur plan ki final price Al Syed Group se confirm karein. Yahan transaction reference submit karein. Payment verify hone tak plan active nahi hoga.
+          JazzCash, Easypaisa, Bank ya Al Syed Group representative ko cash payment ka record submit karein. Cash ke liye authorized representative ki issued receipt number enter karein. Payment verify hone tak plan active nahi hoga.
         </p>
         <form onSubmit={submit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
           <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
@@ -162,12 +163,14 @@ export default function SubscriptionPayments() {
               <option value="jazzcash">JazzCash</option>
               <option value="easypaisa">Easypaisa</option>
               <option value="bank">Bank Transfer</option>
+              <option value="cash">Cash (in person)</option>
             </select>
           </label>
           <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
-            Transaction / reference number
-            <input required minLength={4} maxLength={120} value={reference} onChange={event => setReference(event.target.value)} placeholder="Enter transaction ID" style={field} />
+            {method === "cash" ? "Official cash receipt number" : "Transaction / reference number"}
+            <input required minLength={4} maxLength={120} value={reference} onChange={event => setReference(event.target.value)} placeholder={method === "cash" ? "Enter receipt issued by Al Syed representative" : "Enter transaction ID"} style={field} />
           </label>
+          {method === "cash" && <p style={{ gridColumn: "1 / -1", margin: 0, color: "#92400e", fontSize: 13 }}>Cash sirf Al Syed Group ke authorized representative ko dein aur official receipt zaroor hasil karein. Is form se payment khud-ba-khud approve nahi hoti.</p>}
           <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700, gridColumn: "1 / -1" }}>
             Note (optional)
             <textarea maxLength={500} value={note} onChange={event => setNote(event.target.value)} placeholder="Payment date or any details" rows={3} style={{ ...field, resize: "vertical" }} />
