@@ -38,6 +38,9 @@ test("subscription payment page submits a request and displays history without c
   assert.match(screen, /JazzCash/);
   assert.match(screen, /Easypaisa/);
   assert.match(screen, /Bank Transfer/);
+  assert.match(screen, /Cash \\(in person\\)/);
+  assert.match(screen, /Official cash receipt number/);
+  assert.match(screen, /payment khud-ba-khud approve nahi hoti/);
   assert.match(screen, /Payment Request History/);
   assert.match(screen, /Payment verify hone tak plan active nahi hoga/);
   assert.doesNotMatch(screen, /approveBusinessSubscriptionPayment/);
