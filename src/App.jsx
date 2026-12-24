@@ -730,7 +730,9 @@ export default function App() {
           </div>
         )}
 
-        {page === "Messages" ? (\n          <MessageCenter user={user} businessId={user?.business_id} online={networkOnline && !user?.offline} />\n        ) : page === "Branches" && isAdmin ? (
+        {page === "Messages" ? (
+          <MessageCenter user={user} businessId={user?.business_id} online={networkOnline && !user?.offline} />
+        ) : page === "Branches" && isAdmin ? (
           <BranchManagement />
         ) : page === "Stock Transfers" && isAdmin ? (
           <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
