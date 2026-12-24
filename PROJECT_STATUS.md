@@ -1,3 +1,12 @@
+## Voucher expiry Pakistan business-date correction — merged and deployed (2026-12-24)
+
+- PR #98: https://github.com/assyed159-lab/al-syed-business-suite/pull/98; squash-merged to `main` as `777eb15e7a4e68f2f5da434fc488654246aa0684`.
+- Voucher default expiry evaluation and the Vouchers screen now use the `Asia/Karachi` business date rather than the device's local timezone.
+- Added regression tests for the UTC instants immediately before and at Pakistan midnight.
+- All 8 PR CI workflows passed. Main Build run #51530524425 and GitHub Pages Deploy run #51530524366 both completed successfully for the merge commit.
+- Frontend and test changes only. No Supabase migration, RPC, Edge Function, authentication, payment, or production business data changed.
+- The server-side `commit_pos_sale` expiry guard remains a separate pending migration and still requires live-schema revalidation and explicit owner authorization before production rollout.
+
 # Al Syed Business Suite — Project Status
 
 Last reviewed: 2026-12-24
