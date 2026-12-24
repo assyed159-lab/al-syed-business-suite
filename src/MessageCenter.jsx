@@ -12,7 +12,13 @@ export function publishAppMessage(message, options = {}) {
   const scope = options.scope || {};
   const list = readAppMessages(scope);
   const type = ["success","warning","error","info"].includes(options.type) ? options.type : (/fail|error|expired|unavailable|invalid|denied|permission|nahi/i.test(text) ? "error" : "info");
-  const item = { id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random(), message: text.slice(0,4000), title: String(options.title || ({error:"Attention required",success:"Completed",warning:"Warning",info:"Information"}[type])), type, source: String(options.source || "App"), createdAt: new Date().toISOString(), readAt: null };
+  const item = { id: options.id || ((typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random()), message: text.slice(0,4000), title: String(options.title || ({error:"Attention required",success:"Completed",warning:"Warning",info:"Information"}[type])), type, source: String(options.source || "App"), createdAt: new Date().toISOString(), readAt: null };
+  const existingIndex = options.id ? list.findIndex(x => x.id === options.id) : -1;
+  if (existingIndex >= 0) {
+    const previous = list[existingIndex];
+    list[existingIndex] = { ...item, createdAt: previous.createdAt, readAt: previous.readAt };
+    try { localStorage.setItem(keyFor(scope), JSON.stringify(list)); window.dispatchEvent(new Event(EVENT)); return list[existingIndex]; } catch { return null; }
+  }
   const duplicate = list.find(x => x.message === item.message && x.source === item.source && Date.now() - new Date(x.createdAt).getTime() < 30000);
   if (duplicate) return duplicate;
   list.unshift(item);
