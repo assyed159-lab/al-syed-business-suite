@@ -1808,14 +1808,19 @@ export async function getCloudBranchInventory(branchId) {
       {},
       session.access_token
     )),
-    request(`/rest/v1/product_categories?select=id,name&business_id=eq.${business}&order=name.asc`, {}, session.access_token),
+    fetchAllPages(({ offset, limit }) => request(
+      `/rest/v1/product_categories?select=id,name,created_at&business_id=eq.${business}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
+      {},
+      session.access_token
+    )),
     fetchAllPages(({ offset, limit }) => request(
       `/rest/v1/stock_movements?select=*&business_id=eq.${business}&branch_id=eq.${branch}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
       {},
       session.access_token
     ))
   ]);
-  const categoryById = new Map((Array.isArray(categoryRows) ? categoryRows : []).map(row => [String(row.id), row.name]));
+  const categoriesByName = categoryRows.slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  const categoryById = new Map(categoriesByName.map(row => [String(row.id), row.name]));
   const products = productRows.map(row => ({
     ...row,
     cloud_id: row.id,
@@ -1839,8 +1844,8 @@ export async function getCloudBranchInventory(branchId) {
   }));
   return {
     products,
-    categories: (Array.isArray(categoryRows) ? categoryRows : []).map(row => row.name),
-    categoryRows: Array.isArray(categoryRows) ? categoryRows : [],
+    categories: categoriesByName.map(row => row.name),
+    categoryRows: categoriesByName,
     stockMovements
   };
 }
