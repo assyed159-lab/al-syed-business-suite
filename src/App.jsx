@@ -609,7 +609,7 @@ export default function App() {
                 </select>
               </label>
             )}
-            {businessSwitchError && <span role="status" title={businessSwitchError} style={{ color: "#b45309", fontSize: 11 }}>Business switch failed</span>}
+            {businessSwitchError && <span role="status" title={businessSwitchError} style={{ color: "#b45309", fontSize: 11 }}>{businessSwitchError}</span>}
             {branchLoadError && <span title={branchLoadError} style={{ color: "#b45309", fontSize: 11 }}>Branch list unavailable</span>}
 
             <span className="user-role">
