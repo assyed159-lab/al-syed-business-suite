@@ -121,6 +121,8 @@ export default function SuperAdminDashboard() {
   const [busyAction, setBusyAction] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [approvalPayment, setApprovalPayment] = useState(null);
+  const [verifiedAmountInput, setVerifiedAmountInput] = useState("");
   const [form, setForm] = useState({
     shopName: "", ownerName: "", email: "", mobile: "", address: "",
     planCode: "basic", periodDays: "30", paymentMethod: "cash",
@@ -258,19 +260,7 @@ export default function SuperAdminDashboard() {
     }
   }
 
-  async function reviewPayment(payment, decision) {
-    let verifiedAmount = null;
-    if (decision === "approved") {
-      const enteredAmount = window.prompt(
-        "JazzCash, Easypaisa ya bank record par independently verify ki hui actual received amount (PKR) enter karein. Sirf customer ki submitted amount copy na karein."
-      );
-      if (enteredAmount === null) return;
-      verifiedAmount = parseVerifiedPaymentAmount(enteredAmount);
-      if (verifiedAmount === null) {
-        setError("Verified amount valid positive number honi chahiye. Payment abhi pending hai.");
-        return;
-      }
-    }
+  async function executePaymentReview(payment, decision, verifiedAmount) {
     const key = "payment-review:" + payment.id;
     setBusyAction(key);
     setError("");
@@ -301,6 +291,31 @@ export default function SuperAdminDashboard() {
     } finally {
       setBusyAction("");
     }
+  }
+
+  function reviewPayment(payment, decision) {
+    if (decision === "approved" && payment.status === "pending") {
+      setError("");
+      setApprovalPayment(payment);
+      setVerifiedAmountInput("");
+      return;
+    }
+    // An already-approved payment can only reach this path for welcome-email retry.
+    // The server ignores the amount for an approved replay and does not re-activate it.
+    executePaymentReview(payment, decision, decision === "approved" ? Number(payment.amount) : null);
+  }
+
+  async function confirmPaymentApproval(event) {
+    event.preventDefault();
+    const verifiedAmount = parseVerifiedPaymentAmount(verifiedAmountInput);
+    if (verifiedAmount === null) {
+      setError("Verified amount valid positive number honi chahiye. Payment abhi pending hai.");
+      return;
+    }
+    const payment = approvalPayment;
+    setApprovalPayment(null);
+    setVerifiedAmountInput("");
+    if (payment) await executePaymentReview(payment, "approved", verifiedAmount);
   }
 
   const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12 };
@@ -596,6 +611,54 @@ export default function SuperAdminDashboard() {
           </div>
           {selectedShop.registration_notes && <p style={{ marginBottom: 0, color: "#64748b", fontSize: 12 }}>Registration notes: {selectedShop.registration_notes}</p>}
         </section>
+      )}
+      {approvalPayment && (
+        <div
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !busyAction) setApprovalPayment(null);
+          }}
+          style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,.62)", display: "grid", placeItems: "center", padding: 16 }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="payment-verification-title"
+            style={{ ...panel, width: "min(100%, 460px)", boxSizing: "border-box", display: "grid", gap: 14 }}
+          >
+            <div>
+              <div style={{ color: "#0f766e", fontSize: 11, fontWeight: 850, letterSpacing: 1 }}>SECURE PAYMENT REVIEW</div>
+              <h3 id="payment-verification-title" style={{ margin: "5px 0" }}>Verify received amount</h3>
+              <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>
+                {methodName(approvalPayment.payment_method)} · Reference: {approvalPayment.payment_reference}
+              </p>
+            </div>
+            <div style={{ background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 9, padding: 11, color: "#9a3412", fontSize: 13 }}>
+              Customer ki submitted amount copy na karein. JazzCash, Easypaisa ya bank record par actual received amount independently verify karein. Amount match na hui to activation reject hogi.
+            </div>
+            <form onSubmit={confirmPaymentApproval} style={{ display: "grid", gap: 12 }}>
+              <label style={{ display: "grid", gap: 6, color: "#334155", fontSize: 12, fontWeight: 750 }}>
+                Actual verified amount (PKR)
+                <input
+                  type="number"
+                  min="0.01"
+                  max="9999999999.99"
+                  step="0.01"
+                  required
+                  autoFocus
+                  value={verifiedAmountInput}
+                  onChange={event => setVerifiedAmountInput(event.target.value)}
+                  style={field}
+                  placeholder="Enter amount confirmed in payment record"
+                />
+              </label>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" disabled={!!busyAction} onClick={() => setApprovalPayment(null)} style={secondary}>Cancel</button>
+                <button type="submit" disabled={!!busyAction} style={primary}>Confirm & Activate</button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
     </div>
   );
