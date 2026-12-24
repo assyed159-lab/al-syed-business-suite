@@ -7,6 +7,7 @@ const fixture = await readFile(new URL("../supabase/tests/subscription_review_po
 const postgresTest = await readFile(new URL("../supabase/tests/subscription_review_postgres.test.sql", import.meta.url), "utf8");
 const edge = await readFile(new URL("../supabase/functions/admin-shop-management/index.ts", import.meta.url), "utf8");
 const paymentReview = await readFile(new URL("../supabase/functions/review-subscription-payment/index.ts", import.meta.url), "utf8");
+const paymentReviewAuditMigration = await readFile(new URL("../supabase/migrations/20261224100000_atomic_subscription_review_audit.sql", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const login = await readFile(new URL("../src/Login.jsx", import.meta.url), "utf8");
@@ -78,8 +79,10 @@ test("Edge Function never trusts browser-supplied roles or exposes the service r
   assert.match(edge, /platform_admin_register_shop/);
   assert.match(edge, /platform_admin_manage_shop_subscription/);
   assert.match(paymentReview, /review_business_subscription_payment/);
-  assert.match(paymentReview, /online_payment_approved/);
-  assert.match(paymentReview, /online_payment_rejected/);
+  assert.match(paymentReviewAuditMigration, /online_payment_approved/);
+  assert.match(paymentReviewAuditMigration, /online_payment_rejected/);
+  assert.match(paymentReviewAuditMigration, /insert into public\.platform_admin_audit_logs/);
+  assert.match(paymentReviewAuditMigration, /same transaction/i);
   assert.match(paymentReview, /api\.resend\.com\/emails/);
   assert.match(paymentReview, /RESEND_API_KEY/);
   assert.match(paymentReview, /ALSYED_FROM_EMAIL/);
