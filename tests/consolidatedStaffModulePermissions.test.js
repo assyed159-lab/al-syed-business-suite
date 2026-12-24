@@ -45,3 +45,46 @@ test("PostgreSQL fixture and integration suite cover all three permission groups
     assert.ok(postgres.includes(marker), `Missing PostgreSQL coverage for ${marker}`);
   }
 });
+
+const invitation = readFileSync(new URL("../supabase/functions/invite-branch-staff/index.ts", import.meta.url), "utf8");
+const staffUi = readFileSync(new URL("../src/UserManagement.jsx", import.meta.url), "utf8");
+const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const cashUi = readFileSync(new URL("../src/CashRegister.jsx", import.meta.url), "utf8");
+const reportsUi = readFileSync(new URL("../src/Reports.jsx", import.meta.url), "utf8");
+const client = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
+
+test("staff invitation accepts all supported module grants as literal booleans", () => {
+  for (const module of ["purchases", "expenses", "supplier_payments", "customer_payments", "cash_register", "reports"]) {
+    assert.ok(invitation.includes(module), `Invitation handler missing ${module}`);
+  }
+  assert.match(invitation, /financialModules/);
+  assert.match(invitation, /cashRegisterActions/);
+  assert.match(invitation, /reportsActions/);
+});
+
+test("Staff Management exposes each module permission with default-deny values", () => {
+  for (const label of ["Create Purchase", "Create Expense", "Record Supplier Payment", "Record Customer Payment", "View Cash Register", "Request Cash In", "Request Cash Out", "Approve Cash Request", "Reject Cash Request", "View Business Reports", "Export / Print Reports"]) {
+    assert.ok(staffUi.includes(label), `Missing staff permission control: ${label}`);
+  }
+  assert.match(staffUi, /purchases: \{ create: false \}/);
+  assert.match(staffUi, /cash_register: \{ view: false/);
+  assert.match(staffUi, /reports: \{ view: false, export: false \}/);
+});
+
+test("Cash Register UI checks branch permissions and hides unauthorized actions", () => {
+  assert.match(cashUi, /getCurrentBranchPermissions/);
+  assert.match(cashUi, /canRequestCashIn/);
+  assert.match(cashUi, /canRequestCashOut/);
+  assert.match(cashUi, /canApprove/);
+  assert.match(cashUi, /canReject/);
+  assert.match(cashUi, /permissionsLoading/);
+});
+
+test("Reports navigation, viewing and export controls are independently gated", () => {
+  assert.match(app, /branchPermissions\.reports\?\.view === true/);
+  assert.match(app, /page === "Reports" && canViewReports/);
+  assert.match(reportsUi, /canExport = false/);
+  assert.match(reportsUi, /if \(!canExport\) return;/);
+  assert.match(reportsUi, /\{canExport && <div/);
+  assert.match(client, /get_current_branch_permissions/);
+});
