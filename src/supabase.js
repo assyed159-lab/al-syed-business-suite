@@ -151,15 +151,14 @@ async function loadMembershipContext(userId, accessToken) {
 async function getAuthorizedMembership(userId, accessToken, selectedBusinessId = "") {
   const context = await loadMembershipContext(userId, accessToken);
   const { businessRows, groupRows, businesses } = context;
+  const preferredBusinessId = selectedBusinessId || getPreferredBusinessId(userId);
 
-  // Branch staff are business members, but deliberately are not group managers.
-  // Their login is valid only while they have an active assignment to an active branch.
-  if (
-    businessRows.length === 1 &&
-    businessRows[0]?.role === "staff" &&
-    groupRows.length === 0
-  ) {
-    const business = businesses.find(row => row.id === businessRows[0].business_id);
+  // Branch staff may have no group membership. Validate each selected business
+  // against the database's active branch assignment before resolving that context.
+  if (groupRows.length === 0 && businessRows.every(row => row?.role === "staff")) {
+    const selectedMembership = businessRows.find(row => row.business_id === preferredBusinessId)
+      || businessRows[0];
+    const business = businesses.find(row => row.id === selectedMembership?.business_id);
     if (!business?.id || !business?.group_id) {
       throw new Error("Staff account ki Business aur Group mapping mukammal nahi.");
     }
@@ -185,7 +184,6 @@ async function getAuthorizedMembership(userId, accessToken, selectedBusinessId =
     };
   }
 
-  const preferredBusinessId = selectedBusinessId || getPreferredBusinessId(userId);
   return resolveAuthorizedMembership({
     userId,
     ...context,
@@ -202,21 +200,29 @@ export async function getAvailableBusinessMemberships() {
     session.user.id,
     session.access_token
   );
-  if (
-    businessRows.length === 1 &&
-    businessRows[0]?.role === "staff" &&
-    groupRows.length === 0
-  ) {
-    const business = businesses.find(row => row.id === businessRows[0].business_id);
-    if (!business) throw new Error("Staff business mapping nahi mili.");
-    return [{
-      business_id: business.id,
-      business_name: business.name || "",
-      group_id: business.group_id,
-      business_role: "staff",
-      group_role: null,
-      role: "staff"
-    }];
+  if (groupRows.length === 0 && businessRows.every(row => row?.role === "staff")) {
+    const options = await Promise.all(businessRows.map(async membership => {
+      const business = businesses.find(row => row.id === membership.business_id);
+      if (!business) return null;
+      const hasActiveBranch = await request(
+        "/rest/v1/rpc/has_active_branch_membership_for_business",
+        {
+          method: "POST",
+          body: JSON.stringify({ p_business_id: business.id })
+        },
+        session.access_token
+      );
+      if (hasActiveBranch !== true) return null;
+      return {
+        business_id: business.id,
+        business_name: business.name || "",
+        group_id: business.group_id,
+        business_role: "staff",
+        group_role: null,
+        role: "staff"
+      };
+    }));
+    return options.filter(Boolean);
   }
   return listAuthorizedBusinessMemberships({
     userId: session.user.id,
