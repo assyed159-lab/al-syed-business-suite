@@ -264,7 +264,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
       return;
     }
     if (!replacementProduct || Number(replacementQuantity) <= 0 || Math.round(Number(replacementQuantity) * 1000) / 1000 !== Number(replacementQuantity)) {
-      setMessage("Replacement product aur valid whole quantity select karein.");
+      setMessage("Replacement quantity 0.001 se 999999 tak aur maximum 3 decimal places honi chahiye.");
       return;
     }
     if (Number(replacementProduct.quantity || 0) < Number(replacementQuantity)) {
@@ -409,7 +409,7 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
                 </select>
               </label>
               <label style={{ display: "grid", gap: 6, maxWidth: 180 }}>Replacement quantity
-                <input style={styles.input} type="number" min="1" step="0.001" value={replacementQuantity} onChange={event => setReplacementQuantity(event.target.value)} />
+                <input style={styles.input} type="number" min="0.001" max="999999" step="0.001" value={replacementQuantity} onChange={event => setReplacementQuantity(event.target.value)} />
               </label>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10 }}>
                 <div><span style={styles.muted}>Return value</span><strong style={{ display: "block" }}>{money(returnTotal)}</strong></div>
