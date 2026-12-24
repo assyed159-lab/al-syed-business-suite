@@ -60,3 +60,17 @@ test("invalid report dates are excluded safely", () => {
   assert.equal(getRecordDate({ date: "not-a-date" }), null);
   assert.equal(isInRange({ date: "not-a-date" }, new Date(2026, 11, 1), new Date(2026, 11, 31)), false);
 });
+
+test("date-only business dates reject impossible calendar days without rolling over", () => {
+  assert.equal(getRecordDate({ date: "2026-02-31" }), null);
+  assert.equal(getRecordDate({ date: "2026-13-01" }), null);
+  assert.equal(getRecordDate({ date: "2026-04-31" }), null);
+});
+
+test("date-only business dates accept valid leap days only in leap years", () => {
+  const leapDay = getRecordDate({ date: "2024-02-29" });
+  assert.equal(leapDay.getFullYear(), 2024);
+  assert.equal(leapDay.getMonth(), 1);
+  assert.equal(leapDay.getDate(), 29);
+  assert.equal(getRecordDate({ date: "2025-02-29" }), null);
+});
