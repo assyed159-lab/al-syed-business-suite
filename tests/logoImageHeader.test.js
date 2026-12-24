@@ -41,3 +41,17 @@ test("header parser rejects MIME mismatches, malformed inputs, and decompression
   assert.equal(readRasterDimensions(new Uint8Array([1, 2, 3]), "image/png"), null);
   assert.equal(isSafeLogoDimensions({ width: 0, height: 10 }), false);
 });
+
+test("small WebP lossless headers are accepted without requiring extended-header length", () => {
+  const bytes = new Uint8Array(25);
+  bytes.set(new TextEncoder().encode("RIFF"), 0);
+  bytes.set(new TextEncoder().encode("WEBP"), 8);
+  bytes.set(new TextEncoder().encode("VP8L"), 12);
+  new DataView(bytes.buffer).setUint32(16, 5, true);
+  bytes[20] = 0x2f;
+  bytes[21] = 9;
+  bytes[22] = 0;
+  bytes[23] = 9;
+  bytes[24] = 0;
+  assert.deepEqual(readRasterDimensions(bytes, "image/webp"), { width: 10, height: 37 });
+});
