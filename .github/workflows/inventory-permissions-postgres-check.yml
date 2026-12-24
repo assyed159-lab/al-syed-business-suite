@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/inventory-server-permission-enforcement
+      - feature/consolidated-staff-module-permissions
   pull_request:
     branches:
       - main
