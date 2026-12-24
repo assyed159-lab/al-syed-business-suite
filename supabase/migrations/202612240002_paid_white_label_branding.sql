@@ -168,42 +168,19 @@ create policy "Business admins can list their business logos for cleanup"
     and public.is_business_admin(((storage.foldername(name))[1])::uuid)
   );
 
--- Keep the exact current logo visible to its owner after expiry so the
--- owner can delete the object before clearing its branding reference. This
--- does not grant listing access to unrelated objects in the business folder.
+-- Logo objects contain only public shop branding assets. Keep listing scoped
+-- to the business admin's own logo folder even after expiry so abandoned
+-- replacements and expired logos can be cleaned up safely.
 drop policy if exists "Business admins can read their current logo for cleanup" on storage.objects;
-create policy "Business admins can read their current logo for cleanup"
+create policy "Business admins can read their business logos for cleanup"
   on storage.objects
   for select to authenticated
-  using (
-    bucket_id = 'business-logos'
-    and (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-drop policy if exists "Business admins can clean up their business logos" on storage.objects;
-create policy "Business admins can clean up their business logos"
-  on storage.objects
-  for delete to authenticated
   using (
     bucket_id = 'business-logos'
     and (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     and (storage.foldername(name))[2] = 'logo'
     and array_length(storage.foldername(name), 1) = 2
     and public.is_business_admin(((storage.foldername(name))[1])::uuid)
-  );
-
-comment on table public.business_subscription_entitlements is
-  'Server-managed subscription entitlements. Browser clients have read-only access; only trusted billing/admin services may grant paid features.';
-comment on table public.business_branding is
-  'Per-business white-label assets. Non-null logo paths require an active server-managed paid entitlement; business admins may clear an expired logo.';
-
-    and (storage.foldername(name))[2] = 'logo'
-    and array_length(storage.foldername(name), 1) = 2
-    and public.is_business_admin(((storage.foldername(name))[1])::uuid)
-    and exists (
-      select 1
-      from public.business_branding b
-      where b.business_id = ((storage.foldername(name))[1])::uuid
-        and b.logo_path = name
-    )
   );
 
 drop policy if exists "Paid business admins can delete business logos" on storage.objects;
