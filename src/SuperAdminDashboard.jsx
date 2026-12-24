@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { filterPlatformAdminShops, getPlatformAdminSummary } from "./platformAdminUtils.js";
+import { filterPlatformAdminShops, getPlatformAdminSummary, parseVerifiedPaymentAmount } from "./platformAdminUtils.js";
 import {
   getPlatformAdminShops,
   registerShopManually,
@@ -259,6 +259,18 @@ export default function SuperAdminDashboard() {
   }
 
   async function reviewPayment(payment, decision) {
+    let verifiedAmount = null;
+    if (decision === "approved") {
+      const enteredAmount = window.prompt(
+        "JazzCash, Easypaisa ya bank record par independently verify ki hui actual received amount (PKR) enter karein. Sirf customer ki submitted amount copy na karein."
+      );
+      if (enteredAmount === null) return;
+      verifiedAmount = parseVerifiedPaymentAmount(enteredAmount);
+      if (verifiedAmount === null) {
+        setError("Verified amount valid positive number honi chahiye. Payment abhi pending hai.");
+        return;
+      }
+    }
     const key = "payment-review:" + payment.id;
     setBusyAction(key);
     setError("");
@@ -267,7 +279,7 @@ export default function SuperAdminDashboard() {
       const result = await reviewPlatformSubscriptionPayment({
         paymentId: payment.id,
         decision,
-        verifiedAmount: payment.amount,
+        verifiedAmount,
         periodDays: manage.periodDays,
         maxDevices: manage.maxDevices,
         adminNote: manage.note || (decision === "approved" ? "Payment verified by Super Admin" : "Payment rejected by Super Admin")
