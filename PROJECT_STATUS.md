@@ -369,11 +369,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - User/business/branch-scoped local access is now implemented. Before wiring this into user sessions, add logout/account-switch cleanup, stale-cache controls, storage-quota handling, and real-browser tests. No offline customer or product data is being cached by the current app because these APIs are not wired into UI.
 - Do not enable checkout or sync replay until the server contract and staged browser acceptance tests pass.
 
-## POS / workspace switching and viewport-contained layout — draft PR (2026-12-24)
+## POS / workspace switching and viewport-contained layout — merged and deployed (2026-12-24)
 
-- Added a dedicated top-level mode switch: **Switch to POS** opens the existing Sales & POS module; **Other Features** returns to the Dashboard and full business navigation.
+- PR #71 merged to `main` as commit `0d47af07a1f8d65b2f4f2546af3266b901c1bfbf`.
+- Added a top-level **Switch to POS** action that opens the existing Sales & POS module; **Other Features** returns to the Dashboard and full business navigation.
 - The sidebar is mode-aware: POS mode keeps the POS destination focused; workspace mode exposes the existing permitted feature navigation. Existing role-based menu filtering remains in place.
-- Converted the signed-in application shell to a fixed device viewport. The sidebar and main workspace now manage their own scrolling instead of extending the document body; mobile retains its drawer navigation and compact layout.
-- Long lists, tables, and feature content may still scroll inside their working area where required. The change does not promise that every report or form can fit on one screen at every device size.
-- Existing business modules, data access, authentication, POS checkout logic, and database schema are unchanged. No live data or Supabase configuration was modified.
-- This is a draft UI change pending full CI and responsive/browser verification. Do not describe it as live until merged and the Pages deployment succeeds.
+- The signed-in application shell uses the device viewport. The sidebar and main workspace manage their own scrolling; mobile retains its drawer navigation and compact layout.
+- Long lists, tables, and feature content may still scroll inside their working area where required; not every report or form is forced to fit on one screen.
+- Logout resets the mode so the next account starts in the normal workspace.
+- All 7 GitHub Actions checks passed on the final PR head, including build, storage tests, and PostgreSQL integration/regression checks. Main-branch Build run `51487680466` and GitHub Pages Deploy run `51487680531` both completed successfully.
+- Existing business modules, data access, authentication, POS checkout logic, and database schema were preserved. No live data or Supabase configuration was modified.
+- Physical-device/browser acceptance is still recommended to validate actual screen dimensions and touch behavior.
