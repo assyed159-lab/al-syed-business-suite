@@ -1792,7 +1792,7 @@ export default function Sales(props) {
             type="button"
             aria-pressed={design === "screenshot"}
             onClick={() => setDesign("screenshot")}
-            disabled={cartCount > 0}
+            disabled={switchDisabled}
             style={{
               border: design === "screenshot" ? "1px solid #b58a3a" : "1px solid #cbd5e1",
               background: design === "screenshot" ? "#172554" : "#fff",
@@ -1802,8 +1802,8 @@ export default function Sales(props) {
               minHeight: 38,
               fontSize: 12,
               fontWeight: 750,
-              cursor: cartCount > 0 ? "not-allowed" : "pointer",
-              opacity: cartCount > 0 ? 0.55 : 1
+              cursor: switchDisabled ? "not-allowed" : "pointer",
+              opacity: switchDisabled ? 0.55 : 1
             }}
           >
             Screenshot POS
