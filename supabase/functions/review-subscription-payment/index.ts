@@ -143,54 +143,6 @@ async function sendOnlineActivationEmail(
   return { status: "sent" };
 }
 
-async function recordOnlinePaymentReviewAudit(
-  supabaseUrl: string,
-  serviceRoleKey: string,
-  payment: Record<string, unknown>,
-  actorUserId: string,
-  decision: string,
-  adminNote: string | null,
-  verifiedAmount: unknown,
-  periodDays: unknown,
-  maxDevices: unknown
-) {
-  const headers = {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
-    "Content-Type": "application/json"
-  };
-  const requestId = String(payment.id);
-  const lookup = await fetch(
-    `${supabaseUrl}/rest/v1/platform_admin_audit_logs?select=id&request_id=eq.${encodeURIComponent(requestId)}&limit=1`,
-    { headers }
-  );
-  if (!lookup.ok) return "failed";
-  const existing = await lookup.json();
-  if (existing?.length) return "already_recorded";
-
-  const insert = await fetch(`${supabaseUrl}/rest/v1/platform_admin_audit_logs`, {
-    method: "POST",
-    headers: { ...headers, Prefer: "return=minimal" },
-    body: JSON.stringify({
-      request_id: requestId,
-      actor_user_id: actorUserId,
-      action: decision === "approved" ? "online_payment_approved" : "online_payment_rejected",
-      target_business_id: payment.business_id,
-      details: {
-        payment_id: requestId,
-        decision,
-        requested_plan: payment.requested_plan,
-        amount: payment.amount,
-        verified_amount: verifiedAmount,
-        period_days: periodDays,
-        max_devices: maxDevices,
-        admin_note: adminNote
-      }
-    })
-  });
-  return insert.ok || insert.status === 409 ? "recorded" : "failed";
-}
-
 async function recordActivationEmailError(
   supabaseUrl: string,
   serviceRoleKey: string,
@@ -365,20 +317,8 @@ Deno.serve(async (request) => {
     return json({ error: "Payment request has already been reviewed with a different decision." }, 409, origin);
   }
 
-  const auditStatus = await recordOnlinePaymentReviewAudit(
-    supabaseUrl,
-    serviceRoleKey,
-    { ...payment, id: paymentId },
-    operator.id,
-    String(decision),
-    adminNote,
-    verifiedAmount,
-    periodDays,
-    maxDevices
-  );
-
   if (decision !== "approved" || result.status !== "approved") {
-    return json({ ...result, audit_log_status: auditStatus }, 200, origin);
+    return json({ ...result }, 200, origin);
   }
 
   try {
@@ -396,9 +336,9 @@ Deno.serve(async (request) => {
         email.error || "Email sender is not configured yet."
       );
     }
-    return json({ ...result, audit_log_status: auditStatus, welcome_email_status: email.status, welcome_email_error: email.error || null }, 200, origin);
+    return json({ ...result, welcome_email_status: email.status, welcome_email_error: email.error || null }, 200, origin);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Welcome email could not be sent.";
     await recordActivationEmailError(supabaseUrl, serviceRoleKey, paymentId, message);
-    return json({ ...result, audit_log_status: auditStatus, welcome_email_status: "failed", welcome_email_error: message }, 200, origin);
+    return json({ ...result, welcome_email_status: "failed", welcome_email_error: message }, 200, origin);
   }});
