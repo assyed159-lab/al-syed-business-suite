@@ -45,8 +45,12 @@ export function createOfflineRecoveryExport({
         amounts.subtotal < 0 || amounts.discount < 0 ||
         amounts.discount > amounts.subtotal || amounts.total < 0 ||
         amounts.received < 0 ||
-        Math.round((amounts.subtotal - amounts.discount) * 100) !== Math.round(amounts.total * 100)) {
+        Math.round(amounts.total * 100) > Math.round((amounts.subtotal - amounts.discount) * 100)) {
       throw new Error("Recovery export mein sale amounts durust nahi.");
+    }
+    const calculatedSubtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+    if (Math.round(calculatedSubtotal * 100) !== Math.round(amounts.subtotal * 100)) {
+      throw new Error("Recovery export mein subtotal product quantities aur prices se match nahi karta.");
     }
 
     return {

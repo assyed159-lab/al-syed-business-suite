@@ -50,6 +50,17 @@ test("exports scoped pending sales in a versioned recovery file without session 
   assert.equal(json.includes("user-1"), false);
 });
 
+test("accepts a valid partial-total sale under the offline sale envelope rules", () => {
+  const json = createOfflineRecoveryExport({
+    ...scope,
+    sales: [{
+      ...sale,
+      sale: { ...sale.sale, total: 180, discount: 10, received: 100 }
+    }]
+  });
+  assert.equal(JSON.parse(json).sales[0].sale.total, 180);
+});
+
 test("refuses empty, invalid, synced, and out-of-scope recovery exports", () => {
   assert.throws(() => createOfflineRecoveryExport({ ...scope, sales: [] }));
   assert.throws(() => createOfflineRecoveryExport({ businessId: scope.businessId, branchId: scope.branchId, sales: [sale] }));
@@ -63,5 +74,9 @@ test("refuses empty, invalid, synced, and out-of-scope recovery exports", () => 
   assert.throws(() => createOfflineRecoveryExport({
     ...scope,
     sales: [{ ...sale, sale: { ...sale.sale, items: [{ productId: "", quantity: 0, unitPrice: -1 }] } }]
+  }));
+  assert.throws(() => createOfflineRecoveryExport({
+    ...scope,
+    sales: [{ ...sale, sale: { ...sale.sale, subtotal: 201 } }]
   }));
 });
