@@ -26,7 +26,7 @@ const newIdempotencyKey = () => {
   });
 };
 
-export default function Suppliers({ branchId = "" }) {
+export default function Suppliers({ branchId = "", canCreatePayment = false }) {
   const [suppliers, setSuppliers] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -147,6 +147,7 @@ export default function Suppliers({ branchId = "" }) {
   );
 
   const recordSupplierPayment = async () => {
+    if (!canCreatePayment) return alert("Aapko supplier payment ki permission nahi di gayi.");
     if (cloudStatus !== "ready" || paymentSaving) return alert("Cloud supplier system ready nahi.");
     if (!selectedPaymentSupplier) return alert("Outstanding balance wala supplier select karein.");
     const amount = Number(paymentForm.amount);
@@ -296,7 +297,7 @@ export default function Suppliers({ branchId = "" }) {
           <button className="supplier-btn supplier-secondary" type="button" disabled={cloudStatus==="loading"||saving} onClick={loadCloud}>Refresh Cloud Data</button>
         </div>
       </section>
-      <section className="supplier-card">
+      {canCreatePayment && <section className="supplier-card">
         <h3>Record Supplier Payment</h3>
         <p style={{fontSize:11,color:"#7d899c",marginTop:-8,marginBottom:16}}>
           Payment secure RPC se post hogi, outstanding purchase invoices par oldest-first allocate hogi aur cash ledger mein entry banegi.
@@ -327,7 +328,7 @@ export default function Suppliers({ branchId = "" }) {
         <div className="supplier-actions">
           <button className="supplier-btn supplier-primary" type="button" disabled={cloudStatus!=="ready"||paymentSaving||!selectedPaymentSupplier} onClick={recordSupplierPayment}>{paymentSaving?"Posting Payment...":"Record Supplier Payment"}</button>
         </div>
-      </section>
+      </section>}
       <section className="supplier-kpis">
         <div className="supplier-kpi"><small>Registered / Recorded Suppliers</small><strong>{summaries.length}</strong></div>
         <div className="supplier-kpi"><small>Total Purchases</small><strong>{money(totalPurchases)}</strong></div>
