@@ -451,5 +451,17 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Integrated `clearOfflineUserCache` into the normal logout flow. It removes the current account's cached branch snapshots and already-synced outbox records, while preserving all non-synced sale records, including future/unknown states.
 - If IndexedDB cleanup is blocked or unavailable, logout continues and a warning is logged; no unsynced sale is deliberately deleted by the cleanup helper.
 - PR #83 passed all 8 GitHub Actions checks, including application build, offline storage regression tests, and PostgreSQL integration workflows.
-- Main-branch Build and GitHub Pages Deploy were triggered for PR #83 merge commit; completion must be verified before calling this change live.
+- Main-branch Build and GitHub Pages Deploy both completed successfully for PR #83 merge commit.
 - No Supabase schema/RPC, Edge Function, server replay, offline checkout, or live business data changed.
+
+
+## Offline POS manual recovery export — PR #85 (2026-12-24)
+
+- PR #85: https://github.com/assyed159-lab/al-syed-business-suite/pull/85; branch `feature/manual-offline-sale-recovery-export`.
+- Added a user-initiated JSON download for non-synced offline sales in the currently selected business/branch/user scope.
+- Export includes the sale envelope fields required to identify and manually recover the sale, with a format/version marker. It deliberately excludes authentication/session secrets and the internal user ID.
+- The POS warns that exported files contain customer and sale details and should be stored securely. The file is generated locally; nothing is uploaded automatically.
+- Export rejects empty, synced, malformed, and out-of-scope records. Offline checkout and automatic replay remain disabled.
+- Added unit tests for scope validation, content preservation, and exclusion of session secrets.
+- PR checks and deployment are pending; do not treat this feature as live until all required checks pass and the merge deployment is verified.
+- PR #84 documentation checkpoint merged as `2c002c14cacf40aaf6fb02fc8badb2c173dfb91e`; all 8 checks passed. Main Build and GitHub Pages Deploy both completed successfully.
