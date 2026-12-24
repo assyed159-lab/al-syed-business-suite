@@ -97,8 +97,7 @@ The implementation's activation checklist is in `docs/dual-shop-registration-act
 
 PR #31 merged as commit `ce3a81c074088654b94be3940bf7d5e46b1faa68`. Root cause: migration `202612210043_remove_cross_branch_financial_policy_bypasses.sql` removed legacy permissive SELECT policies but left only restrictive branch policies. PostgreSQL therefore returned zero visible rows to authenticated users even though financial records existed.
 
-- Added branch-scoped permissive SELECT policies paired with the existing restrictive `has_branch_access(..., 'view')` checks for sales, sale items, expenses, purchases, purchase items, cash ledger entries, cash register transactions, and sale payment ledger rows.
-- Added PostgreSQL integration CI proving assigned-branch rows are visible and other-branch rows remain hidden.
+- Added branch-scoped permissive SELECT policies paired with the existing restrictive `has_branch_access(..., 'view')` checks for sales, sale items, expenses, purchases, purchase items, cash ledger entries, cash register transactions, and sale payment ledger rows.- Added PostgreSQL integration CI proving assigned-branch rows are visible and other-branch rows remain hidden.
 - All six PR workflows passed: build, branch financial read RLS, business settings RLS, support tickets RLS, cloud backup export, and cloud stock transfer.
 - Applied the migration to the live Supabase database and verified as the authenticated owner: 12 sales (Rs. 15,650 total, Rs. 2,920 recorded profit), 3 expenses (Rs. 701), 3 purchases (Rs. 3,300), and 14 sale-item rows are now visible under RLS.
 - No existing business records were modified. Today's sales can still correctly show zero when no sale was recorded on the current date; latest existing sale date in Pakistan timezone is 2026-12-19.
@@ -197,7 +196,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Draft PR #1 (`security/staff-module-permissions`) remains unmerged and must not be deployed as-is. Its migration filename is `20261221080000_staff_module_permissions.sql`, while production migration history already contains `20261222161622 inventory_module_permission_enforcement`; the proposed migration version is older than the latest applied production migration and needs a fresh, correctly ordered migration/rebase before any production rollout. Its existing CI fixture passing does not remove this live migration-order blocker.
 - The report CSV formula-injection protection is already present in current `main` via `src/csvExportUtils.js` and `tests/csvExportUtils.test.js`; the old draft PR #29 is stale/duplicative and should not be merged or repeated.
 - This review was read-only. No production migration, function grant, RLS policy, Edge Function, business record, or user setting was changed.
-
 ## Active-branch module permission enforcement — merged and deployed (2026-12-23)
 
 - The earlier draft PR #41 was superseded and closed; its duplicate migration must not be applied separately.
@@ -297,7 +295,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All 8 required CI checks passed. Main Build and GitHub Pages Deploy both passed for the merge commit.
 - This verifies the browser-local restore utility only. The Supabase cloud export remains an archive, not a one-click database restore. Cloud restore still needs a separate dependency-safe plan and isolated recovery test.
 - No Supabase schema, cloud records, or live shop data were changed.
-
 ## Remaining staff authorization gaps — audit finding (2026-12-23)
 
 - `permissionUtils.js` already defines action names for Sales returns, refund payout confirmation, exchanges, and cash-register request/review, but the live RPC guards do not yet enforce all of those module-specific actions.
@@ -351,3 +348,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a 50,000-row per-table boundary test proving the export fails closed when the next page contains additional data.
 - Build, Cloud Backup Export, and supplier-payment PostgreSQL checks passed on the feature branch.
 - The cloud archive remains export-only; safe dependency-aware cloud restore is still unfinished. No production business data, database schema, or Edge Function was changed by this test-only work.
+
+## Supabase security recheck — read-only (2026-12-24)
+
+- Supabase Security/Performance checks report leaked-password protection disabled; keep public owner registration gated until the project owner enables it.
+- The linter flags 34 SECURITY DEFINER functions as callable by authenticated users. A live ACL expansion found 34 with authenticated EXECUTE, zero with anon EXECUTE, zero with PUBLIC EXECUTE, and all 34 have an explicit function-level `search_path` setting. A source scan found an `auth.uid()` reference in all 34; this is only a screening result and does not prove each function's business/branch authorization is correct.
+- The same review found four tables with multiple permissive authenticated SELECT policies: `business_members`, `business_settings`, `businesses`, and `vouchers`. These are performance/policy-composition review items, not proof of cross-tenant exposure; the policies must be reviewed together because permissive policies combine with OR semantics.
+- No production database setting, function grant, RLS policy, migration, Edge Function, or business row was changed during this review.
+- Supabase changelog review found the Dec 21, 2026 `http` extension schema-install change, Dec 2 Storage signed-URL expiry-claim change, and Nov 4 CLI v3 local-by-default behavior. The current web client does not use custom Storage signed URL tokens or a self-hosted extension install workflow; no immediate app change was identified. Do not upgrade CI/CLI to v3 without reviewing its hosted-change confirmation behavior.
