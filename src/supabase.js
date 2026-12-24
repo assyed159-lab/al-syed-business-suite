@@ -1149,7 +1149,7 @@ export async function getCloudBusinessBranding() {
     canManage: ["admin", "owner"].includes(String(session.business_role || "").toLowerCase()),
     planCode: entitlement?.plan_code || "",
     status: entitlement?.status || "not_subscribed",
-    logoPath: active ? (branding?.logo_path || "") : "",
+    logoPath: branding?.logo_path || "",
     logoUrl
   };
 }
