@@ -148,6 +148,49 @@ export async function updateOfflineSaleStatus({ id, businessId, branchId, userId
   });
 }
 
+export async function clearOfflineUserCache({ businessId, userId }) {
+  if (!businessId || !userId) {
+    throw new Error("Business aur user ID zaroori hain.");
+  }
+
+  return runTransaction([SNAPSHOTS, OUTBOX], "readwrite", tx => {
+    const snapshotStore = tx.objectStore(SNAPSHOTS);
+    const outboxStore = tx.objectStore(OUTBOX);
+    const result = {
+      snapshotsDeleted: 0,
+      syncedSalesDeleted: 0,
+      unsyncedSalesPreserved: 0
+    };
+
+    const snapshotsRequest = snapshotStore.getAll();
+    snapshotsRequest.onsuccess = () => {
+      for (const snapshot of snapshotsRequest.result || []) {
+        if (snapshot.businessId === businessId && snapshot.userId === userId) {
+          snapshotStore.delete(snapshot.key);
+          result.snapshotsDeleted += 1;
+        }
+      }
+    };
+
+    const outboxRequest = outboxStore.getAll();
+    outboxRequest.onsuccess = () => {
+      for (const sale of outboxRequest.result || []) {
+        if (sale.businessId !== businessId || sale.userId !== userId) continue;
+        if (sale.status === "synced") {
+          outboxStore.delete(sale.id);
+          result.syncedSalesDeleted += 1;
+        } else {
+          // Pending, syncing, conflict, and any future non-synced state are
+          // retained so logout/account changes can never silently lose sales.
+          result.unsyncedSalesPreserved += 1;
+        }
+      }
+    };
+
+    return result;
+  });
+}
+
 export async function getOfflineOutboxCount({ businessId, branchId, userId }) {
   const rows = await listOfflineSales({ businessId, branchId, userId, statuses: ["pending", "syncing", "conflict"] });
   return rows.length;
