@@ -98,6 +98,8 @@ test("Cash Register UI checks branch permissions and hides unauthorized actions"
 });
 
 test("Reports navigation, viewing and export controls are independently gated", () => {
+  assert.match(app, /branchPermissionContextKey/);
+  assert.match(app, /branchPermissionsState\.contextKey === branchPermissionContextKey/);
   assert.match(app, /branchPermissions\.reports\?\.view === true/);
   assert.match(app, /page === "Reports" && canViewReports/);
   assert.match(reportsUi, /canExport = false/);
