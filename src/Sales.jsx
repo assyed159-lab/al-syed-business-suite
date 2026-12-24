@@ -1754,12 +1754,6 @@ export default function Sales(props) {
     }
   }, [design]);
 
-  const switchButton = (value, label) => ({
-    type: "button",
-    onClick: () => setDesign(value),
-    "aria-pressed": design === value
-  });
-
   return (
     <div className="pos-design-shell">
       <div
