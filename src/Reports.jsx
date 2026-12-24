@@ -31,6 +31,7 @@ import { getPakistanBusinessToday, getRecordDate, isInRange } from "./reportDate
 import { calculateCurrentCustomerOutstanding } from "./customerOutstandingReportUtils.js";
 import { calculatePeriodSalesAndProfit } from "./periodSalesProfitUtils.js";
 import { buildCsv } from "./csvExportUtils.js";
+import { getReportHistoryPage, REPORT_HISTORY_PAGE_SIZE } from "./reportHistoryPagination.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -114,6 +115,13 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
   const [salesExchanges, setSalesExchanges] = useState([]);
   const [cloudBusinessStatus, setCloudBusinessStatus] = useState("loading");
   const [cloudBusinessError, setCloudBusinessError] = useState("");
+  const [cloudLedgerPage, setCloudLedgerPage] = useState(1);
+  const [cashMovementPage, setCashMovementPage] = useState(1);
+
+  useEffect(() => {
+    setCloudLedgerPage(1);
+    setCashMovementPage(1);
+  }, [branchId, period]);
 
   useEffect(() => {
     let active = true;
@@ -301,6 +309,8 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
     [cloudLedgerEntries, period]
   );
   const cloudLedgerSummary = summarizeCashMovementLedger(filteredCloudLedger);
+  const cloudLedgerPageData = getReportHistoryPage(filteredCloudLedger, cloudLedgerPage, REPORT_HISTORY_PAGE_SIZE);
+  const cashMovementPageData = getReportHistoryPage(cashMovements.slice().reverse(), cashMovementPage, REPORT_HISTORY_PAGE_SIZE);
 
 
 
@@ -726,7 +736,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
                 <th style={{ padding: 9 }}>Reference / Party</th><th style={{ padding: 9 }}>Method</th>
                 <th style={{ padding: 9 }}>Direction</th><th style={{ padding: 9, textAlign: "right" }}>Amount</th>
               </tr></thead>
-              <tbody>{filteredCloudLedger.slice(0, 200).map(item => <tr key={item.id} style={{ borderTop: "1px solid var(--border-color, #e5e7eb)" }}>
+              <tbody>{cloudLedgerPageData.rows.map(item => <tr key={item.id} style={{ borderTop: "1px solid var(--border-color, #e5e7eb)" }}>
                 <td style={{ padding: 9 }}>{item.date ? new Date(item.date).toLocaleString("en-PK") : "—"}</td>
                 <td style={{ padding: 9 }}>{String(item.type || "").replaceAll("_", " ")}</td>
                 <td style={{ padding: 9 }}>{item.referenceLabel || "—"} {item.party ? "· " + item.party : ""}</td>
@@ -735,6 +745,10 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
                 <td style={{ padding: 9, textAlign: "right" }}>{money(item.amount)}</td>
               </tr>)}</tbody>
             </table>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 10 }}>
+              <small style={{ color: "var(--text-secondary, #64748b)" }}>Showing {cloudLedgerPageData.visibleCount} of {cloudLedgerPageData.totalCount} cloud ledger entries</small>
+              {cloudLedgerPageData.hasMore && <button type="button" className="btn btn-secondary" onClick={() => setCloudLedgerPage(page => page + 1)}>Load next {REPORT_HISTORY_PAGE_SIZE}</button>}
+            </div>
           </div>}
         </>}
       </section>
@@ -757,7 +771,7 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
               <th style={{ padding: 9 }}>Reference / Party</th><th style={{ padding: 9 }}>Method</th>
               <th style={{ padding: 9 }}>Direction</th><th style={{ padding: 9, textAlign: "right" }}>Amount</th>
             </tr></thead>
-            <tbody>{cashMovements.slice().reverse().slice(0, 100).map(item => <tr key={item.id} style={{ borderTop: "1px solid var(--border-color, #e5e7eb)" }}>
+            <tbody>{cashMovementPageData.rows.map(item => <tr key={item.id} style={{ borderTop: "1px solid var(--border-color, #e5e7eb)" }}>
               <td style={{ padding: 9 }}>{item.date ? new Date(item.date).toLocaleString() : "—"}</td>
               <td style={{ padding: 9 }}>{item.type}</td>
               <td style={{ padding: 9 }}>{item.reference} {item.party ? "· " + item.party : ""}</td>
@@ -766,6 +780,10 @@ export default function Reports({ branchId = "", branchIsDefault = false }) {
               <td style={{ padding: 9, textAlign: "right" }}>{money(item.amount)}</td>
             </tr>)}</tbody>
           </table>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 10 }}>
+            <small style={{ color: "var(--text-secondary, #64748b)" }}>Showing {cashMovementPageData.visibleCount} of {cashMovementPageData.totalCount} reconstructed cash movements</small>
+            {cashMovementPageData.hasMore && <button type="button" className="btn btn-secondary" onClick={() => setCashMovementPage(page => page + 1)}>Load next {REPORT_HISTORY_PAGE_SIZE}</button>}
+          </div>
         </div>}
       </section>
 
