@@ -520,3 +520,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All 10 reported PR check runs completed successfully, including Build, Voucher Pakistan Expiry PostgreSQL, Inventory Permissions PostgreSQL, Branch Financial Read RLS, Cloud Backup Export, Supplier Payment Backup, Business Settings, Support Tickets, and Cloud Stock Transfers. The inventory permission check appeared twice due to workflow rerun; both completed successfully.
 - Read-only live schema checks only. No production migration, invitation Edge Function deployment, staff permission change, or business data modification was applied.
 - PR #92 remains open pending coordinated production migration-chain review and explicit owner authorization. Reports page/export UI grants do not yet create a separate backend reports-only data-isolation boundary.
+
+## Paid white-label shop branding — draft implementation (2026-12-24)
+
+- PR #102: https://github.com/assyed159-lab/al-syed-business-suite/pull/102; branch `feature/paid-white-label-branding`.
+- Added a staged Supabase migration for per-business subscription entitlements, per-business branding records, and a restricted business-logo Storage bucket. Entitlement writes are reserved for trusted server-side workflows; browser users cannot grant themselves paid access.
+- Added Settings controls for active paid white-label accounts to upload/change/remove PNG, JPG, or WEBP logos (maximum 1 MiB). Added paid-logo display in the authenticated workspace sidebar and invoice preview/print output, with default Al Syed branding fallback and Al Syed Group attribution retained in invoice footers.
+- Logo files use business-scoped paths and random object names. Storage RLS policies constrain uploads and reads; business admins can clean up their own logo files even after entitlement expiry.
+- Live Supabase audit found no subscription/billing table and no Storage buckets. The migration has NOT been applied to production. No payment configuration, account entitlements, or live business data were changed.
+- The PR remains draft and has no CI run yet. Build/tests and staging RLS/Storage verification are pending. The connected environment has no staging Supabase project, and local GitHub clone/build was unavailable from this execution environment.
+- Remaining before production: trusted subscription activation/expiry service (payment webhook or reviewed platform-admin flow), staging migration and policy tests, automated UI/security regression tests, pre-auth login branding lookup, and CI verification. Do not deploy or activate subscriptions until these gates pass.
