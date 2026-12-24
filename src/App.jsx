@@ -160,6 +160,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const handleExpiredSession = () => {
+      setUser(null);
+      setPage("Dashboard");
+      setViewMode("workspace");
+      setMobileMenuOpen(false);
+    };
+    window.addEventListener("authSessionExpired", handleExpiredSession);
+    return () => window.removeEventListener("authSessionExpired", handleExpiredSession);
+  }, []);
+
+  useEffect(() => {
     let active = true;
 
     const handleOffline = () => setNetworkOnline(false);
