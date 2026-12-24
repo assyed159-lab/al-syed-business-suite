@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const functionSource = readFileSync(new URL("../supabase/functions/business-branding-logo/index.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/202612240002_paid_white_label_branding.sql", import.meta.url), "utf8");
+const headerParser = readFileSync(new URL("../supabase/functions/business-branding-logo/logoImageHeader.js", import.meta.url), "utf8");
 
 test("logo upload is server-side authorized and uses a pinned WASM raster decoder", () => {
   assert.match(functionSource, /@imagemagick\/magick-wasm@0\.0\.47/);
@@ -19,8 +20,11 @@ test("logo upload is server-side authorized and uses a pinned WASM raster decode
 
 test("logo processing rejects oversized, unsupported, and oversized-dimension images", () => {
   assert.match(functionSource, /file\.size > 1024 \* 1024/);
-  assert.match(functionSource, /2048/);
-  assert.match(functionSource, /4_000_000/);
+  assert.match(functionSource, /readRasterDimensions/);
+  assert.match(functionSource, /isSafeLogoDimensions/);
+  assert.match(headerParser, /width <= 2048/);
+  assert.match(headerParser, /height <= 2048/);
+  assert.match(headerParser, /4_000_000/);
   assert.match(functionSource, /image\/png/);
   assert.match(functionSource, /image\/jpeg/);
   assert.match(functionSource, /image\/webp/);
