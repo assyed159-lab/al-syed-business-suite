@@ -465,3 +465,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added unit tests for scope validation, content preservation, and exclusion of session secrets.
 - PR checks and deployment are pending; do not treat this feature as live until all required checks pass and the merge deployment is verified.
 - PR #84 documentation checkpoint merged as `2c002c14cacf40aaf6fb02fc8badb2c173dfb91e`; all 8 checks passed. Main Build and GitHub Pages Deploy both completed successfully.
+
+
+## Offline recovery export envelope validation — merged and deployed (2026-12-24)
+
+- PR #88: https://github.com/assyed159-lab/al-syed-business-suite/pull/88; squash-merged to `main` as `a891772d10e0eb3853322a93baed021491c9ec38`.
+- Rejects empty recovery carts, invalid creation timestamps, invalid schema versions/attempt counts, and unsupported payment methods before generating a manual recovery export.
+- Preserves fractional product quantities, supported payment methods (`cash`, `card`, `jazzcash`, `easypaisa`, `other`), and unknown non-synced statuses for forward compatibility.
+- All 7 PR CI workflows passed. Main Build run #1492 and GitHub Pages Deploy run #681 both completed successfully for the merge commit.
+- This is local export validation and regression coverage only. No sale data is mutated, uploaded, replayed, or deleted; no Supabase schema/RPC, Edge Function, authentication, or production business data changed.
+- Offline checkout and automatic replay remain disabled.
