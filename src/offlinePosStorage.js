@@ -21,11 +21,13 @@ function openDatabase() {
       if (!db.objectStoreNames.contains(SNAPSHOTS)) {
         db.createObjectStore(SNAPSHOTS, { keyPath: "key" });
       }
-      if (!db.objectStoreNames.contains(OUTBOX)) {
-        const store = db.createObjectStore(OUTBOX, { keyPath: "id" });
-        if (!store.indexNames.contains("by_branch_status")) {
-          store.createIndex("by_branch_status", ["businessId", "branchId", "userId", "status"], { unique: false });
-        }
+      const store = db.objectStoreNames.contains(OUTBOX)
+        ? request.transaction.objectStore(OUTBOX)
+        : db.createObjectStore(OUTBOX, { keyPath: "id" });
+      // Rebuild the compound index when upgrading the previous v1 schema.
+      if (store.indexNames.contains("by_branch_status")) store.deleteIndex("by_branch_status");
+      store.createIndex("by_branch_status", ["businessId", "branchId", "userId", "status"], { unique: false });
+      if (!store.indexNames.contains("by_created_at")) {
         store.createIndex("by_created_at", "createdAt", { unique: false });
       }
     };

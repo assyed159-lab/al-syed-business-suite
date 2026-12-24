@@ -24,6 +24,37 @@ async function resetDatabase() {
   });
 }
 
+
+test("upgrades the previous IndexedDB schema to user-scoped indexes", async () => {
+  await resetDatabase();
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open("alsyed_business_suite_offline", 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      db.createObjectStore("branch_snapshots", { keyPath: "key" });
+      const outbox = db.createObjectStore("sales_outbox", { keyPath: "id" });
+      outbox.createIndex("by_branch_status", ["businessId", "branchId", "status"], { unique: false });
+      outbox.createIndex("by_created_at", "createdAt", { unique: false });
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  });
+
+  await getOfflineBranchSnapshot({ businessId: "business-1", branchId: "branch-1", userId: "user-1" });
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open("alsyed_business_suite_offline");
+    request.onsuccess = () => {
+      const db = request.result;
+      const index = db.transaction("sales_outbox").objectStore("sales_outbox").index("by_branch_status");
+      assert.equal(db.version, 2);
+      assert.deepEqual(Array.from(index.keyPath), ["businessId", "branchId", "userId", "status"]);
+      db.close();
+      resolve();
+    };
+    request.onerror = () => reject(request.error);
+  });
+});
+
 test("IndexedDB persists snapshots and keeps branches isolated", async () => {
   await resetDatabase();
   await saveOfflineBranchSnapshot({
