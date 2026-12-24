@@ -554,3 +554,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - A disposable PostgreSQL 16 CI test exposed and helped fix an expiry-cleanup issue: the Storage read policy must allow the owning business admin to locate their own expired logo object before deleting it.
 - The updated policy remains restricted to the owning business admin and the business-logo folder; upload remains entitlement-gated.
 - Re-running the isolated PostgreSQL migration/RLS workflow after the fix. Do not apply this migration to production until the full review and owner authorization are complete.
+
+
+## POS naming polish (2026-12-24)
+
+- Replaced the customer-facing label "Screenshot POS" with "Modern POS".
+- Kept "Classic POS" as the original-layout label.
+- This is a display-name-only change: stored preference values, default layout, component behavior, cart protection, and checkout logic are unchanged.
+- Branch: `ui/modern-pos-professional-label`; pending CI and deployment review.
