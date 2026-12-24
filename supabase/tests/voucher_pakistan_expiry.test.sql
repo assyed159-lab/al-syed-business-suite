@@ -33,7 +33,7 @@ begin
     pg_catalog.length(pg_catalog.lower(v_definition))
     - pg_catalog.length(pg_catalog.replace(pg_catalog.lower(v_definition), 'v_voucher.expires_on <', ''))
   ) / pg_catalog.length('v_voucher.expires_on <');
-  if v_new_count <> 1 or pg_catalog.position('asia/karachi' in pg_catalog.lower(v_definition)) = 0 then
+  if v_new_count <> 1 or pg_catalog.strpos(pg_catalog.lower(v_definition), 'asia/karachi') = 0 then
     raise exception 'Expected one Pakistan-timezone expiry guard; found %', v_new_count;
   end if;
 
