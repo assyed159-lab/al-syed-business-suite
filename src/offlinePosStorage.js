@@ -110,12 +110,16 @@ export async function enqueueOfflineSale(input, options) {
   return envelope;
 }
 
-export async function listOfflineSales({ businessId, branchId, userId, statuses = ["pending", "syncing", "conflict"] }) {
+export async function listOfflineSales({ businessId, branchId, userId, statuses = null }) {
   if (!businessId || !branchId || !userId) throw new Error("Business, branch aur user ID zaroori hain.");
-  if (!Array.isArray(statuses) || statuses.length === 0) return [];
+  if (statuses !== null && (!Array.isArray(statuses) || statuses.length === 0)) return [];
   return runTransaction([OUTBOX], "readonly", tx => requestResult(tx.objectStore(OUTBOX).getAll()).then(rows =>
-    rows.filter(row => row.businessId === businessId && row.branchId === branchId && row.userId === userId && statuses.includes(row.status))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    rows.filter(row =>
+      row.businessId === businessId &&
+      row.branchId === branchId &&
+      row.userId === userId &&
+      (statuses === null ? row.status !== "synced" : statuses.includes(row.status))
+    ).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   ));
 }
 

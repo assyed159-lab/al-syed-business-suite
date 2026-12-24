@@ -199,6 +199,7 @@ test("safe logout cleanup preserves unknown future outbox states", async () => {
   });
 
   assert.equal(await getOfflineOutboxCount({ businessId: "business-1", branchId: "branch-1", userId: "user-1" }), 1);
+  assert.equal((await listOfflineSales({ businessId: "business-1", branchId: "branch-1", userId: "user-1" }))[0].status, "review_required");
 
   const result = await clearOfflineUserCache({ businessId: "business-1", userId: "user-1" });
   assert.deepEqual(result, {
