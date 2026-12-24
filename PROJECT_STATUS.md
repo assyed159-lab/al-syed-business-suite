@@ -1148,3 +1148,15 @@ Work these in order, checking current code and evidence before implementation.
 - Added `docs/shop-pilot-acceptance-checklist.md` with practical owner-led checks for login and tenant isolation, branch access, inventory, purchases, POS change calculation, partial payments, idempotent retries, returns/exchanges, expenses, cash approvals, day closing, reports, stock transfers, backups and release prerequisites.
 - The checklist explicitly requires a dedicated test shop/test records and forbids starting real sales until the exact deployed release commit has passed smoke tests.
 - No live shop transaction, production database change, deployment or PR merge was performed.
+
+
+### 2026-12-24 — Super Admin payment verification safeguard
+
+- Reviewed the manual shop-registration, offline cash collection, invitation and subscription-management workflow in PR #13. Confirmed the privileged database RPCs are service-role-only and independently verify the caller's immutable `raw_app_meta_data.platform_admin` claim; manual registration creates a pending password-setup invitation rather than sending a permanent password.
+- Found a dashboard gap in online payment review: the approval UI had been forwarding the customer's submitted amount as the supposedly independently verified amount. This did not meet the trusted-review requirement.
+- Updated `src/SuperAdminDashboard.jsx` so approval now requires the Super Admin to enter the actual amount independently checked against the JazzCash/Easypaisa/bank record. Cancellation or blank/invalid input leaves the payment pending; the server still enforces an exact match against the submitted amount before activation.
+- Added `parseVerifiedPaymentAmount` validation and tests for valid, blank, zero, negative, malformed and out-of-range values.
+- Implementation commits on `integration/subscription-licensing-review`: `e1c448dcd78fefd27772d6fd08d4e6eb6e48953a`, `f230008b946294270faf8d8c722bd727939fb0b7`, `1526e3e5c86133ddfea1545995731de7bc77efe7`.
+- Verification on final code commit `1526e3e5c86133ddfea1545995731de7bc77efe7`: Build + app tests run `51542661742` passed; POS/Purchase PostgreSQL integration run `51542661749` passed; Subscription Onboarding/Review PostgreSQL run `51542661819` passed.
+- This is integration-branch work only. PR #13 remains draft/conflicted against main; no production Supabase migration, Auth metadata change, Edge Function deployment, payment activation, merge or Pages deployment was performed.
+- Remaining production gates: deliberate clean integration/rebase strategy, final security review, owner-approved trusted platform-admin designation, Auth redirect/SMTP and Resend setup, and explicit approval before any production migration or function deployment.
