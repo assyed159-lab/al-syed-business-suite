@@ -78,6 +78,8 @@ button:disabled {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
   flex-shrink: 0;
   padding: 27px 17px;
   display: flex;
@@ -89,6 +91,7 @@ button:disabled {
 
 .brand {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 13px;
   padding: 4px 9px 36px;
@@ -123,6 +126,7 @@ button:disabled {
 }
 
 .menu-label {
+  flex: 0 0 auto;
   margin: 5px 12px 15px;
   color: #8795ab;
   font-size: 10px;
@@ -132,6 +136,7 @@ button:disabled {
 
 .nav-item {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 13px;
   width: 100%;
@@ -984,10 +989,12 @@ footer {
     width: min(285px, 85vw);
     height: 100vh;
     height: 100dvh;
-    min-height: 100vh;
+    min-height: 0;
     padding: 22px 16px;
     overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
     border-radius: 0 17px 17px 0;
     background: #101b30;
     box-shadow: 10px 0 35px rgba(0, 0, 0, .25);
