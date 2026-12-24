@@ -44,7 +44,13 @@ const initialPermissions = () => ({
     create_return: false,
     confirm_refund_payout: false,
     create_exchange: false
-  }
+  },
+  purchases: { create: false },
+  expenses: { create: false },
+  supplier_payments: { create: false },
+  customer_payments: { create: false },
+  cash_register: { view: false, request_cash_in: false, request_cash_out: false, approve: false, reject: false },
+  reports: { view: false, export: false }
 });
 
 export default function UserManagement({ branches = [] }) {
@@ -147,7 +153,7 @@ export default function UserManagement({ branches = [] }) {
           Staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
         <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af", fontSize: 13, lineHeight: 1.55 }}>
-          <strong>Permission status:</strong> Inventory actions aur POS Sales create/discount actions alag control hote hain. Refund, Cash Approval, Purchases, Expenses aur Reports ke detailed action permissions abhi mukammal nahi; legacy branch-level permissions ko unka replacement na samjhein.
+          <strong>Permission status:</strong> Inventory, POS Sales, Purchases, Expenses, Payments, Cash Register aur Reports ke module actions alag control hote hain. Purane staff records ke legacy branch grants ko separately review karna zaroori hai.
         </div>
 
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
@@ -191,6 +197,78 @@ export default function UserManagement({ branches = [] }) {
                   aria-label={`Inventory ${permission}`}
                 />
                 {permission === "adjust_stock" ? "Adjust Stock" : permission[0].toUpperCase() + permission.slice(1)}
+              </label>
+            ))}
+          </div>
+
+          <strong>Financial transaction permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Har action alag allow karein. Purchase ke saath initial payment tabhi record hogi jab Purchase aur Supplier Payment dono allow hon.</p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+            {[
+              ["purchases", "Create Purchase"],
+              ["expenses", "Create Expense"],
+              ["supplier_payments", "Record Supplier Payment"],
+              ["customer_payments", "Record Customer Payment"]
+            ].map(([module, label]) => (
+              <label key={module} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions[module]?.create === true}
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    [module]: { create: event.target.checked }
+                  }))}
+                  aria-label={label}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+
+
+          <strong>Cash Register permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Cash In request, Cash Out request, approval aur rejection alag controls hain. Approval sirf trusted manager ko dein; opening balance aur daily closing admin-only rahenge.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {[
+              ["view", "View Cash Register"],
+              ["request_cash_in", "Request Cash In"],
+              ["request_cash_out", "Request Cash Out"],
+              ["approve", "Approve Cash Request"],
+              ["reject", "Reject Cash Request"]
+            ].map(([permission, label]) => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions.cash_register?.[permission] === true}
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    cash_register: { ...(current.cash_register || {}), [permission]: event.target.checked }
+                  }))}
+                  aria-label={`Cash Register ${label}`}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+
+          <strong>Reports permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Business Reports dekhne aur report file/PDF export karne ka access alag diya ja sakta hai. Dono default se band hain.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {[
+              ["view", "View Business Reports"],
+              ["export", "Export / Print Reports"]
+            ].map(([permission, label]) => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions.reports?.[permission] === true}
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    reports: { ...(current.reports || {}), [permission]: event.target.checked }
+                  }))}
+                  aria-label={`Reports ${label}`}
+                />
+                {label}
               </label>
             ))}
           </div>
@@ -249,7 +327,10 @@ export default function UserManagement({ branches = [] }) {
                     [
                       ...Object.entries(item.permissions || {}).filter(([, allowed]) => allowed === true).map(([key]) => key),
                       ...Object.entries(item.permissions?.inventory || {}).filter(([, allowed]) => allowed === true).map(([key]) => `inventory.${key}`),
-                      ...Object.entries(item.permissions?.sales || {}).filter(([, allowed]) => allowed === true).map(([key]) => `sales.${key}`)
+                      ...Object.entries(item.permissions?.sales || {}).filter(([, allowed]) => allowed === true).map(([key]) => `sales.${key}`),
+                      ...["purchases", "expenses", "supplier_payments", "customer_payments", "cash_register", "reports"].flatMap(module =>
+                        Object.entries(item.permissions?.[module] || {}).filter(([, allowed]) => allowed === true).map(([key]) => `${module}.${key}`)
+                      )
                     ].join(", ") || "No permissions"
                   }
                 </div>
