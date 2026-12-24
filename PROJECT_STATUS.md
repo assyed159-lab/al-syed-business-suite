@@ -381,11 +381,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Existing business modules, data access, authentication, POS checkout logic, and database schema were preserved. No live data or Supabase configuration was modified.
 - Physical-device/browser acceptance is still recommended to validate actual screen dimensions and touch behavior.
 
-## Safe offline cache cleanup foundation — draft PR (2026-12-24)
+## Safe offline cache cleanup foundation — merged (2026-12-24)
 
-- Added an explicit business/user-scoped IndexedDB cleanup primitive for the future logout/account-switch flow.
+- PR #72 merged to `main` as commit `b8a2068c5727fa091bd5c2726efad4413b145783`.
+- Added a business/user-scoped IndexedDB cleanup primitive for a future logout/account-switch flow.
 - Removes only that user's branch snapshots and already server-confirmed (`synced`) local outbox rows for the selected business.
 - Preserves every non-synced outbox record, including pending, syncing, conflict, and future unknown states. This prevents silent loss of unconfirmed sales.
-- Added IndexedDB tests for user/business isolation, synced cleanup, and preservation of pending/syncing/conflict sales.
+- Added IndexedDB tests for user/business isolation, synced cleanup, and preservation of pending/syncing/conflict sales. All 7 GitHub Actions checks passed on the final PR head.
 - This helper is not wired into logout or POS UI. Offline checkout/replay remains disabled; session integration requires real-browser testing and explicit pending-sale recovery UX.
 - No Supabase schema, RPC, Edge Function, or live business data changes.
