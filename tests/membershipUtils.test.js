@@ -119,3 +119,21 @@ test("does not treat arbitrary roles as administrator", () => {
   });
   assert.equal(result.role, "staff");
 });
+
+test("rejects businesses whose group is not in the user's group memberships", () => {
+  assert.throws(() => resolveAuthorizedMembership({
+    ...base,
+    businesses: [{ id: "business-1", name: "Foreign Shop", group_id: "foreign-group" }]
+  }));
+});
+
+test("rejects malformed business and group identifiers", () => {
+  assert.throws(() => resolveAuthorizedMembership({
+    ...base,
+    businessRows: [{ business_id: "", role: "admin" }]
+  }));
+  assert.throws(() => resolveAuthorizedMembership({
+    ...base,
+    groupRows: [{ group_id: "", role: "owner" }]
+  }));
+});
