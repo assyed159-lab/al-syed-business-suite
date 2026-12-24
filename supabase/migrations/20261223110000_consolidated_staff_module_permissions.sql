@@ -213,7 +213,22 @@ begin
     v_definition:=pg_catalog.replace(v_definition,v_old,v_new);
   end if;
 
-  -- The preceding Sales lifecycle migration already persists all five Sales actions.
+  -- Upgrade the trusted staff-provisioning persistence block when production still
+  -- has only Sales create/discount fields. If the lifecycle migration ran first,
+  -- verify its three additional fields are already present instead.
+  if pg_catalog.strpos(v_definition, '''create_return'',coalesce((p_permissions#>>''{sales,create_return}'')::boolean,false)') = 0 then
+    v_old := '''discount'',coalesce((p_permissions#>>''{sales,discount}'')::boolean,false)';
+    v_new := v_old || E',\n   ''create_return'',coalesce((p_permissions#>>''{sales,create_return}'')::boolean,false),\n   ''confirm_refund_payout'',coalesce((p_permissions#>>''{sales,confirm_refund_payout}'')::boolean,false),\n   ''create_exchange'',coalesce((p_permissions#>>''{sales,create_exchange}'')::boolean,false)';
+    v_count := (pg_catalog.length(v_definition)-pg_catalog.length(pg_catalog.replace(v_definition,v_old,'')))/pg_catalog.length(v_old);
+    if v_count<>1 then raise exception 'Expected one legacy Sales persistence field; found %',v_count; end if;
+    v_definition:=pg_catalog.replace(v_definition,v_old,v_new);
+  else
+    if pg_catalog.strpos(v_definition, '''confirm_refund_payout'',coalesce((p_permissions#>>''{sales,confirm_refund_payout}'')::boolean,false)') = 0
+       or pg_catalog.strpos(v_definition, '''create_exchange'',coalesce((p_permissions#>>''{sales,create_exchange}'')::boolean,false)') = 0 then
+      raise exception 'Sales permission persistence is partially upgraded';
+    end if;
+  end if;
+
   v_old := E'  v_permissions:=v_permissions||jsonb_build_object(''sales'',v_sales);\n end if;\n insert into public.branch_memberships';
   v_new := E'  v_permissions:=v_permissions||jsonb_build_object(''sales'',v_sales);\n end if;\n foreach v_module in array array[''purchases'',''expenses'',''supplier_payments'',''customer_payments''] loop\n  if jsonb_typeof(p_permissions->v_module)=''object'' then\n   v_module_permissions:=jsonb_build_object(''create'',coalesce((p_permissions->v_module->>''create'')::boolean,false));\n   v_permissions:=v_permissions||jsonb_build_object(v_module,v_module_permissions);\n  end if;\n end loop;\n if jsonb_typeof(p_permissions->''cash_register'')=''object'' then\n  v_cash_register:=jsonb_build_object(\n   ''view'',coalesce((p_permissions#>>''{cash_register,view}'')::boolean,false),\n   ''request_cash_in'',coalesce((p_permissions#>>''{cash_register,request_cash_in}'')::boolean,false),\n   ''request_cash_out'',coalesce((p_permissions#>>''{cash_register,request_cash_out}'')::boolean,false),\n   ''approve'',coalesce((p_permissions#>>''{cash_register,approve}'')::boolean,false),\n   ''reject'',coalesce((p_permissions#>>''{cash_register,reject}'')::boolean,false)\n  );\n  v_permissions:=v_permissions||jsonb_build_object(''cash_register'',v_cash_register);\n end if;\n if jsonb_typeof(p_permissions->''reports'')=''object'' then\n  v_reports:=jsonb_build_object(\n   ''view'',coalesce((p_permissions#>>''{reports,view}'')::boolean,false),\n   ''export'',coalesce((p_permissions#>>''{reports,export}'')::boolean,false)\n  );\n  v_permissions:=v_permissions||jsonb_build_object(''reports'',v_reports);\n end if;\n insert into public.branch_memberships';
   v_count := (pg_catalog.length(v_definition)-pg_catalog.length(pg_catalog.replace(v_definition,v_old,'')))/pg_catalog.length(v_old);
