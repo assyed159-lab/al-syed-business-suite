@@ -264,12 +264,14 @@ export default function App() {
     setViewMode("pos");
     setPage("Sales & POS");
     setMobileMenuOpen(false);
+    document.querySelector(".main")?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const switchToWorkspace = () => {
     setViewMode("workspace");
     setPage("Dashboard");
     setMobileMenuOpen(false);
+    document.querySelector(".main")?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const selectPage = name => {
@@ -281,7 +283,7 @@ export default function App() {
     setPage(name);
     setViewMode(name === "Sales & POS" ? "pos" : "workspace");
     setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector(".main")?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleLogout = async () => {
