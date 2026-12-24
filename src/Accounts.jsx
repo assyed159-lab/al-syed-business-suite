@@ -228,7 +228,7 @@ export default function Accounts({ branchId = "", branchIsDefault = false, user 
   const expenseLedgerDetailGap = calculateExpenseLedgerDetailGap(expenses, ledgerEntries);
   useEffect(() => {
     if (cloudStatus !== "ready") return;
-    const scope = { userId: user?.user?.id || user?.id || "local", businessId: user?.business_id || branchId || "default" };
+    const scope = { userId: user?.user?.id || user?.id || "local", businessId: user?.business_id || "default" };
     const notices = [
       { id: "accounts-sales-payment-detail-gap", amount: salesPaymentDetailGap, title: "Sales receipts without payment detail", message: "Yeh amount sales invoices mein received record hai, lekin matching cloud payment-event detail nahi mili. Isay cash, JazzCash, Easypaisa ya bank balance mein assume nahi kiya gaya aur cash ledger mein add nahi kiya gaya." },
       { id: "accounts-purchase-payment-detail-gap", amount: purchasePaymentDetailGap, title: "Earlier purchase payments without detail", message: "Yeh paid amounts purchases mein maujood hain, lekin matching supplier payment allocation record nahi mila. Cash ledger mein add nahi kiye gaye." },
