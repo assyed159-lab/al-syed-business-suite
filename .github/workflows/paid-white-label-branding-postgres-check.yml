@@ -1,0 +1,53 @@
+name: Paid White-Label Branding PostgreSQL Migration Check
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - feature/paid-white-label-branding
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paid-white-label-branding:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: branding_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d branding_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: branding_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable Supabase Storage fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/paid_white_label_branding_fixture.sql
+
+      - name: Apply paid white-label branding migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612240002_paid_white_label_branding.sql
+
+      - name: Verify entitlement, tenant isolation and expired-logo cleanup
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/paid_white_label_branding_postgres.test.sql
+
+      - name: Run migration contract tests
+        run: |
+          npm install --no-audit --no-fund
+          node --test tests/paidWhiteLabelBrandingMigration.test.js
