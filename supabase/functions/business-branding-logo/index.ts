@@ -35,7 +35,7 @@ async function parseJson(response: Response) {
   try { return raw ? JSON.parse(raw) : null; } catch { return null; }
 }
 
-async function normalizeLogo(bytes: Uint8Array, declaredType: string) {
+async function normalizeLogo(bytes: Uint8Array, declaredType: string, headerDimensions: { width: number; height: number }) {
   return await ImageMagick.read(bytes, async (image) => {
     const actualFormat = String(image.format || "").toLowerCase();
     const expectedFormats: Record<string, string[]> = {
@@ -46,7 +46,7 @@ async function normalizeLogo(bytes: Uint8Array, declaredType: string) {
     if (!(expectedFormats[declaredType] || []).includes(actualFormat)) {
       throw new Error("Image content aur declared file type match nahi karte.");
     }
-    if (!image.width || !image.height || image.width > 2048 || image.height > 2048 || image.width * image.height > 4_000_000) {
+    if (image.width !== headerDimensions.width || image.height !== headerDimensions.height || !isSafeLogoDimensions({ width: image.width, height: image.height })) {
       throw new Error("Logo dimensions 2048x2048 aur 4 megapixels ke andar honi chahiye.");
     }
     image.autoOrient();
