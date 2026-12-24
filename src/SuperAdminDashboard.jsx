@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { filterPlatformAdminShops, getPlatformAdminSummary } from "./platformAdminUtils.js";
 import {
   getPlatformAdminShops,
   registerShopManually,
@@ -112,6 +113,8 @@ function Status({ value }) {
 
 export default function SuperAdminDashboard() {
   const [shops, setShops] = useState([]);
+  const [shopSearch, setShopSearch] = useState("");
+  const [shopFilter, setShopFilter] = useState("all");
   const [selectedId, setSelectedId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -157,8 +160,8 @@ export default function SuperAdminDashboard() {
       planCode: selectedShop.plan_code === "pro" ? "pro" : "basic"
     }));
   }, [selectedId, selectedShop?.plan_code]);
-  const manualCount = shops.filter(shop => shop.registration_source === "manual").length;
-  const activeCount = shops.filter(shop => ["active", "trialing", "legacy_active"].includes(shop.subscription_status)).length;
+  const summary = getPlatformAdminSummary(shops);
+  const filteredShops = filterPlatformAdminShops(shops, shopSearch, shopFilter);
 
   function updateForm(key, value) {
     setForm(current => ({ ...current, [key]: value }));
@@ -309,13 +312,19 @@ export default function SuperAdminDashboard() {
 
       <section style={grid}>
         {[
-          ["Total shops", shops.length],
-          ["Manual registrations", manualCount],
-          ["Active / trial shops", activeCount]
+          ["Total shops", summary.totalShops],
+          ["Manual registrations", summary.manualRegistrations],
+          ["Active / trial shops", summary.activeShops],
+          ["Approved subscription revenue", money(summary.approvedRevenue)],
+          ["Cash received", money(summary.cashReceived)],
+          ["Expiring in 7 days", summary.expiringSoon],
+          ["Pending online payments", summary.pendingPayments],
+          ["Pending owner invitations", summary.pendingInvitations],
+          ["Suspended / expired", summary.suspendedShops + summary.expiredShops]
         ].map(([label, value]) => (
           <div key={label} style={panel}>
             <div style={{ color: "#64748b", fontSize: 12 }}>{label}</div>
-            <div style={{ fontSize: 27, fontWeight: 850, marginTop: 4 }}>{value}</div>
+            <div style={{ fontSize: 24, fontWeight: 850, marginTop: 4, overflowWrap: "anywhere" }}>{value}</div>
           </div>
         ))}
       </section>
@@ -381,14 +390,34 @@ export default function SuperAdminDashboard() {
             <h3 style={{ margin: 0 }}>All Shops</h3>
             <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 12 }}>Registration source, owner, plan and expiry.</p>
           </div>
-          <button type="button" onClick={load} disabled={loading} style={secondary}>{loading ? "Loading..." : "Refresh Shops"}</button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", width: "100%", marginTop: 12 }}>
+            <input
+              value={shopSearch}
+              onChange={event => setShopSearch(event.target.value)}
+              style={{ ...field, flex: "1 1 230px", minWidth: 0 }}
+              placeholder="Search shop, owner, email or mobile"
+              aria-label="Search shops"
+            />
+            <select value={shopFilter} onChange={event => setShopFilter(event.target.value)} style={{ ...field, flex: "0 1 210px" }} aria-label="Filter shops">
+              <option value="all">All shops</option>
+              <option value="active">Active / trial</option>
+              <option value="expired">Expired</option>
+              <option value="suspended">Suspended</option>
+              <option value="manual">Manual registrations</option>
+              <option value="online">Online registrations</option>
+              <option value="pending_invitation">Pending invitations</option>
+              <option value="pending_payment">Pending payments</option>
+            </select>
+          </div>
         </div>
 
         {loading ? <p>Shop list load ho rahi hai...</p> : shops.length === 0 ? (
           <p style={{ color: "#64748b" }}>Abhi koi shop available nahi.</p>
+        ) : filteredShops.length === 0 ? (
+          <p style={{ color: "#64748b" }}>Is search ya filter ke mutabiq koi shop nahi mili.</p>
         ) : (
           <div style={{ display: "grid", gap: 9, marginTop: 14 }}>
-            {shops.map(shop => (
+            {filteredShops.map(shop => (
               <button key={shop.business_id} type="button" onClick={() => {
                 setSelectedId(shop.business_id);
                 setManage(current => ({ ...current, planCode: shop.plan_code === "pro" ? "pro" : "basic" }));
