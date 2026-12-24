@@ -55,4 +55,4 @@ jobs:
       - name: Run migration and sanitizer contract tests
         run: |
           npm install --no-audit --no-fund
-          node --test tests/paidWhiteLabelBrandingMigration.test.js tests/businessBrandingLogoSanitizer.test.js
+          node --test tests/paidWhiteLabelBrandingMigration.test.js tests/businessBrandingLogoSanitizer.test.js tests/logoImageHeader.test.js
