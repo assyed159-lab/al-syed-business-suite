@@ -96,10 +96,12 @@ Deno.serve(async (req: Request) => {
 
   let form: FormData;
   try {
+    const boundedBodyBuffer = new ArrayBuffer(boundedBody.byteLength);
+    new Uint8Array(boundedBodyBuffer).set(boundedBody);
     const boundedRequest = new Request(req.url, {
       method: "POST",
       headers: req.headers,
-      body: boundedBody
+      body: boundedBodyBuffer
     });
     form = await boundedRequest.formData();
   } catch {
