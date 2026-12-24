@@ -611,3 +611,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added tests for multi-page retrieval, empty results, invalid page responses, and the Inventory query contract. All 9 PR checks passed, including the full Node test suite and PostgreSQL/RLS regression checks.
 - Main-branch Build and Deploy both completed successfully for merge commit `9fcb62322a850f18e7a908926b56360fd2719943`.
 - Read-only retrieval change: no production schema, inventory quantities, or business records were changed.
+
+
+## Complete operational list pagination — merged and deployed (2026-12-24)
+
+- PR #115: https://github.com/assyed159-lab/al-syed-business-suite/pull/115; squash-merged to `main` as `cd661e62417a66bf6227ae0a78ef86a6b97bfe7f`.
+- Added paginated reads for business-wide product categories, active branch products, stock movements, POS/Purchases product lists, customers, vouchers, and suppliers. These loaders no longer silently stop at the Supabase 1,000-row response cap.
+- Stable ascending `created_at,id` ordering is used while paging; the existing alphabetical/newest-first UI ordering is restored after retrieval.
+- Added regression tests for complete multi-page retrieval, empty/invalid pages, and all seven data-loader query contracts. All 9 PR checks passed.
+- Main Build and GitHub Pages Deploy both completed successfully for merge commit `cd661e62417a66bf6227ae0a78ef86a6b97bfe7f`.
+- Read-only retrieval change: no production schema, RLS, inventory quantities, payments, or business records were changed.
