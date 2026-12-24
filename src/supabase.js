@@ -1141,7 +1141,7 @@ export async function saveCloudVoucher({ branchId, id, code, type, value, minPur
   if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
     throw new Error("Online admin login aur branch select karna zaroori hai.");
   }
-  const cleanCode = String(code || "").trim().toUpperCase().replace(/\\s+/g, "");
+  const cleanCode = String(code || "").trim().toUpperCase().replace(/\s+/g, "");
   if (!/^[A-Z0-9_-]{3,24}$/.test(cleanCode)) throw new Error("Voucher code 3–24 valid characters ka hona chahiye.");
   const numericValue = Number(value);
   const minimum = Number(minPurchase || 0);
