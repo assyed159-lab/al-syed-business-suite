@@ -636,7 +636,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #117: https://github.com/assyed159-lab/al-syed-business-suite/pull/117; squash-merged to `main` as `de8b6202bf564e7e2ce37abfee8fcc5e57e59063`.
 - Expenses and cash-ledger history now load all pages for Dashboard, Accounts and Reports, preserving newest-first business-date ordering.
 - Cash register request history, daily closing history and business-wide stock transfer history no longer stop at their former 500/100/250-row limits.
-- All 8 PR checks passed, including application tests/build and PostgreSQL/RLS regression workflows. Main Build and GitHub Pages Deploy were triggered for the merge and are being verified.
+- All 8 PR checks passed, including application tests/build and PostgreSQL/RLS regression workflows. Main Build #1640 and GitHub Pages Deploy #713 both completed successfully for documentation commit `2626bbb0c9e98104e8c5bd6c93eea48dd482b7d3`, which contains the merged code.
 - Read-only retrieval change: no production schema, RLS, payments, cash balances, stock quantities, or business records were modified.
 
 ## Accounts expense-to-ledger reconciliation warning — merged (2026-12-24)
@@ -645,5 +645,5 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Accounts now calculates whether each expense has a matching `expense_payment` Money Out entry by source expense ID, event type, direction, and amount. Missing or mismatched evidence is shown as a warning.
 - Added unit tests for fully matched, partial, missing, unrelated, reversal, and malformed ledger evidence.
 - A read-only production audit found historical sales, purchase and expense records without corresponding receipt/payment/ledger event evidence. Those records were not modified or backfilled, and no payment method or cash movement was inferred.
-- All 8 PR checks passed, including the application test/build and PostgreSQL/RLS regression workflows. Main-branch deployment verification is pending.
+- All 8 PR checks passed, including the application test/build and PostgreSQL/RLS regression workflows. Main Build #1643 and GitHub Pages Deploy #715 both completed successfully for documentation commit `11db8b2eaf8ff28a171b7ec150996a91a17fafff`, which contains the merged code.
 - Read-only Accounts UI/reconciliation change: no production schema, RLS, expense, payment, ledger, or cash-balance data was changed.
