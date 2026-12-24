@@ -1188,6 +1188,13 @@ export async function uploadCloudBusinessLogo(file) {
     "image/jpeg": "jpg",
     "image/webp": "webp"
   };
+  const previousRows = await request(
+    `/rest/v1/business_branding?select=logo_path&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {},
+    session.access_token
+  );
+  const previousLogoPath = Array.isArray(previousRows) ? previousRows[0]?.logo_path : "";
+
   const fileName = `${globalThis.crypto.randomUUID()}.${extensionByType[file.type]}`;
   const logoPath = `${session.business_id}/logo/${fileName}`;
 
@@ -1230,6 +1237,17 @@ export async function uploadCloudBusinessLogo(file) {
     throw error;
   }
 
+  if (previousLogoPath && previousLogoPath !== logoPath) {
+    await request(
+      "/storage/v1/object/business-logos",
+      {
+        method: "DELETE",
+        body: JSON.stringify({ prefixes: [previousLogoPath] })
+      },
+      session.access_token
+    ).catch(error => console.warn("Previous shop logo cleanup failed:", error));
+  }
+
   return getCloudBusinessBranding();
 }
 
@@ -1244,18 +1262,18 @@ export async function removeCloudBusinessLogo() {
   if (!logoPath) return getCloudBusinessBranding();
 
   await request(
+    `/rest/v1/business_branding?business_id=eq.${encodeURIComponent(session.business_id)}`,
+    { method: "PATCH", body: JSON.stringify({ logo_path: null, updated_at: new Date().toISOString() }) },
+    session.access_token
+  );
+  await request(
     "/storage/v1/object/business-logos",
     {
       method: "DELETE",
       body: JSON.stringify({ prefixes: [logoPath] })
     },
     session.access_token
-  );
-  await request(
-    `/rest/v1/business_branding?business_id=eq.${encodeURIComponent(session.business_id)}`,
-    { method: "PATCH", body: JSON.stringify({ logo_path: null, updated_at: new Date().toISOString() }) },
-    session.access_token
-  );
+  ).catch(error => console.warn("Removed shop logo object cleanup failed:", error));
   return getCloudBusinessBranding();
 }
 
