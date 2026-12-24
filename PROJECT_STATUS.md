@@ -439,5 +439,17 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #81: https://github.com/assyed159-lab/al-syed-business-suite/pull/81; merged to `main` as `821e5e5f26a59710c2f79ad39e3df18295f6bb02`.
 - Added a read-only Pending Offline Sales Recovery panel to POS. It loads non-synced local sales scoped to the active business, selected branch, and signed-in user, and displays customer label, item count, local timestamp, amount, and status.
 - The panel does not upload, retry, or delete sales. Offline checkout and automatic replay remain disabled. All 8 GitHub Actions checks passed on the PR #81 head, including storage regression tests, PostgreSQL integration suites, and application build.
-- Main-branch Build and GitHub Pages Deploy were triggered for PR #81 merge commit; deployment is pending verification at this checkpoint.
+- Main-branch Build and GitHub Pages Deploy both completed successfully for PR #81 merge commit.
 - No Supabase schema/RPC, Edge Function, account/payment configuration, or live business data changed.
+
+
+## Offline POS logout cache cleanup — merged (2026-12-24)
+
+- PR #82: https://github.com/assyed159-lab/al-syed-business-suite/pull/82; documentation-only checkpoint merged as `91e8f0ced2ebcfcb9957f1296390180ab65d1c85`.
+- PR #82 passed all 8 required GitHub Actions checks. Main Build and GitHub Pages Deploy both completed successfully.
+- PR #83: https://github.com/assyed159-lab/al-syed-business-suite/pull/83; merged as `03f145daece233b715032751b132d638ceb5b331`.
+- Integrated `clearOfflineUserCache` into the normal logout flow. It removes the current account's cached branch snapshots and already-synced outbox records, while preserving all non-synced sale records, including future/unknown states.
+- If IndexedDB cleanup is blocked or unavailable, logout continues and a warning is logged; no unsynced sale is deliberately deleted by the cleanup helper.
+- PR #83 passed all 8 GitHub Actions checks, including application build, offline storage regression tests, and PostgreSQL integration workflows.
+- Main-branch Build and GitHub Pages Deploy were triggered for PR #83 merge commit; completion must be verified before calling this change live.
+- No Supabase schema/RPC, Edge Function, server replay, offline checkout, or live business data changed.
