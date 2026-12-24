@@ -5,7 +5,7 @@ export async function readRequestBodyLimited(request, maxBytes) {
 
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null) {
-    if (!/^\\d+$/.test(declaredLength)) {
+    if (!/^\d+$/.test(declaredLength)) {
       throw new TypeError("Invalid Content-Length header.");
     }
     if (Number(declaredLength) > maxBytes) {
