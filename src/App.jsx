@@ -66,6 +66,7 @@ const staffPages = [
   "Suppliers",
   "Invoices",
   "Sales Returns",
+  "Cash Register",
   "Contact Us",
   "AI Agent"
 ];

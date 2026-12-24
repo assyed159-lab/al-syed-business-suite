@@ -716,6 +716,25 @@ export async function getBusinessBranches() {
   );
 }
 
+export async function getCurrentBranchPermissions(branchId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || !branchId || session.offline) {
+    return {};
+  }
+  const result = await request(
+    "/rest/v1/rpc/get_current_branch_permissions",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        p_business_id: session.business_id,
+        p_branch_id: branchId
+      })
+    },
+    session.access_token
+  );
+  return result && typeof result === "object" && !Array.isArray(result) ? result : {};
+}
+
 export async function createBusinessBranch({ name, code }) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id) {

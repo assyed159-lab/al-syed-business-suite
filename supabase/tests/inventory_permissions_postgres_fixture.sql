@@ -95,3 +95,82 @@ begin
  return jsonb_build_object('success',true);
 end;
 $function$;
+
+
+-- Minimal Cash Register fixture with the same authorization anchors as production RPCs.
+create table public.cash_register_transactions (
+ id uuid primary key default gen_random_uuid(),
+ business_id uuid not null,
+ branch_id uuid not null,
+ transaction_type text not null check (transaction_type in ('cash_in','cash_out')),
+ amount numeric(14,2) not null,
+ reason text not null,
+ notes text,
+ status text not null default 'pending',
+ created_by uuid not null,
+ created_at timestamptz not null default now(),
+ reviewed_by uuid,
+ reviewed_at timestamptz,
+ review_note text
+);
+create table public.cash_ledger_entries (
+ id uuid primary key default gen_random_uuid(),
+ business_id uuid not null,
+ branch_id uuid not null,
+ entry_type text not null,
+ direction text not null,
+ amount numeric(14,2) not null,
+ payment_method text not null,
+ source_table text,
+ source_id uuid,
+ idempotency_key uuid,
+ created_by uuid,
+ occurred_at timestamptz,
+ reference text,
+ party_label text,
+ metadata jsonb
+);
+
+create function public.create_cash_register_request(
+ p_business_id uuid,p_branch_id uuid,p_transaction_type text,p_amount numeric,p_reason text,p_notes text default null
+) returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_id uuid;
+begin
+ if not public.has_branch_access(p_business_id,p_branch_id,'create') then
+  raise exception 'Branch create permission required';
+ end if;
+ insert into public.cash_register_transactions(business_id,branch_id,transaction_type,amount,reason,notes,status,created_by)
+ values(p_business_id,p_branch_id,p_transaction_type,p_amount,p_reason,p_notes,'pending',auth.uid())
+ returning id into v_id;
+ return jsonb_build_object('success',true,'request_id',v_id,'status','pending');
+end;
+$function$;
+
+create function public.review_cash_register_request(
+ p_business_id uuid,p_request_id uuid,p_status text,p_review_note text default null
+) returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_request public.cash_register_transactions%rowtype; v_ledger_id uuid;
+begin
+ if not public.is_business_admin(p_business_id) then
+  raise exception 'Only a business admin can review cash movements';
+ end if;
+ select c.* into v_request from public.cash_register_transactions c
+ where c.id=p_request_id and c.business_id=p_business_id for update;
+ if not found then raise exception 'Cash request not found'; end if;
+ update public.cash_register_transactions set status=p_status,reviewed_by=auth.uid(),
+  reviewed_at=now(),review_note=p_review_note where id=p_request_id;
+ if p_status='approved' then
+  insert into public.cash_ledger_entries(
+   business_id,branch_id,entry_type,direction,amount,payment_method,source_table,source_id,
+   idempotency_key,created_by,occurred_at,reference,party_label,metadata
+  ) values(
+   p_business_id,v_request.branch_id,
+   case when v_request.transaction_type='cash_in' then 'approved_cash_in' else 'approved_cash_out' end,
+   case when v_request.transaction_type='cash_in' then 'in' else 'out' end,
+   v_request.amount,'cash','cash_register_transactions',p_request_id,gen_random_uuid(),
+   auth.uid(),now(),v_request.reason,v_request.created_by::text,'{}'::jsonb
+  ) returning id into v_ledger_id;
+ end if;
+ return jsonb_build_object('success',true,'request_id',p_request_id,'status',p_status,'ledger_entry_id',v_ledger_id);
+end;
+$function$;
