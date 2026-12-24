@@ -9,6 +9,7 @@ import {
   deleteCloudInventoryCategory
 } from "./supabase.js";
 import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
+import { buildCsv } from "./csvExportUtils.js";
 import { parseInventoryQuantity } from "./inventoryQuantityUtils.js";
 
 const colors = {
@@ -97,8 +98,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       item.previousQuantity ?? "", item.quantityChange ?? "", item.newQuantity ?? "", item.quantity ?? "",
       item.referenceLabel || item.referenceId || "", item.reason || ""
     ]);
-    const csvCell = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
-    const csv = "\uFEFF" + [columns, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
+    const csv = buildCsv([columns, ...rows]);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
