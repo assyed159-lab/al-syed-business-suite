@@ -342,3 +342,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - PR #54 (purchase/expense/payment permissions), PR #59 (Sales return/refund/exchange permissions), and PR #61 (Cash Register permissions) contain production security changes that still require coordinated deployment and live verification.
 - GitHub Pages deployment does not apply Supabase database migrations or deploy Edge Functions. Do not describe these server-side permissions as active until both the database migration and corresponding invitation Edge Function version are applied and verified.
+
+## Cloud backup export coverage hardening — tested (2026-12-24)
+
+- Branch: `test/cloud-backup-export-coverage`
+- Added an exact 31-table export manifest assertion so a missing or unexpected table in the cloud backup archive is caught by CI.
+- Added pagination coverage proving a final partial page is included instead of silently truncating records.
+- Added a 50,000-row per-table boundary test proving the export fails closed when the next page contains additional data.
+- Build, Cloud Backup Export, and supplier-payment PostgreSQL checks passed on the feature branch.
+- The cloud archive remains export-only; safe dependency-aware cloud restore is still unfinished. No production business data, database schema, or Edge Function was changed by this test-only work.
