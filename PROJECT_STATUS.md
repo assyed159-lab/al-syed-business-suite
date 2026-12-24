@@ -629,4 +629,4 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Related sale items, sale receipts, store-credit redemptions, return/exchange items, purchase items, and supplier payment allocations are now fetched in bounded batches of 100 parent IDs, with pagination inside every batch.
 - Stable `created_at,id` paging order is used and existing newest-first transaction-history ordering is preserved with deterministic tie-breakers.
 - Confirmed all required `created_at` and primary-key columns against the live Supabase schema using read-only introspection. No production schema, RLS, payments, stock, or business records were modified.
-- All 8 PR checks passed, including the application test/build workflow and PostgreSQL/RLS regression workflows. Main-branch deployment verification is pending.
+- All 8 PR checks passed, including the application test/build workflow and PostgreSQL/RLS regression workflows. Main Build run #1636 and GitHub Pages Deploy run #710 both completed successfully for documentation commit `bd84fa5c97d807d00201e9854c5794b45039818e`, which contains the merged code.
