@@ -42,22 +42,22 @@ function jpegDimensions(bytes) {
 }
 
 function webpDimensions(bytes) {
-  if (bytes.length < 30 || ascii(bytes, 0, 4) !== "RIFF" || ascii(bytes, 8, 12) !== "WEBP") return null;
+  if (bytes.length < 20 || ascii(bytes, 0, 4) !== "RIFF" || ascii(bytes, 8, 12) !== "WEBP") return null;
   const chunk = ascii(bytes, 12, 16);
   const chunkLength = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(16, true);
-  if (chunkLength < 10 || bytes.length < 20 + Math.min(chunkLength, 10)) return null;
   if (chunk === "VP8X") {
+    if (chunkLength < 10 || bytes.length < 30) return null;
     return { width: uint24le(bytes, 24) + 1, height: uint24le(bytes, 27) + 1 };
   }
   if (chunk === "VP8L") {
-    if (bytes[20] !== 0x2f || bytes.length < 25) return null;
+    if (chunkLength < 5 || bytes.length < 25 || bytes[20] !== 0x2f) return null;
     return {
       width: 1 + bytes[21] + ((bytes[22] & 0x3f) << 8),
       height: 1 + ((bytes[22] >> 6) | (bytes[23] << 2) | ((bytes[24] & 0x0f) << 10))
     };
   }
   if (chunk === "VP8 ") {
-    if (bytes.length < 30 || bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) return null;
+    if (chunkLength < 10 || bytes.length < 30 || bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) return null;
     return {
       width: ((bytes[27] & 0x3f) << 8) | bytes[26],
       height: ((bytes[29] & 0x3f) << 8) | bytes[28]
