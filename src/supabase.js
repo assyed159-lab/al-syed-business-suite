@@ -17,6 +17,7 @@ const SUPABASE_ANON_KEY =
 
 const SESSION_KEY = "alsyed_suite_supabase_session";
 const LEGACY_SESSION_KEY = "alsyed_suite_session";
+const ACTIVE_BUSINESS_KEY = "alsyed_suite_active_business";
 
 function saveSession(session) {
   if (session) {
@@ -96,37 +97,69 @@ async function fetchRowsByForeignIds({ table, foreignKey, ids, businessId, acces
   return rows;
 }
 
-async function getAuthorizedMembership(userId, accessToken) {
-  const userFilter = encodeURIComponent(userId);
+function getPreferredBusinessId(userId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ACTIVE_BUSINESS_KEY) || "null");
+    if (saved?.userId === userId && saved?.businessId) return saved.businessId;
+  } catch {}
+  const session = getCurrentSession();
+  return session?.user?.id === userId ? (session.business_id || "") : "";
+}
 
+function saveActiveBusinessSelection(userId, businessId) {
+  if (!userId || !businessId) return;
+  try {
+    localStorage.setItem(ACTIVE_BUSINESS_KEY, JSON.stringify({ userId, businessId }));
+  } catch {}
+}
+
+async function loadMembershipContext(userId, accessToken) {
+  const userFilter = encodeURIComponent(userId);
   const [businessRows, groupRows] = await Promise.all([
     request(
-      `/rest/v1/business_members?select=business_id,role&user_id=eq.${userFilter}&limit=2`,
+      `/rest/v1/business_members?select=business_id,role&user_id=eq.${userFilter}&order=created_at.asc&limit=1000`,
       {},
       accessToken
     ),
     request(
-      `/rest/v1/business_group_members?select=group_id,role&user_id=eq.${userFilter}&limit=2`,
+      `/rest/v1/business_group_members?select=group_id,role&user_id=eq.${userFilter}&order=created_at.asc&limit=1000`,
       {},
       accessToken
     )
   ]);
 
+  if (!Array.isArray(businessRows) || !Array.isArray(groupRows)) {
+    throw new Error("Business aur Group membership response valid nahi.");
+  }
+  if (!businessRows.length) {
+    throw new Error("Is account ki Business membership nahi mili.");
+  }
+
+  const businessIds = [...new Set(businessRows.map(row => row?.business_id).filter(Boolean))];
+  if (!businessIds.length) throw new Error("Business membership IDs missing hain.");
+  const businesses = await request(
+    `/rest/v1/businesses?select=id,name,group_id&id=in.(${businessIds.map(id => encodeURIComponent(id)).join(",")})&limit=1000`,
+    {},
+    accessToken
+  );
+  if (!Array.isArray(businesses)) {
+    throw new Error("Business details cloud se load nahi ho sakin.");
+  }
+  return { businessRows, groupRows, businesses };
+}
+
+async function getAuthorizedMembership(userId, accessToken, selectedBusinessId = "") {
+  const context = await loadMembershipContext(userId, accessToken);
+  const { businessRows, groupRows, businesses } = context;
+
   // Branch staff are business members, but deliberately are not group managers.
   // Their login is valid only while they have an active assignment to an active branch.
   if (
-    Array.isArray(businessRows) &&
     businessRows.length === 1 &&
     businessRows[0]?.role === "staff" &&
-    Array.isArray(groupRows) &&
     groupRows.length === 0
   ) {
-    const businessRowsById = await request(
-      `/rest/v1/businesses?select=id,name,group_id&id=eq.${encodeURIComponent(businessRows[0].business_id)}&limit=1`,
-      {},
-      accessToken
-    );
-    const business = businessRowsById?.[0];
+    const business = businesses.find(row => row.id === businessRows[0].business_id);
     if (!business?.id || !business?.group_id) {
       throw new Error("Staff account ki Business aur Group mapping mukammal nahi.");
     }
@@ -152,35 +185,68 @@ async function getAuthorizedMembership(userId, accessToken) {
     };
   }
 
-  const resolved = resolveAuthorizedMembership({
+  const preferredBusinessId = selectedBusinessId || getPreferredBusinessId(userId);
+  return resolveAuthorizedMembership({
     userId,
-    businessRows,
-    groupRows
+    ...context,
+    selectedBusinessId: preferredBusinessId
   });
+}
 
-  const businessRowsById = await request(
-    `/rest/v1/businesses?select=id,name,group_id&id=eq.${encodeURIComponent(resolved.businessId)}&limit=1`,
-    {},
-    accessToken
+export async function getAvailableBusinessMemberships() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.user?.id || session.offline) {
+    throw new Error("Business list ke liye online login zaroori hai.");
+  }
+  const { businessRows, groupRows, businesses } = await loadMembershipContext(
+    session.user.id,
+    session.access_token
   );
-
-  const business = businessRowsById?.[0];
-  const profile = resolveAuthorizedMembership({
-    userId,
+  if (
+    businessRows.length === 1 &&
+    businessRows[0]?.role === "staff" &&
+    groupRows.length === 0
+  ) {
+    const business = businesses.find(row => row.id === businessRows[0].business_id);
+    if (!business) throw new Error("Staff business mapping nahi mili.");
+    return [{
+      business_id: business.id,
+      business_name: business.name || "",
+      group_id: business.group_id,
+      business_role: "staff",
+      group_role: null,
+      role: "staff"
+    }];
+  }
+  return listAuthorizedBusinessMemberships({
+    userId: session.user.id,
     businessRows,
     groupRows,
-    business
+    businesses
   });
+}
 
-  return {
-    id: userId,
-    role: profile.role,
-    business_id: profile.business_id,
-    business_name: profile.business_name,
-    group_id: profile.group_id,
-    business_role: profile.business_role,
-    group_role: profile.group_role
-  };
+export async function switchActiveBusiness(businessId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.user?.id || session.offline) {
+    throw new Error("Business switch karne ke liye online login zaroori hai.");
+  }
+  const targetId = String(businessId || "");
+  if (!targetId) throw new Error("Business select karein.");
+  const profile = await getAuthorizedMembership(
+    session.user.id,
+    session.access_token,
+    targetId
+  );
+  if (profile.business_id !== targetId) {
+    throw new Error("Is account ko selected business ka access nahi hai.");
+  }
+  const nextSession = { ...session, ...profile, offline: false, session_status: "online" };
+  saveActiveBusinessSelection(session.user.id, targetId);
+  localStorage.removeItem("alsyed_suite_selected_branch");
+  saveSession(nextSession);
+  window.dispatchEvent(new CustomEvent("businessContextChanged", { detail: { businessId: targetId } }));
+  return nextSession;
 }
 
 async function completeSession(auth) {
