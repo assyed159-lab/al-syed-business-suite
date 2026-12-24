@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { getCloudBranchVouchers, saveCloudVoucher, deleteCloudVoucher } from "./supabase.js";
-import { getLocalDateKey } from "./voucherValidationUtils.js";
+import { getPakistanBusinessDateKey } from "./voucherValidationUtils.js";
 
 const blank = { code: "", type: "percent", value: "", minPurchase: "0", maxUses: "", expiresOn: "", active: true };
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
@@ -110,7 +110,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
 
   const status = item => {
     if (!item.active) return "Inactive";
-    if (item.expiresOn && item.expiresOn < getLocalDateKey()) return "Expired";
+    if (item.expiresOn && item.expiresOn < getPakistanBusinessDateKey()) return "Expired";
     if (item.maxUses != null && Number(item.usedCount || 0) >= Number(item.maxUses)) return "Limit reached";
     return "Active";
   };

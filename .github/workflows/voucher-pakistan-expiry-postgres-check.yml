@@ -1,0 +1,48 @@
+name: Voucher Pakistan Expiry PostgreSQL Migration Check
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - fix/voucher-pakistan-expiry-and-normalization
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  voucher-pakistan-expiry:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: voucher_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d voucher_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: voucher_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable PostgreSQL fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/voucher_pakistan_expiry_fixture.sql
+
+      - name: Apply Pakistan voucher expiry migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612240001_voucher_pakistan_expiry.sql
+
+      - name: Verify migrated function definition and timezone boundaries
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/voucher_pakistan_expiry.test.sql
