@@ -595,10 +595,19 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - UI/validation only: no production schema, inventory quantity, or business data was changed.
 
 
-## Inventory stock movement CSV formula safety — merged (2026-12-24)
+## Inventory stock movement CSV formula safety — merged and deployed (2026-12-24)
 
 - PR #113: https://github.com/assyed159-lab/al-syed-business-suite/pull/113; squash-merged to `main` as `46e6360455c48e09fb2316444ed4ebb4513e9e50`.
 - Stock movement exports now reuse the existing shared `buildCsv` helper, which neutralizes spreadsheet formula prefixes in untrusted text while preserving numeric values and the existing UTF-8 BOM / CRLF format.
 - Added a regression test ensuring Inventory uses the shared formula-safe CSV builder. Existing helper tests cover formula-like cells, embedded quotes, and negative numeric values.
-- All 9 PR checks completed successfully before merge. Main-branch build/deploy verification is pending for this merge commit.
+- All 9 PR checks completed successfully before merge. The subsequent main-branch Build and GitHub Pages Deploy both completed successfully on commit `87d89d56e617cc9213cd9366e0bc8cf388690e11`, which includes this change.
 - Frontend-only change: no Supabase migration, authentication, payment, or business data was changed.
+
+
+## Inventory pagination for large shops — merged and deployed (2026-12-24)
+
+- PR #114: https://github.com/assyed159-lab/al-syed-business-suite/pull/114; squash-merged to `main` as `9fcb62322a850f18e7a908926b56360fd2719943`.
+- Active branch products and stock movement history now load in sequential pages rather than silently stopping at Supabase's 1,000-row response cap. Products are restored to alphabetical order and movements to newest-first order for existing UI/export behavior.
+- Added tests for multi-page retrieval, empty results, invalid page responses, and the Inventory query contract. All 9 PR checks passed, including the full Node test suite and PostgreSQL/RLS regression checks.
+- Main-branch Build and Deploy both completed successfully for merge commit `9fcb62322a850f18e7a908926b56360fd2719943`.
+- Read-only retrieval change: no production schema, inventory quantities, or business records were changed.
