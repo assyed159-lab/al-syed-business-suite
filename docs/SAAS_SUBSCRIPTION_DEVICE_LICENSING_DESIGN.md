@@ -17,6 +17,18 @@ The product is intended to serve multiple independent businesses. Each customer 
 - Renewal, cancellation, failed payment, refund, and manual admin comp decisions must be auditable.
 - Owners can see plan, expiry, invoices, payment status, active devices, and branch allowance.
 
+## Paid-plan shop branding entitlement
+
+- The default Al Syed Group / Al Syed Business Suite logo remains the platform branding for trial and unpaid tenants.
+- An active paid subscription with the `custom_shop_branding` entitlement allows the business owner/admin to upload and select that shop's own logo.
+- The custom logo replaces the default logo only in that tenant's POS header, receipts/invoices, and other explicitly shop-branded customer-facing surfaces. Platform-owned account, billing, security, and support screens retain Al Syed branding.
+- Branding is tenant-scoped (business ID), not user/device-scoped, so every authorized device and branch in the same licensed business sees the same selected logo. A separate business gets its own logo.
+- Enforce entitlement server-side when changing the logo; hiding the upload control in the UI is not sufficient.
+- Store image objects in a private or safely public-read Supabase Storage bucket with strict tenant-path ownership policies. Validate MIME type, file signature, dimensions, and size; reject SVG/HTML and other active content unless a separately reviewed sanitization pipeline is introduced.
+- Keep a platform-logo fallback whenever the subscription expires, the logo is missing, or the image cannot be loaded. Do not delete a tenant's stored logo on expiry; restore it automatically if the entitlement becomes active again.
+- Record logo changes in an audit trail and ensure cloud backup/restore preserves the business branding reference without exposing cross-tenant object paths.
+- Initial upload limits and allowed image formats must be set in the final plan/Storage policy before release.
+
 ## Device activation model
 
 - Bind each activation to a tenant, user, device installation identifier, platform, and server-issued activation record.
