@@ -1123,6 +1123,130 @@ export async function getCloudBranchCustomers(branchId) {
 
 
 
+function requireBrandingSession() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Logo branding ke liye online business login zaroori hai.");
+  }
+  if (!["admin", "owner"].includes(String(session.business_role || "").toLowerCase())) {
+    throw new Error("Shop logo sirf business admin change kar sakta hai.");
+  }
+  return session;
+}
+
+export async function getCloudBusinessBranding() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Branding status check karne ke liye online login zaroori hai.");
+  }
+
+  const [entitlements, brandingRows] = await Promise.all([
+    request(
+      `/rest/v1/business_subscription_entitlements?select=plan_code,status,starts_at,ends_at,white_label_enabled&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+      {},
+      session.access_token
+    ),
+    request(
+      `/rest/v1/business_branding?select=logo_path,updated_at&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+      {},
+      session.access_token
+    )
+  ]);
+
+  const entitlement = Array.isArray(entitlements) ? entitlements[0] : null;
+  const now = Date.now();
+  const active = Boolean(
+    entitlement &&
+    entitlement.status === "active" &&
+    entitlement.white_label_enabled === true &&
+    (!entitlement.starts_at || Date.parse(entitlement.starts_at) <= now) &&
+    (!entitlement.ends_at || Date.parse(entitlement.ends_at) > now)
+  );
+  const branding = Array.isArray(brandingRows) ? brandingRows[0] : null;
+  const logoUrl = active && branding?.logo_path
+    ? `${SUPABASE_URL}/storage/v1/object/public/business-logos/${branding.logo_path.split("/").map(encodeURIComponent).join("/")}`
+    : "";
+
+  return {
+    enabled: active,
+    canManage: ["admin", "owner"].includes(String(session.business_role || "").toLowerCase()),
+    planCode: entitlement?.plan_code || "",
+    status: entitlement?.status || "not_subscribed",
+    logoPath: branding?.logo_path || "",
+    logoUrl
+  };
+}
+
+export async function uploadCloudBusinessLogo(file) {
+  const session = requireBrandingSession();
+  if (!(file instanceof Blob)) throw new Error("Valid image file select karein.");
+  const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error("Sirf PNG, JPG ya WEBP logo upload kar sakte hain.");
+  }
+  if (file.size <= 0 || file.size > 1024 * 1024) {
+    throw new Error("Logo file 1 MB se chhoti honi chahiye.");
+  }
+
+  const formData = new FormData();
+  formData.append("business_id", session.business_id);
+  formData.append("file", file, "shop-logo");
+
+  let response;
+  try {
+    response = await fetch(`${SUPABASE_URL}/functions/v1/business-branding-logo`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${session.access_token}`
+      },
+      body: formData
+    });
+  } catch {
+    throw new Error("Logo sanitizer service se connection nahi ho saka.");
+  }
+
+  const raw = await response.text();
+  let body = null;
+  try { body = raw ? JSON.parse(raw) : null; } catch { body = null; }
+  if (!response.ok || body?.success !== true) {
+    throw new Error(body?.message || "Logo upload aur security verification complete nahi ho saki.");
+  }
+  return getCloudBusinessBranding();
+}
+
+export async function removeCloudBusinessLogo() {
+  const session = requireBrandingSession();
+  const brandingRows = await request(
+    `/rest/v1/business_branding?select=logo_path&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {},
+    session.access_token
+  );
+  const logoPath = Array.isArray(brandingRows) ? brandingRows[0]?.logo_path : "";
+  if (!logoPath) return getCloudBusinessBranding();
+
+  // Clear the customer-facing reference first. If Storage cleanup is temporarily
+  // unavailable, the app still falls back to Al Syed branding instead of a
+  // broken image. The admin can safely retry cleanup within this business folder.
+  await request(
+    `/rest/v1/business_branding?business_id=eq.${encodeURIComponent(session.business_id)}`,
+    { method: "PATCH", body: JSON.stringify({ logo_path: null, updated_at: new Date().toISOString() }) },
+    session.access_token
+  );
+
+  await request(
+    "/storage/v1/object/business-logos",
+    {
+      method: "DELETE",
+      body: JSON.stringify({ prefixes: [logoPath] })
+    },
+    session.access_token
+  ).catch(error => console.warn("Removed shop logo object cleanup failed:", error));
+
+  return getCloudBusinessBranding();
+}
+
+
 export function getCloudSessionContext() {
   const session = getCurrentSession();
   return {
