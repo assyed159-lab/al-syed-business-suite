@@ -702,7 +702,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Preserved single-business login and branch-staff assignment checks. Staff accounts with multiple business assignments are listed only when each has an active branch assignment.
 - Added unit tests for multiple businesses in one group, multiple groups, invalid saved selections, cross-group mismatch, duplicate rows and invalid role handling. All 8 CI checks passed, including application build and existing PostgreSQL integration/RLS suites.
 - Read-only production schema inspection confirmed `business_members` and `business_group_members` use composite unique constraints (`business_id,user_id` and `group_id,user_id`), so the multi-membership design fits the existing schema. No database or RLS changes were made.
-- Main Build #1679 and GitHub Pages Deploy #726 are queued/running for the merge commit; verify both before calling this live.
+- Main Build #1679 completed successfully for the merge commit. The following docs commit `f3919d1c1968c1f7a92d40cdbdfeb64096b3ae7a` also passed Build #1680 and GitHub Pages Deploy #727; the multi-business switcher is included in the deployed `main` application.
 
 ## Paid white-label branding — secure mainline candidate remains gated
 
