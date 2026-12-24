@@ -14,7 +14,7 @@ test("financial write RPCs have independent server-side module guards", () => {
   assert.match(migration, /Expense create permission required/);
   assert.match(migration, /Supplier payment create permission required/);
   assert.match(migration, /Customer payment create permission required/);
-  assert.match(migration, /v_paid > 0 and not public\\.has_branch_module_access/);
+  assert.match(migration, /v_paid > 0 and not public\.has_branch_module_access/);
 });
 
 test("Cash Register requests, approvals and rejections use separate branch grants", () => {
@@ -22,7 +22,7 @@ test("Cash Register requests, approvals and rejections use separate branch grant
   assert.match(migration, /request_cash_out/);
   assert.match(migration, /case when p_status=''approved'' then ''approve'' else ''reject'' end/);
   assert.match(migration, /Cash Register review permission required/);
-  assert.match(migration, /c\\.branch_id/);
+  assert.match(migration, /c\.branch_id/);
 });
 
 test("one provisioning rewrite validates and stores all module permission objects", () => {
@@ -87,4 +87,10 @@ test("Reports navigation, viewing and export controls are independently gated", 
   assert.match(reportsUi, /if \(!canExport\) return;/);
   assert.match(reportsUi, /\{canExport && <div/);
   assert.match(client, /get_current_branch_permissions/);
+});
+
+test("new module permissions do not inherit legacy branch create grants", () => {
+  assert.match(migration, /p_module in \('purchases','expenses','supplier_payments','customer_payments','cash_register','reports'\)/);
+  assert.match(migration, /then jsonb_typeof\(bm\.permissions -> p_module\) = 'object'/);
+  assert.match(postgres, /Legacy create permission leaked into a new staff module/);
 });
