@@ -139,7 +139,7 @@ Deno.serve(async (req: Request) => {
 
     if (!isUuid(requestId)) return json(400, { error: "A valid registration request ID is required." }, origin);
     if (shopName.length < 2 || ownerName.length < 2) return json(400, { error: "Shop and owner names are required." }, origin);
-    if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)) return json(400, { error: "Enter a valid owner email address." }, origin);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(400, { error: "Enter a valid owner email address." }, origin);
     if (mobile.length < 7 || address.length < 3) return json(400, { error: "Mobile number and shop address are required." }, origin);
     if (requestedGroupId != null && !isUuid(requestedGroupId)) {
       return json(400, { error: "Existing owner group ID is invalid." }, origin);
