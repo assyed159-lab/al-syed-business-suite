@@ -621,3 +621,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added regression tests for complete multi-page retrieval, empty/invalid pages, and all seven data-loader query contracts. All 9 PR checks passed.
 - Main Build and GitHub Pages Deploy both completed successfully for merge commit `cd661e62417a66bf6227ae0a78ef86a6b97bfe7f`.
 - Read-only retrieval change: no production schema, RLS, inventory quantities, payments, or business records were changed.
+
+## Complete transaction and accounting history pagination — merged (2026-12-24)
+
+- PR #116: https://github.com/assyed159-lab/al-syed-business-suite/pull/116; squash-merged to `main` as `1d6c50fdadbfcd78889422f17c5d3f45aee67dc1`.
+- Removed fixed response limits from Sales, Purchases, Sales Returns, Sales Exchanges, Supplier Payment Events, Customer Store Credits, and Customer Store Credit Transactions.
+- Related sale items, sale receipts, store-credit redemptions, return/exchange items, purchase items, and supplier payment allocations are now fetched in bounded batches of 100 parent IDs, with pagination inside every batch.
+- Stable `created_at,id` paging order is used and existing newest-first transaction-history ordering is preserved with deterministic tie-breakers.
+- Confirmed all required `created_at` and primary-key columns against the live Supabase schema using read-only introspection. No production schema, RLS, payments, stock, or business records were modified.
+- All 8 PR checks passed, including the application test/build workflow and PostgreSQL/RLS regression workflows. Main-branch deployment verification is pending.
