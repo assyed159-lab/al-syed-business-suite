@@ -686,3 +686,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #122 adds 50-at-a-time ticket history display, visible/total counts and Load older tickets; new ticket submission no longer truncates the in-memory history to 50.
 - Server-side ticket retrieval and creation are unchanged. No support tickets or production data are modified.
 - Automated checks are pending; this work is not merged or live.
+## Complete customer support ticket history display — merged and deployed (2026-12-24)
+
+- PR #122: https://github.com/assyed159-lab/al-syed-business-suite/pull/122; squash-merged to `main` as `69a0c4397c0c3d87e715d5d2cf20d7309dae1ce7`.
+- Customer support history now renders 50 tickets at a time with a visible/total count and a Load older tickets control. New ticket submissions no longer truncate the in-memory history.
+- Merging newly fetched history preserves a ticket submitted while the initial history request is still in flight and deduplicates by ticket ID.
+- Added tests for bounded display pages, older-ticket reachability, invalid inputs and the fetch/create race. All 8 PR checks passed.
+- Main Build #1657 and GitHub Pages Deploy #724 both completed successfully for merge commit `69a0c4397c0c3d87e715d5d2cf20d7309dae1ce7`.
+- Client-side history display change only: no support tickets, replies, RLS policies, database schema, or production records were modified.
