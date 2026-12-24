@@ -1,5 +1,6 @@
 const EXPORT_FORMAT = "al-syed-offline-pos-recovery";
 const EXPORT_VERSION = 1;
+const PAYMENT_METHODS = new Set(["cash", "card", "jazzcash", "easypaisa", "other"]);
 
 export function createOfflineRecoveryExport({
   businessId,
@@ -19,14 +20,28 @@ export function createOfflineRecoveryExport({
   }
 
   const safeSales = sales.map((sale) => {
-    if (!sale?.id || sale.businessId !== businessId ||
-        sale.branchId !== branchId || sale.userId !== userId ||
-        sale.status === "synced" || !sale.sale || !Array.isArray(sale.sale.items)) {
+    if (!sale?.id || !String(sale.id).trim() ||
+        sale.businessId !== businessId ||
+        sale.branchId !== branchId ||
+        sale.userId !== userId ||
+        sale.status === "synced" ||
+        !sale.sale ||
+        !Array.isArray(sale.sale.items) ||
+        sale.sale.items.length === 0) {
       throw new Error("Recovery list mein invalid ya out-of-scope sale mili; export rok diya gaya.");
     }
 
+    const createdAt = String(sale.createdAt || "");
+    const schemaVersion = Number(sale.schemaVersion || 1);
+    const attempts = Number(sale.attempts || 0);
+    if (!Number.isFinite(Date.parse(createdAt)) ||
+        !Number.isInteger(schemaVersion) || schemaVersion < 1 ||
+        !Number.isInteger(attempts) || attempts < 0) {
+      throw new Error("Recovery export mein sale metadata durust nahi.");
+    }
+
     const items = sale.sale.items.map(item => {
-      const productId = String(item?.productId || "");
+      const productId = String(item?.productId || "").trim();
       const quantity = Number(item?.quantity);
       const unitPrice = Number(item?.unitPrice);
       if (!productId || !Number.isFinite(quantity) || quantity <= 0 ||
@@ -53,19 +68,24 @@ export function createOfflineRecoveryExport({
       throw new Error("Recovery export mein subtotal product quantities aur prices se match nahi karta.");
     }
 
+    const paymentMethod = String(sale.sale.paymentMethod || "cash").toLowerCase();
+    if (!PAYMENT_METHODS.has(paymentMethod)) {
+      throw new Error("Recovery export mein payment method supported nahi.");
+    }
+
     return {
       id: String(sale.id),
-      schemaVersion: Number(sale.schemaVersion || 1),
-      createdAt: String(sale.createdAt || ""),
+      schemaVersion,
+      createdAt,
       status: String(sale.status || "unknown"),
-      attempts: Number(sale.attempts || 0),
+      attempts,
       sale: {
         customerId: sale.sale.customerId || null,
         customerName: sale.sale.customerName || null,
         customerPhone: sale.sale.customerPhone || null,
         items,
         ...amounts,
-        paymentMethod: String(sale.sale.paymentMethod || "cash")
+        paymentMethod
       }
     };
   });
