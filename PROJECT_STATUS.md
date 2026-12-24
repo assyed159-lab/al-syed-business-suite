@@ -653,5 +653,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #119: https://github.com/assyed159-lab/al-syed-business-suite/pull/119; squash-merged to `main` as `0f42faec423b291029725289d9670ebb6ee3f435`.
 - Customer support history and the platform support inbox now load all pages instead of stopping at 50 and 200 tickets.
 - Stable `created_at,id` paging preserves newest-first display order. The live support-ticket schema columns were verified read-only.
-- All 8 PR checks passed, including application tests/build and PostgreSQL/RLS regression workflows. Main deployment verification is pending.
+- All 8 PR checks passed, including application tests/build and PostgreSQL/RLS regression workflows. Main Build #1647 and GitHub Pages Deploy #718 both completed successfully for documentation commit `3f3e1a6a9797225a1b97bd96b6a20bb38f9ffae2`, which contains the merged code.
 - Read-only retrieval change only; no support tickets, replies, statuses, RLS policies, or business records were modified.
+
+
+## Super Admin manual shop registration — production activation remains gated
+
+- Integration PR #13 remains draft and is not merged. Its branch is 615 commits ahead and 117 behind current `main`, with 134 changed files; it must not be merged as a whole.
+- The manual registration, device licensing and subscription workflow depends on additional database migrations and privileged Edge Functions that are not present in the live Supabase schema.
+- Read-only live checks confirm there are currently no `business_subscriptions`, `business_subscription_payments`, `business_devices`, or `platform_admin_audit_logs` tables, and no Auth account has immutable `app_metadata.platform_admin=true`.
+- Do not apply those production migrations, deploy privileged Edge Functions, grant platform-admin access, send owner invitations, or activate subscriptions until the platform owner explicitly approves the exact admin identity and production activation procedure. SMTP/verified sender and Resend secrets also require confirmation.
+- The integration code and disposable PostgreSQL tests remain draft-only; no live account, payment, subscription, or business data has been changed.
