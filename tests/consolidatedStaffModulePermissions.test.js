@@ -35,6 +35,11 @@ test("combined provisioning migration accepts both live Sales permission schema 
   assert.match(migration, /Expected one supported Sales validation block/);
   assert.match(migration, /e\.key not in \(''create'',''discount'',''create_return'',''confirm_refund_payout'',''create_exchange''\)/);
   assert.match(migration, /e\.key not in \(''create'',''discount''\)/);
+  assert.match(migration, /Expected one legacy Sales persistence field/);
+  assert.match(migration, /Sales permission persistence is partially upgraded/);
+  assert.match(migration, /\{sales,create_return\}/);
+  assert.match(migration, /\{sales,confirm_refund_payout\}/);
+  assert.match(migration, /\{sales,create_exchange\}/);
 });
 
 test("one provisioning rewrite validates and stores all module permission objects", () => {
