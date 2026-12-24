@@ -69,3 +69,15 @@ test("summary and filtering handle absent, malformed and non-array data", () => 
   assert.deepEqual(filterPlatformAdminShops(null), []);
   assert.equal(getPlatformAdminSummary([{ payments: [{ amount: "bad", status: "approved" }] }], now).approvedRevenue, 0);
 });
+
+
+test("independently verified payment amount must be entered and valid", async () => {
+  const { parseVerifiedPaymentAmount } = await import("../src/platformAdminUtils.js");
+  assert.equal(parseVerifiedPaymentAmount("1250.50"), 1250.5);
+  assert.equal(parseVerifiedPaymentAmount(" 500 "), 500);
+  assert.equal(parseVerifiedPaymentAmount(""), null);
+  assert.equal(parseVerifiedPaymentAmount("0"), null);
+  assert.equal(parseVerifiedPaymentAmount("-10"), null);
+  assert.equal(parseVerifiedPaymentAmount("not-a-number"), null);
+  assert.equal(parseVerifiedPaymentAmount("10000000000"), null);
+});
