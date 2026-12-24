@@ -4,9 +4,12 @@ on:
   push:
     branches:
       - main
+      - integration/subscription-licensing-review
+      - feature/super-admin-dashboard-analytics
   pull_request:
     branches:
       - main
+      - integration/subscription-licensing-review
   workflow_dispatch:
 
 permissions:
@@ -38,6 +41,8 @@ jobs:
 
       - name: Type-check daily WhatsApp report Edge Function
         run: deno check --no-lock supabase/functions/daily-whatsapp-report/index.ts
+      - name: Type-check Super Admin shop management Edge Function
+        run: deno check --no-lock supabase/functions/admin-shop-management/index.ts
 
       - name: Run Storage Tests
         run: npm test
