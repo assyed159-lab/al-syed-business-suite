@@ -105,6 +105,7 @@ test("Reports navigation, viewing and export controls are independently gated", 
   assert.match(app, /branchPermissionsState\.contextKey === branchPermissionContextKey/);
   assert.match(app, /branchPermissions\.reports\?\.view === true/);
   assert.match(app, /page === "Reports" && canViewReports/);
+  assert.match(app, /<Reports key=\{branchPermissionContextKey\}/);
   assert.match(reportsUi, /canExport = false/);
   assert.match(reportsUi, /if \(!canExport\) return;/);
   assert.match(reportsUi, /\{canExport && <div/);
