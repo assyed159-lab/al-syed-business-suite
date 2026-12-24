@@ -503,3 +503,20 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Full offline POS is therefore **not ready** and must not be used for real sales during an internet outage.
 - Updated architecture, testing sequence, and data-safety requirements are documented in `docs/offline-pos-readiness.md`.
 - No live business data, production checkout behavior, Supabase schema, or Edge Function was changed.
+
+## Voucher server-side Pakistan expiry guard — merged and deployed (2026-12-24)
+
+- PR #90: https://github.com/assyed159-lab/al-syed-business-suite/pull/90; merged to `main` as `1961d744fbe1e76052d0c5e5a1b00f053cfcbef8`.
+- Updated the atomic `commit_pos_sale` voucher expiry guard to compare against the Pakistan business date, consistent with the frontend correction from PR #98.
+- Corrected voucher code whitespace normalization in `src/supabase.js` so spaces and other whitespace are removed as intended.
+- PR #90 merge checks passed. Main Build run #51532447679 and GitHub Pages Deploy run #51532447705 both completed successfully.
+- No production Supabase migration was applied; the server-side SQL migration remains gated pending live-schema revalidation at rollout and explicit owner authorization. The live checkout RPC has not been modified by this merge alone.
+
+## Staff module permissions — rebased and CI verified, rollout still gated (2026-12-24)
+
+- PR #92: https://github.com/assyed159-lab/al-syed-business-suite/pull/92; branch `feature/consolidated-staff-module-permissions`.
+- Rebased/merged latest `main` into the feature branch at `9d6a414d9f6b9bf78d1a1f89ce735c157a7dea89`; branch is now 0 commits behind main.
+- Preserved the latest voucher expiry and whitespace-normalization changes while retaining staff permission UI, Cash Register RLS composition, and legacy Sales provisioning compatibility work.
+- All 10 reported PR check runs completed successfully, including Build, Voucher Pakistan Expiry PostgreSQL, Inventory Permissions PostgreSQL, Branch Financial Read RLS, Cloud Backup Export, Supplier Payment Backup, Business Settings, Support Tickets, and Cloud Stock Transfers. The inventory permission check appeared twice due to workflow rerun; both completed successfully.
+- Read-only live schema checks only. No production migration, invitation Edge Function deployment, staff permission change, or business data modification was applied.
+- PR #92 remains open pending coordinated production migration-chain review and explicit owner authorization. Reports page/export UI grants do not yet create a separate backend reports-only data-isolation boundary.
