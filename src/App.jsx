@@ -29,7 +29,7 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
 import { clearOfflineUserCache } from "./offlinePosStorage.js";
 import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
@@ -102,6 +102,9 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
   const [branches, setBranches] = useState([]);
+  const [businessOptions, setBusinessOptions] = useState([]);
+  const [businessSwitchError, setBusinessSwitchError] = useState("");
+  const [businessSwitching, setBusinessSwitching] = useState(false);
   const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem("alsyed_suite_selected_branch") || "");
   const [branchLoadError, setBranchLoadError] = useState("");
   const [cloudProductCount, setCloudProductCount] = useState(null);
@@ -158,6 +161,29 @@ export default function App() {
       window.removeEventListener("online", handleOnline);
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!user || user.offline) {
+      setBusinessOptions([]);
+      return () => { active = false; };
+    }
+    const loadBusinessOptions = async () => {
+      try {
+        const rows = await getAvailableBusinessMemberships();
+        if (active) setBusinessOptions(Array.isArray(rows) ? rows : []);
+      } catch {
+        if (active) setBusinessOptions([]);
+      }
+    };
+    const refreshBusinessOptions = () => loadBusinessOptions();
+    loadBusinessOptions();
+    window.addEventListener("businessContextChanged", refreshBusinessOptions);
+    return () => {
+      active = false;
+      window.removeEventListener("businessContextChanged", refreshBusinessOptions);
+    };
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -241,6 +267,29 @@ export default function App() {
       window.removeEventListener("purchaseUpdated", loadProductCount);
     };
   }, [user, selectedBranchId]);
+
+  async function handleBusinessChange(event) {
+    const nextBusinessId = event.target.value;
+    if (!nextBusinessId || nextBusinessId === user?.business_id) return;
+    setBusinessSwitching(true);
+    setBusinessSwitchError("");
+    try {
+      const nextSession = await switchActiveBusiness(nextBusinessId);
+      setUser(nextSession);
+      setBranches([]);
+      setSelectedBranchId("");
+      setBranchLoadError("");
+      setPage("Dashboard");
+      setViewMode("workspace");
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("loading");
+      setDashboardRefreshKey(value => value + 1);
+    } catch (error) {
+      setBusinessSwitchError(error.message || "Business switch nahi ho saka.");
+    } finally {
+      setBusinessSwitching(false);
+    }
+  }
 
   function handleBranchChange(event) {
     const nextId = event.target.value;
@@ -536,6 +585,22 @@ export default function App() {
           </div>
 
           <div className="topbar-actions">
+            {businessOptions.length > 1 && (
+              <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, color: "#475569" }}>
+                <Store size={16} />
+                <select
+                  aria-label="Select active business"
+                  value={user?.business_id || ""}
+                  onChange={handleBusinessChange}
+                  disabled={businessSwitching}
+                  style={{ maxWidth: 190, padding: "7px 9px", border: "1px solid #cbd5e1", borderRadius: 8, background: "#fff" }}
+                >
+                  {businessOptions.map(option => (
+                    <option key={option.business_id} value={option.business_id}>{option.business_name || "Business"}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             {isAdmin && branches.length > 0 && (
               <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, color: "#475569" }}>
                 <Store size={16} />
@@ -544,6 +609,7 @@ export default function App() {
                 </select>
               </label>
             )}
+            {businessSwitchError && <span role="status" title={businessSwitchError} style={{ color: "#b45309", fontSize: 11 }}>{businessSwitchError}</span>}
             {branchLoadError && <span title={branchLoadError} style={{ color: "#b45309", fontSize: 11 }}>Branch list unavailable</span>}
 
             <span className="user-role">
