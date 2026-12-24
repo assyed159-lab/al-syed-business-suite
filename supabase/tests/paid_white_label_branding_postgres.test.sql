@@ -28,9 +28,6 @@ begin
   values ('10000000-0000-4000-8000-000000000001',
           '10000000-0000-4000-8000-000000000001/logo/first-logo.png');
 
-  insert into storage.objects (bucket_id, name)
-  values ('business-logos', '10000000-0000-4000-8000-000000000001/logo/first-logo.png');
-
   begin
     insert into storage.objects (bucket_id, name)
     values ('business-logos', '10000000-0000-4000-8000-000000000002/logo/cross-tenant.png');
@@ -42,6 +39,10 @@ end;
 $test$;
 
 reset role;
+-- Simulate the trusted Edge Function's service-role write after image normalization.
+insert into storage.objects (bucket_id, name)
+values ('business-logos', '10000000-0000-4000-8000-000000000001/logo/first-logo.png');
+
 -- Direct authenticated Storage uploads must be denied; only the trusted Edge Function
 -- uses the service role after raster decode/re-encode validation.
 set role authenticated;
