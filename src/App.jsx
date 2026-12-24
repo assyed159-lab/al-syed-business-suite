@@ -11,6 +11,7 @@ import Login from "./Login.jsx";
 import ContactUs from "./ContactUs.jsx";
 import BusinessAgent from "./BusinessAgent.jsx";
 import SupportInbox from "./SupportInbox.jsx";
+import MessageCenter, { publishAppMessage, readAppMessages } from "./MessageCenter.jsx";
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
 import Expenses from "./Expenses.jsx";
@@ -54,6 +55,7 @@ const menu = [
   [Users, "User Management"],
   [SettingsIcon, "Settings"],
   [Mail, "Contact Us"],
+  [Mail, "Messages"],
   [Sparkles, "AI Agent"]
 ];
 
@@ -69,6 +71,7 @@ const staffPages = [
   "Sales Returns",
   "Cash Register",
   "Contact Us",
+  "Messages",
   "AI Agent"
 ];
 
@@ -115,7 +118,43 @@ export default function App() {
   const [cloudDashboardStatus, setCloudDashboardStatus] = useState("loading");
   const [cloudDashboardError, setCloudDashboardError] = useState("");
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
-  const [cloudDataNoticeOpen, setCloudDataNoticeOpen] = useState(false);
+  const [messageUnreadCount, setMessageUnreadCount] = useState(0);
+
+  const messageScope = { userId: user?.user?.id || user?.id || "local", businessId: user?.business_id || "default" };
+
+  useEffect(() => {
+    const refreshCount = () => setMessageUnreadCount(readAppMessages(messageScope).filter(item => !item.readAt).length);
+    refreshCount();
+    window.addEventListener("messageCenterUpdated", refreshCount);
+    window.addEventListener("storage", refreshCount);
+    return () => { window.removeEventListener("messageCenterUpdated", refreshCount); window.removeEventListener("storage", refreshCount); };
+  }, [user?.user?.id, user?.id, user?.business_id]);
+
+  useEffect(() => {
+    const nativeAlert = window.alert.bind(window);
+    const wrappedAlert = message => {
+      publishAppMessage(String(message || ""), { scope: messageScope, source: page });
+      nativeAlert(message);
+    };
+    window.alert = wrappedAlert;
+    const handleAppMessage = event => {
+      const detail = event?.detail || {};
+      publishAppMessage(detail.message, { ...detail, scope: messageScope, source: detail.source || page });
+    };
+    window.addEventListener("appMessage", handleAppMessage);
+    return () => {
+      if (window.alert === wrappedAlert) window.alert = nativeAlert;
+      window.removeEventListener("appMessage", handleAppMessage);
+    };
+  }, [user?.user?.id, user?.id, user?.business_id, page]);
+
+  useEffect(() => {
+    if (!networkOnline || user?.offline) publishAppMessage("Internet ya cloud connection unavailable hai. Cloud operations internet wapas aane tak kaam nahi karengi.", { scope: messageScope, source: "Connection", type: "warning", id: "connection-offline" });
+  }, [networkOnline, user?.offline, user?.business_id]);
+
+  useEffect(() => {
+    if (cloudDashboardStatus === "error" && cloudDashboardError) publishAppMessage(cloudDashboardError, { scope: messageScope, source: "Dashboard", type: "error", id: "dashboard-cloud-error" });
+  }, [cloudDashboardStatus, cloudDashboardError, user?.business_id]);
 
   const branchPermissionContextKey = `${user?.user?.id || user?.id || ""}:${selectedBranchId}`;
   const branchPermissions = branchPermissionsState.contextKey === branchPermissionContextKey
@@ -658,42 +697,10 @@ export default function App() {
               {user.email || "Account"} ({isAdmin ? "Admin" : "Staff"})
             </span>
 
-            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-              <button
-                type="button"
-                className="topbar-bell"
-                onClick={() => setCloudDataNoticeOpen(value => !value)}
-                aria-label="Cloud data information"
-                aria-expanded={cloudDataNoticeOpen}
-                title="Cloud data information"
-                style={{ border: 0, background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", padding: 6 }}
-              >
-                <Bell size={22} />
-              </button>
-              {cloudDataNoticeOpen && (
-                <div role="dialog" aria-label="Cloud data status" style={{
-                  position: "absolute",
-                  zIndex: 1000,
-                  top: "calc(100% + 12px)",
-                  right: 0,
-                  width: "min(360px, calc(100vw - 32px))",
-                  padding: 16,
-                  borderRadius: 12,
-                  background: "#fff",
-                  border: "1px solid #e2e8f0",
-                  boxShadow: "0 12px 32px rgba(15, 23, 42, 0.18)",
-                  color: "#334155",
-                  fontSize: 13,
-                  lineHeight: 1.55
-                }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
-                    <strong>Cloud Data Status</strong>
-                    <button type="button" onClick={() => setCloudDataNoticeOpen(false)} aria-label="Close cloud data information" style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: 18, lineHeight: 1 }}>×</button>
-                  </div>
-                  Online POS sales, purchases, expenses, customer profiles, supplier records, vouchers, inventory aur branch stock transfers ke cloud modules selected branch ke Supabase records use karte hain. Dashboard online selected branch ke cloud sales, returns, exchanges aur expenses se calculate hota hai. Kuch settings aur legacy browser records abhi device-local hain; browser backup Supabase database ka backup nahi hai.
-                </div>
-              )}
-            </div>
+            <button type="button" className="topbar-bell message-bell-button" onClick={() => selectPage("Messages")} aria-label={`Messages Center, ${messageUnreadCount} unread`} title="Messages Center">
+              <Bell size={22} />
+              {messageUnreadCount > 0 && <span className="message-bell-count">{messageUnreadCount > 99 ? "99+" : messageUnreadCount}</span>}
+            </button>
 
             <button
               className="logout-button"
@@ -723,7 +730,7 @@ export default function App() {
           </div>
         )}
 
-        {page === "Branches" && isAdmin ? (
+        {page === "Messages" ? (\n          <MessageCenter user={user} businessId={user?.business_id} online={networkOnline && !user?.offline} />\n        ) : page === "Branches" && isAdmin ? (
           <BranchManagement />
         ) : page === "Stock Transfers" && isAdmin ? (
           <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
