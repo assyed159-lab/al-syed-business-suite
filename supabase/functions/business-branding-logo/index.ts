@@ -1,0 +1,187 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import {
+  ImageMagick,
+  initializeImageMagick,
+  MagickFormat
+} from "npm:@imagemagick/magick-wasm@0.0.47";
+
+const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") || "https://assyed159-lab.github.io")
+  .split(",").map((value) => value.trim()).filter(Boolean);
+
+const wasmBytes = await Deno.readFile(
+  new URL("magick.wasm", import.meta.resolve("npm:@imagemagick/magick-wasm@0.0.47"))
+);
+await initializeImageMagick(wasmBytes);
+
+function corsHeaders(origin: string | null) {
+  const allowed = Boolean(origin && allowedOrigins.includes(origin));
+  return {
+    "Access-Control-Allow-Origin": allowed ? origin! : "null",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin"
+  };
+}
+
+function json(status: number, body: Record<string, unknown>, origin: string | null) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json" }
+  });
+}
+
+async function parseJson(response: Response) {
+  const raw = await response.text();
+  try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+
+async function normalizeLogo(bytes: Uint8Array, declaredType: string) {
+  return await ImageMagick.read(bytes, async (image) => {
+    const actualFormat = String(image.format || "").toLowerCase();
+    const expectedFormats: Record<string, string[]> = {
+      "image/png": ["png"],
+      "image/jpeg": ["jpeg", "jpg"],
+      "image/webp": ["webp"]
+    };
+    if (!(expectedFormats[declaredType] || []).includes(actualFormat)) {
+      throw new Error("Image content aur declared file type match nahi karte.");
+    }
+    if (!image.width || !image.height || image.width > 2048 || image.height > 2048 || image.width * image.height > 4_000_000) {
+      throw new Error("Logo dimensions 2048x2048 aur 4 megapixels ke andar honi chahiye.");
+    }
+    image.autoOrient();
+    return await new Promise<Uint8Array>((resolve, reject) => {
+      try {
+        image.write(MagickFormat.Png, (data) => resolve(new Uint8Array(data)));
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("Origin");
+  const headers = corsHeaders(origin);
+  if (!allowedOrigins.length || !origin || !allowedOrigins.includes(origin)) {
+    return json(403, { success: false, message: "Application origin allowed nahi hai." }, origin);
+  }
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
+  if (req.method !== "POST") return json(405, { success: false, message: "Method allowed nahi." }, origin);
+
+  const authorization = req.headers.get("Authorization") || "";
+  const token = authorization.replace(/^Bearer\\s+/i, "").trim();
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  if (!token || !supabaseUrl || !anonKey || !serviceRoleKey) {
+    return json(503, { success: false, message: "Logo upload service abhi configure nahi." }, origin);
+  }
+
+  let form: FormData;
+  try { form = await req.formData(); } catch {
+    return json(400, { success: false, message: "Image upload request durust nahi." }, origin);
+  }
+  const businessId = String(form.get("business_id") || "").trim();
+  const file = form.get("file");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(businessId) || !(file instanceof File)) {
+    return json(400, { success: false, message: "Business aur logo file required hain." }, origin);
+  }
+  const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+  if (!allowedTypes.includes(file.type) || file.size <= 0 || file.size > 1024 * 1024) {
+    return json(400, { success: false, message: "Sirf 1 MB tak PNG, JPG ya WEBP logo upload karein." }, origin);
+  }
+
+  const userHeaders = { apikey: anonKey, Authorization: `Bearer ${token}`, Accept: "application/json" };
+  try {
+    const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, { headers: userHeaders });
+    if (!userResponse.ok) return json(401, { success: false, message: "Login session valid nahi." }, origin);
+    const user = await parseJson(userResponse);
+    if (!user?.id) return json(401, { success: false, message: "Login session valid nahi." }, origin);
+
+    const adminResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/is_business_admin`, {
+      method: "POST",
+      headers: { ...userHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify({ target_business_id: businessId })
+    });
+    if (!adminResponse.ok || await adminResponse.text() !== "true") {
+      return json(403, { success: false, message: "Sirf apni business ke authorized admin logo upload kar sakte hain." }, origin);
+    }
+
+    const entitlementUrl = new URL(`${supabaseUrl}/rest/v1/business_subscription_entitlements`);
+    entitlementUrl.searchParams.set("select", "status,starts_at,ends_at,white_label_enabled");
+    entitlementUrl.searchParams.set("business_id", `eq.${businessId}`);
+    entitlementUrl.searchParams.set("limit", "1");
+    const entitlementResponse = await fetch(entitlementUrl, { headers: userHeaders });
+    const entitlements = entitlementResponse.ok ? await parseJson(entitlementResponse) : null;
+    const entitlement = Array.isArray(entitlements) ? entitlements[0] : null;
+    const now = Date.now();
+    const active = Boolean(
+      entitlement &&
+      entitlement.status === "active" &&
+      entitlement.white_label_enabled === true &&
+      (!entitlement.starts_at || Date.parse(entitlement.starts_at) <= now) &&
+      (!entitlement.ends_at || Date.parse(entitlement.ends_at) > now)
+    );
+    if (!active) return json(403, { success: false, message: "Custom logo ke liye active paid white-label subscription zaroori hai." }, origin);
+
+    const inputBytes = new Uint8Array(await file.arrayBuffer());
+    const cleanPng = await normalizeLogo(inputBytes, file.type);
+    if (!cleanPng.length || cleanPng.length > 1024 * 1024) {
+      return json(413, { success: false, message: "Sanitized logo 1 MB limit se bari hai." }, origin);
+    }
+
+    const serviceHeaders = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` };
+    const logoPath = `${businessId}/logo/${crypto.randomUUID()}.png`;
+    const uploadResponse = await fetch(
+      `${supabaseUrl}/storage/v1/object/business-logos/${logoPath.split("/").map(encodeURIComponent).join("/")}`,
+      {
+        method: "POST",
+        headers: { ...serviceHeaders, "Content-Type": "image/png", "x-upsert": "false" },
+        body: cleanPng
+      }
+    );
+    if (!uploadResponse.ok) {
+      console.error("Sanitized logo Storage upload failed", uploadResponse.status);
+      return json(502, { success: false, message: "Sanitized logo Storage mein save nahi ho saka." }, origin);
+    }
+
+    const previousUrl = new URL(`${supabaseUrl}/rest/v1/business_branding`);
+    previousUrl.searchParams.set("select", "logo_path");
+    previousUrl.searchParams.set("business_id", `eq.${businessId}`);
+    previousUrl.searchParams.set("limit", "1");
+    const previousResponse = await fetch(previousUrl, { headers: serviceHeaders });
+    const previousRows = previousResponse.ok ? await parseJson(previousResponse) : null;
+    const previousPath = Array.isArray(previousRows) ? previousRows[0]?.logo_path : "";
+
+    const saveResponse = await fetch(`${supabaseUrl}/rest/v1/business_branding?on_conflict=business_id`, {
+      method: "POST",
+      headers: { ...serviceHeaders, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({ business_id: businessId, logo_path: logoPath, updated_at: new Date().toISOString() })
+    });
+    if (!saveResponse.ok) {
+      await fetch(`${supabaseUrl}/storage/v1/object/business-logos`, {
+        method: "DELETE",
+        headers: { ...serviceHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ prefixes: [logoPath] })
+      }).catch(() => {});
+      console.error("Sanitized logo reference update failed", saveResponse.status);
+      return json(502, { success: false, message: "Logo reference save nahi ho saka." }, origin);
+    }
+
+    if (previousPath && previousPath !== logoPath) {
+      await fetch(`${supabaseUrl}/storage/v1/object/business-logos`, {
+        method: "DELETE",
+        headers: { ...serviceHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ prefixes: [previousPath] })
+      }).catch((error) => console.warn("Previous logo cleanup failed", error));
+    }
+    return json(200, { success: true, logo_path: logoPath }, origin);
+  } catch (error) {
+    console.error("business-branding-logo failed", error);
+    const message = error instanceof Error && /Image content|dimensions/.test(error.message)
+      ? error.message
+      : "Logo image decode ya security processing fail ho gayi.";
+    return json(400, { success: false, message }, origin);
+  }
+});
