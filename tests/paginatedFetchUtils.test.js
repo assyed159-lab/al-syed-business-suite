@@ -37,7 +37,9 @@ test("fetchAllPages rejects invalid sources and page sizes", async () => {
 
 test("cloud inventory fetches all stock movements in stable ascending pages then returns newest first", () => {
   const source = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
-  assert.match(source, /fetchAllPages\(\(\{ offset, limit \}\)/);
-  assert.match(source, /order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
+  assert.equal((source.match(/fetchAllPages\(\(\{ offset, limit \}\)/g) || []).length, 2);
+  assert.match(source, /products\?select=\*&business_id=eq\.\$\{business\}&branch_id=eq\.\$\{branch\}&is_active=eq\.true&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
+  assert.match(source, /stock_movements\?select=\*&business_id=eq\.\$\{business\}&branch_id=eq\.\$\{branch\}&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
   assert.match(source, /movementRows\.slice\(\)\.reverse\(\)/);
+  assert.match(source, /localeCompare\(String\(b\.name \|\| \"\"\)\)/);
 });
