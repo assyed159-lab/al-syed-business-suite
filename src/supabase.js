@@ -2091,13 +2091,12 @@ export async function getMySupportTickets() {
   if (!session?.access_token || !session?.user?.id || !session?.business_id || session.offline) {
     throw new Error("Apni support tickets dekhne ke liye online login zaroori hai.");
   }
-  const rows = await request(
-    "/rest/v1/support_tickets?select=id,subject,message,status,admin_reply,created_at,updated_at&order=created_at.desc&limit=50",
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/support_tickets?select=id,subject,message,status,admin_reply,created_at,updated_at&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
-  );
-  if (!Array.isArray(rows)) throw new Error("Aapki support tickets ka response durust nahi.");
-  return rows;
+  ));
+  return rows.reverse();
 }
 
 export async function getPlatformSupportTickets() {
@@ -2105,13 +2104,12 @@ export async function getPlatformSupportTickets() {
   if (!session?.access_token || session.offline || session.platform_admin !== true) {
     throw new Error("Support Inbox sirf verified platform admin ke liye available hai.");
   }
-  const rows = await request(
-    "/rest/v1/support_tickets?select=id,business_id,created_by,requester_name,requester_contact,subject,message,status,admin_reply,created_at,updated_at&order=created_at.desc&limit=200",
+  const rows = await fetchAllPages(({ offset, limit }) => request(
+    `/rest/v1/support_tickets?select=id,business_id,created_by,requester_name,requester_contact,subject,message,status,admin_reply,created_at,updated_at&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
-  );
-  if (!Array.isArray(rows)) throw new Error("Support tickets ka response durust nahi.");
-  return rows;
+  ));
+  return rows.reverse();
 }
 
 export async function updatePlatformSupportTicket({ ticketId, status, adminNote }) {
