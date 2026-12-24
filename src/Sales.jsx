@@ -1806,7 +1806,7 @@ export default function Sales(props) {
               opacity: switchDisabled ? 0.55 : 1
             }}
           >
-            Screenshot POS
+            Modern POS
           </button>
         </div>
         {cartCount > 0 && <span role="status" style={{ flexBasis: "100%", color: "#92400e", fontSize: 11 }}>Pehle current cart ki sale complete ya clear karein; unsaved items ke dauran design switch lock hai.</span>}
