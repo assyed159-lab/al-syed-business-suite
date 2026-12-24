@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from "react";
+import BarcodeScanner from "./BarcodeScanner.jsx";
 import {
   getCloudBranchInventory,
   saveCloudInventoryProduct,
@@ -163,6 +164,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   const [editingProductId, setEditingProductId] = useState("");
   const [activeTab, setActiveTab] = useState("all");
   const [showProductForm, setShowProductForm] = useState(false);
+  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -197,6 +199,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   }
 
   function cancelEditProduct() {
+    setShowBarcodeScanner(false);
     setShowProductForm(false);
     setEditingProductId("");
     setForm({
@@ -810,6 +813,16 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
         {categories.length > 0 && categories.every(category => !category.toLowerCase().includes(categorySearch.trim().toLowerCase())) && <p style={{ color: "#64748b" }}>No matching categories found.</p>}
       </section>
 
+      {showBarcodeScanner && (
+        <BarcodeScanner
+          onDetected={value => {
+            update("barcode", value);
+            setShowBarcodeScanner(false);
+          }}
+          onClose={() => setShowBarcodeScanner(false)}
+        />
+      )}
+
       {showProductForm && (
         <div onClick={cancelEditProduct} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,.48)", display: "flex", justifyContent: "flex-end" }}>
           <div role="dialog" aria-modal="true" aria-labelledby="inventory-product-drawer-title" onClick={event => event.stopPropagation()} style={{ width: "min(620px, 100vw)", height: "100%", overflowY: "auto", background: "#f8fafc", boxShadow: "-18px 0 48px rgba(15,23,42,.18)", padding: "22px clamp(16px, 3vw, 30px)", boxSizing: "border-box" }}>
@@ -844,6 +857,15 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
               Barcode (Optional)
               <input placeholder="Scan or enter barcode" value={form.barcode}
                 onChange={e => update("barcode", e.target.value)} style={inputStyle} />
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                <button type="button" onClick={() => setShowBarcodeScanner(true)}
+                  style={{ ...buttonStyle(colors.primary), display: "inline-flex", alignItems: "center", gap: 7 }}>
+                  <span aria-hidden="true">▣</span> Scan with Camera
+                </button>
+                <span style={{ color: "#64748b", fontSize: 12, alignSelf: "center" }}>
+                  USB/Bluetooth scanner bhi isi field mein kaam karta hai.
+                </span>
+              </div>
             </label>
 
             <label>
