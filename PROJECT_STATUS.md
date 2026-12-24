@@ -475,3 +475,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All 7 PR CI workflows passed. Main Build run #1492 and GitHub Pages Deploy run #681 both completed successfully for the merge commit.
 - This is local export validation and regression coverage only. No sale data is mutated, uploaded, replayed, or deleted; no Supabase schema/RPC, Edge Function, authentication, or production business data changed.
 - Offline checkout and automatic replay remain disabled.
+
+
+## Offline POS architecture re-audit — 2026-12-24
+
+- Re-audited the current `main` POS flow, PWA cache configuration, cached-session behavior, IndexedDB storage primitives, and recovery export.
+- IndexedDB branch-snapshot and sales-outbox primitives exist, but the active POS does not yet enqueue offline checkouts, operate from cached snapshots, or replay sales to Supabase.
+- POS checkout still requires an online Supabase session and commits through the server-side `commit_pos_sale` RPC. Manual recovery export is available for unconfirmed local records; automatic upload/replay remains disabled.
+- Full offline POS is therefore **not ready** and must not be used for real sales during an internet outage.
+- Updated architecture, testing sequence, and data-safety requirements are documented in `docs/offline-pos-readiness.md`.
+- No live business data, production checkout behavior, Supabase schema, or Edge Function was changed.
