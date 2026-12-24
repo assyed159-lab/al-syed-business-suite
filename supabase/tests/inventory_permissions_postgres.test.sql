@@ -338,3 +338,371 @@ end;
 $refund_payout_granted$;
 
 select 'Sales return, refund payout and exchange permission checks passed' as result;
+
+
+
+
+-- Purchase, expense and customer/supplier payment actions require their own nested grants.
+do $financial_provisioning$
+declare v_result jsonb;
+begin
+ perform set_config('request.jwt.claim.role','service_role',false);
+ v_result:=public.assign_branch_staff_membership(
+  '10000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  '40000000-0000-4000-8000-000000000002',
+  'staff',
+  '{"view":true,"create":true,"edit":true,"delete":false,
+    "inventory":{"view":true,"create":false,"edit":false,"delete":false,"adjust_stock":false},
+    "sales":{"create":true,"discount":true},
+    "purchases":{"create":false},"expenses":{"create":false},
+    "supplier_payments":{"create":false},"customer_payments":{"create":false}}'::jsonb
+ );
+ if v_result->'permissions'->'purchases'->>'create'<>'false'
+    or v_result->'permissions'->'expenses'->>'create'<>'false'
+    or v_result->'permissions'->'supplier_payments'->>'create'<>'false'
+    or v_result->'permissions'->'customer_payments'->>'create'<>'false' then
+  raise exception 'Financial module provisioning did not preserve explicit denials';
+ end if;
+end;
+$financial_provisioning$;
+
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+
+do $financial_denials$
+begin
+ begin
+  perform public.commit_purchase('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','paid',0));
+  raise exception 'Unexpected purchase without purchases.create';
+ exception when others then
+  if sqlerrm<>'Purchase create permission required' then raise; end if;
+ end;
+ begin
+  perform public.commit_expense('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+  raise exception 'Unexpected expense without expenses.create';
+ exception when others then
+  if sqlerrm<>'Expense create permission required' then raise; end if;
+ end;
+ begin
+  perform public.commit_supplier_payment('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+  raise exception 'Unexpected supplier payment without supplier_payments.create';
+ exception when others then
+  if sqlerrm<>'Supplier payment create permission required' then raise; end if;
+ end;
+ begin
+  perform public.commit_customer_payment('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+  raise exception 'Unexpected customer payment without customer_payments.create';
+ exception when others then
+  if sqlerrm<>'Customer payment create permission required' then raise; end if;
+ end;
+end;
+$financial_denials$;
+
+update public.branch_memberships set permissions=
+ jsonb_set(jsonb_set(jsonb_set(jsonb_set(permissions,
+  '{purchases,create}','true'::jsonb,true),
+  '{expenses,create}','true'::jsonb,true),
+  '{supplier_payments,create}','true'::jsonb,true),
+  '{customer_payments,create}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+ and user_id='40000000-0000-4000-8000-000000000002';
+
+do $financial_grants$
+declare v_result jsonb;
+begin
+ v_result:=public.commit_purchase('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','paid',0));
+ if v_result->>'success'<>'true' then raise exception 'Explicit purchases.create grant was not honored'; end if;
+ v_result:=public.commit_purchase('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001','paid',10));
+ if v_result->>'success'<>'true' then raise exception 'Explicit supplier_payments.create grant should allow initial purchase payment'; end if;
+ v_result:=public.commit_expense('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+ if v_result->>'success'<>'true' then raise exception 'Explicit expenses.create grant was not honored'; end if;
+ v_result:=public.commit_supplier_payment('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+ if v_result->>'success'<>'true' then raise exception 'Explicit supplier_payments.create grant was not honored'; end if;
+ v_result:=public.commit_customer_payment('10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001'));
+ if v_result->>'success'<>'true' then raise exception 'Explicit customer_payments.create grant was not honored'; end if;
+end;
+$financial_grants$;
+
+select 'purchase, expense and payment permission checks passed' as result;
+
+
+
+-- Cash-in, cash-out, approve and reject are four independent staff permissions.
+do $cash_permission_provisioning$
+declare v_result jsonb;
+begin
+  perform set_config('request.jwt.claim.role','service_role',false);
+  v_result:=public.assign_branch_staff_membership(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000002',
+    'staff',
+    '{"view":true,"create":true,"edit":false,"delete":false,
+      "inventory":{"view":true,"create":false,"edit":false,"delete":false,"adjust_stock":false},
+      "sales":{"create":true,"discount":false,"create_return":false,"confirm_refund_payout":false,"create_exchange":false},
+      "cash_register":{"view":true,"request_cash_in":true,"request_cash_out":false,"approve":false,"reject":false}}'::jsonb
+  );
+  if v_result->'permissions'->'cash_register'->>'view'<>'true'
+     or v_result->'permissions'->'cash_register'->>'request_cash_in'<>'true'
+     or v_result->'permissions'->'cash_register'->>'request_cash_out'<>'false'
+     or v_result->'permissions'->'cash_register'->>'approve'<>'false'
+     or v_result->'permissions'->'cash_register'->>'reject'<>'false' then
+    raise exception 'Cash Register grants were not independently persisted';
+  end if;
+end;
+$cash_permission_provisioning$;
+
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+
+do $cash_request_denied$
+begin
+  begin
+    perform public.create_cash_register_request(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      'cash_out',100,'Test cash out',null
+    );
+    raise exception 'Unexpected cash-out request without cash_register.request_cash_out';
+  exception when others then
+    if sqlerrm<>'Cash Register request permission required' then raise; end if;
+  end;
+end;
+$cash_request_denied$;
+
+do $cash_request_granted$
+declare v_result jsonb;
+begin
+  v_result:=public.create_cash_register_request(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'cash_in',250,'Cash received test',null
+  );
+  if v_result->>'success'<>'true' or v_result->>'status'<>'pending' then
+    raise exception 'Explicit cash-in request grant was not honored';
+  end if;
+  perform set_config('al_syed.test_cash_request_id',v_result->>'request_id',false);
+end;
+$cash_request_granted$;
+
+do $cash_approval_denied$
+declare v_request_id uuid;
+begin
+  v_request_id:=current_setting('al_syed.test_cash_request_id')::uuid;
+  begin
+    perform public.review_cash_register_request(
+      '10000000-0000-4000-8000-000000000001',v_request_id,'approved',''
+    );
+    raise exception 'Unexpected approval without cash_register.approve';
+  exception when others then
+    if sqlerrm<>'Cash Register review permission required' then raise; end if;
+  end;
+end;
+$cash_approval_denied$;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{cash_register,approve}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+do $cash_approval_granted$
+declare v_request_id uuid; v_result jsonb; v_count integer;
+begin
+  v_request_id:=current_setting('al_syed.test_cash_request_id')::uuid;
+  v_result:=public.review_cash_register_request(
+    '10000000-0000-4000-8000-000000000001',v_request_id,'approved','Approved by authorized manager'
+  );
+  if v_result->>'success'<>'true' or v_result->>'status'<>'approved' then
+    raise exception 'Explicit cash approval grant was not honored';
+  end if;
+  select count(*) into v_count from public.cash_ledger_entries
+  where source_table='cash_register_transactions' and source_id=v_request_id;
+  if v_count<>1 then raise exception 'Cash approval must create exactly one ledger entry'; end if;
+end;
+$cash_approval_granted$;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{cash_register,request_cash_out}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+do $cash_rejection_denied$
+declare v_result jsonb;
+begin
+  v_result:=public.create_cash_register_request(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'cash_out',75,'Test cash out for rejection',null
+  );
+  begin
+    perform public.review_cash_register_request(
+      '10000000-0000-4000-8000-000000000001',(v_result->>'request_id')::uuid,'rejected',''
+    );
+    raise exception 'Unexpected rejection without cash_register.reject';
+  exception when others then
+    if sqlerrm<>'Cash Register review permission required' then raise; end if;
+  end;
+end;
+$cash_rejection_denied$;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{cash_register,reject}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+do $cash_rejection_granted$
+declare v_request_id uuid; v_result jsonb;
+begin
+  select id into v_request_id from public.cash_register_transactions
+  where transaction_type='cash_out' and status='pending' order by created_at desc limit 1;
+  v_result:=public.review_cash_register_request(
+    '10000000-0000-4000-8000-000000000001',v_request_id,'rejected','Not approved'
+  );
+  if v_result->>'success'<>'true' or v_result->>'status'<>'rejected' then
+    raise exception 'Explicit cash rejection grant was not honored';
+  end if;
+  if exists(select 1 from public.cash_ledger_entries where source_id=v_request_id) then
+    raise exception 'Rejected cash request must not create a ledger entry';
+  end if;
+end;
+$cash_rejection_granted$;
+
+select 'Cash Register permission PostgreSQL integration checks passed' as result;
+
+
+-- Reports page and export grants are independent and denied by default.
+do $reports_permission_provisioning$
+declare v_result jsonb;
+begin
+  perform set_config('request.jwt.claim.role','service_role',false);
+  v_result:=public.assign_branch_staff_membership(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000002',
+    'staff',
+    '{"view":true,"create":true,"edit":false,"delete":false,
+      "inventory":{"view":true,"create":false,"edit":false,"delete":false,"adjust_stock":false},
+      "sales":{"create":true,"discount":false,"create_return":false,"confirm_refund_payout":false,"create_exchange":false},
+      "cash_register":{"view":false,"request_cash_in":false,"request_cash_out":false,"approve":false,"reject":false},
+      "reports":{"view":true,"export":false}}'::jsonb
+  );
+  if v_result->'permissions'->'reports'->>'view'<>'true'
+     or v_result->'permissions'->'reports'->>'export'<>'false' then
+    raise exception 'Reports view/export grants were not independently persisted';
+  end if;
+end;
+$reports_permission_provisioning$;
+
+select set_config('request.jwt.claim.role','authenticated',false);
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+
+do $reports_access$
+begin
+  if not public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'reports','view',null
+  ) then
+    raise exception 'Explicit reports.view grant was not honored';
+  end if;
+  if public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'reports','export',null
+  ) then
+    raise exception 'reports.export must remain denied when only reports.view is granted';
+  end if;
+end;
+$reports_access$;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{reports,view}','false'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+do $reports_view_denied$
+begin
+  if public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    'reports','view',null
+  ) then
+    raise exception 'Reports page access remained enabled after explicit reports.view denial';
+  end if;
+end;
+$reports_view_denied$;
+
+select 'Reports view and export authorization checks passed' as result;
+
+
+-- Legacy top-level create grants must not imply any newly introduced module grants.
+do $new_module_default_deny$
+begin
+  update public.branch_memberships
+  set permissions='{"view":true,"create":true,"edit":true,"delete":false}'::jsonb
+  where branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002';
+  if public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','purchases','create','create')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','expenses','create','create')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','supplier_payments','create','create')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','customer_payments','create','create')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','cash_register','request_cash_in','create') then
+    raise exception 'Legacy create permission leaked into a new staff module';
+  end if;
+end;
+$new_module_default_deny$;
+
+select 'new module default-deny regression checks passed' as result;
+
+
+-- Cash Register SELECT visibility is controlled by cash_register.view.
+update public.branch_memberships
+set permissions=permissions || jsonb_build_object('cash_register',jsonb_build_object('view',false))
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $cash_view_denied$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.cash_register_transactions
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000001';
+  if v_count<>0 then raise exception 'Cash Register rows visible without cash_register.view'; end if;
+end;
+$cash_view_denied$;
+commit;
+
+update public.branch_memberships
+set permissions=jsonb_set(
+  permissions || jsonb_build_object('cash_register',jsonb_build_object('view',true)),
+  '{view}','false'::jsonb,true
+)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $cash_view_granted$
+declare v_count integer;
+begin
+  select count(*) into v_count from public.cash_register_transactions
+  where business_id='10000000-0000-4000-8000-000000000001'
+    and branch_id='20000000-0000-4000-8000-000000000001';
+  if v_count=0 then raise exception 'Explicit cash_register.view grant did not expose branch requests'; end if;
+end;
+$cash_view_granted$;
+commit;
+
+select 'Cash Register view RLS checks passed' as result;

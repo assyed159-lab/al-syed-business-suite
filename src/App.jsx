@@ -29,7 +29,7 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness, getCurrentBranchPermissions } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
 import { clearOfflineUserCache } from "./offlinePosStorage.js";
 import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
@@ -67,6 +67,7 @@ const staffPages = [
   "Suppliers",
   "Invoices",
   "Sales Returns",
+  "Cash Register",
   "Contact Us",
   "AI Agent"
 ];
@@ -107,6 +108,7 @@ export default function App() {
   const [businessSwitching, setBusinessSwitching] = useState(false);
   const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem("alsyed_suite_selected_branch") || "");
   const [branchLoadError, setBranchLoadError] = useState("");
+  const [branchPermissionsState, setBranchPermissionsState] = useState({ contextKey: "", permissions: {} });
   const [cloudProductCount, setCloudProductCount] = useState(null);
   const [cloudCustomerCount, setCloudCustomerCount] = useState(null);
   const [cloudDashboardData, setCloudDashboardData] = useState(null);
@@ -114,6 +116,29 @@ export default function App() {
   const [cloudDashboardError, setCloudDashboardError] = useState("");
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
   const [cloudDataNoticeOpen, setCloudDataNoticeOpen] = useState(false);
+
+  const branchPermissionContextKey = `${user?.user?.id || user?.id || ""}:${selectedBranchId}`;
+  const branchPermissions = branchPermissionsState.contextKey === branchPermissionContextKey
+    ? branchPermissionsState.permissions
+    : {};
+
+  useEffect(() => {
+    let active = true;
+    if (!user || user.role === "admin" || user.offline || !selectedBranchId) {
+      setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: {} });
+      return () => { active = false; };
+    }
+    setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: {} });
+    getCurrentBranchPermissions(selectedBranchId)
+      .then(permissions => {
+        if (active) setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: permissions || {} });
+      })
+      .catch(error => {
+        console.error("Branch permissions load failed:", error);
+        if (active) setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: {} });
+      });
+    return () => { active = false; };
+  }, [user, selectedBranchId, branchPermissionContextKey]);
 
   useEffect(() => {
     let active = true;
@@ -300,10 +325,16 @@ export default function App() {
 
   const isAdmin = user?.role === "admin";
   const isPlatformAdmin = user?.platform_admin === true;
+  const canViewReports = isAdmin || branchPermissions.reports?.view === true;
+  const canExportReports = isAdmin || branchPermissions.reports?.export === true;
+  const canCreateExpense = isAdmin || branchPermissions.expenses?.create === true;
+  const canCreatePurchase = isAdmin || branchPermissions.purchases?.create === true;
+  const canCreateSupplierPayment = isAdmin || branchPermissions.supplier_payments?.create === true;
+  const canCreateCustomerPayment = isAdmin || branchPermissions.customer_payments?.create === true;
 
   const allowedMenu = isAdmin
     ? menu
-    : menu.filter(([, name]) => staffPages.includes(name));
+    : menu.filter(([, name]) => staffPages.includes(name) || (name === "Reports" && canViewReports));
   const visibleMenu = isPlatformAdmin ? [...allowedMenu, [Mail, "Support Inbox"]] : allowedMenu;
   const navigationMenu = viewMode === "pos"
     ? visibleMenu.filter(([, name]) => name === "Sales & POS")
@@ -325,7 +356,7 @@ export default function App() {
   };
 
   const selectPage = name => {
-    if (!isAdmin && !(isPlatformAdmin && name === "Support Inbox") && !staffPages.includes(name)) {
+    if (!isAdmin && !(isPlatformAdmin && name === "Support Inbox") && !staffPages.includes(name) && !(name === "Reports" && canViewReports)) {
       setPage("Dashboard");
       return;
     }
@@ -690,25 +721,25 @@ export default function App() {
         ) : page === "Sales & POS" ? (
           <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Expenses" ? (
-          <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreate={canCreateExpense} />
         ) : page === "Purchases" ? (
-          <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePurchase={canCreatePurchase} canCreateSupplierPayment={canCreateSupplierPayment} />
         ) : page === "Invoices" ? (
           <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Sales Returns" ? (
           <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Customers" ? (
-          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePayment={canCreateCustomerPayment} />
         ) : page === "Vouchers & Coupons" && isAdmin ? (
           <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Suppliers" ? (
-          <Suppliers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Suppliers branchId={selectedBranchId} canCreatePayment={canCreateSupplierPayment} />
         ) : page === "Cash Register" ? (
           <CashRegister user={user} branchId={selectedBranchId} />
         ) : page === "Accounts" && isAdmin ? (
           <Accounts branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
-        ) : page === "Reports" && isAdmin ? (
-          <Reports branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+        ) : page === "Reports" && canViewReports ? (
+          <Reports key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canExport={canExportReports} />
         ) : page === "Backup & Restore" && isAdmin ? (
           <Backup user={user} />
         ) : page === "User Management" && isAdmin ? (

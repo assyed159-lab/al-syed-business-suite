@@ -57,7 +57,7 @@ function money(value) {
   return "Rs. " + Number(value || 0).toLocaleString("en-PK");
 }
 
-export default function Customers({ branchId = "", branchIsDefault = false }) {
+export default function Customers({ branchId = "", branchIsDefault = false, canCreatePayment = false }) {
   const [customers, setCustomers] = useState([]);
   const [cloudCustomersStatus, setCloudCustomersStatus] = useState("loading");
   const [savingCustomer, setSavingCustomer] = useState(false);
@@ -318,6 +318,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
     customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
 
   const collectCustomerPayment = async (sale) => {
+    if (!canCreatePayment) return window.alert("Aapko customer payment record karne ki permission nahi di gayi.");
     const outstanding = Math.max(0, Number(sale.remaining || 0));
     if (!sale.cloudSaleId || outstanding <= 0) {
       setMessage("Cloud invoice unavailable ya outstanding balance zero hai.");
@@ -728,7 +729,7 @@ export default function Customers({ branchId = "", branchIsDefault = false }) {
                           {Number(sale.received || 0) - (sale.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(sale.storeCreditApplied || 0) > 0.01 && <div style={{ color: "#b45309" }}>Earlier received without detailed payment record: {money(Math.max(0, Number(sale.received || 0) - (sale.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(sale.storeCreditApplied || 0)))}. Not added to cash ledger.</div>}
                         </div>
                       )}
-                      {Number(sale.remaining || 0) > 0 && sale.cloudSaleId && cloudSalesStatus === "ready" && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Cloud Payment</button>}
+                      {canCreatePayment && Number(sale.remaining || 0) > 0 && sale.cloudSaleId && cloudSalesStatus === "ready" && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Cloud Payment</button>}
                       {cloudSalesStatus === "ready" && cloudCreditsStatus === "ready" && Number(sale.remaining || 0) > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
                         <button key={credit.id} style={{ ...styles.button, marginTop: 6, marginLeft: 6, padding: "6px 9px", background: "#0f766e" }} onClick={() => applyCreditToInvoice(sale, credit)}>Apply Cloud Credit ({money(Math.min(Number(credit.remaining ?? credit.amount), Number(sale.remaining || 0)))})</button>
                       ))}

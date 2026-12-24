@@ -27,7 +27,7 @@ const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", {
   maximumFractionDigits: 2
 });
 
-export default function Expenses({ branchId = "" }) {
+export default function Expenses({ branchId = "", canCreate = false }) {
   const [expenses, setExpenses] = useState([]);
   const [category, setCategory] = useState("Shop Rent");
   const [description, setDescription] = useState("");
@@ -75,6 +75,7 @@ export default function Expenses({ branchId = "" }) {
   );
 
   async function addExpense() {
+    if (!canCreate) return alert("Aapko expense create karne ki permission nahi di gayi.");
     if (saving) return;
     if (cloudStatus !== "ready") {
       alert("Cloud expense system ready nahi. Local saving disabled hai.");
@@ -170,6 +171,8 @@ export default function Expenses({ branchId = "" }) {
         <small>{expenses.length} cloud records</small>
       </div>
 
+      {!canCreate && <p role="alert" style={{ color: "#9a3412" }}>Aapko expense create karne ki permission nahi di gayi. Business admin se access enable karwayein.</p>}
+      {canCreate && <>
       <h3>Add New Expense</h3>
 
       <label>Expense Category</label>
@@ -220,6 +223,7 @@ export default function Expenses({ branchId = "" }) {
         Posted expenses are financial records and cannot be edited or deleted directly. Any correction must use an audited reversal/adjustment workflow.
       </p>
 
+      </>}
       <h3 style={{ marginTop: 30 }}>Cloud Expense History</h3>
       {expenses.length === 0 ? (
         <p>{cloudStatus === "ready" ? "No cloud expenses recorded yet." : "Expense history is unavailable until cloud connection is ready."}</p>
