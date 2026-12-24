@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateReceivedForPeriod, calculateSalesPaymentDetailGap } from "../src/paymentReportUtils.js";
+import { calculateReceivedForPeriod, calculateSalesPaymentDetailGap, calculateExpenseLedgerDetailGap } from "../src/paymentReportUtils.js";
 
 const inRange = (start, end) => record => {
   const value = new Date(record.date || record.createdAt).getTime();
@@ -126,4 +126,29 @@ test("sales payment detail gap safely handles absent and invalid payment history
     { received: "bad", paymentHistory: [{ amount: "bad" }] },
     null
   ]), 100);
+});
+
+
+test("expense ledger gap only includes expense amounts without matching Money Out entries", () => {
+  const expenses = [
+    { id: "e1", amount: 100 },
+    { id: "e2", amount: 250 },
+    { id: "e3", amount: 80 }
+  ];
+  const ledger = [
+    { source_table: "expenses", source_id: "e1", entry_type: "expense_payment", direction: "out", amount: 100 },
+    { source_table: "expenses", source_id: "e2", entry_type: "expense_payment", direction: "out", amount: 200 },
+    { source_table: "sales", source_id: "e3", entry_type: "sale_receipt", direction: "in", amount: 80 },
+    { source_table: "expenses", source_id: "e3", entry_type: "expense_reversal", direction: "in", amount: 80 }
+  ];
+  assert.equal(calculateExpenseLedgerDetailGap(expenses, ledger), 130);
+});
+
+test("expense ledger gap safely handles missing or malformed rows", () => {
+  assert.equal(calculateExpenseLedgerDetailGap([
+    { id: "missing", amount: 75 },
+    { id: "bad", amount: "bad" },
+    null,
+    { amount: 90 }
+  ], []), 75);
 });
