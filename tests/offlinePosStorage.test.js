@@ -221,3 +221,55 @@ test("safe logout cleanup preserves unknown future outbox states", async () => {
   db.close();
   assert.equal(saved.status, "review_required");
 });
+
+
+test("quota failure aborts an offline sale write without leaving a partial record", async () => {
+  await resetDatabase();
+  const originalAdd = IDBObjectStore.prototype.add;
+  IDBObjectStore.prototype.add = function (...args) {
+    throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+  };
+  try {
+    await assert.rejects(
+      () => enqueueOfflineSale(saleInput(), { id: uuid }),
+      error => error?.name === "QuotaExceededError"
+    );
+  } finally {
+    IDBObjectStore.prototype.add = originalAdd;
+  }
+
+  assert.deepEqual(
+    await listOfflineSales({ businessId: "business-1", branchId: "branch-1", userId: "user-1" }),
+    []
+  );
+  await enqueueOfflineSale(saleInput(), { id: uuid });
+  assert.equal(
+    (await listOfflineSales({ businessId: "business-1", branchId: "branch-1", userId: "user-1" })).length,
+    1
+  );
+});
+
+test("an interrupted IndexedDB transaction rejects and persists no partial sale", async () => {
+  await resetDatabase();
+  const originalAdd = IDBObjectStore.prototype.add;
+  IDBObjectStore.prototype.add = function (...args) {
+    const request = originalAdd.apply(this, args);
+    this.transaction.abort();
+    return request;
+  };
+  try {
+    await assert.rejects(() => enqueueOfflineSale(saleInput(), { id: uuid }));
+  } finally {
+    IDBObjectStore.prototype.add = originalAdd;
+  }
+
+  assert.deepEqual(
+    await listOfflineSales({ businessId: "business-1", branchId: "branch-1", userId: "user-1" }),
+    []
+  );
+  await enqueueOfflineSale(saleInput(), { id: uuid });
+  assert.equal(
+    (await listOfflineSales({ businessId: "business-1", branchId: "branch-1", userId: "user-1" })).length,
+    1
+  );
+});
