@@ -198,6 +198,8 @@ test("safe logout cleanup preserves unknown future outbox states", async () => {
     request.onerror = () => reject(request.error);
   });
 
+  assert.equal(await getOfflineOutboxCount({ businessId: "business-1", branchId: "branch-1", userId: "user-1" }), 1);
+
   const result = await clearOfflineUserCache({ businessId: "business-1", userId: "user-1" });
   assert.deepEqual(result, {
     snapshotsDeleted: 0,
