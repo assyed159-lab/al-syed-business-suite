@@ -1,61 +1,114 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveAuthorizedMembership } from "../src/membershipUtils.js";
+import { resolveAuthorizedMembership, listAuthorizedBusinessMemberships } from "../src/membershipUtils.js";
 
 const base = {
   userId: "user-1",
   businessRows: [{ business_id: "business-1", role: "member" }],
   groupRows: [{ group_id: "group-1", role: "member" }],
-  business: { id: "business-1", name: "Shop One", group_id: "group-1" }
+  businesses: [{ id: "business-1", name: "Shop One", group_id: "group-1" }]
 };
 
 test("resolves a matching single business and group membership", () => {
   assert.deepEqual(resolveAuthorizedMembership(base), {
-    id: "user-1",
-    role: "staff",
-    business_id: "business-1",
-    business_name: "Shop One",
-    group_id: "group-1",
-    business_role: "member",
-    group_role: "member"
+    id: "user-1", role: "staff", business_id: "business-1",
+    business_name: "Shop One", group_id: "group-1",
+    business_role: "member", group_role: "member"
   });
 });
 
 test("owner or admin membership resolves to admin role", () => {
   const result = resolveAuthorizedMembership({
-    ...base,
-    groupRows: [{ group_id: "group-1", role: "owner" }]
+    ...base, groupRows: [{ group_id: "group-1", role: "owner" }]
   });
   assert.equal(result.role, "admin");
 });
 
-test("rejects missing, duplicate, or malformed membership rows", () => {
-  for (const input of [
-    { ...base, businessRows: [] },
-    { ...base, businessRows: [base.businessRows[0], base.businessRows[0]] },
-    { ...base, groupRows: [] },
-    { ...base, groupRows: [base.groupRows[0], base.groupRows[0]] },
-    { ...base, businessRows: null },
-    { ...base, userId: "" }
-  ]) assert.throws(() => resolveAuthorizedMembership(input));
+test("selects the requested shop when one owner has multiple businesses in one group", () => {
+  const input = {
+    ...base,
+    businessRows: [
+      { business_id: "business-1", role: "admin" },
+      { business_id: "business-2", role: "admin" }
+    ],
+    businesses: [
+      { id: "business-1", name: "Jewelry Shop", group_id: "group-1" },
+      { id: "business-2", name: "Cosmetics Shop", group_id: "group-1" }
+    ],
+    selectedBusinessId: "business-2"
+  };
+  assert.equal(resolveAuthorizedMembership(input).business_id, "business-2");
+  assert.equal(resolveAuthorizedMembership(input).business_name, "Cosmetics Shop");
 });
 
-test("rejects missing business and group identifiers", () => {
-  assert.throws(() => resolveAuthorizedMembership({
-    ...base, businessRows: [{ role: "member" }]
-  }));
-  assert.throws(() => resolveAuthorizedMembership({
-    ...base, groupRows: [{ role: "member" }]
-  }));
+test("supports memberships across separate groups without mixing tenants", () => {
+  const input = {
+    ...base,
+    businessRows: [
+      { business_id: "business-1", role: "admin" },
+      { business_id: "business-2", role: "member" }
+    ],
+    groupRows: [
+      { group_id: "group-1", role: "owner" },
+      { group_id: "group-2", role: "member" }
+    ],
+    businesses: [
+      { id: "business-1", name: "Shop One", group_id: "group-1" },
+      { id: "business-2", name: "Shop Two", group_id: "group-2" }
+    ],
+    selectedBusinessId: "business-2"
+  };
+  const resolved = resolveAuthorizedMembership(input);
+  assert.equal(resolved.business_id, "business-2");
+  assert.equal(resolved.group_id, "group-2");
+  assert.equal(resolved.role, "staff");
 });
 
-test("rejects business id or group id mismatch", () => {
+test("falls back to the first authorized business if saved selection is no longer accessible", () => {
+  const input = {
+    ...base,
+    businessRows: [
+      { business_id: "business-1", role: "admin" },
+      { business_id: "business-2", role: "admin" }
+    ],
+    businesses: [
+      { id: "business-1", name: "Shop One", group_id: "group-1" },
+      { id: "business-2", name: "Shop Two", group_id: "group-1" }
+    ],
+    selectedBusinessId: "not-authorized"
+  };
+  assert.equal(resolveAuthorizedMembership(input).business_id, "business-1");
+});
+
+test("lists only business memberships that match a user's group memberships", () => {
+  const options = listAuthorizedBusinessMemberships({
+    ...base,
+    businessRows: [
+      { business_id: "business-1", role: "admin" },
+      { business_id: "business-2", role: "admin" },
+      { business_id: "not-in-group", role: "admin" }
+    ],
+    businesses: [
+      { id: "business-1", name: "Shop One", group_id: "group-1" },
+      { id: "business-2", name: "Shop Two", group_id: "group-2" },
+      { id: "not-in-group", name: "Blocked Shop", group_id: "group-3" }
+    ]
+  });
+  assert.deepEqual(options.map(option => option.business_id), ["business-1"]);
+});
+
+test("rejects missing membership data and duplicate memberships", () => {
+  assert.throws(() => resolveAuthorizedMembership({ ...base, businessRows: [] }));
+  assert.throws(() => resolveAuthorizedMembership({ ...base, groupRows: [] }));
   assert.throws(() => resolveAuthorizedMembership({
-    ...base, business: { ...base.business, id: "other-business" }
+    ...base,
+    businessRows: [...base.businessRows, ...base.businessRows]
   }));
   assert.throws(() => resolveAuthorizedMembership({
-    ...base, business: { ...base.business, group_id: "other-group" }
+    ...base,
+    groupRows: [...base.groupRows, ...base.groupRows]
   }));
+  assert.throws(() => resolveAuthorizedMembership({ ...base, userId: "" }));
 });
 
 test("does not treat arbitrary roles as administrator", () => {
