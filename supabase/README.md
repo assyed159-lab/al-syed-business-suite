@@ -67,3 +67,15 @@ Before applying these migrations to production:
 - Test payment allocations, idempotency retries, and ledger reconciliation before enabling cloud transaction writes.
 
 **Status note:** Committing SQL to GitHub does not mean it has been applied to Supabase. Until the live database migrations and authorization tests are confirmed, branch-level database isolation and cloud POS/purchase writes must be treated as pending.
+
+
+## Trusted subscription payment review (staged)
+
+Migration `202612210048_secure_subscription_review.sql` and Edge Function `review-subscription-payment` add a server-only review path:
+
+- The Edge Function verifies the caller's access token against Supabase Auth and requires the immutable `app_metadata.platform_admin = true` claim.
+- The database review RPC is executable only by `service_role`, checks the same trusted operator identity in `auth.users.raw_app_meta_data`, locks the payment row, and accepts only a still-pending request.
+- Approval requires the trusted operator to enter the independently verified transaction amount (which must match the submitted PKR amount), subscription period (1–3660 days), and device allowance (1–100). It activates the requested Basic/Pro plan and extends from the end of an existing active period; rejection never activates a plan.
+- Paid subscriptions now have explicit period start/end timestamps. Device activation rejects an expired paid period.
+
+This is **not ready for live use** until a trusted Al Syed Group platform operator is explicitly designated and receives `platform_admin=true` through a secure Auth Admin/service-role process. Never set this claim from browser metadata or business-owner membership. The operator must independently verify the actual JazzCash/Easypaisa/bank transaction before approving; this workflow does not connect to payment gateways or verify a reference automatically. Keep the function undeployed and migration unapplied until the operator identity, final plan prices, and payment verification procedure are approved.

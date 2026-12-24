@@ -7,7 +7,7 @@ create table if not exists public.business_subscription_payments (
   requested_plan text not null check (requested_plan in ('basic','pro')),
   amount numeric(12,2) not null check (amount > 0),
   currency text not null default 'PKR' check (currency = 'PKR'),
-  payment_method text not null check (payment_method in ('jazzcash','easypaisa','bank')),
+  payment_method text not null check (payment_method in ('jazzcash','easypaisa','bank','cash')),
   payment_reference text not null,
   payer_note text,
   status text not null default 'pending' check (status in ('pending','approved','rejected')),
@@ -72,8 +72,8 @@ begin
   if p_amount is null or p_amount <= 0 or p_amount > 999999999999 then
     raise exception 'Enter a valid payment amount in PKR';
   end if;
-  if p_payment_method not in ('jazzcash','easypaisa','bank') then
-    raise exception 'Choose JazzCash, Easypaisa or Bank';
+  if p_payment_method not in ('jazzcash','easypaisa','bank','cash') then
+    raise exception 'Choose Cash, JazzCash, Easypaisa or Bank';
   end if;
   if char_length(trim(coalesce(p_payment_reference,''))) < 4
      or char_length(trim(coalesce(p_payment_reference,''))) > 120 then
