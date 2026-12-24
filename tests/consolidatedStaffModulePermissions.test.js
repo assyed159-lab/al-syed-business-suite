@@ -95,6 +95,9 @@ test("Cash Register UI checks branch permissions and hides unauthorized actions"
   assert.match(cashUi, /canApprove/);
   assert.match(cashUi, /canReject/);
   assert.match(cashUi, /permissionsLoading/);
+  assert.match(cashUi, /branchPermissionContextKey/);
+  assert.match(cashUi, /branchPermissionsState\.contextKey === branchPermissionContextKey/);
+  assert.match(cashUi, /setBranchPermissionsState\(\{ contextKey: branchPermissionContextKey, permissions: \{\} \}\)/);
 });
 
 test("Reports navigation, viewing and export controls are independently gated", () => {
