@@ -90,7 +90,7 @@ revoke all on public.platform_admin_audit_logs from public, anon, authenticated,
 -- The service role may read and append audit evidence, but cannot rewrite or erase it.
 grant select, insert on public.platform_admin_audit_logs to service_role;
 
-create or replace function public.platform_admin_register_shop(
+create or replace function public.platform_admin_register_shop_with_group(
   p_request_id uuid,
   p_actor_user_id uuid,
   p_owner_user_id uuid,
@@ -571,9 +571,45 @@ begin
 end;
 $function$;
 
-revoke all on function public.platform_admin_register_shop(uuid,uuid,uuid,text,text,text,text,text,text,integer,text,numeric,text,text,uuid)
+-- Compatibility wrapper for the first single-group registration RPC.
+-- New onboarding clients use platform_admin_register_shop_with_group so they can
+-- explicitly attach another shop to an existing owner's group.
+create or replace function public.platform_admin_register_shop(
+  p_request_id uuid,
+  p_actor_user_id uuid,
+  p_owner_user_id uuid,
+  p_shop_name text,
+  p_owner_name text,
+  p_email text,
+  p_mobile text,
+  p_address text,
+  p_plan_code text,
+  p_period_days integer,
+  p_payment_method text,
+  p_amount_received numeric,
+  p_payment_reference text,
+  p_registration_notes text default null
+)
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $function$
+  select public.platform_admin_register_shop_with_group(
+    p_request_id,p_actor_user_id,p_owner_user_id,p_shop_name,p_owner_name,
+    p_email,p_mobile,p_address,p_plan_code,p_period_days,p_payment_method,
+    p_amount_received,p_payment_reference,p_registration_notes,null
+  );
+$function$;
+
+revoke all on function public.platform_admin_register_shop_with_group(uuid,uuid,uuid,text,text,text,text,text,text,integer,text,numeric,text,text,uuid)
   from public,anon,authenticated;
-grant execute on function public.platform_admin_register_shop(uuid,uuid,uuid,text,text,text,text,text,text,integer,text,numeric,text,text,uuid)
+grant execute on function public.platform_admin_register_shop_with_group(uuid,uuid,uuid,text,text,text,text,text,text,integer,text,numeric,text,text,uuid)
+  to service_role;
+
+revoke all on function public.platform_admin_register_shop(uuid,uuid,uuid,text,text,text,text,text,text,integer,text,numeric,text,text)
+  from public,anon,authenticated;
+grant execute on function public.platform_admin_register_shop(uuid,uuid,uuid,text,text,text,text,text,text,integer,text,numeric,text,text)
   to service_role;
 
 revoke all on function public.platform_admin_list_shops(uuid) from public,anon,authenticated;
