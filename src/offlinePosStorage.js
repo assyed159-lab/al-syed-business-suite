@@ -1,0 +1,154 @@
+import { createOfflineSaleEnvelope } from "./offlinePosUtils.js";
+
+const DB_NAME = "alsyed_business_suite_offline";
+const DB_VERSION = 2;
+const SNAPSHOTS = "branch_snapshots";
+const OUTBOX = "sales_outbox";
+
+function requireIndexedDB() {
+  if (!globalThis.indexedDB) {
+    throw new Error("Is browser mein secure offline storage available nahi. Updated browser use karein.");
+  }
+  return globalThis.indexedDB;
+}
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = requireIndexedDB().open(DB_NAME, DB_VERSION);
+    let settled = false;
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(SNAPSHOTS)) {
+        db.createObjectStore(SNAPSHOTS, { keyPath: "key" });
+      }
+      const store = db.objectStoreNames.contains(OUTBOX)
+        ? request.transaction.objectStore(OUTBOX)
+        : db.createObjectStore(OUTBOX, { keyPath: "id" });
+      // Rebuild the compound index when upgrading the previous v1 schema.
+      if (store.indexNames.contains("by_branch_status")) store.deleteIndex("by_branch_status");
+      store.createIndex("by_branch_status", ["businessId", "branchId", "userId", "status"], { unique: false });
+      if (!store.indexNames.contains("by_created_at")) {
+        store.createIndex("by_created_at", "createdAt", { unique: false });
+      }
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      if (settled) {
+        // A blocked open may later succeed after another tab closes. Do not leak
+        // a connection after the caller has already received the blocked error.
+        db.close();
+        return;
+      }
+      settled = true;
+      resolve(db);
+    };
+    request.onerror = () => {
+      if (settled) return;
+      settled = true;
+      reject(request.error || new Error("Offline database open nahi hua."));
+    };
+    request.onblocked = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("Offline database update doosri open app window ki wajah se ruk gaya."));
+    };
+  });
+}
+
+function runTransaction(storeNames, mode, operation) {
+  return openDatabase().then((db) => new Promise((resolve, reject) => {
+    let result;
+    const tx = db.transaction(storeNames, mode);
+    tx.oncomplete = () => { db.close(); resolve(result); };
+    tx.onerror = () => { const error = tx.error; db.close(); reject(error || new Error("Offline database transaction fail ho gayi.")); };
+    tx.onabort = () => { const error = tx.error; db.close(); reject(error || new Error("Offline database transaction cancel ho gayi.")); };
+    try {
+      result = operation(tx);
+    } catch (error) {
+      try { tx.abort(); } catch {}
+      db.close();
+      reject(error);
+    }
+  }));
+}
+
+function requestResult(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Offline database request fail ho gayi."));
+  });
+}
+
+function snapshotKey(businessId, branchId, userId) {
+  if (!businessId || !branchId || !userId) throw new Error("Business, branch aur user ID zaroori hain.");
+  return businessId + ":" + branchId + ":" + userId;
+}
+
+export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, products, customers = [], cachedAt = new Date().toISOString() }) {
+  const key = snapshotKey(businessId, branchId, userId);
+  if (!Array.isArray(products) || !Array.isArray(customers) || !Number.isFinite(Date.parse(cachedAt))) {
+    throw new Error("Offline inventory/customer snapshot durust nahi.");
+  }
+  const record = {
+    key, businessId, branchId, userId, cachedAt,
+    products: structuredClone(products),
+    customers: structuredClone(customers)
+  };
+  await runTransaction([SNAPSHOTS], "readwrite", tx => tx.objectStore(SNAPSHOTS).put(record));
+  return { key, cachedAt, productCount: products.length, customerCount: customers.length };
+}
+
+export async function getOfflineBranchSnapshot({ businessId, branchId, userId }) {
+  const key = snapshotKey(businessId, branchId, userId);
+  return runTransaction([SNAPSHOTS], "readonly", tx => requestResult(tx.objectStore(SNAPSHOTS).get(key)));
+}
+
+export async function enqueueOfflineSale(input, options) {
+  const envelope = createOfflineSaleEnvelope(input, options);
+  await runTransaction([OUTBOX], "readwrite", tx => tx.objectStore(OUTBOX).add(envelope));
+  return envelope;
+}
+
+export async function listOfflineSales({ businessId, branchId, userId, statuses = ["pending", "syncing", "conflict"] }) {
+  if (!businessId || !branchId || !userId) throw new Error("Business, branch aur user ID zaroori hain.");
+  if (!Array.isArray(statuses) || statuses.length === 0) return [];
+  return runTransaction([OUTBOX], "readonly", tx => requestResult(tx.objectStore(OUTBOX).getAll()).then(rows =>
+    rows.filter(row => row.businessId === businessId && row.branchId === branchId && row.userId === userId && statuses.includes(row.status))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  ));
+}
+
+export async function updateOfflineSaleStatus(id, update) {
+  if (!id || !update || !["pending", "syncing", "conflict", "synced"].includes(update.status)) {
+    throw new Error("Offline sale status update durust nahi.");
+  }
+  if (update.status === "synced" && (!update.serverSaleId || !update.invoiceNumber)) {
+    throw new Error("Sale synced mark karne ke liye server sale ID aur invoice number zaroori hain.");
+  }
+  return runTransaction([OUTBOX], "readwrite", tx => {
+    const store = tx.objectStore(OUTBOX);
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const current = request.result;
+      if (!current) {
+        tx.abort();
+        return;
+      }
+      store.put({
+        ...current,
+        status: update.status,
+        attempts: Number(current.attempts || 0) + (update.incrementAttempt ? 1 : 0),
+        lastError: update.status === "synced" ? "" : String(update.lastError || "").slice(0, 500),
+        syncedAt: update.status === "synced" ? (update.syncedAt || new Date().toISOString()) : null,
+        serverSaleId: update.status === "synced" ? String(update.serverSaleId) : null,
+        invoiceNumber: update.status === "synced" ? String(update.invoiceNumber) : null
+      });
+    };
+  });
+}
+
+export async function getOfflineOutboxCount({ businessId, branchId, userId }) {
+  const rows = await listOfflineSales({ businessId, branchId, userId, statuses: ["pending", "syncing", "conflict"] });
+  return rows.length;
+}

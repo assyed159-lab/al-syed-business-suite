@@ -359,3 +359,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The same review found four tables with multiple permissive authenticated SELECT policies: `business_members`, `business_settings`, `businesses`, and `vouchers`. These are performance/policy-composition review items, not proof of cross-tenant exposure; the policies must be reviewed together because permissive policies combine with OR semantics.
 - No production database setting, function grant, RLS policy, migration, Edge Function, or business row was changed during this review.
 - Supabase changelog review found the Dec 21, 2026 `http` extension schema-install change, Dec 2 Storage signed-URL expiry-claim change, and Nov 4 CLI v3 local-by-default behavior. The current web client does not use custom Storage signed URL tokens or a self-hosted extension install workflow; no immediate app change was identified. Do not upgrade CI/CLI to v3 without reviewing its hosted-change confirmation behavior.
+
+
+## Offline POS storage foundation — mainline port (2026-12-24)
+
+- Rebuilt the isolated IndexedDB storage/outbox foundation, validated sale-envelope utilities, tests, and design notes directly on current `main` commit `d1fef154a3d41ff0a34bb6744e5d63e7bff94d77`.
+- This is storage-only groundwork. POS UI, online checkout, Supabase schema/RPCs, Edge Functions, and live business data remain unchanged.
+- Offline replay remains disabled: the existing atomic POS RPC recalculates prices from the current catalog and requires a reviewed payload adapter plus explicit price-drift, stock-conflict, permission, and ambiguous-timeout handling.
+- User/business/branch-scoped local access is now implemented. Before wiring this into user sessions, add logout/account-switch cleanup, stale-cache controls, storage-quota handling, and real-browser tests. No offline customer or product data is being cached by the current app because these APIs are not wired into UI.
+- Do not enable checkout or sync replay until the server contract and staged browser acceptance tests pass.
