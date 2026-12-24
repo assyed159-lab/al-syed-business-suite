@@ -4,6 +4,15 @@ Last reviewed: 2026-12-24
 Repository: `assyed159-lab/al-syed-business-suite`
 Production URL: https://assyed159-lab.github.io/al-syed-business-suite/
 
+## Reports date-only parsing correction — merged and deployed (2026-12-24)
+
+- PR #94: https://github.com/assyed159-lab/al-syed-business-suite/pull/94; merged to `main` as `1cf1c588cd1b5c5b5d51ce7519ffc563653cef6e`.
+- Corrected the strict `YYYY-MM-DD` date-only matcher in `src/reportDateUtils.js`, preserving the entered business date instead of falling through to timestamp parsing.
+- All 7 PR CI workflows completed successfully. Main Build run #1517 completed successfully.
+- GitHub Pages Deploy run #685 initially could not find its uploaded artifact; retry attempt 2 completed successfully. Live deployment is confirmed for the merge commit.
+- No Supabase schema/RPC, Edge Function, authentication, payment, or live business data changed.
+
+
 ## Release status
 
 The application builds successfully and is deployed through GitHub Pages. The deploy workflow now uses a unique artifact name for each workflow attempt, preventing duplicate Pages artifacts when a failed run is retried.
