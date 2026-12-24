@@ -638,3 +638,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Cash register request history, daily closing history and business-wide stock transfer history no longer stop at their former 500/100/250-row limits.
 - All 8 PR checks passed, including application tests/build and PostgreSQL/RLS regression workflows. Main Build and GitHub Pages Deploy were triggered for the merge and are being verified.
 - Read-only retrieval change: no production schema, RLS, payments, cash balances, stock quantities, or business records were modified.
+
+## Accounts expense-to-ledger reconciliation warning — merged (2026-12-24)
+
+- PR #118: https://github.com/assyed159-lab/al-syed-business-suite/pull/118; squash-merged to `main` as `54b75c57f234a59568217ec6ae1c13fa7f210a28`.
+- Accounts now calculates whether each expense has a matching `expense_payment` Money Out entry by source expense ID, event type, direction, and amount. Missing or mismatched evidence is shown as a warning.
+- Added unit tests for fully matched, partial, missing, unrelated, reversal, and malformed ledger evidence.
+- A read-only production audit found historical sales, purchase and expense records without corresponding receipt/payment/ledger event evidence. Those records were not modified or backfilled, and no payment method or cash movement was inferred.
+- All 8 PR checks passed, including the application test/build and PostgreSQL/RLS regression workflows. Main-branch deployment verification is pending.
+- Read-only Accounts UI/reconciliation change: no production schema, RLS, expense, payment, ledger, or cash-balance data was changed.
