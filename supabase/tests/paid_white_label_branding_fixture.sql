@@ -40,6 +40,9 @@ $function$;
 grant usage on schema storage to authenticated;
 grant select, insert, delete on storage.objects to authenticated;
 grant usage, select on sequence storage.objects_id_seq to authenticated;
+grant usage on schema storage to service_role;
+grant select, insert, update, delete on storage.objects to service_role;
+grant usage, select on sequence storage.objects_id_seq to service_role;
 
 create table public.businesses (id uuid primary key);
 create table public.fixture_business_members (
