@@ -105,7 +105,7 @@ export default function App() {
   const [branches, setBranches] = useState([]);
   const [selectedBranchId, setSelectedBranchId] = useState(() => localStorage.getItem("alsyed_suite_selected_branch") || "");
   const [branchLoadError, setBranchLoadError] = useState("");
-  const [branchPermissions, setBranchPermissions] = useState({});
+  const [branchPermissionsState, setBranchPermissionsState] = useState({ contextKey: "", permissions: {} });
   const [cloudProductCount, setCloudProductCount] = useState(null);
   const [cloudCustomerCount, setCloudCustomerCount] = useState(null);
   const [cloudDashboardData, setCloudDashboardData] = useState(null);
@@ -114,21 +114,28 @@ export default function App() {
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
   const [cloudDataNoticeOpen, setCloudDataNoticeOpen] = useState(false);
 
+  const branchPermissionContextKey = `${user?.user?.id || user?.id || ""}:${selectedBranchId}`;
+  const branchPermissions = branchPermissionsState.contextKey === branchPermissionContextKey
+    ? branchPermissionsState.permissions
+    : {};
+
   useEffect(() => {
     let active = true;
     if (!user || user.role === "admin" || user.offline || !selectedBranchId) {
-      setBranchPermissions({});
+      setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: {} });
       return () => { active = false; };
     }
-    setBranchPermissions({});
+    setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: {} });
     getCurrentBranchPermissions(selectedBranchId)
-      .then(permissions => { if (active) setBranchPermissions(permissions || {}); })
+      .then(permissions => {
+        if (active) setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: permissions || {} });
+      })
       .catch(error => {
         console.error("Branch permissions load failed:", error);
-        if (active) setBranchPermissions({});
+        if (active) setBranchPermissionsState({ contextKey: branchPermissionContextKey, permissions: {} });
       });
     return () => { active = false; };
-  }, [user, selectedBranchId]);
+  }, [user, selectedBranchId, branchPermissionContextKey]);
 
   useEffect(() => {
     let active = true;
