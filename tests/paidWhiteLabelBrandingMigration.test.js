@@ -21,6 +21,8 @@ test("paid entitlement writes are unavailable to browser roles", () => {
 test("expired business admins may clear an old logo but cannot set a new logo", () => {
   assert.match(migration, /logo_path is not null\s+or exists\s*\(/);
   assert.match(migration, /logo_path is null\s+or exists\s*\(/);
+  assert.match(migration, /create policy "Business admins can read their current logo for cleanup"/);
+  assert.match(migration, /b\.logo_path = name/);
   assert.match(migration, /create policy "Business admins can clean up their business logos"/);
   assert.doesNotMatch(migration, /create policy "Paid business admins can delete business branding"/);
 });
