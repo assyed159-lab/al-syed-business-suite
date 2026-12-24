@@ -192,6 +192,13 @@ export async function clearOfflineUserCache({ businessId, userId }) {
 }
 
 export async function getOfflineOutboxCount({ businessId, branchId, userId }) {
-  const rows = await listOfflineSales({ businessId, branchId, userId, statuses: ["pending", "syncing", "conflict"] });
-  return rows.length;
+  if (!businessId || !branchId || !userId) throw new Error("Business, branch aur user ID zaroori hain.");
+  return runTransaction([OUTBOX], "readonly", tx => requestResult(tx.objectStore(OUTBOX).getAll()).then(rows =>
+    rows.filter(row =>
+      row.businessId === businessId &&
+      row.branchId === branchId &&
+      row.userId === userId &&
+      row.status !== "synced"
+    ).length
+  ));
 }
