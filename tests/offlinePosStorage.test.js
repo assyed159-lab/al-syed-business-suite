@@ -177,3 +177,44 @@ test("offline cleanup requires both business and user scope", async () => {
   await assert.rejects(() => clearOfflineUserCache({ businessId: "business-1" }));
   await assert.rejects(() => clearOfflineUserCache({ userId: "user-1" }));
 });
+
+
+test("safe logout cleanup preserves unknown future outbox states", async () => {
+  await resetDatabase();
+  const futureId = "8f14e45f-ea3d-4b4a-9f2d-123456789005";
+  await enqueueOfflineSale(saleInput(), { id: futureId });
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open("alsyed_business_suite_offline", 2);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("sales_outbox", "readwrite");
+      const store = tx.objectStore("sales_outbox");
+      const get = store.get(futureId);
+      get.onsuccess = () => store.put({ ...get.result, status: "review_required" });
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+      tx.onabort = () => { db.close(); reject(tx.error || new Error("Unknown-state setup aborted")); };
+    };
+    request.onerror = () => reject(request.error);
+  });
+
+  const result = await clearOfflineUserCache({ businessId: "business-1", userId: "user-1" });
+  assert.deepEqual(result, {
+    snapshotsDeleted: 0,
+    syncedSalesDeleted: 0,
+    unsyncedSalesPreserved: 1
+  });
+
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open("alsyed_business_suite_offline", 2);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const saved = await new Promise((resolve, reject) => {
+    const request = db.transaction("sales_outbox", "readonly").objectStore("sales_outbox").get(futureId);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  assert.equal(saved.status, "review_required");
+});
