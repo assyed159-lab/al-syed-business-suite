@@ -262,7 +262,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const { data: registration, error: registrationError } = await adminClient.rpc(
-      "platform_admin_register_shop",
+      "platform_admin_register_shop_with_group",
       {
         p_request_id: requestId,
         p_actor_user_id: callerData.user.id,
