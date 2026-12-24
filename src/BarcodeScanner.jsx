@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { normalizeScannedBarcode } from "./barcodeUtils.js";
 
@@ -16,6 +16,8 @@ const scannerFormats = [
 export default function BarcodeScanner({ onDetected, onClose }) {
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(true);
+  const onDetectedRef = useRef(onDetected);
+  onDetectedRef.current = onDetected;
 
   useEffect(() => {
     let scanner;
@@ -33,7 +35,7 @@ export default function BarcodeScanner({ onDetected, onClose }) {
           decodedText => {
             if (cancelled) return;
             const barcode = normalizeScannedBarcode(decodedText);
-            if (barcode) onDetected(barcode);
+            if (barcode) onDetectedRef.current(barcode);
           },
           () => {}
         );
@@ -63,7 +65,7 @@ export default function BarcodeScanner({ onDetected, onClose }) {
         stopAndClear();
       }
     };
-  }, [onDetected]);
+  }, []);
 
   return (
     <div role="presentation" onClick={onClose} style={{
