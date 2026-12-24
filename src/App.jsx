@@ -29,8 +29,9 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
+import { clearOfflineUserCache } from "./offlinePosStorage.js";
 import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
 
 const menu = [
@@ -287,6 +288,22 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    const session = getCloudSessionContext();
+    if (session.businessId && session.userId) {
+      try {
+        // Remove this account's cached branch snapshots and already-confirmed
+        // outbox rows. The cleanup helper deliberately preserves every
+        // non-synced sale, including future/unknown statuses, for recovery.
+        await clearOfflineUserCache({
+          businessId: session.businessId,
+          userId: session.userId
+        });
+      } catch (error) {
+        // Do not block sign-out or risk losing pending sales when local
+        // IndexedDB cleanup is unavailable or temporarily blocked.
+        console.warn("Offline cache cleanup could not finish before logout:", error);
+      }
+    }
     await signOut();
     setUser(null);
     setPage("Dashboard");
