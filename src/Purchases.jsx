@@ -21,7 +21,7 @@ const money = value =>
 const getProductPrice = product =>
   product?.purchase ?? product?.purchasePrice ?? product?.purchase_price ?? "";
 
-export default function Purchases({ branchId = "", branchIsDefault = false }) {
+export default function Purchases({ branchId = "", branchIsDefault = false, canCreatePurchase = false, canCreateSupplierPayment = false }) {
   const [products, setProducts] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -139,7 +139,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
     (sum, item) => sum + Number(item.qty) * Number(item.purchasePrice), 0
   ) + draftTotal;
 
-  const paidAmount = Math.max(0, Number(paid) || 0);
+  const paidAmount = canCreateSupplierPayment ? Math.max(0, Number(paid) || 0) : 0;
   const balance = Math.max(0, total - paidAmount);
 
   const supplierSummary = useMemo(() => {
@@ -208,6 +208,8 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   const removeItem = index => setCart(old => old.filter((_, i) => i !== index));
 
   const savePurchase = async () => {
+    if (!canCreatePurchase) return alert("Aapko purchase create karne ki permission nahi di gayi.");
+    if (!canCreateSupplierPayment && Number(paid || 0) > 0) return alert("Aapko supplier payment ki permission nahi di gayi. Purchase unpaid save karein.");
     if (cloudStatus !== "ready" || savingPurchase) return alert("Cloud purchase system ready nahi.");
     if (!supplier.trim()) return alert("Please enter supplier name.");
 
@@ -308,6 +310,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
   };
 
   const saveSupplierPayment = async () => {
+    if (!canCreateSupplierPayment) return alert("Aapko supplier payment ki permission nahi di gayi.");
     if (cloudStatus !== "ready" || savingPayment) return alert("Cloud supplier payment system ready nahi.");
     if (!selectedSupplier?.supplierId) return alert("Cloud supplier record select karein.");
     const amount = Number(paymentAmount);
@@ -420,7 +423,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         <span className="purchase-tag">AL SYED BUSINESS SUITE</span>
       </div>
 
-      <div className="purchase-card">
+      {canCreatePurchase && <div className="purchase-card">
         <h3 className="purchase-section-title"><span>01</span> Supplier Details</h3>
         <div className="purchase-grid">
           <div className="purchase-field">
@@ -496,17 +499,21 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         <div className="purchase-summary">
           <div className="purchase-summary-total"><span>Purchase Total</span><span>{money(total)}</span></div>
           <div className="purchase-summary-row"><span>Products in Cart</span><strong>{cart.length + (draftValid ? 1 : 0)}</strong></div>
-          <Field label="Amount Paid" type="number" min="0" value={paid} onChange={setPaid} placeholder="Enter paid amount" />
-          <div className="purchase-field">
-            <label>Payment Method</label>
-            <select value={purchasePaymentMethod} onChange={e => setPurchasePaymentMethod(e.target.value)}>
-              <option>Cash</option><option>JazzCash</option><option>Easypaisa</option><option>Bank</option>
-            </select>
-          </div>
+          {canCreateSupplierPayment ? <>
+            <Field label="Amount Paid" type="number" min="0" value={paid} onChange={setPaid} placeholder="Enter paid amount" />
+            <div className="purchase-field">
+              <label>Payment Method</label>
+              <select value={purchasePaymentMethod} onChange={e => setPurchasePaymentMethod(e.target.value)}>
+                <option>Cash</option><option>JazzCash</option><option>Easypaisa</option><option>Bank</option>
+              </select>
+            </div>
+          </> : <p style={{fontSize:12,color:"#9a3412"}}>Supplier payment permission nahi hai; purchase unpaid record hogi.</p>}
           <div className="purchase-balance"><span>Remaining Balance</span><span>{money(balance)}</span></div>
           <button className="purchase-btn purchase-btn-gold" type="button" onClick={savePurchase} disabled={cloudStatus !== "ready" || savingPurchase} style={{opacity:cloudStatus === "ready" && !savingPurchase ? 1 : .55}}>✓ {savingPurchase ? "Saving Cloud Purchase..." : "Save Cloud Purchase & Update Stock"}</button>
         </div>
       </div>
+
+      </div>}
 
       <div className="purchase-card">
         <div className="purchase-history-heading">
@@ -536,6 +543,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
       </div>
 
       <div className="purchase-card">
+        {canCreateSupplierPayment && <>
         <h3 className="purchase-section-title"><span>04</span> Record Supplier Payment</h3>
         <p style={{fontSize:12,color:"#77849a",marginBottom:18}}>Record a new payment to reduce a supplier's outstanding balance.</p>
         <div className="purchase-payment-form">
@@ -560,6 +568,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false }) {
         </div>
         {selectedSupplier && <div className="purchase-balance"><span>Supplier Outstanding</span><span>{money(selectedSupplier.outstanding)}</span></div>}
         <button className="purchase-btn purchase-btn-primary" style={{marginTop:16,opacity:cloudStatus === "ready" && !savingPayment ? 1 : .55}} type="button" onClick={saveSupplierPayment} disabled={cloudStatus !== "ready" || savingPayment}>✓ {savingPayment ? "Saving..." : "Record Cloud Supplier Payment"}</button>
+        </>}
 
         <div className="purchase-payment-history">
           <div className="purchase-history-heading"><h2>Supplier Payment History</h2><span className="purchase-count">{payments.length} Payments</span></div>
