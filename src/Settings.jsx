@@ -3,10 +3,14 @@ import React, { useEffect, useState } from "react";
 import {
   Store, Phone, MapPin, Globe, Receipt,
   Save, RotateCcw, CheckCircle, Settings as SettingsIcon,
-  Mail, ShieldCheck
+  Mail, ShieldCheck, Image as ImageIcon, Upload, Trash2
 } from "lucide-react";
 
-import { getCloudBusinessSettings, saveCloudBusinessSettings, getCloudSessionContext, requestEmailChange } from "./supabase.js";
+import {
+  getCloudBusinessSettings, saveCloudBusinessSettings, getCloudSessionContext,
+  requestEmailChange, getCloudBusinessBranding, uploadCloudBusinessLogo,
+  removeCloudBusinessLogo
+} from "./supabase.js";
 
 const STORAGE_KEY = "alsyed_suite_business_settings";
 const SESSION_KEY = "alsyed_suite_supabase_session";
@@ -54,6 +58,10 @@ export default function Settings() {
   const [newEmail, setNewEmail] = useState("");
   const [emailMessage, setEmailMessage] = useState("");
   const [emailLoading, setEmailLoading] = useState(false);
+  const [branding, setBranding] = useState(null);
+  const [brandingStatus, setBrandingStatus] = useState("loading");
+  const [brandingMessage, setBrandingMessage] = useState("");
+  const [brandingBusy, setBrandingBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -97,6 +105,108 @@ export default function Settings() {
 
     return () => { active = false; };
   }, [reloadKey]);
+
+  useEffect(() => {
+    let active = true;
+    setCurrentEmail(getCurrentAccountEmail());
+    const session = getCloudSessionContext();
+
+    if (!session.online) {
+      setForm(loadSettings());
+      setCloudStatus("offline");
+      return () => { active = false; };
+    }
+
+    setCloudStatus("loading");
+    getCloudBusinessSettings()
+      .then(settings => {
+        if (!active) return;
+        const cached = loadSettings();
+        const cloud = settings || {};
+        const next = {
+          ...defaultSettings,
+          ...cached,
+          ...cloud,
+          businessName: cloud.businessName || cached.businessName || defaultSettings.businessName,
+          phone: cloud.phone ?? cached.phone ?? "",
+          address: cloud.address ?? cached.address ?? "",
+          currency: cloud.currency ?? cached.currency ?? defaultSettings.currency,
+          dateFormat: cloud.dateFormat ?? cached.dateFormat ?? defaultSettings.dateFormat,
+          invoiceFooter: cloud.invoiceFooter ?? cached.invoiceFooter ?? defaultSettings.invoiceFooter,
+          receiptMessage: cloud.receiptMessage ?? cached.receiptMessage ?? defaultSettings.receiptMessage
+        };
+        setForm(next);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        setCloudStatus("ready");
+      })
+      .catch(error => {
+        if (!active) return;
+        setForm(loadSettings());
+        setCloudStatus("error");
+        setMessage(error?.message || "Cloud business settings load nahi ho sakin.");
+      });
+
+    return () => { active = false; };
+  }, [reloadKey]);
+
+  useEffect(() => {
+    let active = true;
+    const session = getCloudSessionContext();
+    if (!session.online) {
+      setBrandingStatus("offline");
+      return () => { active = false; };
+    }
+    setBrandingStatus("loading");
+    getCloudBusinessBranding()
+      .then(result => {
+        if (!active) return;
+        setBranding(result);
+        setBrandingStatus("ready");
+      })
+      .catch(error => {
+        if (!active) return;
+        setBranding(null);
+        setBrandingStatus("unavailable");
+        setBrandingMessage(
+          error?.message || "White-label branding abhi configure nahi hui."
+        );
+      });
+    return () => { active = false; };
+  }, [reloadKey]);
+
+  const handleLogoUpload = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || brandingBusy) return;
+    setBrandingBusy(true);
+    setBrandingMessage("");
+    try {
+      const updated = await uploadCloudBusinessLogo(file);
+      setBranding(updated);
+      setBrandingMessage("Shop logo successfully save ho gaya.");
+      window.dispatchEvent(new Event("businessBrandingUpdated"));
+    } catch (error) {
+      setBrandingMessage(error?.message || "Logo upload nahi ho saka.");
+    } finally {
+      setBrandingBusy(false);
+    }
+  };
+
+  const handleLogoRemove = async () => {
+    if (brandingBusy || !window.confirm("Kya aap shop ka custom logo remove karna chahte hain?")) return;
+    setBrandingBusy(true);
+    setBrandingMessage("");
+    try {
+      const updated = await removeCloudBusinessLogo();
+      setBranding(updated);
+      setBrandingMessage("Custom logo remove ho gaya. Default Al Syed branding use hogi.");
+      window.dispatchEvent(new Event("businessBrandingUpdated"));
+    } catch (error) {
+      setBrandingMessage(error?.message || "Logo remove nahi ho saka.");
+    } finally {
+      setBrandingBusy(false);
+    }
+  };
 
   const updateField = (field, value) => {
     setForm(previous => ({
@@ -511,6 +621,113 @@ export default function Settings() {
           </button>
         </div>
       </form>
+
+      <section style={cardStyle}>
+        <h3 style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 9,
+          marginTop: 0,
+          marginBottom: 10
+        }}>
+          <ImageIcon size={21} color="#2563eb" />
+          Shop Logo & White-Label Branding
+        </h3>
+        <p style={{ color: "#64748b", fontSize: 13, lineHeight: 1.6, marginTop: 0 }}>
+          Active paid subscription par aap apni shop ka logo software ke supported customer-facing areas mein use kar sakte hain.
+          Free aur trial accounts par Al Syed Business Suite ki default branding rahegi.
+        </p>
+
+        {brandingStatus === "loading" && (
+          <p style={{ color: "#64748b", fontSize: 13 }}>Subscription branding status check ho raha hai...</p>
+        )}
+        {brandingStatus === "offline" && (
+          <p style={{ color: "#92400e", fontSize: 13 }}>Logo settings ke liye internet par login karein.</p>
+        )}
+        {brandingStatus === "unavailable" && (
+          <div style={{ padding: 12, borderRadius: 9, background: "#fff7ed", color: "#9a3412", fontSize: 13, lineHeight: 1.6 }}>
+            Paid logo service abhi account par configure nahi hui. {brandingMessage}
+          </div>
+        )}
+        {brandingStatus === "ready" && !branding?.enabled && (
+          <div style={{ padding: 14, borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+            <strong style={{ color: "#172844", fontSize: 14 }}>Custom logo — Paid Subscription Feature</strong>
+            <p style={{ color: "#64748b", fontSize: 13, margin: "7px 0 0", lineHeight: 1.6 }}>
+              Aapke account par active paid white-label entitlement nahi mila. Subscription activate hone ke baad yahan logo upload kar sakenge.
+            </p>
+            {branding?.logoPath && branding?.canManage && (
+              <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
+                <p style={{ color: "#92400e", fontSize: 12, margin: "0 0 9px", lineHeight: 1.5 }}>
+                  Purana shop logo subscription inactive/expired hone ki wajah se display nahi ho raha. Aap isay safely remove kar sakte hain.
+                </p>
+                <button type="button" onClick={handleLogoRemove} disabled={brandingBusy} style={{
+                  display: "inline-flex", alignItems: "center", gap: 8,
+                  padding: "9px 12px", borderRadius: 8, background: "#fff",
+                  color: "#b91c1c", border: "1px solid #fecaca",
+                  fontSize: 12, fontWeight: 700, cursor: brandingBusy ? "not-allowed" : "pointer",
+                  opacity: brandingBusy ? .6 : 1
+                }}>
+                  <Trash2 size={15} /> {brandingBusy ? "Please wait..." : "Remove Expired Shop Logo"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {brandingStatus === "ready" && branding?.enabled && (
+          <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
+            <div style={{
+              width: 112, height: 112, border: "1px dashed #cbd5e1",
+              borderRadius: 12, background: "#f8fafc", display: "flex",
+              alignItems: "center", justifyContent: "center", overflow: "hidden"
+            }}>
+              {branding.logoUrl
+                ? <img src={branding.logoUrl} alt="Shop logo preview" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                : <div style={{ color: "#94a3b8", fontSize: 12, textAlign: "center", padding: 8 }}>No shop logo uploaded</div>}
+            </div>
+            <div style={{ flex: "1 1 220px" }}>
+              <strong style={{ color: "#166534", fontSize: 14 }}>Paid white-label feature active</strong>
+              <p style={{ color: "#64748b", fontSize: 12, lineHeight: 1.6, margin: "6px 0 12px" }}>
+                PNG, JPG ya WEBP · Maximum 1 MB. Behtar result ke liye square ya transparent logo use karein.
+              </p>
+              {branding.canManage && (
+                <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
+                  <label style={{
+                    display: "inline-flex", alignItems: "center", gap: 8,
+                    padding: "10px 14px", borderRadius: 8, background: "#2563eb",
+                    color: "#fff", fontSize: 13, fontWeight: 700,
+                    cursor: brandingBusy ? "not-allowed" : "pointer", opacity: brandingBusy ? .6 : 1
+                  }}>
+                    <Upload size={16} />
+                    {brandingBusy ? "Please wait..." : branding.logoUrl ? "Change Logo" : "Upload Logo"}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleLogoUpload} disabled={brandingBusy} style={{ display: "none" }} />
+                  </label>
+                  {branding.logoUrl && (
+                    <button type="button" onClick={handleLogoRemove} disabled={brandingBusy} style={{
+                      display: "inline-flex", alignItems: "center", gap: 8,
+                      padding: "10px 14px", borderRadius: 8, background: "#fff",
+                      color: "#b91c1c", border: "1px solid #fecaca",
+                      fontSize: 13, fontWeight: 700, cursor: "pointer"
+                    }}>
+                      <Trash2 size={16} /> Remove Logo
+                    </button>
+                  )}
+                </div>
+              )}
+              {!branding.canManage && (
+                <p style={{ color: "#92400e", fontSize: 12 }}>Logo change karne ke liye business admin permission zaroori hai.</p>
+              )}
+            </div>
+          </div>
+        )}
+        {brandingMessage && (
+          <p role="status" style={{ margin: "12px 0 0", color: brandingMessage.toLowerCase().includes("nahi") ? "#b91c1c" : "#166534", fontSize: 13 }}>
+            {brandingMessage}
+          </p>
+        )}
+        <p style={{ color: "#94a3b8", fontSize: 11, lineHeight: 1.6, marginBottom: 0 }}>
+          Al Syed Group attribution About, footer aur legal information mein barqarar rahegi.
+        </p>
+      </section>
 
       <section style={cardStyle}>
         <h3 style={{
