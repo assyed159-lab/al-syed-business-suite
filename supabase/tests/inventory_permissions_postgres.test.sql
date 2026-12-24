@@ -605,3 +605,23 @@ $reports_permission_provisioning$;
 
 select set_config('request.jwt.claim.role','authenticated',false);
 select 'Reports permission provisioning checks passed' as result;
+
+
+-- Legacy top-level create grants must not imply any newly introduced module grants.
+do $new_module_default_deny$
+begin
+  update public.branch_memberships
+  set permissions='{"view":true,"create":true,"edit":true,"delete":false}'::jsonb
+  where branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002';
+  if public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','purchases','create','create')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','expenses','create','create')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','supplier_payments','create','create')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','customer_payments','create','create')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','cash_register','request_cash_in','create') then
+    raise exception 'Legacy create permission leaked into a new staff module';
+  end if;
+end;
+$new_module_default_deny$;
+
+select 'new module default-deny regression checks passed' as result;
