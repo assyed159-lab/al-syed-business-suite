@@ -159,6 +159,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [newCategory, setNewCategory] = useState("");
+  const [categorySearch, setCategorySearch] = useState("");
   const [editingProductId, setEditingProductId] = useState("");
   const [activeTab, setActiveTab] = useState("all");
   const [showProductForm, setShowProductForm] = useState(false);
@@ -347,6 +348,10 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     e.preventDefault();
     const name = newCategory.trim();
     if (!name) return;
+    if (name.length > 100) {
+      alert("Category name 100 characters se zyada nahi ho sakta.");
+      return;
+    }
     if (categories.some(category => category.toLowerCase() === name.toLowerCase())) {
       alert("Category already exists!");
       return;
@@ -364,8 +369,19 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   async function editCategory(oldName) {
     const name = window.prompt("Enter new category name:", oldName);
     if (!name || !name.trim()) return;
+    const cleanName = name.trim();
+    if (cleanName.length > 100) {
+      alert("Category name 100 characters se zyada nahi ho sakta.");
+      return;
+    }
+    if (cleanName.toLowerCase() === oldName.toLowerCase()) return;
+    if (categories.some(category => category.toLowerCase() === cleanName.toLowerCase())) {
+      alert("Ye category pehle se maujood hai.");
+      return;
+    }
     try {
-      await saveCloudInventoryCategory({ name: name.trim(), oldName });
+      await saveCloudInventoryCategory({ name: cleanName, oldName });
+      if (selectedCategory === oldName) setSelectedCategory(cleanName);
       await refreshCloudInventory();
       alert("Cloud category renamed successfully!");
     } catch (error) {
@@ -374,6 +390,11 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   }
 
   async function deleteCategory(name) {
+    const linkedProducts = products.filter(product => product.category === name).length;
+    if (linkedProducts > 0) {
+      alert(`Is category mein ${linkedProducts} product(s) hain. Pehle un products ki category change karein.`);
+      return;
+    }
     if (!window.confirm(`Delete ${name}?`)) return;
     try {
       await deleteCloudInventoryCategory(name);
@@ -708,50 +729,85 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
       </section>
 
       <section style={cardStyle}>
-        <h3>Manage Categories ({categories.length})</h3>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <div>
+            <h3 style={{ margin: "0 0 4px" }}>Manage Categories</h3>
+            <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>Add, rename and safely remove unused categories. Changes are saved to your cloud business inventory.</p>
+          </div>
+          <strong style={{ color: colors.primary }}>{categories.length} categories</strong>
+        </div>
 
         <form onSubmit={addCategory} style={{
           display: "flex",
           gap: 10,
-          flexWrap: "wrap"
+          flexWrap: "wrap",
+          alignItems: "end",
+          marginTop: 16
         }}>
-          <input
-            value={newCategory}
-            onChange={e => setNewCategory(e.target.value)}
-            placeholder="Enter new category name"
-            required
-            style={{ ...inputStyle, flex: 1, minWidth: 180 }}
-          />
-          <button type="submit" style={buttonStyle(colors.primary)}>
+          <label style={{ flex: 1, minWidth: 220, fontWeight: 600, fontSize: 13 }}>
+            New category name
+            <input
+              value={newCategory}
+              onChange={e => setNewCategory(e.target.value)}
+              placeholder="e.g. Jewelry, Cosmetics, Accessories"
+              maxLength={100}
+              required
+              style={inputStyle}
+            />
+          </label>
+          <button type="submit" style={{ ...buttonStyle(colors.primary), minHeight: 43 }}>
             + Add Category
           </button>
         </form>
 
+        {categories.length > 0 && (
+          <input
+            type="search"
+            value={categorySearch}
+            onChange={e => setCategorySearch(e.target.value)}
+            placeholder="Find a category..."
+            aria-label="Search categories"
+            style={{ ...inputStyle, marginTop: 14 }}
+          />
+        )}
+
         <div style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 230px), 1fr))",
           gap: 12,
-          marginTop: 18
+          marginTop: 14
         }}>
-          {categories.map(category => (
-            <div key={category} style={{
-              border: `1px solid ${colors.border}`,
-              borderRadius: 10,
-              padding: 13,
-              background: colors.light
-            }}>
-              <strong style={{ display: "block", marginBottom: 12 }}>{category}</strong>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" onClick={() => editCategory(category)} style={buttonStyle(colors.primary)}>
-                  ✎ Edit
-                </button>
-                <button type="button" onClick={() => deleteCategory(category)} style={buttonStyle(colors.red)}>
-                  Delete
-                </button>
+          {categories.filter(category => category.toLowerCase().includes(categorySearch.trim().toLowerCase())).map(category => {
+            const productCount = products.filter(product => product.category === category).length;
+            return (
+              <div key={category} style={{
+                border: `1px solid ${colors.border}`,
+                borderRadius: 12,
+                padding: 14,
+                background: "white",
+                boxShadow: "0 2px 8px rgba(15,23,42,.04)"
+              }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
+                  <strong style={{ overflowWrap: "anywhere" }}>{category}</strong>
+                  <span style={{ whiteSpace: "nowrap", borderRadius: 20, padding: "4px 9px", background: colors.light, color: colors.primary, fontSize: 12, fontWeight: 700 }}>
+                    {productCount} products
+                  </span>
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" onClick={() => editCategory(category)} style={buttonStyle(colors.primary)}>
+                    ✎ Rename
+                  </button>
+                  <button type="button" onClick={() => deleteCategory(category)} disabled={productCount > 0} title={productCount > 0 ? "Move products to another category first" : "Delete unused category"} style={{ ...buttonStyle(productCount > 0 ? "#94a3b8" : colors.red), cursor: productCount > 0 ? "not-allowed" : "pointer", opacity: productCount > 0 ? .75 : 1 }}>
+                    Delete
+                  </button>
+                </div>
+                {productCount > 0 && <p style={{ margin: "10px 0 0", color: "#64748b", fontSize: 12 }}>Move these products to another category before deleting.</p>}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
+        {categories.length === 0 && <p style={{ color: "#64748b", marginBottom: 0 }}>Abhi koi category nahi. Upar se pehli category add karein.</p>}
+        {categories.length > 0 && categories.every(category => !category.toLowerCase().includes(categorySearch.trim().toLowerCase())) && <p style={{ color: "#64748b" }}>No matching categories found.</p>}
       </section>
 
       {showProductForm && (
