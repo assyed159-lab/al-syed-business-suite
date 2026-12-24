@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fetchAllPages } from "../src/paginatedFetchUtils.js";
+import { readFileSync } from "node:fs";
+
+test("fetchAllPages retrieves every page in order", async () => {
+  const source = ["a", "b", "c", "d", "e"];
+  const calls = [];
+  const rows = await fetchAllPages(async ({ offset, limit }) => {
+    calls.push({ offset, limit });
+    return source.slice(offset, offset + limit);
+  }, { pageSize: 2 });
+
+  assert.deepEqual(rows, source);
+  assert.deepEqual(calls, [
+    { offset: 0, limit: 2 },
+    { offset: 2, limit: 2 },
+    { offset: 4, limit: 2 }
+  ]);
+});
+
+test("fetchAllPages handles an empty data set without extra requests", async () => {
+  let calls = 0;
+  const rows = await fetchAllPages(async () => {
+    calls += 1;
+    return [];
+  }, { pageSize: 3 });
+  assert.deepEqual(rows, []);
+  assert.equal(calls, 1);
+});
+
+test("fetchAllPages rejects invalid sources and page sizes", async () => {
+  await assert.rejects(() => fetchAllPages(null), TypeError);
+  await assert.rejects(() => fetchAllPages(async () => null), TypeError);
+  await assert.rejects(() => fetchAllPages(async () => [], { pageSize: 0 }), RangeError);
+});
+
+test("cloud inventory fetches all stock movements in stable ascending pages then returns newest first", () => {
+  const source = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
+  assert.match(source, /fetchAllPages\(\(\{ offset, limit \}\)/);
+  assert.match(source, /order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
+  assert.match(source, /movementRows\.slice\(\)\.reverse\(\)/);
+});
