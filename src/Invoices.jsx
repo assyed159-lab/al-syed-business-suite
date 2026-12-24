@@ -6,6 +6,7 @@ import {
   getCloudBranchSalesExchanges,
   getCloudBranchStoreCredits,
   getCloudBusinessSettings,
+  getCloudBusinessBranding,
   getCloudSessionContext
 } from "./supabase.js";
 import { normalizeWhatsAppNumber, buildWhatsAppInvoiceMessage } from "./whatsappUtils.js";
@@ -109,7 +110,7 @@ function formatDate(value, format) {
   return `${day}/${month}/${year}`;
 }
 
-function invoiceHtml(sale, printSettings, business) {
+function invoiceHtml(sale, printSettings, business, branding = null) {
   const thermal = ["58mm", "80mm"].includes(printSettings.paper);
   const orientation = printSettings.orientation === "landscape"
     ? "landscape"
@@ -134,6 +135,7 @@ function invoiceHtml(sale, printSettings, business) {
   const businessName = business.businessName || "Business";
   const footer = business.invoiceFooter || "Thank you for your business!";
   const receipt = business.receiptMessage || "";
+  const customLogoUrl = branding?.enabled && branding?.logoUrl ? branding.logoUrl : "";
 
   return `<!DOCTYPE html>
 <html>
@@ -250,10 +252,7 @@ td small { display: block; color: #818a99; margin-top: 3px; }
 <body>
 <div class="invoice">
   <header class="header">
-    <div class="brand-mark">AS</div>
-    <h1>AL SYED</h1>
-    <div style="letter-spacing:3px">BUSINESS SUITE</div>
-    <div class="tagline">One Platform. Complete Business Control.</div>
+    ${customLogoUrl ? '<img src="' + escapeHtml(customLogoUrl) + '" alt="Shop logo" style="display:block;max-width:150px;max-height:90px;object-fit:contain;margin:0 auto 8px;background:#fff;padding:5px;border-radius:6px">' : '<div class="brand-mark">AS</div><h1>AL SYED</h1><div style="letter-spacing:3px">BUSINESS SUITE</div><div class="tagline">One Platform. Complete Business Control.</div>'}
   </header>
 
   <section class="shop-info">
@@ -317,6 +316,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   const [showSettings, setShowSettings] = useState(false);
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [businessSettingsStatus, setBusinessSettingsStatus] = useState("loading");
+  const [branding, setBranding] = useState(null);
 
   const [settings, setSettings] = useState(() =>
     readSettings(INVOICE_SETTINGS_KEY, defaults)
@@ -395,9 +395,21 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     }
   };
 
+  const loadBusinessBranding = async () => {
+    const session = getCloudSessionContext();
+    if (!session.online) { setBranding(null); return; }
+    try {
+      const result = await getCloudBusinessBranding();
+      setBranding(result?.enabled ? result : null);
+    } catch {
+      setBranding(null);
+    }
+  };
+
   useEffect(() => {
     loadSales();
     loadBusinessSettings();
+    loadBusinessBranding();
 
     const refresh = () => loadSales();
     const refreshSettings = () => loadBusinessSettings();
@@ -405,11 +417,13 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     window.addEventListener("salesUpdated", refresh);
     window.addEventListener("storage", refresh);
     window.addEventListener("businessSettingsUpdated", refreshSettings);
+    window.addEventListener("businessBrandingUpdated", loadBusinessBranding);
 
     return () => {
       window.removeEventListener("salesUpdated", refresh);
       window.removeEventListener("storage", refresh);
       window.removeEventListener("businessSettingsUpdated", refreshSettings);
+      window.removeEventListener("businessBrandingUpdated", loadBusinessBranding);
     };
   }, [branchId, branchIsDefault]);
 
@@ -438,7 +452,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     }
 
     win.document.open();
-    win.document.write(invoiceHtml(sale, settings, business));
+    win.document.write(invoiceHtml(sale, settings, business, branding));
     win.document.close();
     win.focus();
     win.onload = () => win.print();
@@ -644,10 +658,16 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
 
             <div style={ui.preview}>
               <div style={ui.previewHeader}>
-                <div style={ui.logo}>AS</div>
-                <div style={ui.previewBrand}>AL SYED</div>
-                <div style={ui.previewSuite}>BUSINESS SUITE</div>
-                <div style={ui.tagline}>One Platform. Complete Business Control.</div>
+                {branding?.enabled && branding?.logoUrl ? (
+                  <img src={branding.logoUrl} alt="Shop logo" style={{ display: "block", maxWidth: 150, maxHeight: 90, objectFit: "contain", margin: "0 auto 8px", background: "#fff", padding: 5, borderRadius: 6 }} />
+                ) : (
+                  <>
+                    <div style={ui.logo}>AS</div>
+                    <div style={ui.previewBrand}>AL SYED</div>
+                    <div style={ui.previewSuite}>BUSINESS SUITE</div>
+                    <div style={ui.tagline}>One Platform. Complete Business Control.</div>
+                  </>
+                )}
               </div>
 
               <div style={ui.shopInfo}>
