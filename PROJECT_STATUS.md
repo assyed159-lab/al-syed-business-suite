@@ -520,3 +520,21 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All 10 reported PR check runs completed successfully, including Build, Voucher Pakistan Expiry PostgreSQL, Inventory Permissions PostgreSQL, Branch Financial Read RLS, Cloud Backup Export, Supplier Payment Backup, Business Settings, Support Tickets, and Cloud Stock Transfers. The inventory permission check appeared twice due to workflow rerun; both completed successfully.
 - Read-only live schema checks only. No production migration, invitation Edge Function deployment, staff permission change, or business data modification was applied.
 - PR #92 remains open pending coordinated production migration-chain review and explicit owner authorization. Reports page/export UI grants do not yet create a separate backend reports-only data-isolation boundary.
+
+
+## Dual POS design switch — merged and deployed (2026-12-24)
+
+- PR #103: https://github.com/assyed159-lab/al-syed-business-suite/pull/103; squash-merged to `main` as `4f604ea6d8624034e4b61adfb4ff8c3929258021`.
+- Preserved the original POS in `src/SalesClassic.jsx` and added the screenshot-inspired Al Syed navy/gold layout in `src/Sales.jsx`.
+- Added a Classic POS / Screenshot POS selector. The choice persists in browser local storage; Screenshot POS is the default for users without a saved choice.
+- Both layout choices are disabled while the active cart contains unsaved items, protecting the sale from being discarded during a layout change.
+- The screenshot POS keeps the top product/barcode search, customer/cart workspace, product/quantity/price/amount columns, and payment summary.
+- PR CI checks passed (8/8); main Build run #51538153719 and GitHub Pages Deploy run #51538153554 both completed successfully.
+- No Supabase schema/RPC, Edge Function, authentication, payment, inventory data, or production business records changed.
+
+## POS design selector regression coverage — in progress
+
+- Branch: `test/pos-design-switch-safety`.
+- Extracts browser preference read/write and unsaved-cart switch guard into `src/posDesignUtils.js`.
+- Adds Node regression tests for default/invalid design values, persistence, inaccessible browser storage, and blocking a switch while a cart is non-empty.
+- This follow-up is testability and UI-safety hardening only; not yet merged or deployed.
