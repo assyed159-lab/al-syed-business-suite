@@ -64,5 +64,8 @@ jobs:
       - name: Apply dual shop registration and platform admin migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221170000_dual_shop_registration_and_platform_admin.sql
 
+      - name: Apply atomic subscription review audit migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261224100000_atomic_subscription_review_audit.sql
+
       - name: Run subscription and device integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/subscription_review_postgres.test.sql
