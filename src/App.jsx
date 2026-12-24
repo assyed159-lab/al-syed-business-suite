@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard, ShoppingCart, Package,
-  Users, Truck, FileText, Wallet,
+  Users, Truck, FileText, ReceiptText, Wallet,
   Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
   Menu, X, LogOut, Database, Store, RotateCcw, Mail, Sparkles
 } from "lucide-react";
@@ -44,7 +44,7 @@ const menu = [
   [Users, "Customers"],
   [FileText, "Vouchers & Coupons"],
   [Truck, "Suppliers"],
-  [FileText, "Invoices"],
+  [ReceiptText, "Invoices"],
   [RotateCcw, "Sales Returns"],
   [Wallet, "Accounts"],
   [Wallet, "Cash Register"],
