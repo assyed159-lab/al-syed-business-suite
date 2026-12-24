@@ -52,6 +52,18 @@ A separate report calculation correction ensures cloud POS receipts are not redu
 
 No production business rows were changed during this audit.
 
+## Fresh production data-integrity snapshot — read-only (2026-12-24)
+
+A fresh exact-count SQL read against the active Al Syed Supabase project confirmed the following current row counts. No rows were inserted, updated, or deleted:
+
+- Core shop data: 1 business, 1 branch, 2 product categories, 3 products, 2 customers, and 4 suppliers.
+- Operational history: 12 sales / 14 sale items, 3 purchases / 3 purchase items, and 3 expenses.
+- Payment/accounting evidence: 0 sale-payment rows, 1 legacy `supplier_payments` row, 0 supplier-payment event rows, 0 supplier-payment allocations, and 0 cash-ledger entries.
+- Inventory/audit evidence: 0 stock-movement rows; 0 returns, exchanges, stock transfers, and cash-register transactions.
+- All 35 listed public application tables reported Row Level Security enabled in the Supabase table inventory.
+
+**Real-inventory readiness gate:** do not treat the existing 3 product rows or historic sales/purchases as reconciled live-shop data. Before the owner starts practical shop testing, validate stock balances and opening quantities, and reconcile existing sales/purchase/payment records with the correct branch and ledger evidence. Preserve all existing rows; do not manufacture missing payment or stock history.
+
 ## Legacy browser backup inspection (implemented and deployed)
 
 A read-only dry-run analyzer and Admin Backup screen panel are deployed for validated local browser backup files. The owner can select a local backup JSON and view key/section shapes, array record counts, branch-scoped versus unscoped sections, and possible duplicate/missing stable IDs. It does not write to localStorage or Supabase and does not infer cloud-table mappings. CI build and regression checks passed for the merged release. These indicators require owner review and are not sufficient to authorize import.
