@@ -4,7 +4,7 @@ import "fake-indexeddb/auto";
 import {
   saveOfflineBranchSnapshot, getOfflineBranchSnapshot,
   enqueueOfflineSale, listOfflineSales, updateOfflineSaleStatus,
-  getOfflineOutboxCount
+  getOfflineOutboxCount, clearOfflineUserCache
 } from "../src/offlinePosStorage.js";
 
 const uuid = "8f14e45f-ea3d-4b4a-9f2d-123456789abc";
