@@ -32,6 +32,7 @@ create policy "Business members can read subscription entitlement"
 revoke insert, update, delete on public.business_subscription_entitlements
   from anon, authenticated;
 grant select on public.business_subscription_entitlements to authenticated;
+grant all on public.business_subscription_entitlements to service_role;
 
 create table if not exists public.business_branding (
   business_id uuid primary key references public.businesses(id) on delete cascade,
@@ -120,6 +121,7 @@ create policy "Paid business admins can delete business branding"
 
 revoke all on public.business_branding from anon;
 grant select, insert, update, delete on public.business_branding to authenticated;
+grant all on public.business_branding to service_role;
 
 -- Logos are intentionally public-read assets because login and invoices may
 -- display them before a customer has an authenticated session. Do not put
@@ -184,23 +186,20 @@ create policy "Paid business admins can list business logos"
   );
 
 drop policy if exists "Paid business admins can delete business logos" on storage.objects;
-create policy "Paid business admins can delete business logos"
+create policy "Business admins can clean up their business logos"
   on storage.objects
   for delete to authenticated
   using (
     bucket_id = 'business-logos'
-    and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
+    and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}
+
+comment on table public.business_subscription_entitlements is
+  'Server-managed subscription entitlements. Browser clients have read-only access; only trusted billing/admin services may grant paid features.';
+comment on table public.business_branding is
+  'Per-business white-label assets. Mutations require an active server-managed paid entitlement with white_label_enabled=true.';
+
     and (storage.foldername(name))[2] = 'logo'
     and public.is_business_admin(((storage.foldername(name))[1])::uuid)
-    and exists (
-      select 1
-      from public.business_subscription_entitlements e
-      where e.business_id = ((storage.foldername(name))[1])::uuid
-        and e.status = 'active'
-        and e.white_label_enabled = true
-        and e.starts_at <= now()
-        and (e.ends_at is null or e.ends_at > now())
-    )
   );
 
 comment on table public.business_subscription_entitlements is
