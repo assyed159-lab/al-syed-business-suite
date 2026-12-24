@@ -1,19 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { Building2, CheckCircle2, CircleOff, Code2, Pencil, Plus, RefreshCw, Store } from "lucide-react";
 import {
   createBusinessBranch,
   getBusinessBranches,
   setBusinessBranchActive,
   updateBusinessBranch
 } from "./supabase.js";
-
-const field = {
-  width: "100%", boxSizing: "border-box", padding: "11px 12px",
-  border: "1px solid #cbd5e1", borderRadius: 9, fontSize: 14
-};
-const button = {
-  border: 0, borderRadius: 9, padding: "10px 14px",
-  background: "#0f172a", color: "#fff", fontWeight: 700, cursor: "pointer"
-};
 
 export default function BranchManagement() {
   const [branches, setBranches] = useState([]);
@@ -84,50 +76,108 @@ export default function BranchManagement() {
     } finally { setBusy(false); }
   }
 
+  const activeCount = branches.filter(branch => branch.is_active).length;
+  const inactiveCount = branches.length - activeCount;
+
   return (
-    <div style={{ maxWidth: 1000, margin: "0 auto", padding: 22, color: "#0f172a" }}>
-      <div style={{ marginBottom: 22 }}>
-        <h2 style={{ margin: 0 }}>Branch Management</h2>
-        <p style={{ color: "#64748b", margin: "6px 0 0" }}>Apne business ki branches manage karein.</p>
-      </div>
-
-      {(error || message) && <div role="status" style={{ padding: 12, borderRadius: 9, marginBottom: 16, background: error ? "#fef2f2" : "#ecfdf5", color: error ? "#b91c1c" : "#047857" }}>{error || message}</div>}
-
-      <form onSubmit={editingId ? saveBranchEdit : addBranch} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 22 }}>
-        <h3 style={{ marginTop: 0 }}>{editingId ? "Edit Branch" : "Add New Branch"}</h3>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12 }}>
-          <label>Branch Name<input required maxLength={80} value={name} onChange={e => setName(e.target.value)} style={{ ...field, display: "block", marginTop: 6 }} placeholder="e.g. Sahiwal Branch" /></label>
-          <label>Branch Code (optional)<input maxLength={20} value={code} onChange={e => setCode(e.target.value.toUpperCase())} style={{ ...field, display: "block", marginTop: 6 }} placeholder="e.g. SWL-01" /></label>
+    <div className="workspace-page branch-page">
+      <header className="workspace-page-heading">
+        <div className="workspace-page-heading-icon"><Building2 size={22} /></div>
+        <div className="workspace-page-heading-copy">
+          <span className="workspace-eyebrow">BUSINESS STRUCTURE</span>
+          <h2>Branch Management</h2>
+          <p>Apne business ki branches ko ek jagah se manage karein.</p>
         </div>
-        <button disabled={busy} style={{ ...button, marginTop: 14, opacity: busy ? .55 : 1 }}>{busy ? "Please wait..." : editingId ? "Save Changes" : "Add Branch"}</button>
-        {editingId && <button type="button" disabled={busy} onClick={() => { setEditingId(""); setName(""); setCode(""); }} style={{ ...button, marginLeft: 8, background: "#64748b" }}>Cancel</button>}
-      </form>
+        <button type="button" className="workspace-button workspace-button-secondary branch-refresh" onClick={load} disabled={loading || busy}>
+          <RefreshCw size={15} className={loading ? "branch-spin" : ""} />
+          Refresh
+        </button>
+      </header>
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
-        <h3 style={{ margin: 0 }}>Your Branches</h3>
-        <button type="button" onClick={load} disabled={loading || busy} style={{ ...button, background: "#475569" }}>Refresh</button>
+      <div className="branch-summary-grid">
+        <article className="branch-summary-card">
+          <span className="branch-summary-icon"><Store size={18} /></span>
+          <div><small>Total branches</small><strong>{branches.length}</strong></div>
+        </article>
+        <article className="branch-summary-card">
+          <span className="branch-summary-icon branch-summary-icon-success"><CheckCircle2 size={18} /></span>
+          <div><small>Active branches</small><strong>{activeCount}</strong></div>
+        </article>
+        <article className="branch-summary-card">
+          <span className="branch-summary-icon branch-summary-icon-muted"><CircleOff size={18} /></span>
+          <div><small>Inactive branches</small><strong>{inactiveCount}</strong></div>
+        </article>
       </div>
 
-      {loading ? <p>Loading branches...</p> : branches.length === 0 ? <p style={{ color: "#64748b" }}>Abhi branch record nahi mila. Database migration apply hone ke baad default branch nazar aayegi.</p> : (
-        <div style={{ display: "grid", gap: 10 }}>
-          {branches.map(branch => (
-            <article key={branch.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
-              <div>
-                <strong>{branch.name}</strong>
-                <p style={{ margin: "5px 0", color: "#64748b" }}>{branch.code || "No branch code"} · {branch.is_default ? "Default branch" : "Additional branch"}</p>
-                <small style={{ color: branch.is_active ? "#047857" : "#b91c1c" }}>{branch.is_active ? "Active" : "Inactive"}</small>
-              </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {!branch.is_default && <button type="button" disabled={busy} onClick={() => startBranchEdit(branch)} style={{ ...button, background: "#475569" }}>Edit</button>}
-                <button type="button" disabled={busy || branch.is_default} onClick={() => toggleBranch(branch)} style={{ ...button, background: branch.is_active ? "#b91c1c" : "#047857", opacity: busy || branch.is_default ? .5 : 1 }}>
-                  {branch.is_active ? "Deactivate" : "Activate"}
-                </button>
-              </div>
-            </article>
-          ))}
+      {(error || message) && (
+        <div role="status" className={`workspace-alert ${error ? "workspace-alert-error" : "workspace-alert-success"}`}>
+          {error || message}
         </div>
       )}
-      <p style={{ color: "#64748b", fontSize: 12, marginTop: 16 }}>Branch-wise POS, inventory, purchases, sales, expenses, reports and local stock transfers are separated in this browser. Cloud synchronization, database-enforced branch isolation, cross-device transfers and branch-specific staff permissions are not enabled yet. Apply the Supabase branch migration only as part of the coordinated cloud rollout.</p>
+
+      <section className="workspace-card branch-form-card">
+        <div className="workspace-card-heading">
+          <div className="workspace-card-heading-icon"><Plus size={18} /></div>
+          <div>
+            <h3>{editingId ? "Edit branch details" : "Add a new branch"}</h3>
+            <p>{editingId ? "Branch ka naam aur code update karein." : "Apne business ke liye ek nayi location add karein."}</p>
+          </div>
+        </div>
+        <form className="branch-form-grid" onSubmit={editingId ? saveBranchEdit : addBranch}>
+          <label>
+            Branch name
+            <input required maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Sahiwal Branch" />
+          </label>
+          <label>
+            Branch code <span className="workspace-optional">(optional)</span>
+            <span className="branch-code-field"><Code2 size={16} /><input maxLength={20} value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="e.g. SWL-01" /></span>
+          </label>
+          <div className="branch-form-actions">
+            <button type="submit" className="workspace-button workspace-button-primary" disabled={busy}>
+              <Plus size={16} /> {busy ? "Please wait..." : editingId ? "Save changes" : "Add branch"}
+            </button>
+            {editingId && <button type="button" className="workspace-button workspace-button-secondary" disabled={busy} onClick={() => { setEditingId(""); setName(""); setCode(""); }}>Cancel</button>}
+          </div>
+        </form>
+      </section>
+
+      <section className="branch-list-section">
+        <div className="workspace-section-heading">
+          <div><h3>Your branches</h3><p>Branch status aur details dekhein.</p></div>
+          <span className="workspace-count-pill">{branches.length} {branches.length === 1 ? "branch" : "branches"}</span>
+        </div>
+
+        {loading ? (
+          <div className="workspace-card branch-empty-state"><RefreshCw size={22} className="branch-spin" /><strong>Loading branches...</strong><p>Cloud se branch records load ho rahe hain.</p></div>
+        ) : branches.length === 0 ? (
+          <div className="workspace-card branch-empty-state"><Building2 size={28} /><strong>Abhi koi branch record nahi mila</strong><p>Database setup complete hone ke baad default branch yahan nazar aayegi.</p></div>
+        ) : (
+          <div className="branch-list-grid">
+            {branches.map(branch => (
+              <article key={branch.id} className="workspace-card branch-item-card">
+                <div className="branch-item-main">
+                  <span className="branch-item-icon"><Store size={19} /></span>
+                  <div className="branch-item-copy">
+                    <div className="branch-item-title-row"><h4>{branch.name}</h4><span className={`branch-status ${branch.is_active ? "is-active" : "is-inactive"}`}>{branch.is_active ? "Active" : "Inactive"}</span></div>
+                    <p>{branch.code || "No branch code"} <span>·</span> {branch.is_default ? "Default branch" : "Additional branch"}</p>
+                  </div>
+                </div>
+                <div className="branch-item-actions">
+                  {!branch.is_default && <button type="button" className="workspace-button workspace-button-secondary" disabled={busy} onClick={() => startBranchEdit(branch)}><Pencil size={14} /> Edit</button>}
+                  <button type="button" className={`workspace-button ${branch.is_active ? "workspace-button-danger" : "workspace-button-success"}`} disabled={busy || branch.is_default} onClick={() => toggleBranch(branch)}>
+                    {branch.is_active ? "Deactivate" : "Activate"}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <aside className="workspace-info-note">
+        <span><Building2 size={17} /></span>
+        <p>Branch-wise POS, inventory, purchases, sales, expenses, reports and local stock transfers are separated in this browser. Cloud synchronization, database-enforced branch isolation, cross-device transfers and branch-specific staff permissions are not enabled yet. Apply the Supabase branch migration only as part of the coordinated cloud rollout.</p>
+      </aside>
     </div>
   );
 }
