@@ -133,12 +133,14 @@ Deno.serve(async (req: Request) => {
 
     const serviceHeaders = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` };
     const logoPath = `${businessId}/logo/${crypto.randomUUID()}.png`;
+    const cleanPngBuffer = new ArrayBuffer(cleanPng.byteLength);
+    new Uint8Array(cleanPngBuffer).set(cleanPng);
     const uploadResponse = await fetch(
       `${supabaseUrl}/storage/v1/object/business-logos/${logoPath.split("/").map(encodeURIComponent).join("/")}`,
       {
         method: "POST",
         headers: { ...serviceHeaders, "Content-Type": "image/png", "x-upsert": "false" },
-        body: cleanPng
+        body: cleanPngBuffer
       }
     );
     if (!uploadResponse.ok) {
