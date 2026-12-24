@@ -20,6 +20,7 @@ test("logo upload is server-side authorized and uses a pinned WASM raster decode
 
 test("logo processing rejects oversized, unsupported, and oversized-dimension images", () => {
   assert.match(functionSource, /file\.size > 1024 \* 1024/);
+  assert.match(functionSource, /declaredRequestLength/);
   assert.match(functionSource, /readRasterDimensions/);
   assert.match(functionSource, /isSafeLogoDimensions/);
   assert.match(headerParser, /width <= 2048/);
