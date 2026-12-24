@@ -253,6 +253,53 @@ export default function UserManagement({ branches = [] }) {
             ))}
           </div>
 
+          <strong>Cash Register permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Cash In request, Cash Out request, approval aur rejection alag controls hain. Approval sirf trusted manager ko dein; opening balance aur daily closing admin-only rahenge.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {[
+              ["view", "View Cash Register"],
+              ["request_cash_in", "Request Cash In"],
+              ["request_cash_out", "Request Cash Out"],
+              ["approve", "Approve Cash Request"],
+              ["reject", "Reject Cash Request"]
+            ].map(([permission, label]) => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions.cash_register?.[permission] === true}
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    cash_register: { ...(current.cash_register || {}), [permission]: event.target.checked }
+                  }))}
+                  aria-label={`Cash Register ${label}`}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+
+          <strong>Reports permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Business Reports dekhne aur report file/PDF export karne ka access alag diya ja sakta hai. Dono default se band hain.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {[
+              ["view", "View Business Reports"],
+              ["export", "Export / Print Reports"]
+            ].map(([permission, label]) => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions.reports?.[permission] === true}
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    reports: { ...(current.reports || {}), [permission]: event.target.checked }
+                  }))}
+                  aria-label={`Reports ${label}`}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+
           <strong>POS Sales permissions</strong>
           <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Sale banana, discount, return, refund payout aur exchange har aik ka alag ikhtiyar hai. Refund payout ko sirf bharosemand staff ko dein.</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
