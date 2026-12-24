@@ -51,6 +51,10 @@ const initialPermissions = () => ({
     request_cash_out: false,
     approve: false,
     reject: false
+  },
+  reports: {
+    view: false,
+    export: false
   }
 });
 
@@ -221,6 +225,28 @@ export default function UserManagement({ branches = [] }) {
                     cash_register: { ...(current.cash_register || {}), [permission]: event.target.checked }
                   }))}
                   aria-label={`Cash Register ${label}`}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+
+          <strong>Reports permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Business Reports dekhne aur report file/PDF export karne ka access alag diya ja sakta hai. Dono default se band hain.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {[
+              ["view", "View Business Reports"],
+              ["export", "Export / Print Reports"]
+            ].map(([permission, label]) => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions.reports?.[permission] === true}
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    reports: { ...(current.reports || {}), [permission]: event.target.checked }
+                  }))}
+                  aria-label={`Reports ${label}`}
                 />
                 {label}
               </label>

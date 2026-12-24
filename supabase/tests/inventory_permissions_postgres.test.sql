@@ -481,3 +481,30 @@ end;
 $cash_rejection_granted$;
 
 select 'Cash Register permission PostgreSQL integration checks passed' as result;
+
+
+-- Reports page and export grants are independent and denied by default.
+do $reports_permission_provisioning$
+declare v_result jsonb;
+begin
+  perform set_config('request.jwt.claim.role','service_role',false);
+  v_result:=public.assign_branch_staff_membership(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000002',
+    'staff',
+    '{"view":true,"create":true,"edit":false,"delete":false,
+      "inventory":{"view":true,"create":false,"edit":false,"delete":false,"adjust_stock":false},
+      "sales":{"create":true,"discount":false,"create_return":false,"confirm_refund_payout":false,"create_exchange":false},
+      "cash_register":{"view":false,"request_cash_in":false,"request_cash_out":false,"approve":false,"reject":false},
+      "reports":{"view":true,"export":false}}'::jsonb
+  );
+  if v_result->'permissions'->'reports'->>'view'<>'true'
+     or v_result->'permissions'->'reports'->>'export'<>'false' then
+    raise exception 'Reports view/export grants were not independently persisted';
+  end if;
+end;
+$reports_permission_provisioning$;
+
+select set_config('request.jwt.claim.role','authenticated',false);
+select 'Reports permission provisioning checks passed' as result;
