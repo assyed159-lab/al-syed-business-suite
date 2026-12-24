@@ -1,7 +1,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ShoppingCart, Plus, Minus, Trash2, Receipt, Search,
+  ShoppingCart, Plus, Minus, Trash2, Receipt, Search, Download,
   RefreshCw, UserRound, Camera, CameraOff, ScanBarcode,
   Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
@@ -11,6 +11,7 @@ import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
 import { listOfflineSales } from "./offlinePosStorage.js";
+import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -696,6 +697,30 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
     }
   }
 
+  function downloadOfflineRecoveryFile() {
+    try {
+      const session = getCloudSessionContext();
+      const json = createOfflineRecoveryExport({
+        businessId: session.businessId,
+        branchId,
+        userId: session.userId,
+        sales: offlineRecoverySales
+      });
+      const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const dateKey = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `al-syed-offline-recovery-${dateKey}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      alert(error?.message || "Offline recovery file download nahi ho saki.");
+    }
+  }
+
   const cardStyle = {
     background: "#fff",
     border: "1px solid #e2e8f0",
@@ -736,8 +761,16 @@ export default function Sales({ branchId = "", branchIsDefault = false }) {
             </span>
           </div>
           <p style={{ margin: "0 0 12px", color: "#78350f", fontSize: 13 }}>
-            These sales are saved on this device but are not confirmed by the cloud. Keep them safe; automatic upload and deletion are disabled.
+            These sales are saved on this device but are not confirmed by the cloud. Automatic upload and deletion are disabled. Download a private recovery copy before clearing browser data or changing devices.
           </p>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 12 }}>
+            <button type="button" style={buttonStyle} onClick={downloadOfflineRecoveryFile}>
+              <Download size={15} /> Download Recovery File
+            </button>
+            <span style={{ color: "#92400e", fontSize: 11 }}>
+              Contains customer and sale details. Store it securely; it is not uploaded to the cloud.
+            </span>
+          </div>
           <div style={{ display: "grid", gap: 8 }}>
             {offlineRecoverySales.map(sale => (
               <div key={sale.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 12px", borderRadius: 9, border: "1px solid #fde68a", background: "#fff" }}>
