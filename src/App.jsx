@@ -327,6 +327,10 @@ export default function App() {
   const isPlatformAdmin = user?.platform_admin === true;
   const canViewReports = isAdmin || branchPermissions.reports?.view === true;
   const canExportReports = isAdmin || branchPermissions.reports?.export === true;
+  const canCreateExpense = isAdmin || branchPermissions.expenses?.create === true;
+  const canCreatePurchase = isAdmin || branchPermissions.purchases?.create === true;
+  const canCreateSupplierPayment = isAdmin || branchPermissions.supplier_payments?.create === true;
+  const canCreateCustomerPayment = isAdmin || branchPermissions.customer_payments?.create === true;
 
   const allowedMenu = isAdmin
     ? menu
@@ -717,19 +721,19 @@ export default function App() {
         ) : page === "Sales & POS" ? (
           <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Expenses" ? (
-          <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreate={canCreateExpense} />
         ) : page === "Purchases" ? (
-          <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePurchase={canCreatePurchase} canCreateSupplierPayment={canCreateSupplierPayment} />
         ) : page === "Invoices" ? (
           <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Sales Returns" ? (
           <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Customers" ? (
-          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePayment={canCreateCustomerPayment} />
         ) : page === "Vouchers & Coupons" && isAdmin ? (
           <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Suppliers" ? (
-          <Suppliers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Suppliers branchId={selectedBranchId} canCreatePayment={canCreateSupplierPayment} />
         ) : page === "Cash Register" ? (
           <CashRegister user={user} branchId={selectedBranchId} />
         ) : page === "Accounts" && isAdmin ? (
