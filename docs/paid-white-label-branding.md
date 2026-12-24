@@ -52,3 +52,11 @@ This branch is review-only. Do not apply the migration to the live Supabase proj
 - No staging Supabase project is connected, so the migration has not been executed or policy-tested.
 - Login-screen branding before authentication is not wired yet; current branding is loaded after successful business login.
 - Payment provider/webhook or secure platform-admin activation for paid subscriptions is not implemented. Until that exists, no account can self-activate this feature from the browser.
+
+
+## Additional security review — expiry cleanup and public image validation
+
+- The migration now permits a business admin to clear a stored logo reference after the paid entitlement expires. The expired logo object remains limited to that business's own `business-logos/<business-id>/logo/` folder for cleanup; other tenants' paths remain inaccessible.
+- The Settings cleanup flow clears the customer-facing database reference first, then attempts Storage object cleanup. If object cleanup fails, the app falls back to Al Syed branding rather than rendering a broken image; an orphaned public logo object may remain for later cleanup.
+- The browser upload validates declared MIME type and file size, and the bucket enforces its allowed MIME metadata and maximum size. This does **not** validate the actual file signature or re-encode the image. Before production, add a trusted server-side image sanitization/re-encoding path or an equivalent verified content-signature check; direct REST calls can bypass browser-only checks.
+- A disposable PostgreSQL 16 workflow now applies the migration and exercises entitlement write denial, business-path isolation, paid upload, and expired-logo cleanup. It is a regression fixture, not a substitute for a real staging Supabase Storage project.
