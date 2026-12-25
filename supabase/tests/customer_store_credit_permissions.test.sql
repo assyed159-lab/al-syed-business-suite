@@ -1,0 +1,123 @@
+-- Customer Store Credit permissions must be independently enforced in PostgreSQL.
+insert into public.businesses(id) values ('10000000-0000-4000-8000-000000000001');
+insert into public.business_admins(business_id,user_id)
+ values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001');
+insert into public.branches(id,business_id,name,is_active)
+ values ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Main',true);
+insert into public.business_members(business_id,user_id,role)
+ values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002','staff');
+insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions)
+ values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+ '40000000-0000-4000-8000-000000000002','staff','{"create":true}');
+
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+select set_config('request.jwt.claim.role','authenticated',false);
+
+do $permission_checks$
+declare v_result jsonb;
+begin
+ if public.has_branch_module_access(
+  '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+  'customers','issue_store_credit',null
+ ) then raise exception 'Legacy branch create must not grant store credit issue'; end if;
+
+ begin
+  perform public.issue_customer_store_credit(
+   '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001')
+  );
+  raise exception 'Unexpected store credit issue without customers.issue_store_credit';
+ exception when others then
+  if sqlerrm<>'Customer store credit issue permission required' then raise; end if;
+ end;
+
+ begin
+  perform public.redeem_customer_store_credit(
+   '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001')
+  );
+  raise exception 'Unexpected store credit redemption without customers.redeem_store_credit';
+ exception when others then
+  if sqlerrm<>'Customer store credit redemption permission required' then raise; end if;
+ end;
+
+ update public.branch_memberships
+ set permissions=jsonb_build_object('create',true,'customers',jsonb_build_object('issue_store_credit',true,'redeem_store_credit',false))
+ where branch_id='20000000-0000-4000-8000-000000000001'
+   and user_id='40000000-0000-4000-8000-000000000002';
+
+ v_result:=public.issue_customer_store_credit(
+  '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001')
+ );
+ if v_result->>'success'<>'true' or v_result->>'action'<>'issue' then
+  raise exception 'Explicit store credit issue grant should be accepted';
+ end if;
+
+ begin
+  perform public.redeem_customer_store_credit(
+   '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001')
+  );
+  raise exception 'Issue permission must not imply redemption';
+ exception when others then
+  if sqlerrm<>'Customer store credit redemption permission required' then raise; end if;
+ end;
+
+ update public.branch_memberships
+ set permissions=jsonb_set(permissions,'{customers,redeem_store_credit}','true'::jsonb,true)
+ where branch_id='20000000-0000-4000-8000-000000000001'
+   and user_id='40000000-0000-4000-8000-000000000002';
+
+ v_result:=public.redeem_customer_store_credit(
+  '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+  jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000001')
+ );
+ if v_result->>'success'<>'true' or v_result->>'action'<>'redeem' then
+  raise exception 'Explicit store credit redemption grant should be accepted';
+ end if;
+
+ if has_function_privilege('authenticated',
+   'public.assign_branch_staff_membership(uuid,uuid,uuid,text,jsonb)','EXECUTE') then
+  raise exception 'Authenticated users must not execute staff provisioning';
+ end if;
+ if not has_function_privilege('service_role',
+   'public.assign_branch_staff_membership(uuid,uuid,uuid,text,jsonb)','EXECUTE') then
+  raise exception 'Service role must retain staff provisioning access';
+ end if;
+end;
+$permission_checks$;
+
+-- The trusted provisioning RPC must preserve both independent actions.
+select set_config('request.jwt.claim.role','service_role',false);
+do $provisioning$
+declare v_result jsonb;
+begin
+ v_result:=public.assign_branch_staff_membership(
+  '10000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  '40000000-0000-4000-8000-000000000002',
+  'staff',
+  '{"view":true,"create":true,"edit":false,"delete":false,
+    "customers":{"issue_store_credit":true,"redeem_store_credit":false}}'::jsonb
+ );
+ if v_result->'permissions'->'customers'->>'issue_store_credit'<>'true'
+    or v_result->'permissions'->'customers'->>'redeem_store_credit'<>'false' then
+  raise exception 'Staff provisioning did not preserve separate Customer Store Credit actions';
+ end if;
+ begin
+  perform public.assign_branch_staff_membership(
+   '10000000-0000-4000-8000-000000000001',
+   '20000000-0000-4000-8000-000000000001',
+   '40000000-0000-4000-8000-000000000002',
+   'staff',
+   '{"view":true,"create":true,"customers":{"issue_store_credit":true,"admin_override":true}}'::jsonb
+  );
+  raise exception 'Unknown Customer Store Credit action must be rejected';
+ exception when others then
+  if position('Invalid Customer Store Credit permission' in sqlerrm)=0 then raise; end if;
+ end;
+end;
+$provisioning$;
+
+select 'Customer Store Credit PostgreSQL permission checks passed' as result;
