@@ -15,7 +15,7 @@ import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.
 import { listOfflineSales } from "./offlinePosStorage.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
-import { createPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
+import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -101,13 +101,16 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     setVoucherCode("");
     setAppliedVoucher(null);
     setVoucherMessage("");
-    idempotencyKeyRef.current = null;
-    pendingCheckoutRef.current = null;
-    setCheckoutRetryPending(false);
-
     (async () => {
       try {
         const session = getCloudSessionContext();
+        const restoredCheckout = restorePosCheckoutSnapshot(window.localStorage, session);
+        if (restoredCheckout) {
+          pendingCheckoutRef.current = restoredCheckout;
+          idempotencyKeyRef.current = restoredCheckout.idempotencyKey;
+          setCheckoutRetryPending(true);
+          setScanMessage("Pichla checkout confirmation pending hai. Original request restore kar di gayi hai; duplicate sale se bachne ke liye pehle retry karein.");
+        }
         if (!session.online) {
           throw new Error("POS checkout ke liye active internet aur Supabase login zaroori hai. Local checkout band hai taa-ke stock mismatch na ho.");
         }
@@ -681,6 +684,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       try {
         idempotencyKeyRef.current = createCloudIdempotencyKey();
         pendingCheckoutRef.current = createPosCheckoutSnapshot(currentPayload, idempotencyKeyRef.current);
+        persistPosCheckoutSnapshot(window.localStorage, session, pendingCheckoutRef.current);
       } catch (error) {
         idempotencyKeyRef.current = null;
         pendingCheckoutRef.current = null;
@@ -718,6 +722,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         throw new Error("Sale cloud mein save ho gayi, lekin inventory refresh nahi hua. Same checkout ko retry karein; duplicate sale nahi banegi.");
       }
 
+      clearPosCheckoutSnapshot(window.localStorage, session);
       pendingCheckoutRef.current = null;
       idempotencyKeyRef.current = null;
       setCheckoutRetryPending(false);
