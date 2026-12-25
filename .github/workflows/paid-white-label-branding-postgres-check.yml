@@ -1,6 +1,9 @@
 name: Paid White-Label Branding PostgreSQL Migration Check
 
 on:
+  push:
+    branches:
+      - feature/paid-white-label-branding-current-main
   pull_request:
     branches:
       - main
