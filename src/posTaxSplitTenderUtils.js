@@ -58,12 +58,18 @@ export function allocatePosTaxToLines(lines = [], taxAmount = 0) {
     taxInclusiveTotal: roundMoney(weights[index])
   }));
 
-  let allocated = 0;
+  const rawCents = weights.map(weight => safeTax * weight / totalWeight * 100);
+  const cents = rawCents.map(value => Math.floor(value + 1e-8));
+  let remainingCents = Math.round(safeTax * 100) - cents.reduce((sum, value) => sum + value, 0);
+  const priority = rawCents
+    .map((value, index) => ({ index, fraction: value - Math.floor(value + 1e-8) }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (let i = 0; i < remainingCents; i += 1) {
+    cents[priority[i % priority.length].index] += 1;
+  }
+
   return source.map((line, index) => {
-    const amount = index === source.length - 1
-      ? roundMoney(safeTax - allocated)
-      : roundMoney(safeTax * weights[index] / totalWeight);
-    allocated = roundMoney(allocated + amount);
+    const amount = roundMoney(cents[index] / 100);
     return {
       ...line,
       taxAmount: amount,
