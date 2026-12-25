@@ -2419,3 +2419,18 @@ a:focus-visible {
     padding: 12px !important;
   }
 }
+
+
+/* MOBILE DASHBOARD QUICK ACTIONS — ensure touch targets stay interactive. */
+.quick-actions {
+  position: relative;
+  z-index: 1;
+}
+.quick-actions button {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+  -webkit-tap-highlight-color: rgba(185, 155, 97, .18);
+}

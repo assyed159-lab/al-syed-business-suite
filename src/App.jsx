@@ -931,7 +931,7 @@ export default function App() {
             <section className="panel" style={{ marginTop: 25 }}>
               <h3>Quick Actions</h3>
 
-              <div className="quick-actions">
+              <div className="quick-actions" aria-label="Dashboard quick actions">
                 <button type="button" onClick={() => selectPage("Inventory")}>
                   <Package aria-hidden="true" />
                   <span className="quick-action-label">Manage Inventory</span>
