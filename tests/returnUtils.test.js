@@ -109,3 +109,29 @@ test("legacy invoices still use change when changeGiven is absent", () => {
   assert.equal(settlement.refundAmount, 100);
   assert.equal(settlement.receivedAfterRefund, 200);
 });
+
+
+test("return settlement rejects malformed invoice amounts instead of producing NaN totals", () => {
+  for (const sale of [
+    { total: NaN, received: 100, remaining: 0 },
+    { total: 100, received: Infinity, remaining: 0 },
+    { total: 100, received: 100, remaining: NaN },
+    { total: 100, received: -1, remaining: 0 },
+    { total: 100, received: 100, remaining: 0, changeGiven: -1 }
+  ]) {
+    assert.equal(calculateReturnSettlement(sale, 10).ok, false);
+  }
+});
+
+test("return line values remain finite when imported legacy amounts are malformed", () => {
+  assert.deepEqual(getReturnLineAmounts({
+    quantity: Infinity,
+    total: NaN,
+    cost: Infinity
+  }, Infinity), { quantity: 0, amount: 0, cost: 0, profit: 0 });
+});
+
+test("exchange rejects non-finite settlement values", () => {
+  assert.equal(calculateExchangeSettlement(Infinity, 100).ok, false);
+  assert.equal(calculateExchangeSettlement(100, NaN).ok, false);
+});
