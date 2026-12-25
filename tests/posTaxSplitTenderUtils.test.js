@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  allocatePosLineTaxForReturn,
   allocatePosTaxToLines,
   calculatePosTaxTotals,
   calculateSplitTender
@@ -57,6 +58,26 @@ test("tiny tax amounts across many lines never create negative allocations", () 
   assert.deepEqual(lines.map(line => line.taxAmount), [0.01, 0.01, 0.01, 0.01, 0, 0]);
   assert.equal(sumMoneyInCents(lines.map(line => line.taxAmount)), 4);
   assert.ok(lines.every(line => line.taxAmount >= 0));
+});
+
+test("partial returns allocate cumulative line tax without losing rounding cents", () => {
+  const first = allocatePosLineTaxForReturn({
+    lineTaxAmount: 0.05, soldQuantity: 3, alreadyReturnedQuantity: 0, returnQuantity: 1
+  });
+  const second = allocatePosLineTaxForReturn({
+    lineTaxAmount: 0.05, soldQuantity: 3, alreadyReturnedQuantity: 1, returnQuantity: 1
+  });
+  const final = allocatePosLineTaxForReturn({
+    lineTaxAmount: 0.05, soldQuantity: 3, alreadyReturnedQuantity: 2, returnQuantity: 1
+  });
+  assert.deepEqual([first, second, final], [0.02, 0.01, 0.02]);
+  assert.equal(sumMoneyInCents([first, second, final]), 5);
+});
+
+test("partial return tax rejects quantities outside the original invoice line", () => {
+  assert.throws(() => allocatePosLineTaxForReturn({
+    lineTaxAmount: 1, soldQuantity: 2, alreadyReturnedQuantity: 1, returnQuantity: 2
+  }), /cannot exceed/);
 });
 
 test("split tender aggregates methods and leaves change to cash only", () => {
