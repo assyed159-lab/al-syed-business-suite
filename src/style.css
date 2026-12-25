@@ -1967,3 +1967,39 @@ a:focus-visible {
     transform: none !important;
   }
 }
+
+
+/* MOBILE WORKSPACE SCROLL FIX — use document flow instead of a clipped
+   fixed-height app shell. Desktop and POS layouts remain unchanged. */
+@media (max-width: 650px) {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    height: auto;
+  }
+
+  body {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .app {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .main {
+    width: 100%;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
+    overscroll-behavior: auto;
+    animation: none;
+  }
+}
