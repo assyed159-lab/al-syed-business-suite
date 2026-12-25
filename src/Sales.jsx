@@ -105,7 +105,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const scanLockRef = useRef(false);
   const scannerElementId = "alsyed-pos-camera-reader";
   const searchTimerRef = useRef(null);
-  const lastScanRef = useRef({ value: "", time: 0 });
+  const lastScanRef = useRef({ value: "", time: 0, lastSeenAt: 0 });
 
   useEffect(() => {
     let active = true;
@@ -408,17 +408,20 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   }
 
   function handleCameraResult(decodedText) {
-    if (scanLockRef.current) return;
-
     const now = Date.now();
     const previous = lastScanRef.current;
 
-    if (
-      previous.value === decodedText &&
-      now - previous.time < 1800
-    ) return;
+    // Treat continuous detections in adjacent frames as one scan. A second
+    // presentation is accepted after the code has left the camera view.
+    if (previous.value === decodedText) {
+      lastScanRef.current = { ...previous, lastSeenAt: now };
+      if (now - previous.time < 1800) return;
+    } else {
+      lastScanRef.current = { value: decodedText, time: now, lastSeenAt: now };
+    }
 
-    lastScanRef.current = { value: decodedText, time: now };
+    if (scanLockRef.current) return;
+    lastScanRef.current = { value: decodedText, time: now, lastSeenAt: now };
     scanLockRef.current = true;
     const product = findProduct(decodedText);
 
@@ -436,13 +439,14 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 
     setTimeout(() => {
       scanLockRef.current = false;
-    }, 1400);
+    }, 500);
   }
 
   async function startCamera() {
     // Keep the existing mobile audio behavior; unlock audio from the user's
     // camera-button gesture for browsers that require it.
-    primePosFeedbackAudio();
+    const audioUnlock = primePosFeedbackAudio();
+    if (audioUnlock && typeof audioUnlock.then === "function") await audioUnlock;
     if (!window.isSecureContext) {
       setCameraMessage("Camera ke liye HTTPS website zaroori hai.");
       return;
@@ -517,7 +521,13 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           // are not silently cropped out of the scan area.
         },
         handleCameraResult,
-        () => {}
+        () => {
+          // Clear the duplicate guard only after the previous code leaves view.
+          const last = lastScanRef.current;
+          if (last.value && Date.now() - last.lastSeenAt > 650) {
+            lastScanRef.current = { value: "", time: 0, lastSeenAt: 0 };
+          }
+        }
       );
 
       setCameraOpen(true);
@@ -961,7 +971,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           Offline recovery list abhi load nahi ho saki. Aapki saved sales delete nahi ki gayi hain.
         </div>
       )}
-      <style>{`
+      <style>{`\n        .pos-camera-frame video {\n          width:100% !important;\n          height:100% !important;\n          max-width:100% !important;\n          max-height:280px !important;\n          object-fit:contain !important;\n        }\n        .pos-camera-frame #reader__scan_region {\n          width:100% !important;\n          min-height:0 !important;\n          height:100% !important;\n        }
         .pos-brand-header {
           display:flex; align-items:center; gap:13px;
           padding:4px 2px 15px; margin-bottom:14px;
@@ -1431,13 +1441,16 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 
             <div
               id={scannerElementId}
+              className="pos-camera-frame"
               style={{
                 display: cameraOpen || cameraLoading ? "block" : "none",
                 width: "100%",
-                maxWidth: 520,
+                maxWidth: 420,
+                height: 280,
                 marginTop: 14,
                 overflow: "hidden",
-                borderRadius: 10
+                borderRadius: 10,
+                background: "#0b1220"
               }}
             />
 
