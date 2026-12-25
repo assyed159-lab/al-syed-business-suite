@@ -719,9 +719,9 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       // the follow-up inventory refresh have both been confirmed.
       try {
         const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
-          getCloudBranchProducts(branchId),
-          getCloudBranchCustomers(branchId),
-          getCloudBranchVouchers(branchId)
+          getCloudBranchProducts(submittedCheckout.payload.branch_id),
+          getCloudBranchCustomers(submittedCheckout.payload.branch_id),
+          getCloudBranchVouchers(submittedCheckout.payload.branch_id)
         ]);
         setProducts(cloudProducts);
         setCustomers(cloudCustomers);
