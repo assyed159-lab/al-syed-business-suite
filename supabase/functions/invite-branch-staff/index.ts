@@ -98,6 +98,14 @@ Deno.serve(async (req: Request) => {
       );
     }
   }
+  const customerStoreCreditActions = ["issue_store_credit", "redeem_store_credit"];
+  if (input.permissions?.customers && typeof input.permissions.customers === "object" && !Array.isArray(input.permissions.customers)) {
+    const customerInput = input.permissions.customers as Record<string, unknown>;
+    permissions.customers = Object.fromEntries(
+      customerStoreCreditActions.map((key) => [key, customerInput[key] === true]),
+    );
+  }
+
   const cashRegisterActions = ["view", "request_cash_in", "request_cash_out", "approve", "reject"];
   const reportsActions = ["view", "export"];
   if (input.permissions?.sales && typeof input.permissions.sales === "object" && !Array.isArray(input.permissions.sales)) {
