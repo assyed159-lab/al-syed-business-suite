@@ -193,7 +193,10 @@ Deno.serve(async (req: Request) => {
 
     const saveResponse = await fetch(`${supabaseUrl}/rest/v1/business_branding?on_conflict=business_id`, {
       method: "POST",
-      headers: { ...serviceHeaders, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" },
+      // Re-authorize at the database write using the caller's JWT. RLS rechecks
+      // current admin membership and active entitlement at commit time, closing
+      // the gap between the earlier image-processing checks and this write.
+      headers: { ...userHeaders, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" },
       body: JSON.stringify({ business_id: businessId, logo_path: logoPath, updated_at: new Date().toISOString() })
     });
     if (!saveResponse.ok) {
