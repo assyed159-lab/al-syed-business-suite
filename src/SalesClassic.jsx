@@ -11,6 +11,7 @@ import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
 import { listOfflineSales } from "./offlinePosStorage.js";
+import { cacheVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
@@ -109,6 +110,20 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
           getCloudBranchCustomers(branchId),
           getCloudBranchVouchers(branchId)
         ]);
+        if (!active) return;
+        try {
+          const currentSession = getCloudSessionContext();
+          await cacheVerifiedOfflinePosSnapshot({
+            expectedContext: session,
+            currentContext: currentSession,
+            branchId,
+            products: cloudProducts,
+            customers: cloudCustomers
+          });
+        } catch (cacheError) {
+          // Snapshot caching is best-effort; it must never block online checkout.
+          console.warn("Verified offline POS snapshot could not be cached:", cacheError);
+        }
         if (!active) return;
         setProducts(cloudProducts);
         setCustomers(cloudCustomers);
