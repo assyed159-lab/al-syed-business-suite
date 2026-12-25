@@ -57,6 +57,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   const [cloudVouchers, setCloudVouchers] = useState([]);
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [savingSale, setSavingSale] = useState(false);
+  const [checkoutRetryPending, setCheckoutRetryPending] = useState(false);
   const idempotencyKeyRef = useRef(null);
   const pendingCheckoutRef = useRef(null);
   const [search, setSearch] = useState("");
@@ -100,6 +101,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
     setVoucherMessage("");
     idempotencyKeyRef.current = null;
     pendingCheckoutRef.current = null;
+    setCheckoutRetryPending(false);
 
     (async () => {
       try {
@@ -716,6 +718,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
 
       pendingCheckoutRef.current = null;
       idempotencyKeyRef.current = null;
+      setCheckoutRetryPending(false);
       window.dispatchEvent(new Event("salesUpdated"));
       alert(
         "Cloud sale successfully saved!\n" +
@@ -744,6 +747,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       setScanMessage("Cloud sale saved. Invoice history is synced.");
     } catch (error) {
       // Never rebuild a timed-out request from mutable UI state.
+      setCheckoutRetryPending(true);
       alert("Cloud sale confirm nahi hui: " + (error?.message || "Unknown error") +
         "\nOriginal checkout snapshot aur transaction key محفوظ hain. Retry par wahi request jayegi; cart edit/clear na karein.");
     } finally {
@@ -1703,6 +1707,25 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
           </button>
         </div>
       </div>
+
+      {checkoutRetryPending && (
+        <div role="alertdialog" aria-modal="true" aria-label="Checkout confirmation pending" style={{
+          position: "fixed", inset: 0, zIndex: 10000, background: "rgba(15,23,42,.72)",
+          display: "flex", alignItems: "center", justifyContent: "center", padding: 20
+        }}>
+          <div style={{ width: "min(100%, 420px)", background: "#fff", borderRadius: 16, padding: 22, boxShadow: "0 20px 60px rgba(0,0,0,.3)" }}>
+            <strong style={{ display: "block", color: "#92400e", fontSize: 17, marginBottom: 9 }}>Checkout confirmation pending</strong>
+            <p style={{ color: "#334155", fontSize: 14, lineHeight: 1.55 }}>
+              Pehli request ka result confirm nahi hua. Cart aur payment details lock hain.
+              Retry dabane se bilkul wahi original request aur transaction key dobara jayegi.
+            </p>
+            <button type="button" onClick={saveSale} disabled={savingSale} style={{
+              width: "100%", border: 0, borderRadius: 10, padding: 13, background: "#15803d",
+              color: "#fff", fontWeight: 750, fontSize: 15, cursor: savingSale ? "wait" : "pointer"
+            }}>{savingSale ? "Confirming original checkout..." : "Retry Original Checkout"}</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
