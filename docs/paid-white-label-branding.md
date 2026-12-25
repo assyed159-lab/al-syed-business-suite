@@ -50,3 +50,10 @@
 - Image processing uses pinned `@imagemagick/magick-wasm@0.0.47` (WASM, not native Sharp), checks actual decoded PNG/JPEG/WebP format and a 2048px / 4MP limit, then re-encodes the result as PNG. Service-role access is confined to the Edge Function and is not exposed to the browser.
 - The disposable PostgreSQL test explicitly attempts a direct authenticated upload while entitlement is active and expects denial. A separate Node contract test covers server-side authorization and image constraints; CI type-checks the Deno function.
 - Required before production: configure the default Supabase secret key (preferred `SUPABASE_SECRET_KEYS`; legacy `SUPABASE_SERVICE_ROLE_KEY` is a compatibility fallback), publishable key (preferred `SUPABASE_PUBLISHABLE_KEYS`; legacy `SUPABASE_ANON_KEY` is a fallback), and allowed origins as Edge Function secrets, verify real Supabase staging behavior and malformed-image cases, review metadata/profile stripping, then obtain owner authorization for the migration/function deployment. No production migration, bucket, secret, entitlement or account was changed by this branch.
+
+## Security review follow-up (2026-12-25)
+
+- The Edge Function now performs the final `business_branding` upsert with the authenticated caller's JWT, not the service role. PostgreSQL RLS therefore rechecks current business-admin membership and active paid entitlement at the database write, after image decoding and Storage upload.
+- A regression contract test asserts that the final upsert uses caller headers. If the final authorization check fails, the newly uploaded object is removed best-effort and no customer-facing logo reference is committed.
+- This closes the authorization time-of-check/time-of-use gap for the database reference. It does not replace real Supabase staging verification of Storage rollback, WASM cold start, malformed/polyglot image handling, and metadata/profile stripping.
+- The current PR remains draft and must not be merged or deployed until all staging and owner-authorization gates above are complete.
