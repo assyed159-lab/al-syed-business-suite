@@ -1,11 +1,13 @@
-## POS desktop decoding + mobile scan beep follow-up — in progress (2026-12-25)
+## POS desktop decoding + mobile scan beep follow-up — merged and deployed; owner verification pending (2026-12-25)
 
-- After PR #182 deployment, owner re-tested and reported that the mobile camera scan no longer produces the expected beep, while the laptop camera preview opens but does not decode.
-- Restore the recognized-product camera scan through the normal `addItem(product, 1)` success path so it uses the same single confirmation beep as other successful POS additions. Unknown decoded codes retain one decode confirmation beep.
-- Preserve mobile rear-camera selection and its existing native-decoder preference. On desktop only, force the bundled ZXing decoder because browser-native BarcodeDetector support may not decode the configured retail barcode formats consistently.
-- Keep desktop physical-camera preference, full-frame scan, and add a safe browser-camera fallback if camera enumeration is blocked.
+- Owner re-tested after PR #182 and reported no mobile camera beep and no laptop barcode/QR decoding.
+- PR #183 merged to `main` as `54b274abea237961fbab2220f5c62616fe30b99d`.
+- Restored recognized-product camera scans through the normal `addItem(product, 1)` success path for one confirmation beep; decoded unknown codes retain one beep.
+- Preserved mobile rear-camera selection and native-decoder preference. Desktop only now uses the bundled ZXing decoder to avoid incomplete/inconsistent native BarcodeDetector format support.
+- Retained desktop physical-camera preference and full-frame decoding; added fallback if camera enumeration is blocked.
+- All 10 PR checks passed. Main Build run `51781863815` and Pages Deploy run `51781863824` both completed successfully.
 - Frontend-only. No database, authentication, payment, financial calculations, stock quantities, or production business data changed.
-- Follow-up branch `fix/pos-camera-desktop-zxing-mobile-beep`; automated checks, deployment, and real-device verification are pending. Do not mark scanning/beep resolved until the owner confirms both devices.
+- Still requires owner-device verification of mobile beep and laptop QR/barcode decoding. Do not mark this issue resolved until both are confirmed.
 
 ## POS camera scan and beep — second corrective pass in progress (2026-12-25)
 
