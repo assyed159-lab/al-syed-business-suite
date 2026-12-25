@@ -1,6 +1,6 @@
 
 import React, { useState } from "react";
-import { ShieldCheck, Store, Eye, EyeOff } from "lucide-react";
+import { Store, Eye, EyeOff } from "lucide-react";
 import { signInWithEmail } from "./supabase.js";
 import ContactUs from "./ContactUs.jsx";
 
@@ -65,7 +65,11 @@ export default function Login({ onLogin }) {
             display: "grid",
             placeItems: "center"
           }}>
-            <ShieldCheck size={34} />
+            <img
+              src={`${import.meta.env.BASE_URL}al-syed-icon.svg`}
+              alt="Al Syed Group logo"
+              className="login-brand-mark"
+            />
           </div>
 
           <h2 style={{ margin: 0, color: "#0f172a" }}>AL SYED</h2>
