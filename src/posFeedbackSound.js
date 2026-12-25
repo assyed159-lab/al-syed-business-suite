@@ -22,7 +22,12 @@ export function primePosFeedbackAudio() {
   const context = getAudioContext();
   if (!context) return false;
   if (context.state !== "running") {
-    context.resume().catch(() => {});
+    try {
+      const resumePromise = context.resume();
+      resumePromise?.catch?.(() => {});
+    } catch {
+      return false;
+    }
   }
   return true;
 }

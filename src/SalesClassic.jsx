@@ -297,7 +297,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       .reduce((sum, item) => sum + item.quantity, 0);
   }
 
-  function addItem(product, requestedQuantity = quantity) {
+  function addItem(product, requestedQuantity = quantity, playFeedback = true) {
     const qty = parsePosQuantity(requestedQuantity);
     const latestProducts = products;
 
@@ -361,7 +361,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
     setQuantity(1);
     setSearch("");
     setScanMessage(currentProduct.name + " cart mein add ho gaya.");
-    playPosFeedbackBeep();
+    if (playFeedback) playPosFeedbackBeep();
     return true;
   }
 
@@ -418,11 +418,14 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
 
     lastScanRef.current = { value: decodedText, time: now };
     scanLockRef.current = true;
+    // Audible feedback confirms that the camera decoder actually read a code,
+    // even if inventory does not contain that code yet.
+    playPosFeedbackBeep();
 
     const product = findProduct(decodedText);
 
     if (product) {
-      addItem(product, 1);
+      addItem(product, 1, false);
       setCameraMessage("Scanned: " + product.name);
     } else {
       setSearch(decodedText);
@@ -435,6 +438,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   }
 
   async function startCamera() {
+    // Keep the existing mobile audio behavior; unlock audio from the user's
+    // camera-button gesture for browsers that require it.
     primePosFeedbackAudio();
     if (!window.isSecureContext) {
       setCameraMessage("Camera ke liye HTTPS website zaroori hai.");
@@ -472,20 +477,31 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       });
       scannerRef.current = scanner;
 
+      // Phones should continue using their rear camera. Desktop browsers often
+      // ignore facingMode=environment or choose a virtual camera, so enumerate
+      // available devices and explicitly select a physical webcam instead.
+      const isMobileCamera = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      let cameraConfig = { facingMode: "environment" };
+      if (!isMobileCamera) {
+        const cameras = await Html5Qrcode.getCameras();
+        if (cameras.length) {
+          const preferredCamera =
+            cameras.find(camera => /integrated|built.?in|webcam/i.test(camera.label || "")) ||
+            cameras.find(camera => !/virtual|obs|snap camera|manycam/i.test(camera.label || "")) ||
+            cameras[0];
+          cameraConfig = preferredCamera.id;
+        } else {
+          cameraConfig = { facingMode: "user" };
+        }
+      }
+
       await scanner.start(
-        { facingMode: "environment" },
+        cameraConfig,
         {
-          fps: 12,
-          // A wide scan window is essential for 1D retail barcodes; a square
-          // crop can cut off most of EAN/UPC/Code-128 labels.
-          qrbox: (width, height) => {
-            const boxWidth = Math.max(160, Math.floor(width * 0.94));
-            const boxHeight = Math.max(100, Math.floor(Math.min(height * 0.62, boxWidth * 0.7)));
-            return {
-              width: Math.min(boxWidth, width),
-              height: Math.min(boxHeight, height)
-            };
-          }
+          fps: 10,
+          disableFlip: false
+          // No qrbox: decode the full camera frame so labels near the edges
+          // are not silently cropped out of the scan area.
         },
         handleCameraResult,
         () => {}
@@ -504,7 +520,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       scannerRef.current = null;
       setCameraOpen(false);
       setCameraMessage(
-        "Camera start nahi hua. Permission allow karein aur dobara try karein."
+        "Camera start nahi hua: " + (error?.message || String(error)) +
+        ". Permission allow karein aur dobara try karein."
       );
     } finally {
       setCameraLoading(false);
