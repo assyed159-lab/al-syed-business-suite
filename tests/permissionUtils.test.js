@@ -180,3 +180,13 @@ test("inherited action properties inside a module cannot grant permissions", () 
   assert.equal(hasModulePermission(permissions, "inventory", "adjust_stock"), false);
   assert.equal(hasModulePermission(permissions, "inventory", "edit"), true);
 });
+
+test("cash movement approval and rejection are not staff-grantable permissions", () => {
+  assert.equal(PERMISSION_CATALOG.cash_register.includes("approve"), false);
+  assert.equal(PERMISSION_CATALOG.cash_register.includes("reject"), false);
+  const legacyAttempt = normalizeModulePermissions({
+    cash_register: { view: true, request_cash_in: true, approve: true, reject: true }
+  });
+  assert.equal(hasModulePermission(legacyAttempt, "cash_register", "approve"), false);
+  assert.equal(hasModulePermission(legacyAttempt, "cash_register", "reject"), false);
+});
