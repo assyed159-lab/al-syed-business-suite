@@ -9,7 +9,7 @@ export const PERMISSION_CATALOG = Object.freeze({
   customers: ["view", "view_financials", "edit", "issue_store_credit", "redeem_store_credit"],
   suppliers: ["view", "create", "edit", "record_supplier_payment"],
   expenses: ["view", "create", "edit", "delete"],
-  cash_register: ["view", "request_cash_in", "request_cash_out", "approve", "reject"],
+  cash_register: ["view", "request_cash_in", "request_cash_out"],
   invoices: ["view", "share"],
   vouchers: ["view", "create", "edit", "delete", "redeem"],
   stock_transfers: ["view", "create", "approve"],
