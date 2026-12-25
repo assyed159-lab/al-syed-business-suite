@@ -26,7 +26,8 @@ test("legacy branch create grants cannot implicitly authorize store credit", () 
 
 test("staff provisioning and invitation accept only the two explicit store credit actions", () => {
   assert.match(migration, /e\.key not in \(''issue_store_credit'',''redeem_store_credit''\)/);
-  assert.match(migration, /to service_role/);
+  assert.match(migration, /assign_branch_staff_membership\(uuid,uuid,uuid,text,jsonb\)/);
+  assert.doesNotMatch(migration, /grant execute on function public\.assign_branch_staff_membership/);
   assert.match(invitation, /customerStoreCreditActions = \["issue_store_credit", "redeem_store_credit"\]/);
   assert.match(staffUi, /Issue Store Credit/);
   assert.match(staffUi, /Redeem Store Credit/);
