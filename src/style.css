@@ -2046,3 +2046,87 @@ a:focus-visible {
     touch-action: manipulation;
   }
 }
+
+
+/* SIGNATURE 3D EXPERIENCE — a unified navy, champagne-gold and glass finish.
+   CSS-only: no business state, data, navigation, checkout or payment logic. */
+.main {
+  background:
+    radial-gradient(ellipse at 92% 3%, rgba(214,179,106,.085), transparent 29%),
+    radial-gradient(ellipse at 3% 55%, rgba(69,100,141,.05), transparent 34%),
+    linear-gradient(145deg,#f8f9fc 0%,#f1f5fa 100%);
+}
+.welcome {
+  transform-style: preserve-3d;
+  box-shadow: 0 20px 42px rgba(15,27,48,.19), inset 0 1px 0 rgba(255,255,255,.14);
+}
+.welcome > div:first-child {
+  position: relative;
+  z-index: 1;
+}
+.welcome-logo {
+  position: relative;
+  z-index: 1;
+}
+.topbar {
+  border-color: rgba(214,179,106,.2);
+  box-shadow: 0 10px 25px rgba(20,33,58,.055), inset 0 1px 0 rgba(255,255,255,.96);
+}
+.panel {
+  overflow: hidden;
+  background: linear-gradient(145deg,rgba(255,255,255,.98),rgba(247,250,255,.96));
+}
+.panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 22px;
+  right: 22px;
+  height: 1px;
+  background: linear-gradient(90deg,transparent,rgba(214,179,106,.48),transparent);
+  pointer-events: none;
+}
+.comparison-track {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.comparison-fill {
+  position: relative;
+  overflow: hidden;
+  border-radius: inherit;
+  filter: drop-shadow(0 2px 3px rgba(20,33,58,.12));
+}
+.comparison-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg,transparent 20%,rgba(255,255,255,.34) 48%,transparent 72%);
+  transform: translateX(-115%);
+  animation: asChartGleam 5.8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes asChartGleam {
+  0%, 62% { transform: translateX(-115%); }
+  88%, 100% { transform: translateX(115%); }
+}
+.growth-card {
+  border: 1px solid rgba(214,179,106,.16);
+  box-shadow: 0 8px 22px rgba(20,33,58,.055), inset 0 1px 0 rgba(255,255,255,.95);
+}
+@media (hover: hover) and (pointer: fine) {
+  .stat-card:hover,
+  .panel:hover,
+  .growth-card:hover {
+    transform: perspective(1100px) translateY(-3px) rotateX(.6deg);
+    box-shadow: 0 16px 32px rgba(20,33,58,.105), inset 0 1px 0 rgba(255,255,255,.96);
+  }
+}
+@media (max-width: 650px) {
+  .panel::before { left: 14px; right: 14px; }
+  .comparison-fill::after { animation-duration: 8s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .comparison-fill::after { animation: none !important; display: none; }
+  .welcome, .panel, .growth-card, .stat-card { transform: none !important; }
+}
