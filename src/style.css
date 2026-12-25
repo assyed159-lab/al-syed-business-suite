@@ -2003,3 +2003,46 @@ a:focus-visible {
     animation: none;
   }
 }
+
+
+/* MOBILE NAVIGATION LAYERING — keep the drawer fixed above page content.
+   A later desktop depth rule changes .sidebar to position: relative; this
+   mobile override intentionally restores the fixed off-canvas drawer. */
+@media (max-width: 650px) {
+  .sidebar {
+    position: fixed !important;
+    top: 0;
+    right: auto;
+    bottom: 0;
+    left: 0;
+    z-index: 1101;
+    isolation: isolate;
+    pointer-events: none;
+    transform: translateX(-110%);
+    visibility: hidden;
+  }
+
+  .sidebar.mobile-open {
+    position: fixed !important;
+    z-index: 1101;
+    pointer-events: auto;
+    transform: translateX(0);
+    visibility: visible;
+  }
+
+  .mobile-menu-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    pointer-events: auto;
+  }
+
+  .mobile-menu-button,
+  .mobile-close-button,
+  .sidebar .nav-item {
+    position: relative;
+    z-index: 1;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+}
