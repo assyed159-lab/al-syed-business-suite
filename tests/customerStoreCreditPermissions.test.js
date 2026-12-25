@@ -49,6 +49,6 @@ test("staff provisioning migration uses a formatting-independent membership inse
   assert.ok(provisioningBase.includes(`insert into public.branch_memberships(
     business_id,branch_id,user_id,role,permissions,is_active,updated_at
   )`));
-  assert.ok(migration.includes("v_old := 'insert into public.branch_memberships';"));
+  assert.equal(migration.split("v_old := 'insert into public.branch_memberships';").length - 1, 1);
   assert.ok(!migration.includes("v_old := ' insert into public.branch_memberships(business_id"));
 });
