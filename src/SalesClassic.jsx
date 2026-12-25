@@ -49,6 +49,22 @@ const buttonStyle = {
 };
 
 function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChange = () => {} }) {
+  // Unlock browser audio synchronously from real POS interaction events.
+  // Barcode scanners commonly send keyboard events; camera scans need audio
+  // primed before their asynchronous decode callback runs.
+  useEffect(() => {
+    const unlockAudio = event => {
+      if (event && event.isTrusted === false) return;
+      primePosFeedbackAudio();
+    };
+    document.addEventListener("pointerdown", unlockAudio, true);
+    document.addEventListener("keydown", unlockAudio, true);
+    return () => {
+      document.removeEventListener("pointerdown", unlockAudio, true);
+      document.removeEventListener("keydown", unlockAudio, true);
+    };
+  }, []);
+
   const [customer, setCustomer] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
