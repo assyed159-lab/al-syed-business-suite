@@ -88,3 +88,49 @@ test("business, user, or online-session changes prevent snapshot writes", async 
   });
   assert.equal(snapshot, null);
 });
+
+test("fresh offline POS snapshot reader requires offline network and matching identity", async () => {
+  const { saveOfflineBranchSnapshot } = await import("../src/offlinePosStorage.js");
+  const { loadVerifiedOfflinePosSnapshot } = await import("../src/offlinePosSnapshotSync.js");
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("alsyed_business_suite_offline");
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Database reset blocked"));
+  });
+  const cachedAt = "2026-12-25T00:00:00.000Z";
+  await saveOfflineBranchSnapshot({
+    businessId: "business-1",
+    branchId: "branch-1",
+    userId: "user-1",
+    products: [{ id: "product-1", sale: 100, quantity: 4 }],
+    customers: [{ id: "customer-1", name: "Walk-in" }],
+    cachedAt
+  });
+  const expectedContext = { businessId: "business-1", userId: "user-1", online: true };
+  const sameContext = { businessId: "business-1", userId: "user-1", online: false };
+
+  const fresh = await loadVerifiedOfflinePosSnapshot({
+    expectedContext,
+    currentContext: sameContext,
+    branchId: "branch-1",
+    networkOnline: false,
+    now: Date.parse("2026-12-25T01:00:00.000Z")
+  });
+  assert.equal(fresh.products[0].id, "product-1");
+
+  assert.equal(await loadVerifiedOfflinePosSnapshot({
+    expectedContext, currentContext: sameContext, branchId: "branch-1", networkOnline: true
+  }), null);
+  assert.equal(await loadVerifiedOfflinePosSnapshot({
+    expectedContext, currentContext: { ...sameContext, userId: "user-2" },
+    branchId: "branch-1", networkOnline: false
+  }), null);
+  assert.equal(await loadVerifiedOfflinePosSnapshot({
+    expectedContext, currentContext: sameContext, branchId: "branch-2", networkOnline: false
+  }), null);
+  assert.equal(await loadVerifiedOfflinePosSnapshot({
+    expectedContext, currentContext: sameContext, branchId: "branch-1",
+    networkOnline: false, now: Date.parse("2026-12-27T00:00:00.000Z")
+  }), null);
+});

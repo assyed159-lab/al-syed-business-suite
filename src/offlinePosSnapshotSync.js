@@ -1,4 +1,4 @@
-import { saveOfflineBranchSnapshot } from "./offlinePosStorage.js";
+import { getFreshOfflineBranchSnapshot, saveOfflineBranchSnapshot } from "./offlinePosStorage.js";
 
 /**
  * Cache only cloud-confirmed POS data. Identity is rechecked after the
@@ -43,4 +43,49 @@ export async function cacheVerifiedOfflinePosSnapshot({
   });
 
   return { saved: true, ...result };
+}
+
+/**
+ * Read a recent snapshot only after a cloud load failed while the browser is
+ * offline. The caller's identity is checked again after IndexedDB resolves.
+ * This is a read-only catalog fallback; it does not authorize offline checkout.
+ */
+export async function loadVerifiedOfflinePosSnapshot({
+  expectedContext,
+  currentContext,
+  branchId,
+  networkOnline,
+  now,
+  maxAgeMs
+}) {
+  if (
+    networkOnline !== false ||
+    !branchId ||
+    !expectedContext?.businessId ||
+    !expectedContext?.userId ||
+    expectedContext.businessId !== currentContext?.businessId ||
+    expectedContext.userId !== currentContext?.userId
+  ) {
+    return null;
+  }
+
+  const options = {
+    businessId: currentContext.businessId,
+    branchId,
+    userId: currentContext.userId
+  };
+  if (Number.isFinite(now)) options.now = now;
+  if (Number.isFinite(maxAgeMs)) options.maxAgeMs = maxAgeMs;
+
+  const snapshot = await getFreshOfflineBranchSnapshot(options);
+  if (
+    !snapshot ||
+    snapshot.businessId !== currentContext.businessId ||
+    snapshot.branchId !== branchId ||
+    snapshot.userId !== currentContext.userId
+  ) {
+    return null;
+  }
+
+  return snapshot;
 }

@@ -13,7 +13,7 @@ import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
 import { listOfflineSales } from "./offlinePosStorage.js";
-import { cacheVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
+import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
@@ -133,6 +133,31 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         setCloudStatus("ready");
       } catch (error) {
         if (!active) return;
+        if (navigator.onLine === false && branchId) {
+          try {
+            const currentSession = getCloudSessionContext();
+            const snapshot = await loadVerifiedOfflinePosSnapshot({
+              expectedContext: session,
+              currentContext: currentSession,
+              branchId,
+              networkOnline: navigator.onLine
+            });
+            if (!active) return;
+            if (snapshot) {
+              setProducts(snapshot.products);
+              setCustomers(snapshot.customers);
+              setCloudVouchers([]);
+              setCloudStatus("offline-ready");
+              setScanMessage(
+                "Cached catalogue from " + new Date(snapshot.cachedAt).toLocaleString("en-PK") +
+                ". Offline checkout is not enabled yet; reconnect before saving a sale."
+              );
+              return;
+            }
+          } catch (snapshotError) {
+            console.warn("Fresh offline POS snapshot could not be loaded:", snapshotError);
+          }
+        }
         setCloudStatus("error");
         setScanMessage(error?.message || "Cloud POS data load nahi ho saka.");
       }
@@ -590,7 +615,12 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   function removeVoucher() { setAppliedVoucher(null); setVoucherMessage("Voucher remove kar diya gaya."); }
 
   async function saveSale() {
-    if (cloudStatus !== "ready" || savingSale) {
+    if (savingSale) return;
+    if (cloudStatus === "offline-ready") {
+      alert("Cached inventory sirf offline viewing aur cart preparation ke liye hai. Offline checkout abhi activate nahi; sale save nahi hui. Internet reconnect karein.");
+      return;
+    }
+    if (cloudStatus !== "ready") {
       alert("Cloud POS abhi ready nahi. Internet aur branch connection check karein.");
       return;
     }
@@ -783,8 +813,8 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           <span>Smart Billing & Checkout</span>
         </div>
       </header>
-      <div role="status" style={{ margin: "0 0 14px", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : "#9a3412", border: "1px solid " + (cloudStatus === "ready" ? "#a7f3d0" : "#fed7aa"), fontSize: 13 }}>
-        {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
+      <div role="status" style={{ margin: "0 0 14px", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : cloudStatus === "offline-ready" ? "#eff6ff" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : cloudStatus === "offline-ready" ? "#1e40af" : "#9a3412", border: "1px solid " + (cloudStatus === "ready" ? "#a7f3d0" : cloudStatus === "offline-ready" ? "#bfdbfe" : "#fed7aa"), fontSize: 13 }}>
+        {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "offline-ready" ? "Offline catalogue loaded • Cached stock/customer data only. Checkout remains disabled until cloud connection returns. " + (scanMessage || "") : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
       </div>
       {offlineRecoverySales.length > 0 && (
         <section style={{ ...cardStyle, marginBottom: 16, borderColor: "#fbbf24", background: "#fffbeb" }} aria-label="Offline sale recovery">
