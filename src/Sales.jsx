@@ -414,10 +414,9 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     // Treat continuous detections in adjacent frames as one scan. A second
     // presentation is accepted after the code has left the camera view.
     if (previous.value === decodedText) {
+      // The same code is still visible; wait until a no-code frame clears it.
       lastScanRef.current = { ...previous, lastSeenAt: now };
-      if (now - previous.time < 1800) return;
-    } else {
-      lastScanRef.current = { value: decodedText, time: now, lastSeenAt: now };
+      return;
     }
 
     if (scanLockRef.current) return;
