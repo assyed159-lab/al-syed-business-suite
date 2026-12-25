@@ -1,14 +1,22 @@
+function finiteNonNegative(value) {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) ? Math.max(0, number) : 0;
+}
+
 export function getReturnableQuantity(line) {
-  const sold = Math.max(0, Number(line?.quantity || 0));
-  const returned = Math.max(0, Number(line?.returnedQuantity || 0));
+  const sold = finiteNonNegative(line?.quantity);
+  const returned = finiteNonNegative(line?.returnedQuantity);
   return Math.max(0, sold - returned);
 }
 
 export function getReturnLineAmounts(line, quantity) {
-  const sold = Math.max(0, Number(line?.quantity || 0));
-  const qty = Math.max(0, Math.min(getReturnableQuantity(line), Math.round((Number(quantity) || 0) * 1000) / 1000));
-  const lineTotal = Number(line?.total ?? Number(line?.price || 0) * sold);
-  const lineCost = Number(line?.cost ?? Number(line?.purchasePrice || 0) * sold);
+  const sold = finiteNonNegative(line?.quantity);
+  const requestedQuantity = finiteNonNegative(quantity);
+  const qty = Math.max(0, Math.min(getReturnableQuantity(line), Math.round(requestedQuantity * 1000) / 1000));
+  const rawTotal = Number(line?.total ?? finiteNonNegative(line?.price) * sold);
+  const rawCost = Number(line?.cost ?? finiteNonNegative(line?.purchasePrice) * sold);
+  const lineTotal = Number.isFinite(rawTotal) ? Math.max(0, rawTotal) : 0;
+  const lineCost = Number.isFinite(rawCost) ? Math.max(0, rawCost) : 0;
   const unitNet = sold > 0 ? lineTotal / sold : 0;
   const unitCost = sold > 0 ? lineCost / sold : 0;
   const amount = Number((unitNet * qty).toFixed(2));
@@ -22,18 +30,27 @@ export function getReturnLineAmounts(line, quantity) {
 }
 
 export function calculateReturnSettlement(sale, amount) {
-  const returnAmount = Number(Number(amount || 0).toFixed(2));
-  const invoiceTotal = Math.max(0, Number(sale?.total || 0));
-  if (!Number.isFinite(returnAmount) || returnAmount <= 0 || returnAmount > invoiceTotal) {
+  const rawReturnAmount = Number(amount ?? 0);
+  const rawInvoiceTotal = Number(sale?.total ?? 0);
+  const rawOutstanding = Number(sale?.remaining ?? 0);
+  const rawReceived = Number(sale?.received ?? sale?.payment ?? 0);
+  const rawChange = Number(sale?.changeGiven ?? sale?.change ?? 0);
+  if (![rawReturnAmount, rawInvoiceTotal, rawOutstanding, rawReceived, rawChange].every(Number.isFinite) ||
+      rawInvoiceTotal < 0 || rawOutstanding < 0 || rawReceived < 0 || rawChange < 0) {
+    return { ok: false, error: "Invoice amounts are invalid. Refresh the original invoice before processing this return." };
+  }
+  const returnAmount = Number(rawReturnAmount.toFixed(2));
+  const invoiceTotal = rawInvoiceTotal;
+  if (returnAmount <= 0 || returnAmount > invoiceTotal) {
     return { ok: false, error: "Return amount must be greater than zero and cannot exceed the remaining invoice total." };
   }
 
-  const outstanding = Math.max(0, Number(sale?.remaining || 0));
+  const outstanding = rawOutstanding;
   const appliedToDue = Math.min(outstanding, returnAmount);
   const refundAmount = Number(Math.max(0, returnAmount - appliedToDue).toFixed(2));
   const receivedAfterChange = Math.max(
     0,
-    Number(sale?.received ?? sale?.payment ?? 0) - Number(sale?.changeGiven ?? sale?.change ?? 0)
+    rawReceived - rawChange
   );
 
   if (refundAmount > receivedAfterChange) {
@@ -52,20 +69,18 @@ export function calculateReturnSettlement(sale, amount) {
 
 
 export function calculateExchangeSettlement(returnValue, replacementValue) {
-  const returned = Number(Number(returnValue || 0).toFixed(2));
-  const replacement = Number(Number(replacementValue || 0).toFixed(2));
-  if (
-    !Number.isFinite(returned) ||
-    !Number.isFinite(replacement) ||
-    returned <= 0 ||
-    replacement <= 0
-  ) {
+  const rawReturned = Number(returnValue ?? 0);
+  const rawReplacement = Number(replacementValue ?? 0);
+  if (!Number.isFinite(rawReturned) || !Number.isFinite(rawReplacement) ||
+      rawReturned <= 0 || rawReplacement <= 0) {
     return {
       ok: false,
       error: "Exchange return aur replacement dono ki value zero se zyada honi chahiye."
     };
   }
 
+  const returned = Number(rawReturned.toFixed(2));
+  const replacement = Number(rawReplacement.toFixed(2));
   const difference = Number((replacement - returned).toFixed(2));
   return {
     ok: true,
