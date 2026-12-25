@@ -12,6 +12,7 @@ import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
+import { calculatePosCheckoutTotals } from "./posCheckoutUtils.js";
 import { listOfflineSales } from "./offlinePosStorage.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
@@ -497,19 +498,17 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     );
   }, [products, search]);
 
-  const subtotal = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
-
   const manualDiscountAmount = Number(discount || 0);
-  const voucherBase = Math.max(0, subtotal - manualDiscountAmount);
+  const rawSubtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const voucherBase = Math.max(0, rawSubtotal - manualDiscountAmount);
   const voucherDiscount = appliedVoucher ? Math.min(voucherBase, appliedVoucher.type === "percent" ? voucherBase * Number(appliedVoucher.value || 0) / 100 : Number(appliedVoucher.value || 0)) : 0;
   const discountAmount = manualDiscountAmount + voucherDiscount;
   const receivedAmount = Number(received || 0);
-  const total = Math.max(0, subtotal - discountAmount);
-  const remaining = Math.max(0, total - receivedAmount);
-  const change = Math.max(0, receivedAmount - total);
+  const { subtotal, total, remaining, change } = calculatePosCheckoutTotals({
+    items,
+    discount: discountAmount,
+    received: receivedAmount
+  });
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
   const loyaltyPointsEarned = calculateLoyaltyPoints(total, selectedCustomer?.id ?? selectedCustomer?._id);
 
