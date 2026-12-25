@@ -44,7 +44,7 @@ export function calculatePosTaxTotals({
 
 /**
  * Distributes a sale-level tax amount over discounted line values.
- * The final line receives the rounding remainder so allocations sum exactly.
+ * Largest-remainder allocation keeps the sum equal to the exact invoice tax.
  */
 export function allocatePosTaxToLines(lines = [], taxAmount = 0) {
   const source = Array.isArray(lines) ? lines : [];
@@ -60,7 +60,7 @@ export function allocatePosTaxToLines(lines = [], taxAmount = 0) {
 
   const rawCents = weights.map(weight => safeTax * weight / totalWeight * 100);
   const cents = rawCents.map(value => Math.floor(value + 1e-8));
-  let remainingCents = Math.round(safeTax * 100) - cents.reduce((sum, value) => sum + value, 0);
+  const remainingCents = Math.round(safeTax * 100) - cents.reduce((sum, value) => sum + value, 0);
   const priority = rawCents
     .map((value, index) => ({ index, fraction: value - Math.floor(value + 1e-8) }))
     .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
@@ -76,6 +76,31 @@ export function allocatePosTaxToLines(lines = [], taxAmount = 0) {
       taxInclusiveTotal: roundMoney(weights[index] + amount)
     };
   });
+}
+
+/**
+ * Allocates original invoice-line tax to a partial return using cumulative
+ * quantity rounding. Repeated partial returns therefore sum to the exact
+ * original line tax, independent of how the quantity is split.
+ */
+export function allocatePosLineTaxForReturn({
+  lineTaxAmount = 0,
+  soldQuantity = 0,
+  alreadyReturnedQuantity = 0,
+  returnQuantity = 0
+} = {}) {
+  const taxCents = Math.max(0, Math.round(roundMoney(lineTaxAmount) * 100));
+  const sold = money(soldQuantity);
+  const returned = money(alreadyReturnedQuantity);
+  const quantity = money(returnQuantity);
+  if (!Number.isFinite(sold) || !Number.isFinite(returned) || !Number.isFinite(quantity) ||
+      sold <= 0 || returned < 0 || quantity <= 0 ||
+      returned + quantity > sold + 1e-9) {
+    throw new RangeError("Return quantity must be positive and cannot exceed the unreturned invoice quantity.");
+  }
+  const cumulativeBefore = Math.round(taxCents * returned / sold);
+  const cumulativeAfter = Math.round(taxCents * (returned + quantity) / sold);
+  return roundMoney((cumulativeAfter - cumulativeBefore) / 100);
 }
 
 const METHODS = new Set(["cash", "jazzcash", "easypaisa", "bank", "card", "other"]);
