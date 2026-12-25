@@ -101,3 +101,58 @@ export function isRetryableOfflineSyncError(error) {
   const message = String(error?.message || error || "").toLowerCase();
   return /network|fetch|connection|timeout|temporar/.test(message);
 }
+
+/**
+ * Convert a durable local outbox envelope into the server RPC payload.
+ * The cached unit price is sent only as expected_unit_price; the database
+ * remains authoritative for totals, discounts, stock, and all sale writes.
+ */
+export function buildOfflinePosReplayPayload(envelope) {
+  if (!envelope || envelope.schemaVersion !== 1 || !envelope.id ||
+      !envelope.businessId || !envelope.branchId || !envelope.userId ||
+      !envelope.sale || !Array.isArray(envelope.sale.items) || envelope.sale.items.length === 0) {
+    throw new Error("Offline sale record is incomplete or unsupported.");
+  }
+  if (envelope.status === "synced" || envelope.status === "conflict") {
+    throw new Error("Only pending offline sales can be replayed automatically.");
+  }
+  const sale = envelope.sale;
+  if (sale.voucherCode || sale.voucher_code) {
+    throw new Error("Offline voucher redemption is not supported; resolve this sale online.");
+  }
+  const items = sale.items.map(item => {
+    const productId = String(item?.productId || "").trim();
+    const quantity = Number(item?.quantity);
+    const expectedUnitPrice = Number(item?.unitPrice);
+    if (!productId || !Number.isFinite(quantity) || quantity <= 0 ||
+        !Number.isFinite(expectedUnitPrice) || expectedUnitPrice < 0 ||
+        expectedUnitPrice > 999999999999 ||
+        Number(expectedUnitPrice.toFixed(2)) !== expectedUnitPrice) {
+      throw new Error("Offline sale item is missing a valid cached price or quantity.");
+    }
+    return {
+      product_id: productId,
+      quantity,
+      expected_unit_price: expectedUnitPrice
+    };
+  });
+  const subtotal = Number(sale.subtotal);
+  const discount = Number(sale.discount || 0);
+  const received = Number(sale.received);
+  if (![subtotal, discount, received].every(Number.isFinite) ||
+      subtotal < 0 || discount < 0 || discount > subtotal || received < 0) {
+    throw new Error("Offline sale amounts are invalid.");
+  }
+  return {
+    branch_id: envelope.branchId,
+    customer_id: sale.customerId || null,
+    customer_name: sale.customerName || null,
+    customer_phone: sale.customerPhone || null,
+    discount,
+    manual_discount: discount,
+    voucher_code: null,
+    received,
+    payment_method: sale.paymentMethod || "cash",
+    items
+  };
+}

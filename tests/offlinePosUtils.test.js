@@ -76,3 +76,92 @@ test("offline sync retries rate limits and timeouts but not stock conflicts", ()
   assert.equal(isRetryableOfflineSyncError({ status: 408 }), true);
   assert.equal(isRetryableOfflineSyncError({ status: 409, message: "Insufficient stock" }), false);
 });
+
+test("offline replay payload maps cached prices without trusting cached totals", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const envelope = createOfflineSaleEnvelope(validSale, { id: uuid });
+  const payload = buildOfflinePosReplayPayload(envelope);
+  assert.equal(payload.branch_id, "branch-1");
+  assert.equal(payload.customer_name, "Walk-in");
+  assert.equal(payload.payment_method, "cash");
+  assert.equal(payload.voucher_code, null);
+  assert.deepEqual(payload.items, [{
+    product_id: "product-1", quantity: 2, expected_unit_price: 100
+  }]);
+  assert.equal("total" in payload, false);
+  assert.equal("subtotal" in payload, false);
+});
+
+test("offline replay payload rejects unsupported, conflicted, or malformed records", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const envelope = createOfflineSaleEnvelope(validSale, { id: uuid });
+  assert.throws(() => buildOfflinePosReplayPayload({ ...envelope, status: "synced" }));
+  assert.throws(() => buildOfflinePosReplayPayload({ ...envelope, status: "conflict" }));
+  assert.throws(() => buildOfflinePosReplayPayload({
+    ...envelope, sale: { ...envelope.sale, voucherCode: "SAVE10" }
+  }));
+  assert.throws(() => buildOfflinePosReplayPayload({
+    ...envelope, sale: { ...envelope.sale, items: [{ productId: "p1", quantity: 1, unitPrice: 1.001 }] }
+  }));
+  const fractionalPrice = createOfflineSaleEnvelope({
+    ...validSale, items: [{ productId: "p1", quantity: 1, unitPrice: 19.99 }],
+    subtotal: 19.99, discount: 0, total: 19.99, received: 20
+  }, { id: uuid });
+  assert.equal(buildOfflinePosReplayPayload(fractionalPrice).items[0].expected_unit_price, 19.99);
+});
+
+test("offline outbox replay processes sequentially and records server confirmations", async () => {
+  const { syncOfflinePosOutbox } = await import("../src/offlinePosSync.js");
+  const envelope = createOfflineSaleEnvelope(validSale, { id: uuid });
+  const events = [];
+  const result = await syncOfflinePosOutbox({
+    expectedContext: { businessId: "business-1", branchId: "branch-1", userId: "user-1" },
+    getCurrentContext: () => ({ businessId: "business-1", branchId: "branch-1", userId: "user-1", online: true }),
+    isOnline: true,
+    listSales: async () => [envelope],
+    updateSaleStatus: async (scope, update) => events.push({ scope, update }),
+    commitSale: async args => {
+      assert.equal(args.idempotencyKey, uuid);
+      assert.equal(args.payload.items[0].expected_unit_price, 100);
+      return { success: true, sale_id: "server-sale-1", invoice_number: "INV-1" };
+    }
+  });
+  assert.deepEqual(result, { synced: 1, conflicts: 0, retryable: 0, stopped: null });
+  assert.deepEqual(events.map(e => e.update.status), ["syncing", "synced"]);
+});
+
+test("offline outbox replay keeps network failures pending and marks business conflicts", async () => {
+  const { syncOfflinePosOutbox } = await import("../src/offlinePosSync.js");
+  const envelope = createOfflineSaleEnvelope(validSale, { id: uuid });
+  for (const [error, expectedStatus, expectedCount] of [
+    [new Error("Network connection failed"), "pending", "retryable"],
+    [Object.assign(new Error("Offline price changed"), { status: 400 }), "conflict", "conflicts"]
+  ]) {
+    const statuses = [];
+    const result = await syncOfflinePosOutbox({
+      expectedContext: { businessId: "business-1", branchId: "branch-1", userId: "user-1" },
+      getCurrentContext: () => ({ businessId: "business-1", branchId: "branch-1", userId: "user-1", online: true }),
+      isOnline: true,
+      listSales: async () => [envelope],
+      updateSaleStatus: async (_scope, update) => statuses.push(update.status),
+      commitSale: async () => { throw error; }
+    });
+    assert.deepEqual(statuses, ["syncing", expectedStatus]);
+    assert.equal(result[expectedCount], 1);
+  }
+});
+
+test("offline outbox replay stops before reading another user's queue", async () => {
+  const { syncOfflinePosOutbox } = await import("../src/offlinePosSync.js");
+  let listed = false;
+  const result = await syncOfflinePosOutbox({
+    expectedContext: { businessId: "business-1", branchId: "branch-1", userId: "user-1" },
+    getCurrentContext: () => ({ businessId: "business-1", branchId: "branch-1", userId: "user-2", online: true }),
+    isOnline: true,
+    listSales: async () => { listed = true; return []; },
+    updateSaleStatus: async () => {},
+    commitSale: async () => ({})
+  });
+  assert.equal(listed, false);
+  assert.equal(result.stopped, "offline-or-identity-changed");
+});

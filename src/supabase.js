@@ -1162,6 +1162,29 @@ export async function commitPosSale({ businessId, idempotencyKey, payload }) {
 }
 
 /**
+ * Requires public.commit_offline_pos_sale(uuid, uuid, jsonb) to be deployed.
+ * Each item must include its cached expected_unit_price. This adapter is
+ * intentionally not called by the POS until the reviewed database migration
+ * and the complete outbox recovery workflow are deployed.
+ */
+export async function commitOfflinePosSale({ businessId, idempotencyKey, payload }) {
+  if (!payload || !Array.isArray(payload.items) || payload.items.length === 0 ||
+      payload.items.some(item =>
+        !item || !Number.isFinite(Number(item.expected_unit_price)) ||
+        Number(item.expected_unit_price) < 0 ||
+        Number(Number(item.expected_unit_price).toFixed(2)) !== Number(item.expected_unit_price)
+      )) {
+    throw new Error("Offline POS replay requires a valid expected price for every item.");
+  }
+  if (payload.voucher_code) {
+    throw new Error("Offline voucher redemption is not supported.");
+  }
+  return callCloudTransactionRpc("commit_offline_pos_sale", {
+    businessId, idempotencyKey, payload
+  });
+}
+
+/**
  * Requires public.commit_purchase(uuid, uuid, jsonb) to be deployed.
  * Keep the same idempotencyKey when retrying the same intended purchase.
  */
