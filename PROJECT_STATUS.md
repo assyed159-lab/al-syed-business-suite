@@ -16,7 +16,7 @@
 
 # Al Syed Business Suite — Project Status
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 Repository: `assyed159-lab/al-syed-business-suite`
 Production URL: https://assyed159-lab.github.io/al-syed-business-suite/
 
@@ -741,11 +741,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Awaiting automated build and regression checks in the pull request; not deployed yet.
 
 
-## POS beep audio unlock — merged; production deployment verification pending (2026-12-25)
+## POS beep audio unlock — merged and deployed; owner device test pending (2026-12-25)
 
 - PR #180: https://github.com/assyed159-lab/al-syed-business-suite/pull/180; squash-merged to `main` as `d67c63b470b229d8d9683a27709061795f455093`.
 - In both Modern and Classic POS, trusted pointer and keyboard events synchronously prime Web Audio. This covers normal product clicks and USB/Bluetooth scanner keyboard input before later scan/add callbacks.
 - Successful product additions retain the confirmation beep; invalid barcode and stock-rejected scans remain silent. Event listeners are removed when the POS component unmounts.
-- All 9 GitHub Actions workflows for PR head `a96e6a3294f20027be6c9b81a63ee7c9950d427d` completed successfully, including the application Build and the PostgreSQL/RLS regression checks.
+- All 9 GitHub Actions workflows for PR head `a96e6a3294f20027be6c9b81a63ee7c9950d427d` passed.
+- Main-branch Build run #1820 and GitHub Pages Deploy run #772 both completed successfully for main commit `1a22e7d1140407c39ee5cd6691e93efd7a6b1d4c`, which includes the merged fix and project status update.
+- The fix is deployed to https://assyed159-lab.github.io/al-syed-business-suite/. Final audible confirmation on the user's browser/device is still pending.
 - Code-only frontend change: no Supabase migration, authentication, payment, financial calculation, inventory quantity, or production business data was changed.
-- Main-branch Build and GitHub Pages Deploy for merge commit `d67c63b470b229d8d9683a27709061795f455093` must complete successfully before calling this fix live. Real browser/device beep confirmation remains pending owner-side test after deployment.
