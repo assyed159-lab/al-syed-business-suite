@@ -44,6 +44,16 @@ test("line tax allocations add up exactly despite rounding", () => {
   assert.equal(lines.reduce((sum, line) => sum + line.taxAmount, 0), 18.01);
 });
 
+test("tiny tax amounts across many lines never create negative allocations", () => {
+  const lines = allocatePosTaxToLines(
+    Array.from({ length: 6 }, (_, index) => ({ id: String(index), amount: 1 })),
+    0.04
+  );
+  assert.deepEqual(lines.map(line => line.taxAmount), [0.01, 0.01, 0.01, 0.01, 0, 0]);
+  assert.equal(lines.reduce((sum, line) => sum + line.taxAmount, 0), 0.04);
+  assert.ok(lines.every(line => line.taxAmount >= 0));
+});
+
 test("split tender aggregates methods and leaves change to cash only", () => {
   assert.deepEqual(calculateSplitTender({
     total: 1500,
