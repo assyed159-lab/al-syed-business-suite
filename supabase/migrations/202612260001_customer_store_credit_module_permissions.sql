@@ -71,7 +71,9 @@ begin
   if v_count <> 1 then raise exception 'Expected one Reports permission validation block; found %',v_count; end if;
   v_definition := pg_catalog.replace(v_definition,v_old,v_new);
 
-  v_old := ' insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions,is_active,updated_at)';
+  -- Match the stable SQL statement prefix, not its formatting-dependent column list.
+  -- The original provisioning function formats its column list across multiple lines.
+  v_old := 'insert into public.branch_memberships';
   v_new := ' if jsonb_typeof(p_permissions->''customers'')=''object'' then
   v_customers:=jsonb_build_object(
    ''issue_store_credit'',coalesce((p_permissions#>>''{customers,issue_store_credit}'')::boolean,false),
