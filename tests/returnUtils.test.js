@@ -135,3 +135,14 @@ test("exchange rejects non-finite settlement values", () => {
   assert.equal(calculateExchangeSettlement(Infinity, 100).ok, false);
   assert.equal(calculateExchangeSettlement(100, NaN).ok, false);
 });
+
+
+test("return settlement rejects internally inconsistent invoice balances", () => {
+  for (const sale of [
+    { total: 100, received: 100, remaining: 101, change: 0 },
+    { total: 100, received: 101, remaining: 0, change: 0 },
+    { total: 100, received: 100, remaining: 0, change: 101 }
+  ]) {
+    assert.equal(calculateReturnSettlement(sale, 10).ok, false);
+  }
+});
