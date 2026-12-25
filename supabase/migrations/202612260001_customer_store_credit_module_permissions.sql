@@ -64,7 +64,8 @@ begin
   if v_count <> 1 then raise exception 'Expected one staff permission allow-list; found %',v_count; end if;
   v_definition := pg_catalog.replace(v_definition,v_old,v_new);
 
-  v_old := 'if jsonb_typeof(p_permissions->''reports'') is not null and jsonb_typeof(p_permissions->''reports'')<>''object'' then raise exception ''Reports permissions must be an object''; end if; if exists(select 1 from jsonb_each(coalesce(p_permissions->''reports'',''{}''::jsonb)) e where e.key not in (''view'',''export'') or jsonb_typeof(e.value)<>''boolean'') then raise exception ''Invalid Reports permission''; end if;';
+  v_old := 'if jsonb_typeof(p_permissions->''reports'') is not null and jsonb_typeof(p_permissions->''reports'')<>''object'' then raise exception ''Reports permissions must be an object''; end if;
+ if exists(select 1 from jsonb_each(coalesce(p_permissions->''reports'',''{}''::jsonb)) e where e.key not in (''view'',''export'') or jsonb_typeof(e.value)<>''boolean'') then raise exception ''Invalid Reports permission''; end if;';
   v_new := v_old || ' if jsonb_typeof(p_permissions->''customers'') is not null and jsonb_typeof(p_permissions->''customers'')<>''object'' then raise exception ''Customer permissions must be an object''; end if; if exists(select 1 from jsonb_each(coalesce(p_permissions->''customers'',''{}''::jsonb)) e where e.key not in (''issue_store_credit'',''redeem_store_credit'') or jsonb_typeof(e.value)<>''boolean'') then raise exception ''Invalid Customer Store Credit permission''; end if;';
   v_count := (pg_catalog.length(v_definition)-pg_catalog.length(pg_catalog.replace(v_definition,v_old,'')))/pg_catalog.length(v_old);
   if v_count <> 1 then raise exception 'Expected one Reports permission validation block; found %',v_count; end if;
