@@ -929,28 +929,28 @@ export default function App() {
             <section className="panel" style={{ marginTop: 25 }}>
               <h3>Quick Actions</h3>
 
-              <div className="quick-actions">
-                <button onClick={() => selectPage("Inventory")}>
+              <div className="quick-actions" aria-label="Dashboard quick actions">
+                <button type="button" onClick={() => selectPage("Inventory")}>
                   <Package /> Manage Inventory
                 </button>
 
-                <button onClick={() => selectPage("Sales & POS")}>
+                <button type="button" onClick={() => selectPage("Sales & POS")}>
                   <ShoppingCart /> New Sale
                 </button>
 
-                <button onClick={() => selectPage("Expenses")}>
+                <button type="button" onClick={() => selectPage("Expenses")}>
                   <Wallet /> Add Expense
                 </button>
 
-                <button onClick={() => selectPage("Purchases")}>
+                <button type="button" onClick={() => selectPage("Purchases")}>
                   <ShoppingBag /> New Purchase
                 </button>
 
-                <button onClick={() => selectPage("Customers")}>
+                <button type="button" onClick={() => selectPage("Customers")}>
                   <Users /> Customers
                 </button>
 
-                <button onClick={() => selectPage("Invoices")}>
+                <button type="button" onClick={() => selectPage("Invoices")}>
                   <FileText /> Invoices
                 </button>
               </div>
