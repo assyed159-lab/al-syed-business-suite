@@ -57,7 +57,7 @@ function money(value) {
   return "Rs. " + Number(value || 0).toLocaleString("en-PK");
 }
 
-export default function Customers({ branchId = "", branchIsDefault = false, canCreatePayment = false }) {
+export default function Customers({ branchId = "", branchIsDefault = false, canCreatePayment = false, canIssueStoreCredit = false, canRedeemStoreCredit = false }) {
   const [customers, setCustomers] = useState([]);
   const [cloudCustomersStatus, setCloudCustomersStatus] = useState("loading");
   const [savingCustomer, setSavingCustomer] = useState(false);
@@ -396,6 +396,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   };
 
   const issueCustomerCredit = async () => {
+    if (!canIssueStoreCredit) return window.alert("Aapko store credit issue karne ki permission nahi di gayi.");
     if (!selectedCustomer || cloudCustomersStatus !== "ready" || cloudCreditsStatus !== "ready") return;
     const amountText = window.prompt("Customer ko kitna store credit issue karna hai? Rs.");
     if (amountText === null) return;
@@ -443,6 +444,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   };
 
   const applyCreditToInvoice = async (sale, credit) => {
+    if (!canRedeemStoreCredit) return window.alert("Aapko store credit redeem karne ki permission nahi di gayi.");
     const maxApply = Math.min(
       getCustomerCreditBalance([credit], selectedCustomer?.id),
       Math.max(0, Number(sale.remaining || 0))
@@ -676,7 +678,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
           <p><strong>Outstanding Due:</strong> <span style={{ color: totalDue(selectedCustomer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 800 }}>{money(totalDue(selectedCustomer))}</span></p>
           <p><strong>Available Store Credit:</strong> <span style={{ color: selectedCreditBalance > 0 ? "#0f766e" : "#64748b", fontWeight: 800 }}>{money(selectedCreditBalance)}</span></p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <button style={{ ...styles.button, opacity: cloudCreditsStatus === "ready" ? 1 : 0.5 }} onClick={issueCustomerCredit} disabled={cloudCreditsStatus !== "ready"}>Issue Store Credit</button>
+            {canIssueStoreCredit && <button style={{ ...styles.button, opacity: cloudCreditsStatus === "ready" ? 1 : 0.5 }} onClick={issueCustomerCredit} disabled={cloudCreditsStatus !== "ready"}>Issue Store Credit</button>}
             {cloudCreditsStatus === "loading" && <span style={{ color: "#64748b", fontSize: 12 }}>Cloud credit balance loading...</span>}
             {cloudCreditsStatus === "error" && <span style={{ color: "#b91c1c", fontSize: 12 }}>Cloud store credit unavailable; issue/redemption disabled.</span>}
           </div>
@@ -730,7 +732,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
                         </div>
                       )}
                       {canCreatePayment && Number(sale.remaining || 0) > 0 && sale.cloudSaleId && cloudSalesStatus === "ready" && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Cloud Payment</button>}
-                      {cloudSalesStatus === "ready" && cloudCreditsStatus === "ready" && Number(sale.remaining || 0) > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
+                      {canRedeemStoreCredit && cloudSalesStatus === "ready" && cloudCreditsStatus === "ready" && Number(sale.remaining || 0) > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
                         <button key={credit.id} style={{ ...styles.button, marginTop: 6, marginLeft: 6, padding: "6px 9px", background: "#0f766e" }} onClick={() => applyCreditToInvoice(sale, credit)}>Apply Cloud Credit ({money(Math.min(Number(credit.remaining ?? credit.amount), Number(sale.remaining || 0)))})</button>
                       ))}
                       {(sale.paymentHistory || []).map(payment => <div key={payment.id} style={{ fontSize: 11, color: "#64748b" }}>{money(payment.amount)} · {payment.method || "Payment"} · {payment.date ? new Date(payment.date).toLocaleString() : ""}</div>)}
