@@ -1172,7 +1172,7 @@ export async function commitOfflinePosSale({ businessId, idempotencyKey, payload
       payload.items.some(item =>
         !item || !Number.isFinite(Number(item.expected_unit_price)) ||
         Number(item.expected_unit_price) < 0 ||
-        Math.round(Number(item.expected_unit_price) * 100) !== Number(item.expected_unit_price) * 100
+        Number(Number(item.expected_unit_price).toFixed(2)) !== Number(item.expected_unit_price)
       )) {
     throw new Error("Offline POS replay requires a valid expected price for every item.");
   }
