@@ -2,6 +2,15 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 
 const toMinorUnits = value => Math.round((value + Number.EPSILON) * 100);
 
+export const DEFAULT_OFFLINE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export function isOfflineSnapshotFresh(snapshot, { maxAgeMs = DEFAULT_OFFLINE_SNAPSHOT_MAX_AGE_MS, now = Date.now() } = {}) {
+  if (!snapshot || !Number.isFinite(maxAgeMs) || maxAgeMs < 0 || !Number.isFinite(now)) return false;
+  const cachedAt = Date.parse(snapshot.cachedAt);
+  if (!Number.isFinite(cachedAt) || cachedAt > now) return false;
+  return now - cachedAt <= maxAgeMs;
+}
+
 export function createOfflineSaleEnvelope(input, options = {}) {
   const id = options.id || globalThis.crypto?.randomUUID?.();
   if (!UUID_PATTERN.test(String(id || ""))) {
