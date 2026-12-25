@@ -108,7 +108,7 @@ begin
     );
     raise exception 'Expected aggregate stock shortage to be rejected';
   exception when others then
-    if sqlerrm not like 'Insufficient stock for product%' then raise; end if;
+    if sqlerrm not like 'Insufficient combined cart quantity for product%' then raise; end if;
   end;
   select quantity into v_quantity from public.products where id=v_product;
   if v_quantity <> 8 then raise exception 'Stock changed after aggregate shortage'; end if;
