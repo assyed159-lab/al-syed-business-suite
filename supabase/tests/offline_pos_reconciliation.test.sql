@@ -1,0 +1,149 @@
+\set ON_ERROR_STOP on
+insert into public.businesses(id) values ('11111111-1111-4111-8111-111111111111');
+insert into public.branches(id,business_id) values
+ ('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111'),
+ ('33333333-3333-4333-8333-333333333333','11111111-1111-4111-8111-111111111111');
+insert into public.business_admins(business_id,user_id) values
+ ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+insert into public.products(id,business_id,branch_id,name,sale_price,quantity) values
+ ('44444444-4444-4444-8444-444444444444','11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','Ring',100,10);
+
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+
+do $tests$
+declare
+  v_business uuid := '11111111-1111-4111-8111-111111111111';
+  v_branch uuid := '22222222-2222-4222-8222-222222222222';
+  v_product uuid := '44444444-4444-4444-8444-444444444444';
+  v_key uuid := '55555555-5555-4555-8555-555555555555';
+  v_result jsonb;
+  v_retry jsonb;
+  v_payload jsonb;
+  v_quantity numeric;
+  v_count integer;
+begin
+  v_payload := jsonb_build_object(
+    'branch_id', v_branch,
+    'received', 200,
+    'payment_method', 'cash',
+    'items', jsonb_build_array(jsonb_build_object(
+      'product_id', v_product, 'quantity', 2, 'expected_unit_price', 100
+    ))
+  );
+
+  v_result := public.commit_offline_pos_sale(v_business, v_key, v_payload);
+  if coalesce((v_result->>'success')::boolean,false) is not true then
+    raise exception 'Matching-price offline replay did not succeed';
+  end if;
+  select quantity into v_quantity from public.products where id=v_product;
+  if v_quantity <> 8 then raise exception 'Expected stock 8 after sale, got %', v_quantity; end if;
+
+  -- A retry of the same completed request must return the same result even
+  -- after the live product price changes.
+  update public.products set sale_price=120 where id=v_product;
+  v_retry := public.commit_offline_pos_sale(v_business, v_key, v_payload);
+  if v_retry->>'sale_id' is distinct from v_result->>'sale_id' then
+    raise exception 'Idempotent retry did not return the original sale';
+  end if;
+  select quantity into v_quantity from public.products where id=v_product;
+  if v_quantity <> 8 then raise exception 'Retry deducted stock a second time'; end if;
+
+  -- A new offline request with an old cached price must be rejected before
+  -- the atomic sale RPC or idempotency registry is touched.
+  begin
+    perform public.commit_offline_pos_sale(
+      v_business, '66666666-6666-4666-8666-666666666666', v_payload
+    );
+    raise exception 'Expected cached-price drift to be rejected';
+  exception when others then
+    if sqlerrm not like 'Offline price changed for product %' then raise; end if;
+  end;
+  select quantity into v_quantity from public.products where id=v_product;
+  if v_quantity <> 8 then raise exception 'Price conflict changed stock'; end if;
+  select count(*) into v_count from public.business_transaction_requests
+    where idempotency_key='66666666-6666-4666-8666-666666666666';
+  if v_count <> 0 then raise exception 'Price conflict created an idempotency row'; end if;
+
+  -- Missing expected price is rejected.
+  begin
+    perform public.commit_offline_pos_sale(
+      v_business, '77777777-7777-4777-8777-777777777777',
+      jsonb_set(v_payload, '{items,0}', jsonb_build_object('product_id',v_product,'quantity',1))
+    );
+    raise exception 'Expected missing expected_unit_price to be rejected';
+  exception when others then
+    if sqlerrm not like 'Every offline sale item%' then raise; end if;
+  end;
+
+  -- Offline voucher redemption is deliberately unsupported.
+  begin
+    perform public.commit_offline_pos_sale(
+      v_business, '88888888-8888-4888-8888-888888888888',
+      v_payload || jsonb_build_object('voucher_code','WELCOME')
+    );
+    raise exception 'Expected offline voucher to be rejected';
+  exception when others then
+    if sqlerrm not like 'Offline checkout does not support voucher%' then raise; end if;
+  end;
+
+  -- A different payload cannot reuse the successful idempotency key.
+  begin
+    perform public.commit_offline_pos_sale(
+      v_business, v_key,
+      jsonb_set(v_payload, '{items,0,quantity}', '3'::jsonb)
+    );
+    raise exception 'Expected idempotency payload mismatch to be rejected';
+  exception when others then
+    if sqlerrm not like 'Idempotency key was already used%' then raise; end if;
+  end;
+
+  -- Aggregate stock guard remains authoritative for duplicate product lines.
+  begin
+    perform public.commit_offline_pos_sale(
+      v_business, '99999999-9999-4999-8999-999999999999',
+      jsonb_build_object('branch_id',v_branch,'items',jsonb_build_array(
+        jsonb_build_object('product_id',v_product,'quantity',5,'expected_unit_price',120),
+        jsonb_build_object('product_id',v_product,'quantity',5,'expected_unit_price',120)
+      ))
+    );
+    raise exception 'Expected aggregate stock shortage to be rejected';
+  exception when others then
+    if sqlerrm not like 'Insufficient stock for product%' then raise; end if;
+  end;
+  select quantity into v_quantity from public.products where id=v_product;
+  if v_quantity <> 8 then raise exception 'Stock changed after aggregate shortage'; end if;
+
+  -- A product from another branch cannot be used.
+  begin
+    perform public.commit_offline_pos_sale(
+      v_business, 'aaaaaaaa-1111-4111-8111-111111111111',
+      jsonb_build_object('branch_id',v_branch,'items',jsonb_build_array(
+        jsonb_build_object('product_id','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','quantity',1,'expected_unit_price',120)
+      ))
+    );
+    raise exception 'Expected cross-branch product to be rejected';
+  exception when others then
+    if sqlerrm not like 'Product not found in selected branch' then raise; end if;
+  end;
+
+  -- Staff without the sales-create grant cannot replay.
+  perform set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',true);
+  begin
+    perform public.commit_offline_pos_sale(
+      v_business, 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', v_payload
+    );
+    raise exception 'Expected unauthorized user to be rejected';
+  exception when others then
+    if sqlerrm not like 'Sales create permission required' then raise; end if;
+  end;
+
+  if has_function_privilege('anon','public.commit_offline_pos_sale(uuid,uuid,jsonb)','EXECUTE') then
+    raise exception 'anon must not execute offline POS RPC';
+  end if;
+  if not has_function_privilege('authenticated','public.commit_offline_pos_sale(uuid,uuid,jsonb)','EXECUTE') then
+    raise exception 'authenticated must execute offline POS RPC';
+  end if;
+end;
+$tests$;
+
+select 'offline POS reconciliation tests passed' as result;
