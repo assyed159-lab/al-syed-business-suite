@@ -15,6 +15,7 @@ import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.
 import { listOfflineSales } from "./offlinePosStorage.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
+import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -58,7 +59,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const [cloudVouchers, setCloudVouchers] = useState([]);
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [savingSale, setSavingSale] = useState(false);
+  const [checkoutRetryPending, setCheckoutRetryPending] = useState(false);
   const idempotencyKeyRef = useRef(null);
+  const pendingCheckoutRef = useRef(null);
+  const pendingCheckoutOwnerRef = useRef(null);
   const [search, setSearch] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [discount, setDiscount] = useState(0);
@@ -98,11 +102,17 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     setVoucherCode("");
     setAppliedVoucher(null);
     setVoucherMessage("");
-    idempotencyKeyRef.current = null;
-
     (async () => {
       try {
         const session = getCloudSessionContext();
+        const restoredCheckout = restorePosCheckoutSnapshot(window.sessionStorage, session);
+        if (restoredCheckout) {
+          pendingCheckoutRef.current = restoredCheckout;
+          pendingCheckoutOwnerRef.current = { businessId: String(session.businessId), userId: String(session.userId) };
+          idempotencyKeyRef.current = restoredCheckout.idempotencyKey;
+          setCheckoutRetryPending(true);
+          setScanMessage("Pichla checkout confirmation pending hai. Original request restore kar di gayi hai; duplicate sale se bachne ke liye pehle retry karein.");
+        }
         if (!session.online) {
           throw new Error("POS checkout ke liye active internet aur Supabase login zaroori hai. Local checkout band hai taa-ke stock mismatch na ho.");
         }
@@ -616,23 +626,24 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 
   async function saveSale() {
     if (savingSale) return;
-    if (cloudStatus === "offline-ready") {
+    const retrySnapshot = pendingCheckoutRef.current;
+    if (!retrySnapshot && cloudStatus === "offline-ready") {
       alert("Cached inventory sirf offline viewing aur cart preparation ke liye hai. Offline checkout abhi activate nahi; sale save nahi hui. Internet reconnect karein.");
       return;
     }
-    if (cloudStatus !== "ready") {
+    if (!retrySnapshot && cloudStatus !== "ready") {
       alert("Cloud POS abhi ready nahi. Internet aur branch connection check karein.");
       return;
     }
-    if (!items.length) {
+    if (!retrySnapshot && !items.length) {
       alert("Pehle Inventory se product select karein.");
       return;
     }
-    if (!Number.isFinite(discountAmount) || discountAmount < 0 || discountAmount > subtotal) {
+    if (!retrySnapshot && (!Number.isFinite(discountAmount) || discountAmount < 0 || discountAmount > subtotal)) {
       alert("Discount valid enter karein.");
       return;
     }
-    if (!Number.isFinite(receivedAmount) || receivedAmount < 0) {
+    if (!retrySnapshot && (!Number.isFinite(receivedAmount) || receivedAmount < 0)) {
       alert("Payment amount valid enter karein.");
       return;
     }
@@ -644,16 +655,17 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       return;
     }
 
-    const latestProducts = products;
-    for (const item of items) {
-      const matches = latestProducts.filter(p => String(p.id) === String(item.productId));
-      if (matches.length !== 1) {
-        alert(item.name + " ka cloud product record identify nahi hua. Sale save nahi hui.");
-        return;
+    if (!retrySnapshot) {
+      for (const item of items) {
+        const matches = products.filter(p => String(p.id) === String(item.productId));
+        if (matches.length !== 1) {
+          alert(item.name + " ka cloud product record identify nahi hua. Sale save nahi hui.");
+          return;
+        }
       }
     }
 
-    const payload = {
+    const currentPayload = {
       branch_id: branchId,
       customer_id: selectedCustomer?.id || null,
       customer_name: selectedCustomer?.name || customer.trim() || null,
@@ -670,46 +682,63 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       }))
     };
 
-    if (!idempotencyKeyRef.current) {
+    if (!retrySnapshot) {
       try {
         idempotencyKeyRef.current = createCloudIdempotencyKey();
+        pendingCheckoutRef.current = createPosCheckoutSnapshot(currentPayload, idempotencyKeyRef.current);
+        persistPosCheckoutSnapshot(window.sessionStorage, session, pendingCheckoutRef.current);
       } catch (error) {
+        idempotencyKeyRef.current = null;
+        pendingCheckoutRef.current = null;
+        pendingCheckoutOwnerRef.current = null;
         alert(error.message);
         return;
       }
     }
 
+    const submittedCheckout = pendingCheckoutRef.current;
+    if (retrySnapshot && (!pendingCheckoutOwnerRef.current ||
+        String(pendingCheckoutOwnerRef.current.businessId) !== String(session.businessId) ||
+        String(pendingCheckoutOwnerRef.current.userId) !== String(session.userId))) {
+      alert("Pending checkout doosre business ya login se linked hai. Original business aur account par wapas ja kar hi retry karein.");
+      return;
+    }
+    if (!retrySnapshot) {
+      pendingCheckoutOwnerRef.current = { businessId: String(session.businessId), userId: String(session.userId) };
+    }
     setSavingSale(true);
     try {
       const result = await commitPosSale({
         businessId: session.businessId,
-        idempotencyKey: idempotencyKeyRef.current,
-        payload
+        idempotencyKey: submittedCheckout.idempotencyKey,
+        payload: submittedCheckout.payload
       });
       if (!result?.success || !result?.sale_id || !result?.invoice_number) {
         throw new Error("Cloud database ne sale ki complete confirmation nahi di.");
       }
 
-      // The database transaction is authoritative. Keep the same idempotency
-      // key and cart until cloud stock/history refresh also succeeds.
-      let refreshed = false;
+      // Keep the immutable request/key until the authoritative commit and
+      // the follow-up inventory refresh have both been confirmed.
       try {
         const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
-          getCloudBranchProducts(branchId),
-          getCloudBranchCustomers(branchId),
-          getCloudBranchVouchers(branchId)
+          getCloudBranchProducts(submittedCheckout.payload.branch_id),
+          getCloudBranchCustomers(submittedCheckout.payload.branch_id),
+          getCloudBranchVouchers(submittedCheckout.payload.branch_id)
         ]);
         setProducts(cloudProducts);
         setCustomers(cloudCustomers);
         setCloudVouchers(vouchers);
-        refreshed = true;
-        idempotencyKeyRef.current = null;
       } catch (refreshError) {
         setCloudStatus("error");
-        setScanMessage("Sale cloud mein commit ho chuki hai, lekin refresh fail hua. Duplicate se bachne ke liye isi cart ko retry karein.");
-        throw new Error("Sale cloud mein save ho gayi, lekin inventory refresh nahi hua. Same cart ko retry karein; duplicate sale nahi banegi.");
+        setScanMessage("Sale cloud mein commit ho chuki hai. Retry original frozen checkout ko same key ke saath confirm karega; cart edit na karein.");
+        throw new Error("Sale cloud mein save ho gayi, lekin inventory refresh nahi hua. Same checkout ko retry karein; duplicate sale nahi banegi.");
       }
 
+      clearPosCheckoutSnapshot(window.sessionStorage, session);
+      pendingCheckoutRef.current = null;
+      pendingCheckoutOwnerRef.current = null;
+      idempotencyKeyRef.current = null;
+      setCheckoutRetryPending(false);
       window.dispatchEvent(new Event("salesUpdated"));
       alert(
         "Cloud sale successfully saved!\n" +
@@ -718,7 +747,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         "\nProfit: Rs. " + money(result.profit) +
         "\nRemaining: Rs. " + money(result.remaining) +
         "\nChange: Rs. " + money(result.change_amount) +
-        (refreshed ? "\nCloud stock and voucher updated." : "\nCloud transaction confirmed; refresh required.")
+        "\nCloud stock and voucher updated."
       );
 
       setCustomer("");
@@ -737,10 +766,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       setQuantity(1);
       setScanMessage("Cloud sale saved. Invoice history is synced.");
     } catch (error) {
-      // Keep the same idempotency key for a retry: a timed-out request may
-      // already have committed on the server.
+      // Never rebuild a timed-out request from mutable UI state.
+      setCheckoutRetryPending(true);
       alert("Cloud sale confirm nahi hui: " + (error?.message || "Unknown error") +
-        "\nCart ko clear na karein. Retry par wahi transaction key use hogi.");
+        "\nOriginal checkout snapshot aur transaction key محفوظ hain. Retry par wahi request jayegi; cart edit/clear na karein.");
     } finally {
       setSavingSale(false);
     }
@@ -1875,6 +1904,25 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           </button>
         </div>
       </div>
+
+      {checkoutRetryPending && (
+        <div role="alertdialog" aria-modal="true" aria-label="Checkout confirmation pending" style={{
+          position: "fixed", inset: 0, zIndex: 10000, background: "rgba(15,23,42,.72)",
+          display: "flex", alignItems: "center", justifyContent: "center", padding: 20
+        }}>
+          <div style={{ width: "min(100%, 420px)", background: "#fff", borderRadius: 16, padding: 22, boxShadow: "0 20px 60px rgba(0,0,0,.3)" }}>
+            <strong style={{ display: "block", color: "#92400e", fontSize: 17, marginBottom: 9 }}>Checkout confirmation pending</strong>
+            <p style={{ color: "#334155", fontSize: 14, lineHeight: 1.55 }}>
+              Pehli request ka result confirm nahi hua. Cart aur payment details lock hain.
+              Retry dabane se bilkul wahi original request aur transaction key dobara jayegi.
+            </p>
+            <button type="button" onClick={saveSale} disabled={savingSale} style={{
+              width: "100%", border: 0, borderRadius: 10, padding: 13, background: "#15803d",
+              color: "#fff", fontWeight: 750, fontSize: 15, cursor: savingSale ? "wait" : "pointer"
+            }}>{savingSale ? "Confirming original checkout..." : "Retry Original Checkout"}</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
