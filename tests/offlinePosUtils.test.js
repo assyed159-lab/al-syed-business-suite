@@ -76,3 +76,31 @@ test("offline sync retries rate limits and timeouts but not stock conflicts", ()
   assert.equal(isRetryableOfflineSyncError({ status: 408 }), true);
   assert.equal(isRetryableOfflineSyncError({ status: 409, message: "Insufficient stock" }), false);
 });
+
+test("offline replay payload maps cached prices without trusting cached totals", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const envelope = createOfflineSaleEnvelope(validSale, { id: uuid });
+  const payload = buildOfflinePosReplayPayload(envelope);
+  assert.equal(payload.branch_id, "branch-1");
+  assert.equal(payload.customer_name, "Walk-in");
+  assert.equal(payload.payment_method, "cash");
+  assert.equal(payload.voucher_code, null);
+  assert.deepEqual(payload.items, [{
+    product_id: "product-1", quantity: 2, expected_unit_price: 100
+  }]);
+  assert.equal("total" in payload, false);
+  assert.equal("subtotal" in payload, false);
+});
+
+test("offline replay payload rejects unsupported, conflicted, or malformed records", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const envelope = createOfflineSaleEnvelope(validSale, { id: uuid });
+  assert.throws(() => buildOfflinePosReplayPayload({ ...envelope, status: "synced" }));
+  assert.throws(() => buildOfflinePosReplayPayload({ ...envelope, status: "conflict" }));
+  assert.throws(() => buildOfflinePosReplayPayload({
+    ...envelope, sale: { ...envelope.sale, voucherCode: "SAVE10" }
+  }));
+  assert.throws(() => buildOfflinePosReplayPayload({
+    ...envelope, sale: { ...envelope.sale, items: [{ productId: "p1", quantity: 1, unitPrice: 1.001 }] }
+  }));
+});
