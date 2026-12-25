@@ -478,14 +478,17 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        fontSize: 18
-      }}>
-        Loading Al Syed Business Suite...
-      </div>
+      <main className="as-loading-screen" role="status" aria-live="polite" aria-label="Loading Al Syed Business Suite">
+        <div className="as-loading-orbit" aria-hidden="true" />
+        <img
+          className="as-loading-logo"
+          src={`${import.meta.env.BASE_URL}al-syed-icon.svg`}
+          alt=""
+        />
+        <p className="as-loading-title">AL SYED</p>
+        <p className="as-loading-subtitle">BUSINESS SUITE</p>
+        <span className="as-loading-caption">Preparing your workspace...</span>
+      </main>
     );
   }
 
