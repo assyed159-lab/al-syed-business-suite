@@ -2334,3 +2334,39 @@ a:focus-visible {
 @media (max-width: 650px) {
   .pos-product { min-height: 84px; }
 }
+
+
+/* Keep dashboard Quick Actions labels visible on mouse, touch and keyboard devices. */
+.quick-actions button {
+  justify-content: flex-start;
+  min-width: 0;
+  text-align: left;
+}
+
+.quick-actions button .quick-action-label {
+  display: inline !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  overflow: visible !important;
+  clip: auto !important;
+  white-space: normal;
+  color: inherit;
+  font-size: inherit;
+  line-height: 1.4;
+  flex: 1 1 auto;
+}
+
+.quick-actions button svg {
+  display: block;
+  flex: 0 0 19px;
+}
+
+@media (max-width: 650px) {
+  .quick-actions button {
+    min-height: 54px;
+    padding: 14px 16px;
+  }
+}
