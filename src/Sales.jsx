@@ -299,7 +299,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       .reduce((sum, item) => sum + item.quantity, 0);
   }
 
-  function addItem(product, requestedQuantity = quantity) {
+  function addItem(product, requestedQuantity = quantity, playFeedback = true) {
     const qty = parsePosQuantity(requestedQuantity);
     const latestProducts = products;
 
@@ -363,7 +363,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     setQuantity(1);
     setSearch("");
     setScanMessage(currentProduct.name + " cart mein add ho gaya.");
-    playPosFeedbackBeep();
+    if (playFeedback) playPosFeedbackBeep();
     return true;
   }
 
@@ -420,11 +420,14 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 
     lastScanRef.current = { value: decodedText, time: now };
     scanLockRef.current = true;
+    // Audible feedback confirms that the camera decoder actually read a code,
+    // even if inventory does not contain that code yet.
+    playPosFeedbackBeep();
 
     const product = findProduct(decodedText);
 
     if (product) {
-      addItem(product, 1);
+      addItem(product, 1, false);
       setCameraMessage("Scanned: " + product.name);
     } else {
       setSearch(decodedText);
@@ -437,7 +440,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   }
 
   async function startCamera() {
+    // Play a ready tone directly from the trusted button gesture and prime
+    // audio for later asynchronous camera decode callbacks.
     primePosFeedbackAudio();
+    playPosFeedbackBeep();
     if (!window.isSecureContext) {
       setCameraMessage("Camera ke liye HTTPS website zaroori hai.");
       return;
@@ -456,6 +462,9 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 
       const scanner = new Html5Qrcode(scannerElementId, {
         verbose: false,
+        // Use bundled ZXing rather than device-native BarcodeDetector, whose
+        // supported formats and behavior differ across browsers and devices.
+        useBarCodeDetectorIfSupported: false,
         formatsToSupport: [
           Html5QrcodeSupportedFormats.QR_CODE,
           Html5QrcodeSupportedFormats.AZTEC,
@@ -477,17 +486,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       await scanner.start(
         { facingMode: "environment" },
         {
-          fps: 12,
-          // A wide scan window is essential for 1D retail barcodes; a square
-          // crop can cut off most of EAN/UPC/Code-128 labels.
-          qrbox: (width, height) => {
-            const boxWidth = Math.max(160, Math.floor(width * 0.94));
-            const boxHeight = Math.max(100, Math.floor(Math.min(height * 0.62, boxWidth * 0.7)));
-            return {
-              width: Math.min(boxWidth, width),
-              height: Math.min(boxHeight, height)
-            };
-          }
+          fps: 10,
+          disableFlip: false
+          // No qrbox: decode the full camera frame so labels near the edges
+          // are not silently cropped out of the scan area.
         },
         handleCameraResult,
         () => {}
@@ -506,7 +508,8 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       scannerRef.current = null;
       setCameraOpen(false);
       setCameraMessage(
-        "Camera start nahi hua. Permission allow karein aur dobara try karein."
+        "Camera start nahi hua: " + (error?.message || String(error)) +
+        ". Permission allow karein aur dobara try karein."
       );
     } finally {
       setCameraLoading(false);
