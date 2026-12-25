@@ -2,6 +2,7 @@ import { normalizeBranchPermissions } from "./permissionUtils.js";
 import { validateCloudTransactionInput } from "./cloudTransactionUtils.js";
 import { resolveAuthorizedMembership } from "./membershipUtils.js";
 import { fetchAllPages } from "./paginatedFetchUtils.js";
+import { isValidCashRegisterClosingDate } from "./cashRegisterDateUtils.js";
 
 
 /**
@@ -1741,7 +1742,7 @@ export async function closeCashRegisterDay({ branchId, closingDate, countedBalan
   if (!session?.access_token || !session?.business_id || session.offline || !branchId) {
     throw new Error("Online login aur branch select karna zaroori hai.");
   }
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(closingDate || ""))) {
+  if (!isValidCashRegisterClosingDate(closingDate)) {
     throw new Error("Closing date durust nahi.");
   }
   const allowed = ["cash", "jazzcash", "easypaisa", "bank", "card", "other"];
