@@ -440,10 +440,9 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   }
 
   async function startCamera() {
-    // Play a ready tone directly from the trusted button gesture and prime
-    // audio for later asynchronous camera decode callbacks.
+    // Keep the existing mobile audio behavior; unlock audio from the user's
+    // camera-button gesture for browsers that require it.
     primePosFeedbackAudio();
-    playPosFeedbackBeep();
     if (!window.isSecureContext) {
       setCameraMessage("Camera ke liye HTTPS website zaroori hai.");
       return;
@@ -462,9 +461,6 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 
       const scanner = new Html5Qrcode(scannerElementId, {
         verbose: false,
-        // Use bundled ZXing rather than device-native BarcodeDetector, whose
-        // supported formats and behavior differ across browsers and devices.
-        useBarCodeDetectorIfSupported: false,
         formatsToSupport: [
           Html5QrcodeSupportedFormats.QR_CODE,
           Html5QrcodeSupportedFormats.AZTEC,
@@ -483,8 +479,26 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       });
       scannerRef.current = scanner;
 
+      // Phones should continue using their rear camera. Desktop browsers often
+      // ignore facingMode=environment or choose a virtual camera, so enumerate
+      // available devices and explicitly select a physical webcam instead.
+      const isMobileCamera = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      let cameraConfig = { facingMode: "environment" };
+      if (!isMobileCamera) {
+        const cameras = await Html5Qrcode.getCameras();
+        if (cameras.length) {
+          const preferredCamera =
+            cameras.find(camera => /integrated|built.?in|webcam/i.test(camera.label || "")) ||
+            cameras.find(camera => !/virtual|obs|snap camera|manycam/i.test(camera.label || "")) ||
+            cameras[0];
+          cameraConfig = preferredCamera.id;
+        } else {
+          cameraConfig = { facingMode: "user" };
+        }
+      }
+
       await scanner.start(
-        { facingMode: "environment" },
+        cameraConfig,
         {
           fps: 10,
           disableFlip: false
