@@ -1,3 +1,11 @@
+## POS compact camera preview, repeat-scan quantity, and mobile audio follow-up — in progress (2026-12-25)
+
+- Owner clarified the laptop camera opens, but its preview window is excessively large/wide; keep full-frame decoding while constraining the visible preview to a compact responsive viewport.
+- Mobile camera decoding works, but the audible confirmation beep is still missing. Camera startup now awaits the Web Audio resume promise initiated directly by the Open Camera gesture; successful product scans continue through the normal product-add beep path.
+- Repeated scans of the same product were suppressed for 1.8 seconds even after the code had left the camera view. The duplicate guard now tracks actual frame visibility and resets only after the code is absent, allowing a second presentation of the same barcode to increment cart quantity without repeatedly adding while a code remains held in view.
+- Apply the same scanner behavior to Modern and Classic POS.
+- Frontend-only; no production database, authentication, payment, finance, stock, or sales records changed. Automated validation and owner device verification remain pending.
+
 ## POS desktop decoding + mobile scan beep follow-up — merged and deployed; owner verification pending (2026-12-25)
 
 - Owner re-tested after PR #182 and reported no mobile camera beep and no laptop barcode/QR decoding.

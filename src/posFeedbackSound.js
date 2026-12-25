@@ -23,8 +23,8 @@ export function primePosFeedbackAudio() {
   if (!context) return false;
   if (context.state !== "running") {
     try {
-      const resumePromise = context.resume();
-      resumePromise?.catch?.(() => {});
+      // Resume from the camera-button gesture and let startup await the unlock.
+      return context.resume().then(() => context.state === "running").catch(() => false);
     } catch {
       return false;
     }
