@@ -33,8 +33,8 @@ export default function CashRegister({ user, branchId = "" }) {
   const canView = isAdmin || branchPermissions.cash_register?.view === true;
   const canRequestCashIn = isAdmin || branchPermissions.cash_register?.request_cash_in === true;
   const canRequestCashOut = isAdmin || branchPermissions.cash_register?.request_cash_out === true;
-  const canApprove = isAdmin || branchPermissions.cash_register?.approve === true;
-  const canReject = isAdmin || branchPermissions.cash_register?.reject === true;
+  const canApprove = isAdmin;
+  const canReject = isAdmin;
   const [ledgerSummary, setLedgerSummary] = useState(null);
   const [closingHistory, setClosingHistory] = useState([]);
   const [branches, setBranches] = useState([]);
