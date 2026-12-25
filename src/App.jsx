@@ -92,6 +92,17 @@ function getExpenseDate(expense) {
   return new Date(parts[0], parts[1] - 1, parts[2]);
 }
 
+// Mobile workspace uses document scrolling; desktop keeps its .main scroller.
+function scrollWorkspaceToTop() {
+  if (window.matchMedia("(max-width: 650px)").matches) {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    return;
+  }
+  document.querySelector(".main")?.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 function sumExpenses(list) {
   return list.reduce(
     (sum, expense) => sum + Number(expense.amount || 0), 0
@@ -395,14 +406,14 @@ export default function App() {
     setViewMode("pos");
     setPage("Sales & POS");
     setMobileMenuOpen(false);
-    document.querySelector(".main")?.scrollTo({ top: 0, behavior: "smooth" });
+    scrollWorkspaceToTop();
   };
 
   const switchToWorkspace = () => {
     setViewMode("workspace");
     setPage("Dashboard");
     setMobileMenuOpen(false);
-    document.querySelector(".main")?.scrollTo({ top: 0, behavior: "smooth" });
+    scrollWorkspaceToTop();
   };
 
   const selectPage = name => {
@@ -414,7 +425,7 @@ export default function App() {
     setPage(name);
     setViewMode(name === "Sales & POS" ? "pos" : "workspace");
     setMobileMenuOpen(false);
-    document.querySelector(".main")?.scrollTo({ top: 0, behavior: "smooth" });
+    scrollWorkspaceToTop();
   };
 
   const handleLogout = async () => {
