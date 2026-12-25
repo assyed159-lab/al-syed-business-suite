@@ -418,16 +418,16 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
 
     lastScanRef.current = { value: decodedText, time: now };
     scanLockRef.current = true;
-    // Audible feedback confirms that the camera decoder actually read a code,
-    // even if inventory does not contain that code yet.
-    playPosFeedbackBeep();
-
     const product = findProduct(decodedText);
 
     if (product) {
-      addItem(product, 1, false);
+      // Use the same proven success path as manual/barcode-keyboard adds so
+      // a recognized product gets exactly one POS confirmation beep.
+      addItem(product, 1);
       setCameraMessage("Scanned: " + product.name);
     } else {
+      // A decoded but unknown code still gets one confirmation beep.
+      playPosFeedbackBeep();
       setSearch(decodedText);
       setCameraMessage("Code mila, product Inventory mein nahi mila: " + decodedText);
     }
@@ -457,8 +457,15 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
     try {
       if (scannerRef.current) await stopCamera();
 
+      const isMobileCamera = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       const scanner = new Html5Qrcode(scannerElementId, {
         verbose: false,
+        // Keep the mobile decoder exactly as before; use the bundled ZXing
+        // decoder on desktop where native BarcodeDetector support can be
+        // incomplete or inconsistent for retail barcode formats.
+        experimentalFeatures: {
+          useBarCodeDetectorIfSupported: isMobileCamera
+        },
         formatsToSupport: [
           Html5QrcodeSupportedFormats.QR_CODE,
           Html5QrcodeSupportedFormats.AZTEC,
@@ -480,17 +487,21 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       // Phones should continue using their rear camera. Desktop browsers often
       // ignore facingMode=environment or choose a virtual camera, so enumerate
       // available devices and explicitly select a physical webcam instead.
-      const isMobileCamera = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       let cameraConfig = { facingMode: "environment" };
       if (!isMobileCamera) {
-        const cameras = await Html5Qrcode.getCameras();
-        if (cameras.length) {
-          const preferredCamera =
-            cameras.find(camera => /integrated|built.?in|webcam/i.test(camera.label || "")) ||
-            cameras.find(camera => !/virtual|obs|snap camera|manycam/i.test(camera.label || "")) ||
-            cameras[0];
-          cameraConfig = preferredCamera.id;
-        } else {
+        try {
+          const cameras = await Html5Qrcode.getCameras();
+          if (cameras.length) {
+            const preferredCamera =
+              cameras.find(camera => /integrated|built.?in|webcam/i.test(camera.label || "")) ||
+              cameras.find(camera => !/virtual|obs|snap camera|manycam/i.test(camera.label || "")) ||
+              cameras[0];
+            cameraConfig = preferredCamera.id;
+          } else {
+            cameraConfig = { facingMode: "user" };
+          }
+        } catch {
+          // If device enumeration is blocked, let the browser choose its webcam.
           cameraConfig = { facingMode: "user" };
         }
       }
