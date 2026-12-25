@@ -13,6 +13,7 @@ import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.
 import { listOfflineSales } from "./offlinePosStorage.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
+import { createPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -57,6 +58,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [savingSale, setSavingSale] = useState(false);
   const idempotencyKeyRef = useRef(null);
+  const pendingCheckoutRef = useRef(null);
   const [search, setSearch] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [discount, setDiscount] = useState(0);
@@ -97,6 +99,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
     setAppliedVoucher(null);
     setVoucherMessage("");
     idempotencyKeyRef.current = null;
+    pendingCheckoutRef.current = null;
 
     (async () => {
       try {
@@ -614,6 +617,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
 
   async function saveSale() {
     if (savingSale) return;
+    const retrySnapshot = pendingCheckoutRef.current;
     if (cloudStatus === "offline-ready") {
       alert("Cached inventory sirf offline viewing aur cart preparation ke liye hai. Offline checkout abhi activate nahi; sale save nahi hui. Internet reconnect karein.");
       return;
@@ -622,15 +626,15 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       alert("Cloud POS abhi ready nahi. Internet aur branch connection check karein.");
       return;
     }
-    if (!items.length) {
+    if (!retrySnapshot && !items.length) {
       alert("Pehle Inventory se product select karein.");
       return;
     }
-    if (!Number.isFinite(discountAmount) || discountAmount < 0 || discountAmount > subtotal) {
+    if (!retrySnapshot && (!Number.isFinite(discountAmount) || discountAmount < 0 || discountAmount > subtotal)) {
       alert("Discount valid enter karein.");
       return;
     }
-    if (!Number.isFinite(receivedAmount) || receivedAmount < 0) {
+    if (!retrySnapshot && (!Number.isFinite(receivedAmount) || receivedAmount < 0)) {
       alert("Payment amount valid enter karein.");
       return;
     }
@@ -642,16 +646,17 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       return;
     }
 
-    const latestProducts = products;
-    for (const item of items) {
-      const matches = latestProducts.filter(p => String(p.id) === String(item.productId));
-      if (matches.length !== 1) {
-        alert(item.name + " ka cloud product record identify nahi hua. Sale save nahi hui.");
-        return;
+    if (!retrySnapshot) {
+      for (const item of items) {
+        const matches = products.filter(p => String(p.id) === String(item.productId));
+        if (matches.length !== 1) {
+          alert(item.name + " ka cloud product record identify nahi hua. Sale save nahi hui.");
+          return;
+        }
       }
     }
 
-    const payload = {
+    const currentPayload = {
       branch_id: branchId,
       customer_id: selectedCustomer?.id || null,
       customer_name: selectedCustomer?.name || customer.trim() || null,
@@ -668,29 +673,32 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       }))
     };
 
-    if (!idempotencyKeyRef.current) {
+    if (!retrySnapshot) {
       try {
         idempotencyKeyRef.current = createCloudIdempotencyKey();
+        pendingCheckoutRef.current = createPosCheckoutSnapshot(currentPayload, idempotencyKeyRef.current);
       } catch (error) {
+        idempotencyKeyRef.current = null;
+        pendingCheckoutRef.current = null;
         alert(error.message);
         return;
       }
     }
 
+    const submittedCheckout = pendingCheckoutRef.current;
     setSavingSale(true);
     try {
       const result = await commitPosSale({
         businessId: session.businessId,
-        idempotencyKey: idempotencyKeyRef.current,
-        payload
+        idempotencyKey: submittedCheckout.idempotencyKey,
+        payload: submittedCheckout.payload
       });
       if (!result?.success || !result?.sale_id || !result?.invoice_number) {
         throw new Error("Cloud database ne sale ki complete confirmation nahi di.");
       }
 
-      // The database transaction is authoritative. Keep the same idempotency
-      // key and cart until cloud stock/history refresh also succeeds.
-      let refreshed = false;
+      // Keep the immutable request/key until the authoritative commit and
+      // the follow-up inventory refresh have both been confirmed.
       try {
         const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
           getCloudBranchProducts(branchId),
@@ -700,14 +708,14 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
         setProducts(cloudProducts);
         setCustomers(cloudCustomers);
         setCloudVouchers(vouchers);
-        refreshed = true;
-        idempotencyKeyRef.current = null;
       } catch (refreshError) {
         setCloudStatus("error");
-        setScanMessage("Sale cloud mein commit ho chuki hai, lekin refresh fail hua. Duplicate se bachne ke liye isi cart ko retry karein.");
-        throw new Error("Sale cloud mein save ho gayi, lekin inventory refresh nahi hua. Same cart ko retry karein; duplicate sale nahi banegi.");
+        setScanMessage("Sale cloud mein commit ho chuki hai. Retry original frozen checkout ko same key ke saath confirm karega; cart edit na karein.");
+        throw new Error("Sale cloud mein save ho gayi, lekin inventory refresh nahi hua. Same checkout ko retry karein; duplicate sale nahi banegi.");
       }
 
+      pendingCheckoutRef.current = null;
+      idempotencyKeyRef.current = null;
       window.dispatchEvent(new Event("salesUpdated"));
       alert(
         "Cloud sale successfully saved!\n" +
@@ -716,7 +724,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
         "\nProfit: Rs. " + money(result.profit) +
         "\nRemaining: Rs. " + money(result.remaining) +
         "\nChange: Rs. " + money(result.change_amount) +
-        (refreshed ? "\nCloud stock and voucher updated." : "\nCloud transaction confirmed; refresh required.")
+        "\nCloud stock and voucher updated."
       );
 
       setCustomer("");
@@ -735,10 +743,9 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       setQuantity(1);
       setScanMessage("Cloud sale saved. Invoice history is synced.");
     } catch (error) {
-      // Keep the same idempotency key for a retry: a timed-out request may
-      // already have committed on the server.
+      // Never rebuild a timed-out request from mutable UI state.
       alert("Cloud sale confirm nahi hui: " + (error?.message || "Unknown error") +
-        "\nCart ko clear na karein. Retry par wahi transaction key use hogi.");
+        "\nOriginal checkout snapshot aur transaction key محفوظ hain. Retry par wahi request jayegi; cart edit/clear na karein.");
     } finally {
       setSavingSale(false);
     }
