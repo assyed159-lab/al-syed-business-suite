@@ -127,7 +127,7 @@ export function buildOfflinePosReplayPayload(envelope) {
     if (!productId || !Number.isFinite(quantity) || quantity <= 0 ||
         !Number.isFinite(expectedUnitPrice) || expectedUnitPrice < 0 ||
         expectedUnitPrice > 999999999999 ||
-        Math.round(expectedUnitPrice * 100) !== expectedUnitPrice * 100) {
+        Number(expectedUnitPrice.toFixed(2)) !== expectedUnitPrice) {
       throw new Error("Offline sale item is missing a valid cached price or quantity.");
     }
     return {
