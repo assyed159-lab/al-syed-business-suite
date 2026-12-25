@@ -717,3 +717,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Keep the self-registration trigger out of the first manual-onboarding implementation. Preferred initial flow remains Super Admin-created shop + owner invitation; optional owner self-registration is later.
 - The current production project still has no designated `app_metadata.platform_admin=true` account, and the verified SMTP / Resend / redirect configuration and secrets remain outstanding. Do not grant platform-admin metadata or deploy billing/device migrations/functions without explicit owner authorization.
 - Next integration must support: new invited owners, existing owner accounts with an explicitly selected existing group, 14-day trial (one device), paid plans with recorded offline payment, subscription renewals, and device licensing. Keep schema enforcement and account/payment activation gated until isolated PostgreSQL tests and real staging verification pass.
+
+## 3D navigation depth polish — PR preparation (2026-12-25)
+
+- Added a CSS-only depth treatment to the workspace sidebar and navigation: layered navy lighting, tactile hover depth on desktop, refined active-item highlight, and icon micro-motion.
+- Mobile navigation avoids desktop hover movement; reduced-motion preferences disable the added transitions.
+- No navigation behavior, permissions, routes, business data, POS, authentication, or database code changed.
+- Awaiting CI/build verification in PR before merge and deployment. The overall 3D visual phase remains in progress.
