@@ -1,0 +1,37 @@
+name: POS Tax and Split Tender Check
+
+on:
+  push:
+    branches:
+      - feature/pos-tax-split-tender-current-main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pos-tax-split-tender:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Run POS tax and split tender regression tests
+        run: node --test tests/posTaxSplitTenderUtils.test.js
+
+      - name: Run full regression suite
+        run: npm test
+
+      - name: Build Application
+        run: npm run build
