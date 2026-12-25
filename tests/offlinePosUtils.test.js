@@ -103,6 +103,11 @@ test("offline replay payload rejects unsupported, conflicted, or malformed recor
   assert.throws(() => buildOfflinePosReplayPayload({
     ...envelope, sale: { ...envelope.sale, items: [{ productId: "p1", quantity: 1, unitPrice: 1.001 }] }
   }));
+  const fractionalPrice = createOfflineSaleEnvelope({
+    ...validSale, items: [{ productId: "p1", quantity: 1, unitPrice: 19.99 }],
+    subtotal: 19.99, discount: 0, total: 19.99, received: 20
+  }, { id: uuid });
+  assert.equal(buildOfflinePosReplayPayload(fractionalPrice).items[0].expected_unit_price, 19.99);
 });
 
 test("offline outbox replay processes sequentially and records server confirmations", async () => {
