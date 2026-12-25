@@ -6,6 +6,7 @@ const migration = readFileSync(new URL("../supabase/migrations/202612260001_cust
 const staffUi = readFileSync(new URL("../src/UserManagement.jsx", import.meta.url), "utf8");
 const customersUi = readFileSync(new URL("../src/Customers.jsx", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const provisioningBase = readFileSync(new URL("../supabase/migrations/202612210042_staff_membership_provisioning.sql", import.meta.url), "utf8");
 const invitation = readFileSync(new URL("../supabase/functions/invite-branch-staff/index.ts", import.meta.url), "utf8");
 
 test("store credit RPCs require distinct customer module permissions", () => {
