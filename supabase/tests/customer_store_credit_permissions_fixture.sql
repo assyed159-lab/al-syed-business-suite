@@ -1,5 +1,5 @@
 -- Disposable PostgreSQL fixture for Customer Store Credit permission migration.
-\\ir inventory_permissions_postgres_fixture.sql
+\ir inventory_permissions_postgres_fixture.sql
 
 -- Minimal transaction RPCs preserve the authorization anchors from production.
 create function public.issue_customer_store_credit(
