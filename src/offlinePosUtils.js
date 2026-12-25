@@ -48,8 +48,9 @@ export function createOfflineSaleEnvelope(input, options = {}) {
     throw new Error("Offline sale ka total subtotal minus discount se match nahi karta.");
   }
 
-  const paymentMethod = String(input.paymentMethod || "cash").toLowerCase();
-  if (!["cash", "card", "jazzcash", "easypaisa", "other"].includes(paymentMethod)) {
+  const paymentMethodInput = String(input.paymentMethod || "cash").trim().toLowerCase();
+  const paymentMethod = paymentMethodInput === "bank transfer" ? "bank" : paymentMethodInput;
+  if (!["cash", "card", "jazzcash", "easypaisa", "bank", "other"].includes(paymentMethod)) {
     throw new Error("Offline sale ka payment method supported nahi.");
   }
 

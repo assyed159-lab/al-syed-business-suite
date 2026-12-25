@@ -46,6 +46,13 @@ test("offline sale envelope accepts fractional jewelry quantities and verifies l
   assert.equal(sale.sale.items[0].quantity, 1.25);
 });
 
+test("offline sale envelope normalizes bank transfer and accepts the bank payment method", () => {
+  const transfer = createOfflineSaleEnvelope({ ...validSale, paymentMethod: "Bank Transfer" }, { id: uuid });
+  assert.equal(transfer.sale.paymentMethod, "bank");
+  const bank = createOfflineSaleEnvelope({ ...validSale, paymentMethod: "bank" }, { id: uuid });
+  assert.equal(bank.sale.paymentMethod, "bank");
+});
+
 test("offline sale envelope rejects unsupported payment methods and non-UUID identifiers", () => {
   assert.throws(() => createOfflineSaleEnvelope(validSale, { id: "not-a-uuid" }));
   assert.throws(() => createOfflineSaleEnvelope({ ...validSale, paymentMethod: "crypto" }, { id: uuid }));
