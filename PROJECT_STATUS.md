@@ -1,3 +1,12 @@
+## POS camera scan and beep — second corrective pass in progress (2026-12-25)
+
+- Owner confirmed PR #181 did not fix the real device: camera opens, but neither QR/barcode decoding nor audible feedback works. The previous fix is not considered complete.
+- Re-inspected the exact html5-qrcode v2.3.8 implementation. The scanner was still restricting decoding to a custom crop and allowing device-native BarcodeDetector selection, which can vary across browser/device implementations.
+- New corrective branch `fix/pos-camera-full-frame-zxing-audio`: force the bundled ZXing decoder for consistent cross-device behavior; remove the QR crop entirely so the full camera frame is decoded; keep QR and retail barcode formats enabled.
+- Add an immediate camera-button audio confirmation and a distinct decode beep, including when a decoded code is not yet linked to an inventory product. Manual successful product additions retain their beep. Camera startup errors now expose the underlying browser/library error rather than hiding it.
+- Changes are frontend-only. No Supabase schema, authentication, payment, financial calculations, stock quantities, or production business data are changed.
+- Pending automated tests/build, PR review, merge/deployment, and owner-device verification. Do not mark the camera/beep issue resolved until the owner confirms it works.
+
 ## POS camera barcode/QR and audio feedback correction — deployed; device verification pending (2026-12-25)
 
 - Follow-up to the user's report that the camera opened but did not decode codes and no confirmation beep was audible after PR #180.
