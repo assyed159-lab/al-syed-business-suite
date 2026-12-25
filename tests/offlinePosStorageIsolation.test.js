@@ -8,7 +8,7 @@ import {
   listOfflineSales
 } from "../src/offlinePosStorage.js";
 
-const uuid = suffix => `8f14e45f-ea3d-4b4a-9f2d-1234567890${suffix}`;
+const uuid = suffix => `8f14e45f-ea3d-4b4a-9f2d-123456789${suffix}`;
 
 async function resetDatabase() {
   await new Promise((resolve, reject) => {
