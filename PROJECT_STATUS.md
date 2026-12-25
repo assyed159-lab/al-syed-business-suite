@@ -724,3 +724,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Mobile navigation avoids desktop hover movement; reduced-motion preferences disable the added transitions.
 - No navigation behavior, permissions, routes, business data, POS, authentication, or database code changed.
 - Awaiting CI/build verification in PR before merge and deployment. The overall 3D visual phase remains in progress.
+
+
+## Mobile dashboard viewport correction — PR validation (2026-12-25)
+
+- Added a mobile-only layout override so the workspace uses natural document scrolling rather than a fixed-height, clipped app shell with a nested scroll container.
+- Desktop and POS layouts are unchanged; the mobile sidebar remains fixed/off-canvas as before.
+- No React behavior, authentication, Supabase, permissions, or business data changed.
+- Awaiting automated build and regression checks in the pull request; not deployed yet.
