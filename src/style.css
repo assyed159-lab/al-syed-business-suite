@@ -1487,3 +1487,64 @@ a:focus-visible {
  .message-item { flex-wrap: wrap; padding: 14px; }
  .message-read-button { margin-left: 51px; }
 }
+
+/* AL SYED 3D BRAND MOTION — restrained, responsive, reduced-motion safe */
+.brand-logo,
+.welcome-logo {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform, filter;
+}
+
+.brand-logo {
+  object-fit: contain;
+  background: transparent;
+  filter:
+    drop-shadow(0 5px 5px rgba(0, 0, 0, .28))
+    drop-shadow(0 0 10px rgba(214, 179, 106, .16));
+  animation: asBrandMarkFloat 6.8s ease-in-out infinite;
+  transform-origin: 50% 55%;
+}
+
+.welcome-logo {
+  filter:
+    drop-shadow(0 12px 12px rgba(0, 0, 0, .28))
+    drop-shadow(0 0 20px rgba(230, 199, 128, .2));
+  animation: asHeroMarkFloat 7.6s ease-in-out infinite;
+  transform-origin: 50% 55%;
+}
+
+@keyframes asBrandMarkFloat {
+  0%, 100% { transform: perspective(700px) translateY(0) rotateX(0deg) rotateY(-4deg); }
+  25% { transform: perspective(700px) translateY(-3px) rotateX(2deg) rotateY(3deg); }
+  50% { transform: perspective(700px) translateY(-1px) rotateX(0deg) rotateY(5deg); }
+  75% { transform: perspective(700px) translateY(-3px) rotateX(-2deg) rotateY(-2deg); }
+}
+
+@keyframes asHeroMarkFloat {
+  0%, 100% { transform: perspective(900px) translateY(0) rotateX(0deg) rotateY(-5deg) scale(1); }
+  30% { transform: perspective(900px) translateY(-6px) rotateX(3deg) rotateY(3deg) scale(1.015); }
+  65% { transform: perspective(900px) translateY(-2px) rotateX(-2deg) rotateY(5deg) scale(1.005); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .brand:hover .brand-logo {
+    animation-play-state: paused;
+    transform: perspective(700px) translateY(-2px) rotateX(7deg) rotateY(-12deg) scale(1.045);
+    filter:
+      drop-shadow(0 9px 8px rgba(0, 0, 0, .32))
+      drop-shadow(0 0 15px rgba(214, 179, 106, .28));
+  }
+  .welcome:hover .welcome-logo {
+    transform: perspective(900px) translateY(-3px) rotateX(5deg) rotateY(-9deg) scale(1.025);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-logo,
+  .welcome-logo {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+}
