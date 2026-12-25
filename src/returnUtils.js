@@ -36,7 +36,9 @@ export function calculateReturnSettlement(sale, amount) {
   const rawReceived = Number(sale?.received ?? sale?.payment ?? 0);
   const rawChange = Number(sale?.changeGiven ?? sale?.change ?? 0);
   if (![rawReturnAmount, rawInvoiceTotal, rawOutstanding, rawReceived, rawChange].every(Number.isFinite) ||
-      rawInvoiceTotal < 0 || rawOutstanding < 0 || rawReceived < 0 || rawChange < 0) {
+      rawInvoiceTotal < 0 || rawOutstanding < 0 || rawReceived < 0 || rawChange < 0 ||
+      rawChange > rawReceived || rawOutstanding > rawInvoiceTotal ||
+      rawReceived - rawChange > rawInvoiceTotal) {
     return { ok: false, error: "Invoice amounts are invalid. Refresh the original invoice before processing this return." };
   }
   const returnAmount = Number(rawReturnAmount.toFixed(2));
