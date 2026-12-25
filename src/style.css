@@ -950,7 +950,8 @@ footer {
     white-space: normal;
   }
 
-  .topbar-bell {
+  /* Keep a comfortable mobile tap target without drawing a square around the bell. */
+  .topbar-actions > button.topbar-bell[aria-label] {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -958,21 +959,23 @@ footer {
     flex: 0 0 42px;
     width: 42px;
     min-width: 42px;
+    min-height: 42px;
     height: 42px;
-    padding: 9px;
+    padding: 0;
     margin: 0;
-    border: 1px solid #e3e8f0;
-    border-radius: 11px;
-    background: #fff;
-    color: #a77e35;
-    box-shadow: 0 3px 12px #15233b12;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #34445b;
+    box-shadow: none;
   }
 
-  .topbar-bell > svg {
+  .topbar-actions > button.topbar-bell[aria-label] > svg {
     display: block;
-    width: 22px;
-    height: 22px;
-    flex: 0 0 22px;
+    width: 23px;
+    height: 23px;
+    flex: 0 0 23px;
+    stroke-width: 2;
   }
 
   .logout-button {
