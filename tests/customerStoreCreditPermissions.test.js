@@ -43,3 +43,13 @@ test("customer credit actions are separately hidden and guarded in the UI", () =
   assert.match(customersUi, /canIssueStoreCredit && <button/);
   assert.match(customersUi, /canRedeemStoreCredit && cloudSalesStatus/);
 });
+
+
+test("staff provisioning migration uses a formatting-independent membership insert anchor", () => {
+  assert.match(
+    provisioningBase,
+    /insert into public\\.branch_memberships\\(\\s*business_id,branch_id,user_id,role,permissions,is_active,updated_at\\s*\\)/,
+  );
+  assert.match(migration, /v_old := 'insert into public\\.branch_memberships';/);
+  assert.doesNotMatch(migration, /v_old := ' insert into public\\.branch_memberships\\(business_id/);
+});
