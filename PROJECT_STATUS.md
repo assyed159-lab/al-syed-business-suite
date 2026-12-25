@@ -1,10 +1,11 @@
-## POS camera barcode/QR and audio feedback correction — merged; deployment pending (2026-12-25)
+## POS camera barcode/QR and audio feedback correction — deployed; device verification pending (2026-12-25)
 
 - Follow-up to the user's report that the camera opened but did not decode codes and no confirmation beep was audible after PR #180.
 - PR #181 passed all 10 GitHub Actions checks, including application Build and disposable PostgreSQL/inventory regression checks, and was squash-merged to `main` as `95bb89e248a0c0957bcf9f6bb0863b052884ce42`.
 - Modern and Classic POS now explicitly enable QR, Data Matrix, Aztec, EAN/UPC, Code 39/93/128, Codabar, ITF, and PDF417 formats, and use a wide scan window suitable for retail barcodes as well as QR codes.
 - Audio feedback now attempts to resume the Web Audio context from suspended/interrupted states before playing the successful-add beep.
-- Main-branch Build and GitHub Pages deployment must complete successfully before asking the user to retest. Camera decoding and audible feedback still require real-device confirmation after deployment.
+- Main-branch Build run #1823 passed; GitHub Pages Deploy run #774 attempt 2 completed successfully and deployed the merged fix.
+- Camera decoding and audible feedback still require real-device confirmation after the user refreshes the deployed site.
 - No Supabase schema, authentication, payment, financial calculation, stock quantity, or production business data changed.
 
 ## Signature 3D Experience — implementation staged for CI (2026-12-25)
