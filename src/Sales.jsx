@@ -981,6 +981,105 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         }
         .pos-mobile-checkout { display:none; }
 
+
+        /* POS WORKSPACE 3D FINISH — visual-only, touch-safe and motion-aware */
+        .pos-brand-header > img {
+          filter: drop-shadow(0 7px 10px rgba(23, 37, 84, .16))
+            drop-shadow(0 0 9px rgba(214, 179, 106, .12));
+        }
+        .pos-cart-row {
+          border-radius: 9px;
+          transition: background .2s ease, border-color .2s ease;
+        }
+        .pos-cart-product strong {
+          text-shadow: 0 1px 0 rgba(255, 255, 255, .8);
+        }
+        .pos-payment-methods button,
+        .pos-product,
+        .pos-cart-controls button,
+        .pos-mobile-save {
+          transition:
+            transform .2s cubic-bezier(.2,.75,.25,1),
+            box-shadow .2s ease,
+            border-color .2s ease,
+            background .2s ease;
+        }
+        .pos-payment-methods button {
+          box-shadow: 0 2px 5px rgba(23, 37, 84, .045),
+            inset 0 1px 0 rgba(255, 255, 255, .9);
+        }
+        .pos-payment-methods button.is-selected {
+          background: linear-gradient(125deg, #243b63, #14243d);
+          border-color: #d6b36a;
+          box-shadow: 0 5px 12px rgba(23, 37, 84, .16),
+            inset 0 1px 0 rgba(255, 255, 255, .12),
+            0 0 0 1px rgba(214, 179, 106, .16);
+        }
+        .pos-product {
+          background: linear-gradient(145deg, #fff 0%, #f8faff 100%);
+          box-shadow: 0 3px 8px rgba(23, 37, 84, .045),
+            inset 0 1px 0 rgba(255, 255, 255, .95);
+        }
+        .pos-product:focus-visible,
+        .pos-payment-methods button:focus-visible,
+        .pos-cart-controls button:focus-visible,
+        .pos-mobile-save:focus-visible {
+          outline: 3px solid rgba(214, 179, 106, .72);
+          outline-offset: 2px;
+        }
+        .pos-stat {
+          background: linear-gradient(145deg, #fff 0%, #f5f8fc 100%);
+          box-shadow: 0 3px 9px rgba(23, 37, 84, .045),
+            inset 0 1px 0 rgba(255, 255, 255, .95);
+        }
+        .pos-mobile-checkout {
+          background: rgba(255, 255, 255, .96);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .pos-product:not(:disabled):hover {
+            transform: translateY(-3px) perspective(700px) rotateX(1deg);
+            border-color: rgba(201, 164, 92, .62);
+            box-shadow: 0 10px 20px rgba(23, 37, 84, .11),
+              inset 0 1px 0 rgba(255, 255, 255, .98);
+          }
+          .pos-payment-methods button:hover,
+          .pos-cart-controls button:hover,
+          .pos-mobile-save:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 13px rgba(23, 37, 84, .12);
+          }
+          .pos-cart-row:hover {
+            background: rgba(239, 244, 251, .58);
+          }
+        }
+        .pos-product:active:not(:disabled),
+        .pos-payment-methods button:active,
+        .pos-cart-controls button:active,
+        .pos-mobile-save:active {
+          transform: translateY(1px) scale(.99);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .pos-cart-row,
+          .pos-payment-methods button,
+          .pos-product,
+          .pos-cart-controls button,
+          .pos-mobile-save {
+            transition: none !important;
+          }
+          .pos-product:not(:disabled):hover,
+          .pos-payment-methods button:hover,
+          .pos-cart-controls button:hover,
+          .pos-mobile-save:hover,
+          .pos-product:active:not(:disabled),
+          .pos-payment-methods button:active,
+          .pos-cart-controls button:active,
+          .pos-mobile-save:active {
+            transform: none !important;
+          }
+        }
+
         @media(max-width:900px) {
           .pos-layout { grid-template-columns:minmax(0,1fr) minmax(300px,.85fr); gap:12px; }
         }

@@ -1,3 +1,10 @@
+## Signature 3D Experience — implementation staged for CI (2026-12-25)
+
+- Unified the existing navy/champagne-gold visual identity across the dashboard, sidebar, startup/logo motion, chart comparison bars, and POS surfaces.
+- Dashboard/chart additions and POS polish are CSS-only; existing business data, calculations, navigation handlers, checkout, payment, stock, authentication, permissions, and database code are unchanged.
+- Touch devices do not receive desktop hover transforms; all added motion respects `prefers-reduced-motion`. The mobile workspace scroll and drawer rules are preserved.
+- Work is on branch `feat/signature-3d-experience-20261225`; it is not live unless automated checks pass, the PR is merged, and the main deployment succeeds.
+
 ## Voucher expiry Pakistan business-date correction — merged and deployed (2026-12-24)
 
 - PR #98: https://github.com/assyed159-lab/al-syed-business-suite/pull/98; squash-merged to `main` as `777eb15e7a4e68f2f5da434fc488654246aa0684`.
