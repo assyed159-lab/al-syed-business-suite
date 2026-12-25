@@ -1,4 +1,4 @@
-import { createOfflineSaleEnvelope } from "./offlinePosUtils.js";
+import { createOfflineSaleEnvelope, isOfflineSnapshotFresh } from "./offlinePosUtils.js";
 
 const DB_NAME = "alsyed_business_suite_offline";
 const DB_VERSION = 2;
@@ -102,6 +102,11 @@ export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, 
 export async function getOfflineBranchSnapshot({ businessId, branchId, userId }) {
   const key = snapshotKey(businessId, branchId, userId);
   return runTransaction([SNAPSHOTS], "readonly", tx => requestResult(tx.objectStore(SNAPSHOTS).get(key)));
+}
+
+export async function getFreshOfflineBranchSnapshot({ businessId, branchId, userId, maxAgeMs, now = Date.now() }) {
+  const snapshot = await getOfflineBranchSnapshot({ businessId, branchId, userId });
+  return isOfflineSnapshotFresh(snapshot, { maxAgeMs, now }) ? snapshot : null;
 }
 
 export async function enqueueOfflineSale(input, options) {

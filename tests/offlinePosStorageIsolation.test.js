@@ -4,6 +4,7 @@ import "fake-indexeddb/auto";
 import {
   saveOfflineBranchSnapshot,
   getOfflineBranchSnapshot,
+  getFreshOfflineBranchSnapshot,
   enqueueOfflineSale,
   listOfflineSales
 } from "../src/offlinePosStorage.js";
@@ -68,6 +69,24 @@ test("branch snapshots are isolated from caller mutations before and after reads
   });
   assert.equal(secondRead.products[0].stock, 8);
   assert.equal(secondRead.customers[0].name, "Walk-in");
+});
+
+test("fresh snapshot reads reject expired and future-dated cache records without deleting them", async () => {
+  await resetDatabase();
+  const identity = { businessId: "business-1", branchId: "branch-1", userId: "user-1" };
+  const now = Date.parse("2026-12-25T12:00:00.000Z");
+
+  await saveOfflineBranchSnapshot({ ...identity, products: [{ id: "product-1" }], cachedAt: "2026-12-25T11:00:00.000Z" });
+  const fresh = await getFreshOfflineBranchSnapshot({ ...identity, now });
+  assert.equal(fresh.products.length, 1);
+
+  await saveOfflineBranchSnapshot({ ...identity, products: [{ id: "product-2" }], cachedAt: "2026-12-24T11:59:59.000Z" });
+  assert.equal(await getFreshOfflineBranchSnapshot({ ...identity, now }), null);
+
+  await saveOfflineBranchSnapshot({ ...identity, products: [{ id: "product-3" }], cachedAt: "2026-12-25T12:00:01.000Z" });
+  assert.equal(await getFreshOfflineBranchSnapshot({ ...identity, now }), null);
+  const retained = await getOfflineBranchSnapshot(identity);
+  assert.equal(retained.products[0].id, "product-3");
 });
 
 test("snapshot validation rejects missing identity, non-array data, and invalid cache dates", async () => {
