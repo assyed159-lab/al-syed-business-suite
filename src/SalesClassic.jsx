@@ -103,7 +103,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
     (async () => {
       try {
         const session = getCloudSessionContext();
-        const restoredCheckout = restorePosCheckoutSnapshot(window.localStorage, session);
+        const restoredCheckout = restorePosCheckoutSnapshot(window.sessionStorage, session);
         if (restoredCheckout) {
           pendingCheckoutRef.current = restoredCheckout;
           pendingCheckoutOwnerRef.current = { businessId: String(session.businessId), userId: String(session.userId) };
@@ -684,7 +684,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       try {
         idempotencyKeyRef.current = createCloudIdempotencyKey();
         pendingCheckoutRef.current = createPosCheckoutSnapshot(currentPayload, idempotencyKeyRef.current);
-        persistPosCheckoutSnapshot(window.localStorage, session, pendingCheckoutRef.current);
+        persistPosCheckoutSnapshot(window.sessionStorage, session, pendingCheckoutRef.current);
       } catch (error) {
         idempotencyKeyRef.current = null;
         pendingCheckoutRef.current = null;
@@ -732,7 +732,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
         throw new Error("Sale cloud mein save ho gayi, lekin inventory refresh nahi hua. Same checkout ko retry karein; duplicate sale nahi banegi.");
       }
 
-      clearPosCheckoutSnapshot(window.localStorage, session);
+      clearPosCheckoutSnapshot(window.sessionStorage, session);
       pendingCheckoutRef.current = null;
       pendingCheckoutOwnerRef.current = null;
       idempotencyKeyRef.current = null;
