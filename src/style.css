@@ -1872,3 +1872,98 @@ a:focus-visible {
     transform: none !important;
   }
 }
+
+
+/* NAVIGATION 3D DEPTH — restrained tactile feedback, no behavior changes */
+.sidebar {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(214, 179, 106, .13), transparent 38%),
+    radial-gradient(ellipse at 100% 82%, rgba(69, 100, 141, .16), transparent 42%),
+    linear-gradient(155deg, #101b30 0%, #14243d 58%, #0d192b 100%);
+  box-shadow:
+    8px 0 28px rgba(10, 19, 34, .13),
+    inset -1px 0 rgba(255, 255, 255, .045);
+}
+
+.brand {
+  position: relative;
+}
+
+.brand-logo {
+  transition: filter .25s ease;
+}
+
+.nav-item {
+  position: relative;
+  transform: translateZ(0);
+  transition:
+    transform .22s cubic-bezier(.2,.75,.25,1),
+    background .22s ease,
+    border-color .22s ease,
+    box-shadow .22s ease,
+    color .22s ease;
+}
+
+.nav-item svg {
+  transition: transform .22s ease, filter .22s ease;
+}
+
+.nav-item:hover {
+  transform: translateX(3px) perspective(600px) rotateY(-2deg);
+  border-color: rgba(214, 179, 106, .16);
+  box-shadow:
+    0 7px 16px rgba(0, 0, 0, .13),
+    inset 0 1px 0 rgba(255, 255, 255, .055);
+}
+
+.nav-item:hover svg {
+  transform: translateZ(5px) scale(1.06);
+  filter: drop-shadow(0 2px 4px rgba(214, 179, 106, .24));
+}
+
+.nav-item.active {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(105deg, rgba(214, 179, 106, .19), rgba(255, 255, 255, .055) 72%),
+    linear-gradient(110deg, #354b68, #263750);
+  border-color: rgba(230, 199, 128, .3);
+}
+
+.nav-item.active::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 7px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, transparent, #f0d28d 24%, #d6b36a 76%, transparent);
+  box-shadow: 0 0 9px rgba(230, 199, 128, .42);
+  pointer-events: none;
+}
+
+.nav-item.active svg {
+  color: #f0d28d;
+  filter: drop-shadow(0 2px 5px rgba(230, 199, 128, .2));
+}
+
+@media (max-width: 650px) {
+  .nav-item:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-item,
+  .nav-item svg,
+  .brand-logo {
+    transition: none !important;
+  }
+  .nav-item:hover,
+  .nav-item:hover svg {
+    transform: none !important;
+  }
+}
