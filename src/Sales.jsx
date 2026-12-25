@@ -970,7 +970,19 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           Offline recovery list abhi load nahi ho saki. Aapki saved sales delete nahi ki gayi hain.
         </div>
       )}
-      <style>{`\n        .pos-camera-frame video {\n          width:100% !important;\n          height:100% !important;\n          max-width:100% !important;\n          max-height:280px !important;\n          object-fit:contain !important;\n        }\n        .pos-camera-frame #reader__scan_region {\n          width:100% !important;\n          min-height:0 !important;\n          height:100% !important;\n        }
+      <style>{`
+        .pos-camera-frame video {
+          width:100% !important;
+          height:100% !important;
+          max-width:100% !important;
+          max-height:280px !important;
+          object-fit:contain !important;
+        }
+        .pos-camera-frame #reader__scan_region {
+          width:100% !important;
+          min-height:0 !important;
+          height:100% !important;
+        }
         .pos-brand-header {
           display:flex; align-items:center; gap:13px;
           padding:4px 2px 15px; margin-bottom:14px;
