@@ -6,6 +6,11 @@ import {
   calculateSplitTender
 } from "../src/posTaxSplitTenderUtils.js";
 
+const sumMoneyInCents = values => values.reduce(
+  (sum, value) => sum + Math.round(value * 100),
+  0
+);
+
 test("disabled tax leaves the discounted checkout total unchanged", () => {
   assert.deepEqual(calculatePosTaxTotals({
     subtotal: 1500, discount: 100, enabled: false, rate: 18
@@ -41,7 +46,7 @@ test("line tax allocations add up exactly despite rounding", () => {
     { id: "c", amount: 33.34 }
   ], 18.01);
   assert.deepEqual(lines.map(line => line.taxAmount), [6, 6, 6.01]);
-  assert.equal(lines.reduce((sum, line) => sum + line.taxAmount, 0), 18.01);
+  assert.equal(sumMoneyInCents(lines.map(line => line.taxAmount)), 1801);
 });
 
 test("tiny tax amounts across many lines never create negative allocations", () => {
@@ -50,7 +55,7 @@ test("tiny tax amounts across many lines never create negative allocations", () 
     0.04
   );
   assert.deepEqual(lines.map(line => line.taxAmount), [0.01, 0.01, 0.01, 0.01, 0, 0]);
-  assert.equal(lines.reduce((sum, line) => sum + line.taxAmount, 0), 0.04);
+  assert.equal(sumMoneyInCents(lines.map(line => line.taxAmount)), 4);
   assert.ok(lines.every(line => line.taxAmount >= 0));
 });
 
