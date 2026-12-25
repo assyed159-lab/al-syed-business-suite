@@ -46,10 +46,7 @@ test("customer credit actions are separately hidden and guarded in the UI", () =
 
 
 test("staff provisioning migration uses a formatting-independent membership insert anchor", () => {
-  assert.match(
-    provisioningBase,
-    /insert into public\\.branch_memberships\\(\\s*business_id,branch_id,user_id,role,permissions,is_active,updated_at\\s*\\)/,
-  );
-  assert.match(migration, /v_old := 'insert into public\\.branch_memberships';/);
-  assert.doesNotMatch(migration, /v_old := ' insert into public\\.branch_memberships\\(business_id/);
+  assert.ok(provisioningBase.includes("insert into public.branch_memberships(\\n    business_id,branch_id,user_id,role,permissions,is_active,updated_at\\n  )"));
+  assert.ok(migration.includes("v_old := 'insert into public.branch_memberships';"));
+  assert.ok(!migration.includes("v_old := ' insert into public.branch_memberships(business_id"));
 });
