@@ -21,7 +21,7 @@ function getAudioContext() {
 export function primePosFeedbackAudio() {
   const context = getAudioContext();
   if (!context) return false;
-  if (context.state === "suspended") {
+  if (context.state !== "running") {
     context.resume().catch(() => {});
   }
   return true;
@@ -56,7 +56,10 @@ export function playPosFeedbackBeep() {
     }
   };
 
-  if (context.state === "suspended") {
+  // Browsers can report "suspended" or "interrupted" after camera use,
+  // tab visibility changes, or device audio-route changes. Always attempt
+  // to resume before playing instead of silently dropping the confirmation.
+  if (context.state !== "running") {
     context.resume().then(play).catch(() => {});
   } else {
     play();

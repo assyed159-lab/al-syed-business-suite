@@ -5,7 +5,7 @@ import {
   RefreshCw, UserRound, Camera, CameraOff, ScanBarcode,
   Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
-import { Html5Qrcode } from "html5-qrcode";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
@@ -452,18 +452,40 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
     try {
       if (scannerRef.current) await stopCamera();
 
-      const scanner = new Html5Qrcode(scannerElementId);
+      const scanner = new Html5Qrcode(scannerElementId, {
+        verbose: false,
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.AZTEC,
+          Html5QrcodeSupportedFormats.CODABAR,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.CODE_93,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.DATA_MATRIX,
+          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.PDF_417,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E
+        ]
+      });
       scannerRef.current = scanner;
 
       await scanner.start(
         { facingMode: "environment" },
         {
-          fps: 10,
+          fps: 12,
+          // A wide scan window is essential for 1D retail barcodes; a square
+          // crop can cut off most of EAN/UPC/Code-128 labels.
           qrbox: (width, height) => {
-            const side = Math.floor(Math.min(width, height) * 0.7);
-            return { width: side, height: side };
-          },
-          aspectRatio: 1
+            const boxWidth = Math.max(160, Math.floor(width * 0.94));
+            const boxHeight = Math.max(100, Math.floor(Math.min(height * 0.62, boxWidth * 0.7)));
+            return {
+              width: Math.min(boxWidth, width),
+              height: Math.min(boxHeight, height)
+            };
+          }
         },
         handleCameraResult,
         () => {}
