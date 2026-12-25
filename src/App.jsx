@@ -930,28 +930,34 @@ export default function App() {
               <h3>Quick Actions</h3>
 
               <div className="quick-actions">
-                <button onClick={() => selectPage("Inventory")}>
-                  <Package /> Manage Inventory
+                <button type="button" onClick={() => selectPage("Inventory")}>
+                  <Package aria-hidden="true" />
+                  <span className="quick-action-label">Manage Inventory</span>
                 </button>
 
-                <button onClick={() => selectPage("Sales & POS")}>
-                  <ShoppingCart /> New Sale
+                <button type="button" onClick={() => selectPage("Sales & POS")}>
+                  <ShoppingCart aria-hidden="true" />
+                  <span className="quick-action-label">New Sale</span>
                 </button>
 
-                <button onClick={() => selectPage("Expenses")}>
-                  <Wallet /> Add Expense
+                <button type="button" onClick={() => selectPage("Expenses")}>
+                  <Wallet aria-hidden="true" />
+                  <span className="quick-action-label">Add Expense</span>
                 </button>
 
-                <button onClick={() => selectPage("Purchases")}>
-                  <ShoppingBag /> New Purchase
+                <button type="button" onClick={() => selectPage("Purchases")}>
+                  <ShoppingBag aria-hidden="true" />
+                  <span className="quick-action-label">New Purchase</span>
                 </button>
 
-                <button onClick={() => selectPage("Customers")}>
-                  <Users /> Customers
+                <button type="button" onClick={() => selectPage("Customers")}>
+                  <Users aria-hidden="true" />
+                  <span className="quick-action-label">Customers</span>
                 </button>
 
-                <button onClick={() => selectPage("Invoices")}>
-                  <FileText /> Invoices
+                <button type="button" onClick={() => selectPage("Invoices")}>
+                  <FileText aria-hidden="true" />
+                  <span className="quick-action-label">Invoices</span>
                 </button>
               </div>
             </section>
