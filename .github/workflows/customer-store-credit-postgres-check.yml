@@ -1,0 +1,66 @@
+name: Customer Store Credit Permission PostgreSQL Check
+
+on:
+  push:
+    branches:
+      - fix/customer-store-credit-permissions-main-sync
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  customer-store-credit-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: store_credit_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d store_credit_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: store_credit_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare disposable PostgreSQL fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/customer_store_credit_permissions_fixture.sql
+
+      - name: Apply stock transfer foundation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222110000_cloud_stock_transfers_atomic.sql
+
+      - name: Apply inventory module permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222140000_inventory_module_permission_enforcement.sql
+
+      - name: Apply active branch module permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261222170000_enforce_active_branch_module_permissions.sql
+
+      - name: Apply Sales create and discount permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223060000_sales_create_discount_permissions.sql
+
+      - name: Apply Sales lifecycle permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223080000_sales_return_refund_exchange_permissions.sql
+
+      - name: Apply consolidated staff module permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223110000_consolidated_staff_module_permissions.sql
+
+      - name: Apply Customer Store Credit permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612260001_customer_store_credit_module_permissions.sql
+
+      - name: Run Customer Store Credit PostgreSQL permission tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/customer_store_credit_permissions.test.sql
