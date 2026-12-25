@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPosCheckoutSnapshot, matchesPosCheckoutSnapshot } from "../src/posCheckoutRetryUtils.js";
+import { createPosCheckoutSnapshot, matchesPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "../src/posCheckoutRetryUtils.js";
 
 test("checkout snapshot preserves the exact submitted payload after caller edits", () => {
   const payload = { branch_id: "b1", received: 2000, items: [{ product_id: "p1", quantity: 1 }] };
