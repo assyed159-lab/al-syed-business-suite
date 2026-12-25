@@ -1679,3 +1679,80 @@ a:focus-visible {
     transform: none !important;
   }
 }
+
+/* BRANDED APP STARTUP — lightweight 3D logo loader */
+.as-loading-screen {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 28px;
+  background:
+    radial-gradient(ellipse at 50% 43%, rgba(214, 179, 106, .12), transparent 34%),
+    linear-gradient(145deg, #0b1425, #142743 58%, #0d192b);
+  color: #fff;
+}
+
+.as-loading-orbit {
+  position: absolute;
+  width: 176px;
+  height: 176px;
+  border: 1px solid rgba(230, 199, 128, .28);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 14px rgba(230, 199, 128, .035),
+    0 0 0 30px rgba(230, 199, 128, .022),
+    0 0 42px rgba(214, 179, 106, .12);
+  animation: asLoadingOrbit 3.6s ease-in-out infinite;
+}
+
+.as-loading-logo {
+  z-index: 1;
+  width: 118px;
+  height: 118px;
+  object-fit: contain;
+  filter:
+    drop-shadow(0 12px 15px rgba(0, 0, 0, .32))
+    drop-shadow(0 0 17px rgba(230, 199, 128, .2));
+  animation: asHeroMarkFloat 6s ease-in-out infinite;
+}
+
+.as-loading-title {
+  margin-top: 25px;
+  color: #f5e9ce;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 5px;
+}
+
+.as-loading-subtitle {
+  margin-top: 7px;
+  color: #d6b36a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 3.4px;
+}
+
+.as-loading-caption {
+  margin-top: 32px;
+  color: #b7c3d5;
+  font-size: 12px;
+  letter-spacing: .4px;
+}
+
+@keyframes asLoadingOrbit {
+  0%, 100% { transform: scale(.94) rotate(0deg); opacity: .72; }
+  50% { transform: scale(1.06) rotate(12deg); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .as-loading-orbit,
+  .as-loading-logo {
+    animation: none !important;
+  }
+}
