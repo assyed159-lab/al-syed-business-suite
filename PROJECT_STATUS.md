@@ -1,3 +1,12 @@
+## POS desktop-only camera correction — checks previously green; desktop-specific refinement in progress (2026-12-25)
+
+- Owner clarified that mobile camera scanning and beep are already working. Only desktop/laptop camera preview opens without decoding.
+- Preserve mobile behavior: rear-camera facingMode selection, existing decoder selection/fallback, scan feedback, and successful product beep remain unchanged.
+- Desktop/laptop browsers now enumerate available cameras and explicitly select a physical webcam (prefer integrated/built-in/webcam labels; avoid common virtual-camera labels), instead of requesting the mobile-oriented environment-facing camera constraint. Fall back to the user-facing camera if enumeration returns no devices.
+- Full-frame decoding and explicit QR/retail barcode format support remain enabled. Keep the bundled/native decoder choice at the library default so supported native decoders can be used where available, with library fallback.
+- Camera-button tap does not add an extra beep; existing successful scan beep is preserved. Unknown-but-decoded codes still receive one decode confirmation.
+- Frontend-only. No database, authentication, payment, financial calculations, stock quantities, or production business data changed.
+- PR #182 initial 10 automated checks passed; these desktop-specific refinements require a fresh check run. Do not merge/deploy until checks pass. User device verification remains pending.
 ## POS camera scan and beep — second corrective pass in progress (2026-12-25)
 
 - Owner confirmed PR #181 did not fix the real device: camera opens, but neither QR/barcode decoding nor audible feedback works. The previous fix is not considered complete.
