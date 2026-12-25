@@ -1,3 +1,10 @@
+## POS workspace 3D surface polish — implementation staged for CI (2026-12-25)
+
+- Added a visual-only refinement to the active POS workspace: layered product tiles and summary cards, restrained desktop hover depth, tactile payment/cart controls, clearer keyboard focus rings, and a softly blurred mobile checkout dock.
+- Touch devices do not receive desktop hover transforms; `prefers-reduced-motion` disables the added transitions and transforms.
+- No checkout, pricing, payment, stock, authentication, offline queue, or database behavior was changed.
+- Change is on branch `feat/pos-3d-surface-polish-20261225` and is not live unless CI passes, the PR is reviewed/merged, and the main deployment succeeds.
+
 ## Voucher expiry Pakistan business-date correction — merged and deployed (2026-12-24)
 
 - PR #98: https://github.com/assyed159-lab/al-syed-business-suite/pull/98; squash-merged to `main` as `777eb15e7a4e68f2f5da434fc488654246aa0684`.
