@@ -62,6 +62,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const [checkoutRetryPending, setCheckoutRetryPending] = useState(false);
   const idempotencyKeyRef = useRef(null);
   const pendingCheckoutRef = useRef(null);
+  const pendingCheckoutOwnerRef = useRef(null);
   const [search, setSearch] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [discount, setDiscount] = useState(0);
@@ -107,6 +108,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         const restoredCheckout = restorePosCheckoutSnapshot(window.localStorage, session);
         if (restoredCheckout) {
           pendingCheckoutRef.current = restoredCheckout;
+          pendingCheckoutOwnerRef.current = { businessId: String(session.businessId), userId: String(session.userId) };
           idempotencyKeyRef.current = restoredCheckout.idempotencyKey;
           setCheckoutRetryPending(true);
           setScanMessage("Pichla checkout confirmation pending hai. Original request restore kar di gayi hai; duplicate sale se bachne ke liye pehle retry karein.");
@@ -688,12 +690,22 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       } catch (error) {
         idempotencyKeyRef.current = null;
         pendingCheckoutRef.current = null;
+        pendingCheckoutOwnerRef.current = null;
         alert(error.message);
         return;
       }
     }
 
     const submittedCheckout = pendingCheckoutRef.current;
+    if (retrySnapshot && (!pendingCheckoutOwnerRef.current ||
+        String(pendingCheckoutOwnerRef.current.businessId) !== String(session.businessId) ||
+        String(pendingCheckoutOwnerRef.current.userId) !== String(session.userId))) {
+      alert("Pending checkout doosre business ya login se linked hai. Original business aur account par wapas ja kar hi retry karein.");
+      return;
+    }
+    if (!retrySnapshot) {
+      pendingCheckoutOwnerRef.current = { businessId: String(session.businessId), userId: String(session.userId) };
+    }
     setSavingSale(true);
     try {
       const result = await commitPosSale({
@@ -724,6 +736,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 
       clearPosCheckoutSnapshot(window.localStorage, session);
       pendingCheckoutRef.current = null;
+      pendingCheckoutOwnerRef.current = null;
       idempotencyKeyRef.current = null;
       setCheckoutRetryPending(false);
       window.dispatchEvent(new Event("salesUpdated"));
