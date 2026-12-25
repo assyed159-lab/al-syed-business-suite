@@ -1,6 +1,9 @@
 name: Customer Store Credit Permission PostgreSQL Check
 
 on:
+  push:
+    branches:
+      - fix/customer-store-credit-current-main
   pull_request:
     branches:
       - main
