@@ -133,6 +133,11 @@ export default function App() {
 
   const messageScope = { userId: user?.user?.id || user?.id || "local", businessId: user?.business_id || "default" };
 
+  // Restore the workspace to its first screen after authentication/session changes.
+  useEffect(() => {
+    if (!authLoading && user) scrollWorkspaceToTop();
+  }, [authLoading, user]);
+
   useEffect(() => {
     const refreshCount = () => setMessageUnreadCount(readAppMessages(messageScope).filter(item => !item.readAt).length);
     refreshCount();
