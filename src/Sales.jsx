@@ -17,6 +17,7 @@ import { listOfflineSales } from "./offlinePosStorage.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
+import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -346,6 +347,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     setQuantity(1);
     setSearch("");
     setScanMessage(currentProduct.name + " cart mein add ho gaya.");
+    playPosFeedbackBeep();
     return true;
   }
 
@@ -419,6 +421,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   }
 
   async function startCamera() {
+    primePosFeedbackAudio();
     if (!window.isSecureContext) {
       setCameraMessage("Camera ke liye HTTPS website zaroori hai.");
       return;
