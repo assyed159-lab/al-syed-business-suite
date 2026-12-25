@@ -620,11 +620,11 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   async function saveSale() {
     if (savingSale) return;
     const retrySnapshot = pendingCheckoutRef.current;
-    if (cloudStatus === "offline-ready") {
+    if (!retrySnapshot && cloudStatus === "offline-ready") {
       alert("Cached inventory sirf offline viewing aur cart preparation ke liye hai. Offline checkout abhi activate nahi; sale save nahi hui. Internet reconnect karein.");
       return;
     }
-    if (cloudStatus !== "ready") {
+    if (!retrySnapshot && cloudStatus !== "ready") {
       alert("Cloud POS abhi ready nahi. Internet aur branch connection check karein.");
       return;
     }
