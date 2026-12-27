@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import BarcodeScanner from "./BarcodeScanner.jsx";
 import {
   getCloudBranchInventory,
@@ -13,6 +13,7 @@ import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
 import { buildCsv } from "./csvExportUtils.js";
 import { parseInventoryQuantity } from "./inventoryQuantityUtils.js";
 import { getVisibleStockMovements } from "./stockMovementHistoryUtils.js";
+import { primePosFeedbackAudio } from "./posFeedbackSound.js";
 
 const colors = {
   primary: "#6d28d9",
@@ -165,6 +166,13 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   const [activeTab, setActiveTab] = useState("all");
   const [showProductForm, setShowProductForm] = useState(false);
   const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
+  const scannerAudioReadyRef = useRef(null);
+
+  function openBarcodeScanner() {
+    // Unlock audio synchronously from the trusted tap/click that opens the camera.
+    scannerAudioReadyRef.current = primePosFeedbackAudio();
+    setShowBarcodeScanner(true);
+  }
 
   const [form, setForm] = useState({
     name: "",
@@ -815,6 +823,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
 
       {showBarcodeScanner && (
         <BarcodeScanner
+          audioReady={scannerAudioReadyRef.current}
           onDetected={value => {
             update("barcode", value);
             setShowBarcodeScanner(false);
@@ -858,7 +867,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
               <input placeholder="Scan or enter barcode" value={form.barcode}
                 onChange={e => update("barcode", e.target.value)} style={inputStyle} />
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                <button type="button" onClick={() => setShowBarcodeScanner(true)}
+                <button type="button" onClick={openBarcodeScanner}
                   style={{ ...buttonStyle(colors.primary), display: "inline-flex", alignItems: "center", gap: 7 }}>
                   <span aria-hidden="true">▣</span> Scan with Camera
                 </button>
