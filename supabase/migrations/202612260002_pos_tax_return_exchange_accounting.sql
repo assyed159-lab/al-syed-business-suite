@@ -213,7 +213,7 @@ $old$;
     else round(v_replacement_base_value+v_replacement_tax,2)
   end;
   v_replacement_cost:=round(v_replacement_cost,2);
-$old$;
+$new$;
   v_old_totals text := $old$
   v_new_total:=greatest(round(v_sale.total-v_return_value+v_replacement_value,2),0);
   v_new_received:=greatest(round(v_sale.received+v_payment-v_credit,2),0);
@@ -230,7 +230,7 @@ $old$;
   v_new_cost:=greatest(round(v_sale.cost-v_return_cost+v_replacement_cost,2),0);
   v_new_profit:=round(v_new_total-v_new_tax-v_new_cost,2);
   v_new_points:=case when v_customer_id is null then 0 else floor(greatest(v_new_total-v_new_tax,0)/100)::integer end;
-$old$;
+$new$;
   v_old_exchange_insert text := $old$
   insert into public.sales_exchanges(
     business_id,branch_id,sale_id,invoice_number,customer_id,customer_name,
