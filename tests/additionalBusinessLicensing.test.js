@@ -28,7 +28,7 @@ test("additional shops are group-owner/admin only and require a paid pending lic
 });
 
 test("new shop UI warns about no trial and routes owners to payment until verified", () => {
-  assert.match(screen, /no 14-day free trial/);
+  assert.match(screen, /14-day free trial nahi milega/);
   assert.match(screen, /Create Pending Paid Shop/);
   assert.match(screen, /createAdditionalBusiness/);
   assert.match(payments, /status === "pending"/);
