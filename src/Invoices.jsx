@@ -289,7 +289,7 @@ td small { display: block; color: #818a99; margin-top: 3px; }
   <section class="totals">
     <div class="total-row"><span>Subtotal</span><strong>${money(sale.subtotal, currency)}</strong></div>
     <div class="total-row"><span>Discount</span><strong>${money(sale.discount, currency)}</strong></div>
-    ${Number(sale.taxAmount || 0) > 0 ? `<div class="total-row"><span>${escapeHtml(sale.taxLabel || "Tax")} (${money(sale.taxRate || 0, currency)}% ${escapeHtml(sale.taxMode || "exclusive")})</span><strong>${money(sale.taxAmount, currency)}</strong></div>` : ""}
+    ${Number(sale.taxAmount || 0) > 0 ? `<div class="total-row"><span>${escapeHtml(sale.taxLabel || "Tax")} (${Number(sale.taxRate || 0).toLocaleString("en-PK", { maximumFractionDigits: 4 })}% ${escapeHtml(sale.taxMode || "exclusive")})</span><strong>${money(sale.taxAmount, currency)}</strong></div>` : ""}
     <div class="total-row grand"><span>Grand Total</span><strong>${money(sale.total, currency)}</strong></div>
     ${Array.isArray(sale.paymentHistory) && sale.paymentHistory.length > 1
       ? `<div class="total-row"><span>Payment Method</span><strong>Split payment</strong></div>${sale.paymentHistory.map(payment => `<div class="total-row"><span>${escapeHtml(String(payment.method || "other").replace(/_/g, " "))}</span><strong>${money(payment.amount, currency)}</strong></div>`).join("")}`
@@ -696,7 +696,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
                   <div key={"payment-method-" + payment.id}><span>{String(payment.method || "other").replace(/_/g, " ").replace(/^./, value => value.toUpperCase())}</span><strong>{money(payment.amount, business.currency)}</strong></div>
                 ))}
                 {Number(selected.taxAmount || 0) > 0 && (
-                  <div><span>{selected.taxLabel || "Tax"} ({money(selected.taxRate || 0)}% {selected.taxMode || "exclusive"})</span><strong>{money(selected.taxAmount, business.currency)}</strong></div>
+                  <div><span>{selected.taxLabel || "Tax"} ({Number(selected.taxRate || 0).toLocaleString("en-PK", { maximumFractionDigits: 4 })}% {selected.taxMode || "exclusive"})</span><strong>{money(selected.taxAmount, business.currency)}</strong></div>
                 )}
                 <div><span>Cash / Gateway Received</span><strong>{money((selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0), business.currency)}</strong></div>
                 <div><span>Store Credit Applied</span><strong>{money(selected.storeCreditApplied || 0, business.currency)}</strong></div>
