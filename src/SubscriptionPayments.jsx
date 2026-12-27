@@ -144,6 +144,9 @@ export default function SubscriptionPayments() {
         <p style={{ color: "#64748b", fontSize: 13, lineHeight: 1.6 }}>
           JazzCash, Easypaisa ya Bank Transfer ka transaction reference submit karein. Payment verify hone tak plan active nahi hoga.
         </p>
+        <p role="note" style={{ color: "#92400e", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, padding: 11, fontSize: 12, lineHeight: 1.5 }}>
+          Official plan prices aur payment account details abhi app mein configure nahi hain. Al Syed Group se official amount aur verified payment details milne se pehle paisay transfer na karein.
+        </p>
         <form onSubmit={submit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>
           <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
             Subscription plan
