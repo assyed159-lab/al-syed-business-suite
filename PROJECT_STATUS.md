@@ -1,3 +1,12 @@
+## Hosting and backend portability — PR #207 (2026-12-27)
+
+- PR #207: https://github.com/assyed159-lab/al-syed-business-suite/pull/207.
+- Adds a configurable `VITE_BASE_PATH` while preserving `/al-syed-business-suite/` as the GitHub Pages default; `VITE_BASE_PATH=/` builds the app for a future root-domain/own-server deployment.
+- Adds build-time `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` overrides while retaining the current production project defaults. These are public client values only; never expose service-role keys or server secrets in the browser bundle.
+- CI now verifies both the existing GitHub Pages PWA manifest path and the future root-domain PWA manifest path. The latest code/workflow run before the final documentation-only commit passed all 9/9 workflows, including full Node tests, application build, root-path build/manifest validation, and disposable PostgreSQL integration checks.
+- Documents exact-origin `APP_ALLOWED_ORIGINS`, staff invitation redirect and Supabase Auth URL settings, plus the staged data/Auth/storage/Edge Function migration order.
+- No production Supabase data/schema/Auth/secrets, billing, domain, hosting, or Edge Function settings changed. No paid resources created. Merge/deploy only after the latest commit's checks pass; this change preserves current live defaults.
+
 ## Live deployment and current queue — 2026-12-27 (latest verified)
 
 - PR #206 — Cash Register staff review controls merged and deployed to `main` as `fb2fee725d88ed4331f677d16e197dd10e525b6f` after explicit owner authorization. All 9/9 PR workflows passed (375 Node tests, production build and disposable PostgreSQL permission integration); main Build #1952 and GitHub Pages Deploy #805 both succeeded. Staff can Approve/Reject only with the active-branch `cash_register.approve` / `cash_register.reject` grants; opening balances, ledger summaries and daily closing remain admin-only. UI-only; no new migration or live financial data change. PRs #204 and #205 are closed as superseded.
