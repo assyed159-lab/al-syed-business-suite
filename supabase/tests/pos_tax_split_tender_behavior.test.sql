@@ -310,3 +310,104 @@ end
 $$;
 
 select 'POS return/exchange transaction behavior passed: repeated partial tax reversal, restock, tax-aware due limit, replacement tax, profit and ledger' as result;
+
+
+-- When the returned value exceeds the replacement value, issue customer store
+-- credit for the tax-adjusted difference and reverse pre-tax loyalty correctly.
+do $$
+declare
+  v_business uuid := '10000000-0000-0000-0000-000000000001';
+  v_branch uuid := '20000000-0000-0000-0000-000000000001';
+  v_product_a uuid := '30000000-0000-0000-0000-000000000001';
+  v_product_c uuid := '30000000-0000-0000-0000-000000000003';
+  v_customer uuid := '80000000-0000-0000-0000-000000000001';
+  v_user uuid := '40000000-0000-0000-0000-000000000001';
+  v_sale_key uuid := '50000000-0000-0000-0000-000000000005';
+  v_exchange_key uuid := '70000000-0000-0000-0000-000000000003';
+  v_sale_id uuid;
+  v_item_id uuid;
+  v_exchange_id uuid;
+  v_credit_id uuid;
+  v_payload jsonb;
+  v_sale_result jsonb;
+  v_result jsonb;
+  v_total numeric(14,2);
+  v_tax numeric(14,2);
+  v_base numeric(14,2);
+  v_received numeric(14,2);
+  v_due numeric(14,2);
+  v_profit numeric(14,2);
+  v_points integer;
+  v_count integer;
+  v_qty numeric(14,3);
+begin
+  perform set_config('request.jwt.claim.sub',v_user::text,true);
+  insert into public.customers(id,business_id,branch_id,name,loyalty_points)
+  values(v_customer,v_business,v_branch,'Credit Test Customer',0);
+  insert into public.products(id,business_id,branch_id,name,code,sale_price,purchase_price,quantity)
+  values(v_product_c,v_business,v_branch,'Lower value replacement','R-003',50,20,5);
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,'customer_id',v_customer,
+    'items',jsonb_build_array(jsonb_build_object('product_id',v_product_a,'quantity',1)),
+    'received',110,
+    'payment_allocations',jsonb_build_array(jsonb_build_object('method','cash','amount',110)),
+    'cash_received',110
+  );
+  v_sale_result:=public.commit_pos_sale(v_business,v_sale_key,v_payload);
+  v_sale_id:=(v_sale_result->>'sale_id')::uuid;
+  select id into v_item_id from public.sale_items where sale_id=v_sale_id;
+  select loyalty_points into v_points from public.customers where id=v_customer;
+  if v_points<>1 then raise exception 'Customer did not earn pre-tax loyalty points on original sale'; end if;
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,'sale_id',v_sale_id,'payment_received',0,
+    'payment_method','cash',
+    'returned_items',jsonb_build_array(jsonb_build_object('sale_item_id',v_item_id,'quantity',1)),
+    'replacement_items',jsonb_build_array(jsonb_build_object('product_id',v_product_c,'quantity',1))
+  );
+  v_result:=public.commit_sales_exchange(v_business,v_exchange_key,v_payload);
+  v_exchange_id:=(v_result->>'exchange_id')::uuid;
+  v_credit_id:=(v_result->>'credit_id')::uuid;
+  if (v_result->>'replacement_value')::numeric<>55
+     or (v_result->>'returned_tax_amount')::numeric<>10
+     or (v_result->>'replacement_tax_amount')::numeric<>5
+     or (v_result->>'customer_credit')::numeric<>55 then
+    raise exception 'Store credit did not use tax-adjusted return and replacement values: %',v_result;
+  end if;
+
+  select total,tax_amount,taxable_base,received,remaining,profit
+    into v_total,v_tax,v_base,v_received,v_due,v_profit
+  from public.sales where id=v_sale_id;
+  if v_total<>55 or v_tax<>5 or v_base<>50
+     or v_received<>55 or v_due<>0 or v_profit<>30 then
+    raise exception 'Credit exchange did not update invoice totals and pre-tax profit correctly';
+  end if;
+  select loyalty_points into v_points from public.customers where id=v_customer;
+  if v_points<>0 then raise exception 'Exchange did not reverse earned pre-tax loyalty points'; end if;
+
+  select id,remaining into v_credit_id,v_total
+  from public.customer_store_credits where id=v_credit_id;
+  if v_total<>55 then raise exception 'Issued customer credit balance is incorrect'; end if;
+  select count(*) into v_count from public.customer_store_credit_transactions
+  where credit_id=v_credit_id and transaction_type='issue' and amount=55 and balance_after=55;
+  if v_count<>1 then raise exception 'Store credit issue transaction is missing or duplicated'; end if;
+
+  v_result:=public.commit_sales_exchange(v_business,v_exchange_key,v_payload);
+  if (v_result->>'exchange_id')::uuid<>v_exchange_id then
+    raise exception 'Store-credit exchange replay did not return original exchange';
+  end if;
+  select count(*) into v_count from public.customer_store_credits where idempotency_key=v_exchange_key;
+  if v_count<>1 then raise exception 'Store-credit exchange replay issued duplicate credit'; end if;
+  select count(*) into v_count from public.customer_store_credit_transactions
+  where idempotency_key=v_exchange_key and transaction_type='issue';
+  if v_count<>1 then raise exception 'Store-credit exchange replay duplicated issue event'; end if;
+
+  select quantity into v_qty from public.products where id=v_product_a;
+  if v_qty<>4 then raise exception 'Credit exchange did not restock returned product'; end if;
+  select quantity into v_qty from public.products where id=v_product_c;
+  if v_qty<>4 then raise exception 'Credit exchange did not decrement replacement product'; end if;
+end
+$$;
+
+select 'POS customer store-credit exchange behavior passed: tax-adjusted credit, loyalty reversal and idempotent replay' as result;
