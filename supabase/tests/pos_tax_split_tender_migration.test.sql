@@ -50,8 +50,9 @@ begin
   if position('Payment exceeds exchange amount due' in v_exchange)
        <= position('v_replacement_value:=case' in v_exchange)
      or position('Walk-in invoice cannot receive customer store credit' in v_exchange)
-       <= position('v_replacement_value:=case' in v_exchange) then
-    raise exception 'Exchange payment and credit validation must run after replacement tax is calculated';
+       <= position('v_replacement_value:=case' in v_exchange)
+     or position('v_sale.remaining-v_return_value+v_replacement_value' in v_exchange)=0 then
+    raise exception 'Exchange payment and credit validation must use the tax-adjusted replacement value and original due';
   end if;
 end
 $$;
