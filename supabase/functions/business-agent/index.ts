@@ -1,7 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { selectBusinessMembershipForBranch } from "./access.js";
 import { resolvePaidAiProviderConfig } from "./aiProviderConfig.js";
-import { resolvePaidAiProviderConfig } from "./aiProviderConfig.js";
 
 const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") || "https://assyed159-lab.github.io")
   .split(",")
