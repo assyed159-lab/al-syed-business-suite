@@ -847,3 +847,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Main-branch Build run #1820 and GitHub Pages Deploy run #772 both completed successfully for main commit `1a22e7d1140407c39ee5cd6691e93efd7a6b1d4c`, which includes the merged fix and project status update.
 - The fix is deployed to https://assyed159-lab.github.io/al-syed-business-suite/. Final audible confirmation on the user's browser/device is still pending.
 - Code-only frontend change: no Supabase migration, authentication, payment, financial calculation, inventory quantity, or production business data was changed.
+
+
+## Laptop camera startup regression — root cause confirmed and correction in PR preparation (2026-12-26)
+
+- Owner reported that the laptop camera now opens briefly and immediately closes; mobile POS and Inventory remain fully working.
+- Confirmed root cause in PR #188: html5-qrcode requires its first start(cameraIdOrConfig, ...) argument to be either a camera ID string or a one-key selector object (deviceId or facingMode). The desktop helper incorrectly combined width, height, frameRate, and the selector in that first argument, causing the library to reject camera startup before decoding.
+- Corrective implementation separates the one-key camera selector from HD videoConstraints, which are passed through the supported second start() configuration argument. Applied to Modern POS, Classic POS, and Inventory.
+- Mobile camera selection, native decoder, audio/beep, and preview paths remain unchanged; mobile receives no desktop video constraints.
+- Added regression tests asserting the selector object has exactly one key and HD constraints are separate.
+- Frontend-only. No Supabase, authentication, payment, finance, stock, sales, or production business data changes.
+- Pending PR CI/build verification, merge/deployment, and owner laptop retest. Do not mark laptop camera issue resolved until the owner confirms both POS and Inventory.
