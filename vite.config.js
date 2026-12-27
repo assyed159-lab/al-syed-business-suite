@@ -7,7 +7,11 @@ function normalizeBasePath(value) {
   const candidate = String(value || "/al-syed-business-suite/").trim();
   if (candidate === "/") return "/";
   const withLeadingSlash = candidate.startsWith("/") ? candidate : `/${candidate}`;
-  return `${withLeadingSlash.replace(/\\/+$/, "")}/`;
+  let normalized = withLeadingSlash;
+  while (normalized.length > 1 && normalized.endsWith("/")) {
+    normalized = normalized.slice(0, -1);
+  }
+  return normalized === "/" ? "/" : `${normalized}/`;
 }
 
 const basePath = normalizeBasePath(process.env.VITE_BASE_PATH);
