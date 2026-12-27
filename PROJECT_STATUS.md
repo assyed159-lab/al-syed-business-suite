@@ -1,3 +1,14 @@
+## Continuation checkpoint — 2026-12-27
+
+- Verified current `main` is `af36fb4f685f8a89aec2429167a4c5cab41f28f0`; Build #1978 and GitHub Pages Deploy #811 both completed successfully. Live app: https://assyed159-lab.github.io/al-syed-business-suite/.
+- The persistent cloud-data explanation is already presented in Messages Center under “Cloud inventory & data status”; the top bar retains the Messages bell and unread count. Offline/cloud connection warnings remain visible when the connection is unavailable because they are actionable.
+- PR #214 remains Draft and has 11/11 successful checks on `f4623dcf6405793410d9c8d8efa629bddfd9614d`. It changes the production Business Agent authorization and paid-AI provider gate; isolated staging is still required. Do not deploy its Edge Function or alter secrets.
+- PR #195 currently has 14/14 successful checks on `785b5a345ad44f178b7caaf8089dbbc105e948f7`, including its dedicated PostgreSQL tax/split-tender workflow, 384 Node tests and production build. It remains Draft because financial RPCs/migrations require isolated staging and explicit owner authorization.
+- PRs #198–#202 remain Draft/staging-gated for store-credit authorization, logo storage/entitlement, owner registration/trial, subscription/device licensing and additional-shop licensing. Preserve their dependency order: #200 → #201 → #202.
+- Offline POS checkout is not ready: current checkout still refuses offline sale creation. IndexedDB recovery/outbox primitives do not mean offline checkout is implemented. Keep cloud checkout behavior unchanged until the full snapshot, idempotent reconciliation, conflict and recovery flow is validated.
+- Laptop camera scanning remains intentionally removed per owner request. Mobile POS and Inventory scanning are preserved and owner-confirmed working; laptop users use manual entry or USB/Bluetooth keyboard-wedge scanners.
+- No production Supabase schema, Edge Function, secrets, authentication, subscriptions, payments, inventory, sales, cash ledger or financial records were changed during this continuation. No paid resource was created.
+
 ## Hosting and backend portability — PR #207 (2026-12-27)
 
 - PR #207: https://github.com/assyed159-lab/al-syed-business-suite/pull/207.
@@ -33,7 +44,7 @@
 
 ## Current verified development queue — 2026-12-27
 
-- PR #195 — POS tax and split tender: 11/11 workflows passed; financial rollout remains gated for explicit owner review and production migration approval.
+- PR #195 — POS tax and split tender: 14/14 workflows passed; financial rollout remains gated for explicit owner review and production migration approval.
 - PR #197 — mobile scanner preservation and laptop camera removal: merged to main; Build and Deploy passed. Mobile rear-camera scanning and beep paths remain; desktop camera UI/startup are disabled. Desktop product search, manual entry and USB/Bluetooth keyboard-wedge scanning remain available. Owner reports mobile POS and Inventory scanning work correctly.
 - PR #198 — separate issue/redeem store-credit permissions: 10/10 workflows passed; production permission migration remains gated.
 - PR #199 — paid white-label branding: 10/10 workflows passed; real Supabase staging verification and subscription entitlement activation remain gated.
