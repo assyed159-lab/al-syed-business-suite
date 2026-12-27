@@ -1817,7 +1817,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
                       Amount applied
                       <input type="number" min="0" step="0.01" value={entry.amount} onChange={e => setSplitPayments(old => old.map(row => row.id === entry.id ? { ...row, amount: e.target.value } : row))} style={{ ...inputStyle, marginTop: 5 }} />
                     </label>
-                    <button type="button" disabled={splitPayments.length <= 2} onClick={() => setSplitPayments(old => old.filter(row => row.id !== entry.id))} style={{ ...buttonStyle, padding: "9px 10px", color: "#b91c1c" }} aria-label={"Remove payment method " + (index + 1)}>×</button>
+                    <button type="button" disabled={splitPayments.length <= 1} onClick={() => setSplitPayments(old => old.filter(row => row.id !== entry.id))} style={{ ...buttonStyle, padding: "9px 10px", color: "#b91c1c" }} aria-label={"Remove payment method " + (index + 1)}>×</button>
                   </div>
                 ))}
                 <button type="button" onClick={() => setSplitPayments(old => [...old, { id: "split-" + Date.now(), method: "easypaisa", amount: "" }])} disabled={splitPayments.length >= 10} style={{ ...buttonStyle, justifySelf: "start" }}>+ Add payment method</button>
