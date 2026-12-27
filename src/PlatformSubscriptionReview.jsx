@@ -32,6 +32,7 @@ export default function PlatformSubscriptionReview() {
     event.preventDefault();
     const form = event.currentTarget;
     const decision = event.nativeEvent?.submitter?.value || "approved";
+    if (decision === "approved" && !window.confirm("Confirm: kya aap ne payment provider/bank record se exact amount verify kar li hai aur ab subscription activate karni hai?")) return;
     const data = new FormData(form);
     setBusyId(payment.id);
     setError("");
