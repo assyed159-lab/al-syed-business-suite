@@ -34,8 +34,21 @@ jobs:
       - name: Build Application
         run: npm run build
 
+      - name: Verify GitHub Pages PWA Manifest
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; const manifest = JSON.parse(fs.readFileSync('dist/manifest.webmanifest', 'utf8')); if (manifest.start_url !== '/al-syed-business-suite/' || manifest.scope !== '/al-syed-business-suite/') throw new Error('GitHub Pages manifest base path mismatch');"
+
+      - name: Build Root-Domain Configuration
+        env:
+          VITE_BASE_PATH: /
+        run: npm run build -- --outDir dist-root
+
+      - name: Verify Root-Domain PWA Manifest
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; const manifest = JSON.parse(fs.readFileSync('dist-root/manifest.webmanifest', 'utf8')); if (manifest.start_url !== '/' || manifest.scope !== '/') throw new Error('Root-domain manifest base path mismatch');"
+
       - name: Verify Build Output
-        run: test -f dist/index.html
+        run: test -f dist/index.html && test -f dist-root/index.html
 
       - name: Upload Build Files
         uses: actions/upload-artifact@v4
