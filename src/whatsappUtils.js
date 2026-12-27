@@ -30,9 +30,13 @@ export function buildWhatsAppInvoiceMessage({ sale, business, invoiceNumber, for
     "",
     sale.subtotal !== undefined ? `Subtotal: ${money(sale.subtotal, currency)}` : "",
     Number(sale.discount || 0) > 0 ? `Discount: ${money(sale.discount, currency)}` : "",
+    Number(sale.taxAmount || 0) > 0 ? `${sale.taxLabel || "Tax"} (${Number(sale.taxRate || 0)}% ${sale.taxMode || "exclusive"}): ${money(sale.taxAmount, currency)}` : "",
     sale.voucherCode ? `Voucher: ${sale.voucherCode}` : "",
     `TOTAL: ${money(sale.total, currency)}`,
-    `Payment Method: ${sale.paymentMethod || "Not recorded"}`,
+    Array.isArray(sale.paymentHistory) && sale.paymentHistory.length > 1 ? "Payment Methods:" : `Payment Method: ${sale.paymentMethod || "Not recorded"}`,
+    ...(Array.isArray(sale.paymentHistory) && sale.paymentHistory.length > 1
+      ? sale.paymentHistory.map(payment => `- ${String(payment.method || "other").replace(/_/g, " ")}: ${money(payment.amount, currency)}`)
+      : []),
     `Received: ${money(sale.received, currency)}`,
     `Remaining: ${money(sale.remaining, currency)}`,
     Number(sale.change || 0) > 0 ? `Change returned: ${money(sale.change, currency)}` : "",
