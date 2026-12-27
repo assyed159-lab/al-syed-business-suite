@@ -5,10 +5,10 @@ insert into auth.users(id,raw_user_meta_data,email_confirmed_at) values (
   '{"onboarding_type":"business_owner","full_name":"Test Owner","business_name":"Synthetic Test Shop","group_name":"Al Syed Group"}',
   null
 );
-do $
+do $$
 begin
   if exists(select 1 from public.business_groups) then raise exception 'Unconfirmed signup must not provision a workspace'; end if;
-end $;
+end $$;
 update auth.users set email_confirmed_at=now() where id='10000000-0000-4000-8000-000000000001';
 do $$
 declare
