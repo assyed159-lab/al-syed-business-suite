@@ -46,7 +46,7 @@ export function calculatePosTaxTotals({
  * Distributes a sale-level tax amount over discounted line values.
  * Largest-remainder allocation keeps the sum equal to the exact invoice tax.
  */
-export function allocatePosTaxToLines(lines = [], taxAmount = 0) {
+export function allocatePosTaxToLines(lines = [], taxAmount = 0, mode = "exclusive") {
   const source = Array.isArray(lines) ? lines : [];
   const safeTax = Math.max(0, roundMoney(taxAmount));
   const weights = source.map(line => Math.max(0, roundMoney(line?.amount)));
@@ -73,7 +73,7 @@ export function allocatePosTaxToLines(lines = [], taxAmount = 0) {
     return {
       ...line,
       taxAmount: amount,
-      taxInclusiveTotal: roundMoney(weights[index] + amount)
+      taxInclusiveTotal: mode === "inclusive" ? weights[index] : roundMoney(weights[index] + amount)
     };
   });
 }
