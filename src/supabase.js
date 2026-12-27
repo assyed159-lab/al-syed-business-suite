@@ -950,11 +950,15 @@ export async function submitBusinessSubscriptionPayment({ requestedPlan, amount,
   if (!session?.access_token || !session?.business_id || session.offline) {
     throw new Error("Payment request ke liye online login zaroori hai.");
   }
-  const value = Number(amount);
+  const amountText = String(amount ?? "").trim();
+  if (!/^\\d{1,12}(?:\\.\\d{1,2})?$/.test(amountText)) {
+    throw new Error("Amount mein maximum 2 decimal places allowed hain.");
+  }
+  const value = Number(amountText);
   const reference = String(paymentReference || "").trim();
   const note = String(payerNote || "").trim();
   if (!["basic", "pro"].includes(requestedPlan)) throw new Error("Valid subscription plan select karein.");
-  if (!Number.isFinite(value) || value <= 0 || value > 999999999999) throw new Error("Valid payment amount enter karein.");
+  if (!Number.isFinite(value) || value <= 0 || value > 999999999999.99) throw new Error("Valid payment amount enter karein.");
   if (!["jazzcash", "easypaisa", "bank"].includes(paymentMethod)) throw new Error("JazzCash, Easypaisa ya Bank select karein.");
   if (reference.length < 4 || reference.length > 120) throw new Error("Transaction/reference number 4 se 120 characters ka hona chahiye.");
   if (note.length > 500) throw new Error("Payment note 500 characters se chhota rakhein.");
