@@ -253,6 +253,15 @@ declare
 begin
   select group_id into v_group_id from public.businesses where name='Test Shop';
   if v_group_id is null then raise exception 'Existing owner group not found for additional shop test'; end if;
+  if has_table_privilege('authenticated','public.business_creation_requests','select') then
+    raise exception 'Authenticated clients can read private shop creation request keys';
+  end if;
+  if has_function_privilege('anon','public.create_additional_business(uuid,text,text,uuid)','execute') then
+    raise exception 'Anonymous clients can execute additional shop creation';
+  end if;
+  if not has_function_privilege('authenticated','public.create_additional_business(uuid,text,text,uuid)','execute') then
+    raise exception 'Authenticated group owners cannot execute additional shop creation';
+  end if;
 
   insert into auth.users(id,raw_user_meta_data,raw_app_meta_data,email_confirmed_at)
   values ('40000000-0000-4000-8000-000000000003','{"full_name":"Test Group Admin"}'::jsonb,'{}'::jsonb,now());
