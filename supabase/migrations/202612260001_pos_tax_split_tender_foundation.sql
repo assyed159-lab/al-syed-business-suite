@@ -255,7 +255,7 @@ $old$;
       else round(v_tax_amount * v_tax_cumulative / v_discounted_amount,2) - v_tax_allocated
     end;
     v_tax_allocated := v_tax_allocated + v_line_tax;
-    v_line_total := round(v_line_total + v_line_tax,2);
+    v_line_total := case when v_tax_mode='inclusive' then v_line_total else round(v_line_total + v_line_tax,2) end;
     v_line_cost := round(v_product.purchase_price * v_qty, 2);
     v_line_profit := round(v_line_total - v_line_tax - v_line_cost, 2);
 
