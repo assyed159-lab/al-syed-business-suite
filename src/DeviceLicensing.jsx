@@ -33,7 +33,6 @@ export default function DeviceLicensing({ onActivated }) {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [activating, setActivating] = useState(false);
-  const [activating, setActivating] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
