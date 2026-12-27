@@ -115,7 +115,7 @@ export default function BusinessAgent({ user, branchId, context = {}, online = t
         </form>
         {error && <p role="alert" style={{ margin: "0 18px 16px", color: "#b45309", fontSize: 13 }}>{!online ? <WifiOff size={14} style={{ verticalAlign: "middle", marginRight: 5 }} /> : null}{error}</p>}
         <p style={{ margin: "0 18px 18px", color: "#64748b", fontSize: 11, lineHeight: 1.5 }}>
-          Read-only assistant. It cannot create sales, change stock, approve payments, or modify records. Basic mode works without an AI provider key; advanced AI requires a secure server-side provider secret.
+          Read-only assistant. It cannot create sales, change stock, approve payments, or modify records. Basic mode works without paid services. Advanced AI is an optional paid service and requires the owner's explicit server-side opt-in.
         </p>
       </div>
     </section>
