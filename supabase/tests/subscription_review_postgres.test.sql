@@ -290,8 +290,11 @@ begin
 
   -- Same idempotency key must return the same shop even if a client retries with changed fields.
   v_result := public.create_additional_business(v_group_id,'A Different Name','basic',v_request_id);
-  if (v_result->>'business_id')::uuid <> v_shop_id or v_result->>'reused'<>'true' then
-    raise exception 'Additional shop retry created a duplicate business: %',v_result;
+  if (v_result->>'business_id')::uuid <> v_shop_id
+     or v_result->>'reused'<>'true'
+     or v_result->>'business_name'<>'Second Shop'
+     or v_result->>'plan_code'<>'pro' then
+    raise exception 'Additional shop retry changed or duplicated the original shop: %',v_result;
   end if;
   if (select count(*) from public.businesses where group_id=v_group_id and name='Second Shop')<>1 then
     raise exception 'Idempotent shop retry created a duplicate';
