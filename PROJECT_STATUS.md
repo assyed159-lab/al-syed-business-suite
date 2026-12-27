@@ -1,3 +1,12 @@
+## Inventory mobile product cards — PR validation pending (2026-12-26)
+
+- New branch `feat/inventory-mobile-product-cards` adds a phone-friendly product-card list to Inventory while preserving the full desktop product table.
+- Mobile cards show product name, item code, barcode, SKU, category, purchase/sale price, current/minimum stock, stock valuation, expected margin, and the same Edit Details / Update Qty / Add Stock / Delete actions.
+- Search, category filters, All/Low/Out/Reorder tabs and underlying cloud data operations are unchanged; both views use the same filtered product records.
+- Reduced Inventory page/section padding on narrow screens and kept action targets touch-friendly. The product drawer, category management and stock history logic are untouched.
+- Frontend-only; no Supabase schema, RLS, RPC, product, stock, sales, or financial records changed.
+- PR CI/build and review pending. Do not deploy until all checks pass.
+
 ## Laptop camera scanner removal — merged and deployed; owner verification pending (2026-12-26)
 
 - PR #190: https://github.com/assyed159-lab/al-syed-business-suite/pull/190; squash-merged to `main` as `917abe8e3c733e0cc64b38478d92a363c315033b`.
