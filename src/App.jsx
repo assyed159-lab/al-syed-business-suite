@@ -788,6 +788,13 @@ export default function App() {
           </div>
         )}
 
+        {accessRestricted && isAdmin && (
+          <div role="alert" style={{ margin: "14px 20px 0", padding: "12px 15px", borderRadius: 10, background: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", fontSize: 13, lineHeight: 1.5 }}>
+            <strong>{subscriptionExpired ? "Subscription expired or inactive." : "This device is not licensed yet."}</strong>{" "}
+            Aap payment request submit kar sakte hain aur Backup & Restore se apna business data export kar sakte hain. Device Licensing mein purana device deactivate karein; payment approve hone ya slot free hone ke baad Retry Activation dabayein.
+          </div>
+        )}
+
         {(!networkOnline || user?.offline) && (
           <div role="status" style={{
             margin: "14px 20px 0",
