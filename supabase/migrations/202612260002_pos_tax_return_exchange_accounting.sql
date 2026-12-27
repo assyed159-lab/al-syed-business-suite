@@ -30,9 +30,15 @@ $old$;
     v_total_cost := v_total_cost+v_item_cost;
     v_total_tax := v_total_tax+v_item_tax;
 $new$;
-  v_old_profit text := '  v_new_profit := round(v_new_total-v_new_cost,2);';
-  v_new_profit text := '  v_new_tax := greatest(round(v_sale.tax_amount-v_total_tax,2),0);' || E'\n' ||
-                       '  v_new_profit := round(v_new_total-v_new_tax-v_new_cost,2);';
+  v_old_profit text := $old$
+  v_new_profit := round(v_new_total-v_new_cost,2);
+  v_new_points := case when v_sale.customer_id is null then 0 else floor(v_new_total/100)::integer end;
+$old$;
+  v_new_profit text := $new$
+  v_new_tax := greatest(round(v_sale.tax_amount-v_total_tax,2),0);
+  v_new_profit := round(v_new_total-v_new_tax-v_new_cost,2);
+  v_new_points := case when v_sale.customer_id is null then 0 else floor(greatest(v_new_total-v_new_tax,0)/100)::integer end;
+$new$;
   v_old_return_insert text := $old$
   insert into public.sales_returns(
     business_id,branch_id,sale_id,invoice_number,customer_id,customer_name,
@@ -307,7 +313,7 @@ $old$;
       else round(v_replacement_tax*v_tax_cumulative/v_replacement_base_value,2)-v_tax_allocated
     end;
     v_tax_allocated:=v_tax_allocated+v_line_tax;
-    v_line_total:=round(v_amount+v_line_tax,2);
+    v_line_total:=case when v_sale.tax_mode='inclusive' then v_amount else round(v_amount+v_line_tax,2) end;
     update public.products set quantity=quantity-v_qty,updated_at=now()
     where id=v_product.id and business_id=p_business_id and branch_id=v_branch_id;
     insert into public.sale_items(
