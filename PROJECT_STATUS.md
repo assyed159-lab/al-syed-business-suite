@@ -1,3 +1,13 @@
+## Laptop camera barcode scanner removed; mobile camera scanning preserved — in progress (2026-12-26)
+
+- Owner explicitly requested removing camera-based barcode scanning from laptop because laptop decoding remained unreliable in both POS and Inventory.
+- Laptop POS: hide the Open/Stop Camera controls and camera preview in both Modern and Classic layouts; prevent desktop camera startup. Keep product search and USB/Bluetooth barcode scanners that type into the existing product search field.
+- Laptop Inventory: hide the Scan with Camera control and block opening the camera modal; keep barcode field manual entry and USB/Bluetooth keyboard-wedge scanners.
+- Mobile POS and Inventory: preserve the working rear-camera scanner, native decoder, 10 fps scan loop, audio/beep behavior, and existing UI. The mobile camera flow remains enabled only for Android/iPhone/iPad/iPod user agents.
+- Added a shared mobile-device capability helper and unit tests; removed the now-unused laptop camera configuration helper and tests.
+- Frontend-only change. No production database, authentication, payment, financial, inventory, stock, or sales data changed. CI/build/deploy checks and owner confirmation remain pending.
+- PR #189 camera-startup correction was merged and its main Build and Pages Deploy workflows both completed successfully, but laptop decoding remained unresolved; this removal intentionally supersedes further laptop camera troubleshooting.
+
 ## Laptop camera capture-resolution correction — PR candidate (2026-12-26)
 
 - Latest owner confirmation: mobile POS and Inventory scanning are fully working; only laptop decoding remains broken in both modules. Mobile camera selection, decoder, audio/beep, and preview behavior must remain unchanged.

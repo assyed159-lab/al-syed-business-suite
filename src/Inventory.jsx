@@ -14,6 +14,7 @@ import { buildCsv } from "./csvExportUtils.js";
 import { parseInventoryQuantity } from "./inventoryQuantityUtils.js";
 import { getVisibleStockMovements } from "./stockMovementHistoryUtils.js";
 import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.js";
+import { isMobileScannerDevice } from "./scannerDevice.js";
 
 const colors = {
   primary: "#6d28d9",
@@ -65,6 +66,7 @@ const getBarcode = product => product.barcode || "";
 const getSku = product => product.sku || "";
 
 export default function Inventory({ branchId = "", branchIsDefault = false }) {
+  const cameraScanningSupported = isMobileScannerDevice();
   const [products, setProducts] = useState([]);
   const [stockMovements, setStockMovements] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -169,6 +171,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   const scannerAudioReadyRef = useRef(null);
 
   function openBarcodeScanner() {
+    if (!isMobileScannerDevice()) return;
     // Unlock audio synchronously from the trusted tap/click that opens the camera.
     scannerAudioReadyRef.current = primePosFeedbackAudio();
     setShowBarcodeScanner(true);
@@ -821,7 +824,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
         {categories.length > 0 && categories.every(category => !category.toLowerCase().includes(categorySearch.trim().toLowerCase())) && <p style={{ color: "#64748b" }}>No matching categories found.</p>}
       </section>
 
-      {showBarcodeScanner && (
+      {showBarcodeScanner && cameraScanningSupported && (
         <BarcodeScanner
           audioReady={scannerAudioReadyRef.current}
           onDetected={value => {
@@ -869,10 +872,12 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
               <input placeholder="Scan or enter barcode" value={form.barcode}
                 onChange={e => update("barcode", e.target.value)} style={inputStyle} />
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                {cameraScanningSupported && (
                 <button type="button" onClick={openBarcodeScanner}
                   style={{ ...buttonStyle(colors.primary), display: "inline-flex", alignItems: "center", gap: 7 }}>
                   <span aria-hidden="true">▣</span> Scan with Camera
                 </button>
+                )}
                 <span style={{ color: "#64748b", fontSize: 12, alignSelf: "center" }}>
                   USB/Bluetooth scanner bhi isi field mein kaam karta hai.
                 </span>
