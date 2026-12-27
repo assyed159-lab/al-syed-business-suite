@@ -1,3 +1,11 @@
+## Mobile Inventory scan beep and compact POS preview — PR #196 draft (2026-12-27)
+
+- PR #196: https://github.com/assyed159-lab/al-syed-business-suite/pull/196; frontend-only scanner correction, kept in draft pending owner device confirmation.
+- Inventory scanner now awaits camera stop/clear before invoking the decoded-barcode callback; the Inventory success beep no longer relies on a fixed 140 ms timer that could race camera teardown.
+- Mobile/touch POS preview in Modern and Classic layouts reduced from 250×145 px to 210×120 px. Desktop camera remains intentionally disabled as documented below; USB/Bluetooth and manual barcode entry remain supported.
+- The earlier PR #196 head passed all 10 GitHub checks. Latest preview-size commit is awaiting a fresh CI/build run.
+- No production database, authentication, payment, financial, inventory, stock, or sales records changed. Real-device confirmation of the Inventory beep and smaller POS preview remains required before merge.
+
 ## Cloud transaction RPC client tests — PR validation pending (2026-12-26)
 
 - Ported the focused authenticated-client contract tests from the stale PR #4 branch onto current `main`.
