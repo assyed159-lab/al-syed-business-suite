@@ -1,9 +1,12 @@
 ## Live deployment and current queue — 2026-12-27 (latest verified)
 
+- PR #205 — corrected current-main Cash Register review UI candidate. Test syntax defect in prior PR #204 was fixed and the work was recreated on the latest main; all nine workflow checks are currently running. It remains draft and gated because it enables staff cash approvals/rejections.
+
+
 - Main includes the scanner lifecycle/laptop camera removal work from PR #197, squash-merged as `69f77b5f6b83e2d066618f6b4a4a9a57555d3573`. Main Build and GitHub Pages Deploy both completed successfully. Mobile POS/Inventory camera scanning is preserved; laptop camera UI/startup is disabled; laptop product search, manual barcode entry and USB/Bluetooth keyboard-wedge scanners remain.
 - PR #194 authenticated cloud transaction RPC client tests are merged to main as `293bf59d0062076c7ed495196f903f421e403766` (test-only; no runtime/database behavior change).
 - Latest deployed site: https://assyed159-lab.github.io/al-syed-business-suite/
-- PR #204 (Cash Register approval/rejection controls for staff with explicit branch-scoped grants) is a draft. Its CI and disposable PostgreSQL checks are running. Because this exposes financial approval controls, keep it unmerged until all checks pass and owner reviews/authorizes the exact behavior.
+- PR #204 was closed without merge after its test syntax issue; the corrected, current-main replacement is PR #205. PR #205 CI and disposable PostgreSQL checks are running. Because this exposes financial approval controls, keep it unmerged until all checks pass and the owner explicitly authorizes the exact behavior.
 - PR #195 POS tax/split tender, #198 Store Credit permissions, #199 paid branding, #200 owner registration/trial, #201 device licensing/payments, and #202 additional shop licensing remain draft/staging-gated. Do not apply their production migrations, change subscriptions/payment state, or enable platform-admin access without isolated staging validation and explicit owner approval. PR #201 depends on #200; PR #202 depends on #201.
 - No production Supabase schema, authentication accounts, subscription/payment records, device activations, inventory, sales, cash ledger or financial data were changed by the PR #194/#197 merges.
 - Scanner owner confirmation: mobile POS and Inventory scanning work correctly. Preserve these paths. Laptop camera scanning is intentionally removed per owner request; do not resume laptop-camera troubleshooting.
@@ -11,7 +14,7 @@
 ## Current verified development queue — 2026-12-27
 
 - PR #195 — POS tax and split tender: 11/11 workflows passed; financial rollout remains gated for explicit owner review and production migration approval.
-- PR #197 — mobile scanner preservation and laptop camera removal: current implementation restricts camera scanning to mobile user agents in Modern POS, Classic POS and Inventory. Mobile rear-camera path, 10 fps, beep and compact preview remain intact; desktop camera UI/startup are disabled. Desktop product search, manual entry and USB/Bluetooth keyboard-wedge scanning remain available. Latest CI is running; device verification is still required.
+- PR #197 — mobile scanner preservation and laptop camera removal: merged to main; Build and Deploy passed. Mobile rear-camera scanning and beep paths remain; desktop camera UI/startup are disabled. Desktop product search, manual entry and USB/Bluetooth keyboard-wedge scanning remain available. Owner reports mobile POS and Inventory scanning work correctly.
 - PR #198 — separate issue/redeem store-credit permissions: 10/10 workflows passed; production permission migration remains gated.
 - PR #199 — paid white-label branding: 10/10 workflows passed; real Supabase staging verification and subscription entitlement activation remain gated.
 - PR #200 — owner registration and first-shop 14-day trial: 10/10 workflows passed; staging, email delivery and platform-admin configuration remain gated.
