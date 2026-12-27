@@ -627,7 +627,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       : [];
   const splitCashApplied = activePaymentAllocations.filter(entry => entry.method === "cash").reduce((sum, entry) => sum + entry.amount, 0);
   const physicalCashReceived = splitTenderEnabled
-    ? (String(splitCashReceived).trim() === "" ? splitCashApplied : Number(splitCashReceived))
+    ? (splitCashApplied === 0 ? 0 : String(splitCashReceived).trim() === "" ? splitCashApplied : Number(splitCashReceived))
     : paymentMethod === "Cash" ? receivedAmount : 0;
   let tenderTotals;
   try {
@@ -1991,10 +1991,12 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
                   </div>
                 ))}
                 <button type="button" onClick={() => setSplitPayments(old => [...old, { id: "split-" + Date.now(), method: "easypaisa", amount: "" }])} disabled={splitPayments.length >= 10} style={{ ...buttonStyle, justifySelf: "start" }}>+ Add payment method</button>
-                <label style={{ fontSize: 12, fontWeight: 650 }}>
-                  Physical cash received (Rs.)
-                  <input type="number" min="0" step="0.01" value={splitCashReceived} onChange={e => setSplitCashReceived(e.target.value)} placeholder={"Default: Rs. " + money(splitCashApplied)} style={{ ...inputStyle, marginTop: 5 }} />
-                </label>
+                {splitCashApplied > 0 && (
+                  <label style={{ fontSize: 12, fontWeight: 650 }}>
+                    Physical cash received (Rs.)
+                    <input type="number" min="0" step="0.01" value={splitCashReceived} onChange={e => setSplitCashReceived(e.target.value)} placeholder={"Default: Rs. " + money(splitCashApplied)} style={{ ...inputStyle, marginTop: 5 }} />
+                  </label>
+                )}
                 {tenderTotals.error && <div role="alert" style={{ color: "#b91c1c", fontSize: 12 }}>{tenderTotals.error}</div>}
               </div>
             )}
