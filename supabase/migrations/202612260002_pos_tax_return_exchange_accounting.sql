@@ -195,7 +195,7 @@ $old$;
 $new$;
   v_old_exchange_validation text := $old$
   if v_replacement_value<=0 then raise exception 'Replacement value must be positive'; end if;
-  if v_payment>greatest(v_replacement_value-v_return_value,0) then
+  if v_payment>greatest(round(v_sale.remaining-v_return_value+v_replacement_value,2),0) then
     raise exception 'Payment exceeds exchange amount due';
   end if;
   v_credit:=greatest(round(v_return_value-v_sale.remaining-v_replacement_value,2),0);
