@@ -1,3 +1,12 @@
+## Customer Store Credit permissions — refreshed draft on current main; production migration gated (2026-12-26)
+
+- Rebased the isolated Customer Store Credit permission work onto the latest `main` after the mobile Inventory cards change; no old 23-commit-behind branch history is being merged.
+- Staff can be granted `customers.issue_store_credit` and `customers.redeem_store_credit` independently; both default to false. Customers UI hides and guards each action separately, and the staff invitation Edge Function allow-lists only these two booleans.
+- The proposed PostgreSQL migration adds `customers` to the strict module-permission allow-list and enforces the matching action inside both SECURITY DEFINER credit RPCs. Legacy generic `create` permission must not grant either financial action.
+- Dedicated disposable PostgreSQL fixture, SQL permission tests, Node contract tests, and CI workflow are included.
+- **Draft only:** no production migration applied, no live permissions changed, no staff invitations sent, and no business/customer credit records changed. This is a security-sensitive production migration; keep the PR draft and do not merge/apply until the owner has reviewed and explicitly authorized the exact production rollout.
+- Full current-main CI and security review pending.
+
 ## Inventory mobile product cards — PR validation pending (2026-12-26)
 
 - New branch `feat/inventory-mobile-product-cards` adds a phone-friendly product-card list to Inventory while preserving the full desktop product table.
