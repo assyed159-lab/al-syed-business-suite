@@ -81,6 +81,12 @@ export default function SubscriptionPayments() {
 
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    if (subscription?.plan_code === "basic" || subscription?.plan_code === "pro") {
+      setPlan(subscription.plan_code);
+    }
+  }, [subscription?.plan_code]);
+
   async function submit(event) {
     event.preventDefault();
     setSaving(true);
@@ -108,6 +114,8 @@ export default function SubscriptionPayments() {
 
   const activeTrial = subscription?.status === "trialing" &&
     new Date(subscription.trial_ends_at).getTime() > Date.now();
+  const periodLabel = subscription?.status === "active" ? "Subscription end" : subscription?.status === "trialing" ? "Trial end" : "Activation";
+  const periodValue = subscription?.status === "active" ? date(subscription.current_period_ends_at) : subscription?.status === "trialing" ? date(subscription.trial_ends_at) : "Payment required";
 
   return (
     <div style={{ maxWidth: 1050, margin: "0 auto", padding: 22, color: "#0f172a" }}>
@@ -133,10 +141,11 @@ export default function SubscriptionPayments() {
             <div><small style={{ color: "#64748b" }}>Plan</small><div style={{ fontWeight: 800 }}>{subscription.plan_code}</div></div>
             <div><small style={{ color: "#64748b" }}>Status</small><div style={{ fontWeight: 800 }}>{subscription.status}</div></div>
             <div><small style={{ color: "#64748b" }}>Device limit</small><div style={{ fontWeight: 800 }}>{subscription.max_devices}</div></div>
-            <div><small style={{ color: "#64748b" }}>{subscription.status === "active" ? "Subscription end" : "Trial end"}</small><div style={{ fontWeight: 800 }}>{date(subscription.status === "active" ? subscription.current_period_ends_at : subscription.trial_ends_at)}</div></div>
+            <div><small style={{ color: "#64748b" }}>{periodLabel}</small><div style={{ fontWeight: 800 }}>{periodValue}</div></div>
           </div>
         ) : <p style={{ color: "#64748b" }}>Subscription record abhi available nahi.</p>}
         {activeTrial && <p style={{ color: "#047857", marginBottom: 0, fontSize: 13 }}>Aapka 14-day free trial active hai.</p>}
+        {subscription?.status === "pending" && <p role="status" style={{ color: "#92400e", marginBottom: 0, fontSize: 13 }}>Yeh additional shop paid license par hai. Is par free trial nahi hai; verified payment approve hone tak shop operational access se blocked rahega.</p>}
       </section>
 
       <section style={{ ...card, marginBottom: 18 }}>
