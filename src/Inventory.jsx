@@ -556,8 +556,8 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     background: "white",
     border: `1px solid ${colors.border}`,
     borderRadius: 12,
-    padding: 18,
-    marginBottom: 20
+    padding: "clamp(12px, 2vw, 18px)",
+    marginBottom: 14
   };
 
   const tabButton = (tab, label, count) => (
@@ -574,8 +574,8 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   );
 
   return (
-    <div style={{
-      padding: 20,
+    <div className="as-inventory-page" style={{
+      padding: "clamp(10px, 2.5vw, 20px)",
       color: colors.dark,
       background: "#f8fafc",
       minHeight: "100%"
@@ -993,7 +993,61 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           {selectedCategory !== "all" ? ` in ${selectedCategory}` : ""}.
         </p>
 
-        <div style={{ overflowX: "auto" }}>
+        <div className="as-inventory-mobile-cards" aria-label="Inventory products">
+          {filtered.map(p => {
+            const qty = Number(p.quantity || 0);
+            const minimum = minimumOf(p);
+            const productPurchaseTotal = qty * Number(p.purchase || 0);
+            const productSaleTotal = qty * Number(p.sale || 0);
+            const productExpectedProfit = productSaleTotal - productPurchaseTotal;
+            const status = qty <= 0
+              ? { label: "Out of Stock", color: colors.red, background: "#fef2f2" }
+              : qty <= minimum
+                ? { label: "Low Stock", color: colors.orange, background: "#fff7ed" }
+                : { label: "In Stock", color: colors.green, background: "#ecfdf5" };
+            return (
+              <article className="as-inventory-product-card" key={p.id || p.code}>
+                <div className="as-inventory-product-card-head">
+                  <div style={{ minWidth: 0 }}>
+                    <strong className="as-inventory-product-name">{p.name}</strong>
+                    <div className="as-inventory-product-code">Item Code: {getProductCode(p)}</div>
+                  </div>
+                  <span className="as-inventory-stock-status" style={{ color: status.color, background: status.background }}>
+                    {status.label}
+                  </span>
+                </div>
+                <div className="as-inventory-identifiers">
+                  <span>Barcode: <strong>{getBarcode(p) || "—"}</strong></span>
+                  <span>SKU: <strong>{getSku(p) || "—"}</strong></span>
+                  <span>Category: <strong>{p.category || "—"}</strong></span>
+                </div>
+                <div className="as-inventory-product-metrics">
+                  <div><span>Purchase</span><strong>Rs. {money(p.purchase)}</strong></div>
+                  <div><span>Sale</span><strong>Rs. {money(p.sale)}</strong></div>
+                  <div><span>Current Stock</span><strong>{qty}</strong></div>
+                  <div><span>Minimum</span><strong>{minimum}</strong></div>
+                </div>
+                <div className="as-inventory-product-value">
+                  <span>Stock Value: Rs. {money(productPurchaseTotal)}</span>
+                  <strong style={{ color: productExpectedProfit >= 0 ? colors.green : colors.red }}>
+                    Expected Profit: Rs. {money(productExpectedProfit)}
+                  </strong>
+                </div>
+                <div className="as-inventory-product-actions" role="group" aria-label={`Actions for ${p.name}`}>
+                  <button type="button" onClick={() => startEditProduct(p)} style={buttonStyle("#475569")}>Edit Details</button>
+                  <button type="button" onClick={() => updateProductQty(p)} style={buttonStyle(colors.primary)}>Update Qty</button>
+                  <button type="button" onClick={() => addStock(p)} style={buttonStyle(colors.green)}>+ Add Stock</button>
+                  <button type="button" onClick={() => deleteProduct(p.id)} style={buttonStyle(colors.red)}>Delete</button>
+                </div>
+              </article>
+            );
+          })}
+          {filtered.length === 0 && (
+            <div className="as-inventory-empty-state">No products found. Search ya category filter change karein.</div>
+          )}
+        </div>
+
+        <div className="as-inventory-desktop-table" style={{ overflowX: "auto" }}>
           <table style={{
             width: "100%",
             borderCollapse: "collapse",
