@@ -1575,6 +1575,7 @@ export async function getCloudBranchSalesReturns(branchId) {
     customer: row.customer_name || "Walk-in Customer",
     customerId: row.customer_id,
     amount: Number(row.amount || 0),
+    taxAmount: Number(row.tax_amount || 0),
     appliedToDue: Number(row.applied_to_due || 0),
     refundAmount: Number(row.refund_amount || 0),
     refundMethod: row.refund_method || "",
@@ -1590,6 +1591,7 @@ export async function getCloudBranchSalesReturns(branchId) {
       code: item.product_code || "",
       quantity: Number(item.quantity || 0),
       amount: Number(item.amount || 0),
+      taxAmount: Number(item.tax_amount || 0),
       cost: Number(item.cost || 0),
       restock: item.restocked
     }))
@@ -1634,6 +1636,8 @@ export async function getCloudBranchSalesExchanges(branchId) {
     customerId: row.customer_id,
     returnValue: Number(row.return_value || 0),
     replacementValue: Number(row.replacement_value || 0),
+    returnedTaxAmount: Number(row.returned_tax_amount || 0),
+    replacementTaxAmount: Number(row.replacement_tax_amount || 0),
     paymentReceived: Number(row.payment_received || 0),
     paymentMethod: row.payment_method || "",
     customerCredit: Number(row.customer_credit || 0),
@@ -1647,6 +1651,7 @@ export async function getCloudBranchSalesExchanges(branchId) {
       code: item.product_code || "",
       quantity: Number(item.quantity || 0),
       amount: Number(item.line_total || 0),
+      taxAmount: Number(item.tax_amount || 0),
       cost: Number(item.line_cost || 0)
     }))
   }));
