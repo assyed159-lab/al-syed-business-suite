@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { normalizeScannedBarcode } from "./barcodeUtils.js";
+import { getDesktopCameraConstraints } from "./desktopCameraConfig.js";
 
 const scannerFormats = [
   Html5QrcodeSupportedFormats.EAN_13,
@@ -30,7 +31,7 @@ export default function BarcodeScanner({ onDetected, onClose, audioReady }) {
         if (audioReady && typeof audioReady.then === "function") await audioReady;
         if (cancelled) return;
         const isMobileCamera = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-        let cameraConfig = { facingMode: isMobileCamera ? "environment" : "user" };
+        let cameraConfig = isMobileCamera ? { facingMode: "environment" } : getDesktopCameraConstraints();
         if (!isMobileCamera) {
           try {
             const cameras = await Html5Qrcode.getCameras();
@@ -39,9 +40,9 @@ export default function BarcodeScanner({ onDetected, onClose, audioReady }) {
             const preferredCamera =
               physicalCameras.find(camera => /integrated|built.?in|webcam|camera|uvc|hd/i.test(camera.label)) ||
               physicalCameras[0];
-            if (preferredCamera) cameraConfig = preferredCamera.id;
+            if (preferredCamera) cameraConfig = getDesktopCameraConstraints(preferredCamera.id);
           } catch {
-            cameraConfig = { facingMode: "user" };
+            cameraConfig = getDesktopCameraConstraints();
           }
         }
         scanner = new Html5Qrcode("inventory-barcode-camera-reader", {
@@ -52,7 +53,7 @@ export default function BarcodeScanner({ onDetected, onClose, audioReady }) {
         });
         await scanner.start(
           cameraConfig,
-          { fps: 10, disableFlip: false },
+          { fps: isMobileCamera ? 10 : 8, disableFlip: false },
           decodedText => {
             if (cancelled || hasDetectedRef.current) return;
             const barcode = normalizeScannedBarcode(decodedText);
