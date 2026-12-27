@@ -93,9 +93,13 @@ begin
     select * into v_subscription
     from public.business_subscriptions
     where business_id = v_request.business_id;
+    select b.name into v_name
+    from public.businesses b
+    where b.id = v_request.business_id;
     return jsonb_build_object(
       'success', true,
       'business_id', v_request.business_id,
+      'business_name', v_name,
       'status', coalesce(v_subscription.status, 'pending'),
       'plan_code', v_subscription.plan_code,
       'max_devices', v_subscription.max_devices,
@@ -148,6 +152,7 @@ begin
   return jsonb_build_object(
     'success', true,
     'business_id', v_business_id,
+    'business_name', v_name,
     'status', 'pending',
     'plan_code', p_plan_code,
     'max_devices', 1,
