@@ -122,6 +122,7 @@ declare
   v_item_id uuid;
   v_return_one uuid := '60000000-0000-0000-0000-000000000001';
   v_return_two uuid := '60000000-0000-0000-0000-000000000002';
+  v_return_id uuid;
   v_payload jsonb;
   v_result jsonb;
   v_tax numeric(14,2);
@@ -165,6 +166,7 @@ begin
     'items',jsonb_build_array(jsonb_build_object('sale_item_id',v_item_id,'quantity',1))
   );
   v_result:=public.commit_sales_return(v_business,v_return_two,v_payload);
+  v_return_id:=(v_result->>'return_id')::uuid;
   if (v_result->>'tax_amount')::numeric<>10
      or (v_result->>'amount')::numeric<>110 then
     raise exception 'Second partial return did not reverse only the remaining tax: %',v_result;
@@ -182,9 +184,15 @@ begin
   select coalesce(sum(tax_amount),0) into v_tax
   from public.sales_returns where sale_id=v_sale_id;
   if v_tax<>20 then raise exception 'Return records do not conserve the original tax'; end if;
+  v_result:=public.commit_sales_return(v_business,v_return_two,v_payload);
+  if (v_result->>'return_id')::uuid<>v_return_id then
+    raise exception 'Idempotent return replay did not return the original return';
+  end if;
   select quantity into v_qty from public.products
   where id='30000000-0000-0000-0000-000000000001';
-  if v_qty<>4 then raise exception 'Repeated returns did not restock the original product'; end if;
+  if v_qty<>4 then raise exception 'Repeated return replay changed stock'; end if;
+  select count(*) into v_count from public.sales_returns where sale_id=v_sale_id;
+  if v_count<>2 then raise exception 'Idempotent return replay created a duplicate return'; end if;
 end
 $$;
 
@@ -288,6 +296,15 @@ begin
   select returned_tax_amount into v_tax from public.sale_items
   where id=v_item_id;
   if v_tax<>10 then raise exception 'Exchange did not persist returned tax on original sale line'; end if;
+  v_result:=public.commit_sales_exchange(v_business,v_exchange_key,v_payload);
+  if (v_result->>'exchange_id')::uuid<>v_exchange_id then
+    raise exception 'Idempotent exchange replay did not return the original exchange';
+  end if;
+  select count(*) into v_count from public.sales_exchanges where sale_id=v_sale_id;
+  if v_count<>1 then raise exception 'Idempotent exchange replay created a duplicate exchange'; end if;
+  select quantity into v_qty_a from public.products where id=v_product_a;
+  select quantity into v_qty_b from public.products where id=v_product_b;
+  if v_qty_a<>4 or v_qty_b<>4 then raise exception 'Idempotent exchange replay changed stock'; end if;
 end
 $$;
 
