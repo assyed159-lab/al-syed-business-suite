@@ -1,3 +1,11 @@
+## Cash Register staff review controls — current-main implementation candidate (2026-12-27)
+
+- Server-side Cash Register permissions already exist on main: separate view, cash-in request, cash-out request, approve and reject grants; the database checks approval/rejection against the target request's own branch.
+- Staff Cash Register page and User Management's independent approval/rejection controls already exist. The remaining UI gap was that CashRegister.jsx still limited review buttons to business admins despite the backend's explicit staff grants.
+- This focused candidate makes approve/reject buttons available only when the active branch membership contains the corresponding explicit grant. Opening balances, ledger summaries, daily closing and closing history remain admin-only.
+- Adds regression coverage for the UI grants while retaining the existing disposable PostgreSQL denial/allow tests. No new migration is added and no production permission values or financial records are changed.
+- Keep draft pending CI and owner review because enabling staff financial approval controls is consequential; no production rollout or staff grant changes have occurred.
+
 ## Current verified development queue — 2026-12-27
 
 - PR #195 — POS tax and split tender: 11/11 workflows passed; financial rollout remains gated for explicit owner review and production migration approval.
