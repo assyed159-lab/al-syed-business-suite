@@ -6,6 +6,7 @@ import {
   makeCloudBackup,
   validateBackup,
   analyzeLegacyBackup,
+  buildLegacyImportPlan,
   downloadJSON,
   restoreBusinessData,
   MAX_FILE_SIZE
@@ -171,7 +172,8 @@ export default function Backup({ user }) {
       try {
         const parsed = JSON.parse(reader.result);
         const report = analyzeLegacyBackup(parsed);
-        setLegacyAudit({ fileName: file.name, report });
+        const importPlan = buildLegacyImportPlan(parsed);
+        setLegacyAudit({ fileName: file.name, report, importPlan });
         showMessage("Legacy backup ka read-only inspection complete ho gaya. Koi data change nahi hua.", "success");
       } catch (error) {
         showMessage(error.message || "Is file ka safe inspection nahi ho saka.", "error");
@@ -509,6 +511,70 @@ export default function Backup({ user }) {
                   </tbody>
                 </table>
               </div>
+              <section style={{ marginTop: 20, paddingTop: 18, borderTop: "1px solid #e2e8f0" }}>
+                <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>Cloud Migration Mapping Preview</h3>
+                <p style={{ color: "#64748b", fontSize: 12, lineHeight: 1.6, margin: "0 0 12px" }}>
+                  Ye sirf candidate mapping aur review blockers dikhata hai. Abhi koi Import button nahi hai; koi local ya cloud record change nahi hota.
+                </p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 9, marginBottom: 14 }}>
+                  {[
+                    ["Mapped candidates", legacyAudit.importPlan.mappedSectionCount],
+                    ["Manual review", legacyAudit.importPlan.unmappedSectionCount],
+                    ["ID conflict sections", legacyAudit.importPlan.blockedSectionCount],
+                    ["Financial sections", legacyAudit.importPlan.financialSectionCount]
+                  ].map(([label, value]) => (
+                    <div key={label} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 9, padding: 10 }}>
+                      <div style={{ color: "#64748b", fontSize: 11 }}>{label}</div>
+                      <strong style={{ fontSize: 20 }}>{value}</strong>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", minWidth: 760, borderCollapse: "collapse", fontSize: 11, textAlign: "left", background: "#fff" }}>
+                    <thead>
+                      <tr style={{ background: "#e2e8f0" }}>
+                        {["Local section", "Candidate cloud destination", "Records", "Branch scope", "Readiness", "Review checks"].map(label => (
+                          <th key={label} style={{ padding: 9, verticalAlign: "top" }}>{label}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {legacyAudit.importPlan.sections.map(section => (
+                        <tr key={section.sourceKey} style={{ borderTop: "1px solid #e2e8f0" }}>
+                          <td style={{ padding: 9, verticalAlign: "top", overflowWrap: "anywhere" }}>{section.sourceKey}</td>
+                          <td style={{ padding: 9, verticalAlign: "top" }}>{section.candidateTarget}</td>
+                          <td style={{ padding: 9, verticalAlign: "top" }}>{section.recordCount ?? "—"}</td>
+                          <td style={{ padding: 9, verticalAlign: "top" }}>
+                            {section.sourceScope === "branch"
+                              ? (section.sourceBranchId || "Unknown branch")
+                              : "Unscoped / legacy"}
+                          </td>
+                          <td style={{ padding: 9, verticalAlign: "top" }}>
+                            <strong style={{
+                              display: "inline-block",
+                              borderRadius: 20,
+                              padding: "4px 7px",
+                              color: section.status === "blocked" ? "#b91c1c" : section.status === "manual-review" ? "#92400e" : "#1d4ed8",
+                              background: section.status === "blocked" ? "#fef2f2" : section.status === "manual-review" ? "#fffbeb" : "#eff6ff",
+                              whiteSpace: "nowrap"
+                            }}>
+                              {section.status.replace(/-/g, " ")}
+                            </strong>
+                          </td>
+                          <td style={{ padding: 9, verticalAlign: "top" }}>
+                            <ul style={{ margin: 0, paddingLeft: 16 }}>
+                              {section.reviewItems.map((item, index) => <li key={`${section.sourceKey}-${index}`} style={{ marginBottom: 4 }}>{item}</li>)}
+                            </ul>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p style={{ color: "#92400e", fontSize: 12, lineHeight: 1.6, margin: "12px 0 0" }}>
+                  <strong>Import remains disabled.</strong> Financial, branch, identity and settings reconciliation must be completed and tested against an isolated cloud database before any production migration.
+                </p>
+              </section>
               <ul style={{ color: "#92400e", fontSize: 12, lineHeight: 1.7, marginTop: 14 }}>
                 {legacyAudit.report.warnings.map(warning => <li key={warning}>{warning}</li>)}
               </ul>
