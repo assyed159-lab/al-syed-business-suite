@@ -465,6 +465,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       if (scannerRef.current) await stopCamera();
 
       const isMobileCamera = true;
+      const cameraConfig = { facingMode: "environment" };
       const allScannerFormats = [
         Html5QrcodeSupportedFormats.QR_CODE,
         Html5QrcodeSupportedFormats.AZTEC,
