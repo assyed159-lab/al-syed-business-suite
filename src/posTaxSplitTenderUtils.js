@@ -137,6 +137,9 @@ export function calculateSplitTender({ total = 0, allocations = [], cashReceived
   if (physicalCashReceived < cashApplied) {
     throw new RangeError("Cash received cannot be less than the cash allocation.");
   }
+  if (cashApplied === 0 && physicalCashReceived > 0) {
+    throw new RangeError("Physical cash received requires a cash payment allocation.");
+  }
 
   return {
     allocations: normalized,
