@@ -890,6 +890,8 @@ async function establishBusinessDeviceSession(session) {
     saveSession(updated);
     return updated;
   } catch (error) {
+    // Keep the authenticated owner session so they can renew the plan or free a device slot.
+    // The workspace remains restricted until this installation is activated.
     const updated = {
       ...session,
       device_activation_status: "blocked",
