@@ -368,12 +368,12 @@ $old$;
 $new$;
   v_old_result text := $old$
     'return_value',v_return_value,'replacement_value',v_replacement_value,
-    'payment_received',v_payment,'customer_credit',v_credit,'credit_id',v_credit_id,
+    'payment_received',v_payment,'customer_pays',greatest(v_sale.remaining+v_replacement_value-v_return_value,0),'customer_credit',v_credit,'credit_id',v_credit_id,
 $old$;
   v_new_result text := $new$
     'return_value',v_return_value,'replacement_value',v_replacement_value,
     'returned_tax_amount',v_return_tax,'replacement_tax_amount',v_replacement_tax,
-    'payment_received',v_payment,'customer_credit',v_credit,'credit_id',v_credit_id,
+    'payment_received',v_payment,'customer_pays',greatest(v_sale.remaining+v_replacement_value-v_return_value,0),'customer_credit',v_credit,'credit_id',v_credit_id,
 $new$;
 begin
   v_definition := pg_catalog.pg_get_functiondef('public.commit_sales_exchange(uuid,uuid,jsonb)'::regprocedure);
