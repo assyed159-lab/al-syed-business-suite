@@ -1,6 +1,7 @@
 -- Disposable schema for applying tax migrations to canonical current-main RPC bodies.
--- Generated function definitions come from the migration sources via
--- prepare_pos_tax_rpc_fixture.mjs. This fixture never connects to production.
+-- Generated functions come from the original RPC definitions, then the intervening
+-- mainline hardening migrations are applied below before the tax migrations.
+-- This fixture never connects to production.
 create role anon nologin;
 create role authenticated nologin;
 
@@ -12,157 +13,90 @@ as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$
 create table public.business_settings (business_id uuid primary key);
 create table public.sales (
   id uuid primary key default gen_random_uuid(),
-  business_id uuid not null,
-  branch_id uuid not null,
-  customer_id uuid,
-  invoice_number text,
-  customer_name text,
-  subtotal numeric(14,2),
-  discount numeric(14,2),
-  total numeric(14,2),
-  received numeric(14,2),
-  remaining numeric(14,2),
-  change_amount numeric(14,2),
-  cost numeric(14,2),
-  profit numeric(14,2),
-  notes text,
-  manual_discount numeric(14,2) default 0,
-  voucher_discount numeric(14,2) default 0,
-  voucher_code text,
-  loyalty_points_earned integer default 0,
-  payment_method text default 'cash'
+  business_id uuid not null, branch_id uuid not null, customer_id uuid,
+  invoice_number text, customer_name text, subtotal numeric(14,2), discount numeric(14,2),
+  total numeric(14,2), received numeric(14,2), remaining numeric(14,2), change_amount numeric(14,2),
+  cost numeric(14,2), profit numeric(14,2), notes text,
+  manual_discount numeric(14,2) default 0, voucher_discount numeric(14,2) default 0,
+  voucher_code text, loyalty_points_earned integer default 0, payment_method text default 'cash'
 );
 create table public.sale_items (
   id uuid primary key default gen_random_uuid(),
-  business_id uuid not null,
-  sale_id uuid not null,
-  product_id uuid not null,
-  product_name text,
-  product_code text,
-  quantity numeric(14,3) not null,
-  unit_price numeric(14,2),
-  purchase_price numeric(14,2),
-  discount numeric(14,2),
-  line_total numeric(14,2),
-  line_cost numeric(14,2),
-  line_profit numeric(14,2),
+  business_id uuid not null, sale_id uuid not null, product_id uuid not null,
+  product_name text, product_code text, quantity numeric(14,3) not null,
+  unit_price numeric(14,2), purchase_price numeric(14,2), discount numeric(14,2),
+  line_total numeric(14,2), line_cost numeric(14,2), line_profit numeric(14,2),
   returned_quantity numeric(14,3) not null default 0
 );
 create table public.products (
-  id uuid primary key,
-  business_id uuid not null,
-  branch_id uuid not null,
-  name text not null,
-  code text,
-  sale_price numeric(14,2) not null,
-  purchase_price numeric(14,2) not null,
-  quantity numeric(14,3) not null,
-  is_active boolean not null default true,
-  updated_at timestamptz not null default now()
+  id uuid primary key, business_id uuid not null, branch_id uuid not null,
+  name text not null, code text, sale_price numeric(14,2) not null,
+  purchase_price numeric(14,2) not null, quantity numeric(14,3) not null,
+  is_active boolean not null default true, updated_at timestamptz not null default now()
 );
 create table public.customers (
-  id uuid primary key,
-  business_id uuid not null,
-  branch_id uuid,
-  name text not null,
+  id uuid primary key, business_id uuid not null, branch_id uuid, name text not null,
   loyalty_points integer not null default 0
 );
 create table public.vouchers (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid not null,
-  branch_id uuid not null,
-  code text not null,
-  discount_type text not null,
-  discount_value numeric(14,2) not null,
-  min_purchase numeric(14,2) not null default 0,
-  max_uses integer,
-  used_count integer not null default 0,
-  expires_on date,
-  is_active boolean not null default true,
-  updated_at timestamptz not null default now()
+  id uuid primary key default gen_random_uuid(), business_id uuid not null, branch_id uuid not null,
+  code text not null, discount_type text not null, discount_value numeric(14,2) not null,
+  min_purchase numeric(14,2) not null default 0, max_uses integer, used_count integer not null default 0,
+  expires_on date, is_active boolean not null default true, updated_at timestamptz not null default now()
 );
 create table public.voucher_redemptions (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid, branch_id uuid, voucher_id uuid, sale_id uuid,
-  customer_id uuid, code text, discount_amount numeric(14,2), redeemed_by uuid
+  id uuid primary key default gen_random_uuid(), business_id uuid, branch_id uuid, voucher_id uuid,
+  sale_id uuid, customer_id uuid, code text, discount_amount numeric(14,2), redeemed_by uuid
 );
 create table public.business_transaction_requests (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid not null,
-  operation text not null,
-  idempotency_key uuid not null,
-  request_payload jsonb not null,
-  created_by uuid,
-  result jsonb,
-  completed_at timestamptz,
+  id uuid primary key default gen_random_uuid(), business_id uuid not null, operation text not null,
+  idempotency_key uuid not null, request_payload jsonb not null, created_by uuid,
+  result jsonb, completed_at timestamptz,
   unique (business_id, operation, idempotency_key)
 );
 create table public.sale_payments (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid not null,
-  sale_id uuid not null,
-  entry_type text not null,
-  amount numeric(14,2) not null,
-  payment_method text not null,
-  reference text,
-  note text,
-  idempotency_key uuid not null,
-  received_by uuid
+  id uuid primary key default gen_random_uuid(), business_id uuid not null, sale_id uuid not null,
+  entry_type text not null, amount numeric(14,2) not null, payment_method text not null,
+  reference text, note text, idempotency_key uuid not null, received_by uuid
 );
 create table public.cash_ledger_entries (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid not null,
-  branch_id uuid not null,
-  entry_type text not null,
-  direction text not null,
-  amount numeric(14,2) not null,
-  payment_method text,
-  source_table text,
-  source_id uuid,
-  source_event_id uuid,
-  idempotency_key uuid not null,
-  created_by uuid,
-  reference text,
-  party_label text,
+  id uuid primary key default gen_random_uuid(), business_id uuid not null, branch_id uuid not null,
+  entry_type text not null, direction text not null, amount numeric(14,2) not null,
+  payment_method text, source_table text, source_id uuid, source_event_id uuid,
+  idempotency_key uuid not null, created_by uuid, reference text, party_label text,
   metadata jsonb not null default '{}'::jsonb
 );
 create table public.sales_returns (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid, branch_id uuid, sale_id uuid, invoice_number text,
-  customer_id uuid, customer_name text, amount numeric(14,2),
+  id uuid primary key default gen_random_uuid(), business_id uuid, branch_id uuid, sale_id uuid,
+  invoice_number text, customer_id uuid, customer_name text, amount numeric(14,2),
   applied_to_due numeric(14,2), refund_amount numeric(14,2), refund_method text,
   refund_status text, reason text, restocked boolean, idempotency_key uuid, created_by uuid
 );
 create table public.sales_return_items (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid, return_id uuid, sale_item_id uuid, product_id uuid,
-  product_name text, product_code text, quantity numeric(14,3),
+  id uuid primary key default gen_random_uuid(), business_id uuid, return_id uuid, sale_item_id uuid,
+  product_id uuid, product_name text, product_code text, quantity numeric(14,3),
   amount numeric(14,2), cost numeric(14,2), restocked boolean
 );
 create table public.sales_exchanges (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid, branch_id uuid, sale_id uuid, invoice_number text,
-  customer_id uuid, customer_name text, return_value numeric(14,2),
-  replacement_value numeric(14,2), payment_received numeric(14,2),
-  payment_method text, customer_credit numeric(14,2), old_due numeric(14,2),
-  new_due numeric(14,2), reason text, idempotency_key uuid, created_by uuid
+  id uuid primary key default gen_random_uuid(), business_id uuid, branch_id uuid, sale_id uuid,
+  invoice_number text, customer_id uuid, customer_name text, return_value numeric(14,2),
+  replacement_value numeric(14,2), payment_received numeric(14,2), payment_method text,
+  customer_credit numeric(14,2), old_due numeric(14,2), new_due numeric(14,2),
+  reason text, idempotency_key uuid, created_by uuid
 );
 create table public.sales_exchange_items (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid, exchange_id uuid, item_type text, sale_item_id uuid,
-  product_id uuid, product_name text, product_code text, quantity numeric(14,3),
-  unit_price numeric(14,2), line_total numeric(14,2), line_cost numeric(14,2)
+  id uuid primary key default gen_random_uuid(), business_id uuid, exchange_id uuid,
+  item_type text, sale_item_id uuid, product_id uuid, product_name text, product_code text,
+  quantity numeric(14,3), unit_price numeric(14,2), line_total numeric(14,2), line_cost numeric(14,2)
 );
 create table public.customer_store_credits (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid, branch_id uuid, customer_id uuid, source_sale_id uuid,
-  reference text, original_amount numeric(14,2), remaining numeric(14,2),
+  id uuid primary key default gen_random_uuid(), business_id uuid, branch_id uuid, customer_id uuid,
+  source_sale_id uuid, reference text, original_amount numeric(14,2), remaining numeric(14,2),
   status text, note text, idempotency_key uuid, created_by uuid
 );
 create table public.customer_store_credit_transactions (
-  id uuid primary key default gen_random_uuid(),
-  business_id uuid, credit_id uuid, branch_id uuid, customer_id uuid,
-  sale_id uuid, transaction_type text, amount numeric(14,2),
+  id uuid primary key default gen_random_uuid(), business_id uuid, credit_id uuid, branch_id uuid,
+  customer_id uuid, sale_id uuid, transaction_type text, amount numeric(14,2),
   balance_after numeric(14,2), note text, idempotency_key uuid, created_by uuid
 );
 
@@ -170,3 +104,8 @@ create or replace function public.has_branch_access(uuid, uuid, text)
 returns boolean language sql stable as $$ select true $$;
 
 \i supabase/tests/.generated_pos_tax_rpc_functions.sql
+\i supabase/migrations/202612210007_pos_sale_ledger_payment_link.sql
+\i supabase/migrations/202612210023_pos_discount_rounding_allocation_guard.sql
+\i supabase/migrations/202612210026_pos_duplicate_cart_product_stock_guard.sql
+\i supabase/migrations/202612210027_pos_retry_ledger_evidence_guard.sql
+\i supabase/migrations/202612210029_pos_retry_branch_evidence_guard.sql
