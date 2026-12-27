@@ -107,6 +107,9 @@ begin
     );
   end if;
 
+  -- Serialize same-name shop creation within a group to prevent concurrent duplicates.
+  perform pg_advisory_xact_lock(hashtext(p_group_id::text), hashtext(lower(v_name)));
+
   if exists (
     select 1 from public.businesses b
     where b.group_id = p_group_id
