@@ -256,18 +256,13 @@ begin
     values(p_business_id,v_exchange_id,'replacement',v_product.id,v_product.name,v_product.code,v_qty,v_product.sale_price,v_amount,v_cost);
 
 
-  update public.sales
-    set total=v_new_total,
-        received=v_new_received,
-        remaining=v_new_remaining,
-        cost=v_new_cost,
-        profit=v_new_profit,
-        loyalty_points_earned=v_new_points
+  update public.sales set total=v_new_total,received=v_new_received,remaining=v_new_due,
+    cost=v_new_cost,profit=v_new_profit,loyalty_points_earned=v_new_points
   where id=v_sale_id and business_id=p_business_id;
 
 
-    'invoice_number',v_sale.invoice_number,'amount',v_total_amount,
-    'applied_to_due',v_applied_to_due,'refund_amount',v_refund_amount,
+    'return_value',v_return_value,'replacement_value',v_replacement_value,
+    'payment_received',v_payment,'customer_credit',v_credit,'credit_id',v_credit_id,
 
 */
 return '{}'::jsonb;
