@@ -21,4 +21,4 @@ create table public.sales_return_items (id uuid primary key);
 create table public.sales_exchanges (id uuid primary key);
 create table public.sales_exchange_items (id uuid primary key);
 
-\\i supabase/tests/.generated_pos_tax_rpc_functions.sql
+\i supabase/tests/.generated_pos_tax_rpc_functions.sql
