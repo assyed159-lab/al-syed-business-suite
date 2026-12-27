@@ -8,9 +8,9 @@ const source = readFileSync(
   "utf8"
 );
 
-test("cash movement review controls are visible only to business admins", () => {
-  assert.match(source, /const canApprove = isAdmin;/);
-  assert.match(source, /const canReject = isAdmin;/);
-  assert.doesNotMatch(source, /canApprove\s*=\s*isAdmin\s*\|\|/);
-  assert.doesNotMatch(source, /canReject\s*=\s*isAdmin\s*\|\|/);
+test("cash movement review controls require explicit branch approval or rejection grants", () => {
+  assert.match(source, /const canApprove = isAdmin \|\| branchPermissions\.cash_register\?\.approve === true;/);
+  assert.match(source, /const canReject = isAdmin \|\| branchPermissions\.cash_register\?\.reject === true;/);
+  assert.match(source, /status === "approved" && !canApprove/);
+  assert.match(source, /status === "rejected" && !canReject/);
 });
