@@ -17,7 +17,7 @@ test("device activation is business-admin-only and enforces the subscription dev
   assert.match(migration, /revoke all on function public\.activate_business_device\(uuid,uuid,text\) from public, anon/);
   assert.match(migration, /grant execute on function public\.activate_business_device\(uuid,uuid,text\) to authenticated/);
   assert.match(migration, /revoke insert, update, delete on public\.business_device_activations from authenticated/);
-  assert.match(migration, /using \(public\.is_business_member\(business_id\)\)/);
+  assert.match(migration, /using \(public\.is_business_admin\(business_id\)\)/);
   assert.match(migration, /v_subscription\.status not in \(\x27trialing\x27,\x27active\x27\)/);
 });
 
