@@ -1,15 +1,16 @@
-## POS tax and split tender integration — full implementation drafted; verification pending (2026-12-26)
+## POS tax and split tender integration — disposable behavioral acceptance verified; draft gated (2026-12-27)
 
-- Draft PR #195: https://github.com/assyed159-lab/al-syed-business-suite/pull/195. Branch is based on current main and intentionally remains draft.
-- Business settings: tax disabled by default; business admin can configure label, rate (0–100%), and inclusive/exclusive mode. Cloud mapping, persistence validation, and tests updated.
-- Modern and Classic POS: tax preview after discounts; multiple payment allocations (Cash, JazzCash, Easypaisa, Bank, Card, Other); separate physical cash tender and cash-only change; legacy single-payment flow remains the default.
-- Server transaction draft: `commit_pos_sale` recalculates tax from server-side business settings, allocates tax across lines, records each method as its own `sale_payments` event and linked cash-ledger entry, and stores event keys for idempotent replay evidence. Existing clients without allocation arrays retain the legacy single-payment fallback.
-- Returns/exchanges draft: cumulative per-line tax reversal for partial returns; tax adjustment on exchanges; inclusive/exclusive replacement tax allocation; sales taxable base, profit, and loyalty points remain pre-tax.
-- Invoice and WhatsApp output: tax line, inclusive/exclusive label, and each split payment method/amount. Reports include net tax charged by event date (sales, returns, exchanges), with matching export and regression tests.
-- Draft migrations: `202612260001_pos_tax_split_tender_foundation.sql` and `202612260002_pos_tax_return_exchange_accounting.sql`; disposable PostgreSQL fixture/workflow added to apply both and verify schema/RPC rewrites.
-- A first disposable PostgreSQL run caught SQL dollar-quote issues in the exchange migration; those were corrected. A separate tax-accounting review also corrected inclusive line totals so extracted tax is not double-added.
-- **Not merged or deployed:** current-main CI, business-settings/RLS tests, full build, and disposable PostgreSQL migration/RPC anchor test must all pass on the final head. Continue reviewing return/exchange rounding and split-payment ledger evidence before considering merge.
-- No production Supabase migration or live business settings, sales, invoices, payments, cash ledger, stock, or financial records have been changed. Production rollout still requires separate explicit owner authorization.
+- Draft PR #195: https://github.com/assyed159-lab/al-syed-business-suite/pull/195. Latest verified head: `ab227349994c70865b03535040180422ff3c0c93`; all 11/11 GitHub workflows passed on this head. PR remains Draft and has not been merged or deployed.
+- Business settings: tax disabled by default; business admins configure label, 0–100% rate, and inclusive/exclusive mode. Cloud mapping, persistence validation, and tests are included.
+- Modern and Classic POS: tax preview after discounts; Cash, JazzCash, Easypaisa, Bank, Card and Other split allocations; separate physical cash tender and cash-only change; legacy single-tender compatibility retained.
+- Server checkout: recalculates tax from server-side settings, allocates tax across lines, records per-method payment and linked cash-ledger events, validates idempotent replay evidence, and preserves stock atomicity.
+- Return/exchange: cumulative tax reversal across repeated partial returns; replacement tax allocation; due-aware exchange payment validation; tax-adjusted customer store credit; pre-tax profit and loyalty calculations.
+- Disposable PostgreSQL suite generates the canonical current-main checkout/return/exchange RPC bodies, applies intervening mainline hardening migrations, then applies both tax migrations. Behavioral tests passed for inclusive/exclusive tax, split tender, cash change, stock, linked payment/ledger evidence, idempotent checkout/return/exchange retries, rejected checkout/exchange rollback, repeated partial-return tax, exchange tax, and customer credit/loyalty reversal.
+- Invoice and WhatsApp: inclusive-tax invoices now show tax-inclusive subtotal, taxable amount after discount, and tax marked as already included in total, preventing the tax from appearing to be added twice. Exclusive-tax presentation remains unchanged. WhatsApp inclusive breakdown regression test added.
+- Reports: net tax collected is attributed by sale, return and exchange event date; report/export and receipt breakdown tests are included.
+- Latest verified checks: POS regression tests, full Node regression suite, application build, POS PostgreSQL migration and behavioral acceptance, inventory permissions, business settings/RLS, branch financial RLS, support tickets, offline POS reconciliation, backup export, voucher expiry, and cloud stock transfer — all green.
+- Remaining before production: final code review and owner-facing UI acceptance for invoice/WhatsApp/report presentation, then explicit owner authorization for any production migration, tax activation or deployment. Keep this PR draft until that review is complete.
+- No production Supabase migration or live business settings, sales, invoices, payments, cash ledger, stock, or financial records have been changed.
 
 ## POS tax and split tender integration — frontend and RPC foundation in progress (2026-12-26)
 
