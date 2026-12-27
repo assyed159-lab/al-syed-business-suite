@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { isBusinessSubscriptionExpired } from "../src/subscriptionAccessUtils.js";
 const migration = await readFile(new URL("../supabase/migrations/202612270006_additional_paid_shop_licensing.sql", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const screen = await readFile(new URL("../src/AddShop.jsx", import.meta.url), "utf8");
 const payments = await readFile(new URL("../src/SubscriptionPayments.jsx", import.meta.url), "utf8");
 const workflow = await readFile(new URL("../.github/workflows/subscription-review-postgres-check.yml", import.meta.url), "utf8");
-import { isBusinessSubscriptionExpired } from "../src/subscriptionAccessUtils.js";
 
 test("additional shops are group-owner/admin only and require a paid pending license without a second trial", () => {
   assert.match(migration, /role in \('owner','admin'\)/);
