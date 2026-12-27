@@ -13,7 +13,7 @@ import { normalizeWhatsAppNumber } from "./whatsappUtils.js";
 import { buildCsv } from "./csvExportUtils.js";
 import { parseInventoryQuantity } from "./inventoryQuantityUtils.js";
 import { getVisibleStockMovements } from "./stockMovementHistoryUtils.js";
-import { primePosFeedbackAudio } from "./posFeedbackSound.js";
+import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.js";
 
 const colors = {
   primary: "#6d28d9",
@@ -827,6 +827,8 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           onDetected={value => {
             update("barcode", value);
             setShowBarcodeScanner(false);
+            // Let the camera modal close before playing the confirmation tone.
+            window.setTimeout(() => playPosFeedbackBeep(), 140);
           }}
           onClose={() => setShowBarcodeScanner(false)}
         />

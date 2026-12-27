@@ -16,7 +16,7 @@ import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from 
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
 import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.js";
-import { getDesktopNativeFormatEntries, getPosCameraDecoderConfig } from "./posCameraConfig.js";
+import { getPosCameraDecoderConfig } from "./posCameraConfig.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -477,25 +477,13 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
         Html5QrcodeSupportedFormats.UPC_A,
         Html5QrcodeSupportedFormats.UPC_E
       ];
-      let nativeSupportedFormats = [];
-      if (!isMobileCamera && typeof window.BarcodeDetector === "function" && typeof window.BarcodeDetector.getSupportedFormats === "function") {
-        try {
-          nativeSupportedFormats = await window.BarcodeDetector.getSupportedFormats();
-        } catch {
-          nativeSupportedFormats = [];
-        }
-      }
       const decoderConfig = getPosCameraDecoderConfig({
         isMobileCamera,
-        supportedFormats: allScannerFormats,
-        nativeSupportedFormats,
-        formatEntries: getDesktopNativeFormatEntries(Html5QrcodeSupportedFormats),
-        qrCodeFormat: Html5QrcodeSupportedFormats.QR_CODE
+        supportedFormats: allScannerFormats
       });
       const scanner = new Html5Qrcode(scannerElementId, {
         verbose: false,
-        // Desktop uses only browser-reported formats; html5-qrcode alternates
-        // with ZXing. Mobile retains its existing decoder configuration.
+        // Keep the working mobile decoder; desktop always uses ZXing.
         experimentalFeatures: {
           useBarCodeDetectorIfSupported: decoderConfig.useBarCodeDetectorIfSupported
         },
@@ -511,11 +499,13 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
         try {
           const cameras = await Html5Qrcode.getCameras();
           if (cameras.length) {
+            const labeledCameras = cameras.filter(camera => String(camera.label || "").trim());
+            const physicalCameras = labeledCameras.filter(camera => !/virtual|obs|snap camera|manycam|droidcam/i.test(camera.label));
             const preferredCamera =
-              cameras.find(camera => /integrated|built.?in|webcam/i.test(camera.label || "")) ||
-              cameras.find(camera => !/virtual|obs|snap camera|manycam/i.test(camera.label || "")) ||
-              cameras[0];
-            cameraConfig = preferredCamera.id;
+              physicalCameras.find(camera => /integrated|built.?in|webcam|camera|uvc|hd/i.test(camera.label)) ||
+              physicalCameras[0];
+            // If labels are unavailable, let the browser choose the normal laptop webcam.
+            cameraConfig = preferredCamera?.id || { facingMode: "user" };
           } else {
             cameraConfig = { facingMode: "user" };
           }
