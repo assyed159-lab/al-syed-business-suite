@@ -174,6 +174,9 @@ $old$;
   if v_cash_received < v_cash_applied then
     raise exception 'Cash received cannot be less than the cash allocation';
   end if;
+  if v_cash_applied = 0 and v_cash_received > 0 then
+    raise exception 'Physical cash received requires a cash payment allocation';
+  end if;
 
   if v_payment_count = 1 then
     v_payment_method := v_normalized_payment_allocations->0->>'method';
