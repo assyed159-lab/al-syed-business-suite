@@ -24,7 +24,7 @@ import {
   getCloudBranchSupplierPayments
 } from "./supabase.js";
 import { calculateReceivedForPeriod } from "./paymentReportUtils.js";
-import { calculatePaidRefundTotal, calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
+import { calculatePaidRefundTotal, calculatePeriodTaxCollected, calculateReceiptBreakdown } from "./receiptBreakdownUtils.js";
 import { getStoreCreditApplications, summarizeStoreCreditApplications } from "./storeCreditReportUtils.js";
 import { buildCashMovementLedger, summarizeCashMovementLedger } from "./cashMovementLedgerUtils.js";
 import { getPakistanBusinessToday, getRecordDate, isInRange } from "./reportDateUtils.js";
@@ -276,6 +276,12 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
     isInRange: record => isInRange(record, start, end)
   });
   const totalSales = salesPeriodTotals.revenue;
+  const taxCollected = calculatePeriodTaxCollected({
+    sales,
+    returns: salesReturns,
+    exchanges: salesExchanges,
+    isInRange: record => isInRange(record, start, end)
+  });
 
   const received = calculateReceivedForPeriod({
     sales,
@@ -435,6 +441,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
       ["FINANCIAL SUMMARY"],
       ["Report", "Amount (PKR)"],
       ["Total Sales", totalSales],
+      ["Tax Collected (net of returns/exchanges)", taxCollected],
       ["Sales Received", received],
       ["Customer Outstanding", customerDue],
       ["Store Credit Applied (Non-cash)", storeCreditAppliedTotal],
@@ -673,6 +680,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
         gap: 14
       }}>
         <ReportCard title="Total Sales" value={totalSales} icon={TrendingUp} color="#2563eb" />
+        <ReportCard title="Tax Collected" value={taxCollected} icon={Receipt} color="#0d9488" />
         <ReportCard title="Sales Received" value={received} icon={Wallet} color="#16a34a" />
         <ReportCard title="Customer Outstanding" value={customerDue} icon={Receipt} color="#d97706" />
         <ReportCard title="Sales Returns" value={returnTotal} icon={Receipt} color="#dc2626" />
