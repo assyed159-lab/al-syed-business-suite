@@ -1,3 +1,10 @@
+## Mobile Inventory scan beep and compact POS preview — rebased draft (2026-12-27)
+
+- Rebased scanner correction on the current `main` branch in PR #197: Inventory scanner waits for camera stop/clear before invoking the decoded-barcode callback; the success beep no longer relies on a fixed 140 ms timer.
+- Mobile/touch POS camera preview in Modern and Classic layouts is reduced from 250×145 px to 210×120 px. Desktop camera remains intentionally disabled; USB/Bluetooth and manual barcode entry remain available.
+- The earlier PR #196 passed its 10 checks, but this rebased branch requires its own complete CI/build checks. Keep draft pending checks and owner device confirmation.
+- Frontend-only change; no production database, authentication, payment, financial, inventory, stock, or sales records changed.
+
 ## Cloud transaction RPC client tests — PR validation pending (2026-12-26)
 
 - Ported the focused authenticated-client contract tests from the stale PR #4 branch onto current `main`.
