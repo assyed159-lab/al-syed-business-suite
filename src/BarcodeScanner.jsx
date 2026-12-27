@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { normalizeScannedBarcode } from "./barcodeUtils.js";
 import { isMobileScannerDevice } from "./scannerDevice.js";
+import { getPosCameraSource } from "./posCameraConfig.js";
 import { createScannerTeardown } from "./barcodeScannerLifecycle.js";
 
 const scannerFormats = [
@@ -32,13 +33,9 @@ export default function BarcodeScanner({ onDetected, onClose, audioReady }) {
         // Await the AudioContext unlock initiated by the Inventory camera button.
         if (audioReady && typeof audioReady.then === "function") await audioReady;
         if (cancelled) return;
-        if (!isMobileScannerDevice()) {
-          setStarting(false);
-          setError("Laptop camera scanning band hai. Barcode ke liye USB/Bluetooth scanner ya manual entry use karein.");
-          return;
-        }
-        const isMobileCamera = true;
-        const cameraConfig = { facingMode: "environment" };
+        const isMobileCamera = isMobileScannerDevice();
+        const availableCameras = isMobileCamera ? [] : await Html5Qrcode.getCameras().catch(() => []);
+        const cameraConfig = getPosCameraSource({ isMobileCamera, cameras: availableCameras });
         scanner = new Html5Qrcode("inventory-barcode-camera-reader", {
           verbose: false,
           // Preserve the verified mobile native-decoder path.
