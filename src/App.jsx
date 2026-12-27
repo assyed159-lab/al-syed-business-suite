@@ -30,7 +30,7 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness, getCurrentBranchPermissions } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness, getCurrentBranchPermissions, getCloudBusinessBranding } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
 import { clearOfflineUserCache } from "./offlinePosStorage.js";
 import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
@@ -130,8 +130,30 @@ export default function App() {
   const [cloudDashboardError, setCloudDashboardError] = useState("");
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
   const [messageUnreadCount, setMessageUnreadCount] = useState(0);
+  const [businessBranding, setBusinessBranding] = useState(null);
 
   const messageScope = { userId: user?.user?.id || user?.id || "local", businessId: user?.business_id || "default" };
+
+  useEffect(() => {
+    let active = true;
+    const loadBranding = async () => {
+      if (!user || user.offline) { setBusinessBranding(null); return; }
+      try {
+        const result = await getCloudBusinessBranding();
+        if (active) setBusinessBranding(result?.enabled && result?.logoUrl ? result : null);
+      } catch {
+        if (active) setBusinessBranding(null);
+      }
+    };
+    loadBranding();
+    window.addEventListener("businessBrandingUpdated", loadBranding);
+    window.addEventListener("businessContextChanged", loadBranding);
+    return () => {
+      active = false;
+      window.removeEventListener("businessBrandingUpdated", loadBranding);
+      window.removeEventListener("businessContextChanged", loadBranding);
+    };
+  }, [user]);
 
   // Restore the workspace to its first screen after authentication/session changes.
   useEffect(() => {
@@ -625,16 +647,21 @@ export default function App() {
 
       <aside className={`sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
         <div className="brand">
-          <img
-            src={`${import.meta.env.BASE_URL}al-syed-icon.svg`}
-            alt="Al Syed Group Logo"
-            className="brand-logo"
-          />
-
-          <div className="brand-text">
-            <h2>AL SYED</h2>
-            <small>BUSINESS SUITE</small>
-          </div>
+          {businessBranding?.logoUrl ? (
+            <img src={businessBranding.logoUrl} alt="Shop logo" className="brand-logo" style={{ objectFit: "contain", background: "#fff", borderRadius: 8, padding: 3 }} />
+          ) : (
+            <>
+              <img
+                src={`${import.meta.env.BASE_URL}al-syed-icon.svg`}
+                alt="Al Syed Group Logo"
+                className="brand-logo"
+              />
+              <div className="brand-text">
+                <h2>AL SYED</h2>
+                <small>BUSINESS SUITE</small>
+              </div>
+            </>
+          )}
 
           <button
             className="mobile-close-button"
