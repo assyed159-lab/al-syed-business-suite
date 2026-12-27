@@ -24,6 +24,22 @@ export default function BarcodeScanner({ onDetected, onClose, audioReady }) {
   useEffect(() => {
     let scanner;
     let cancelled = false;
+    let stopPromise = null;
+
+    async function stopAndClearScanner() {
+      if (stopPromise) await stopPromise;
+      if (!scanner) return;
+      stopPromise = (async () => {
+        try {
+          if (scanner.isScanning) await scanner.stop();
+        } catch {}
+        try {
+          scanner.clear();
+        } catch {}
+      })();
+      await stopPromise;
+      stopPromise = null;
+    }
 
     async function startScanner() {
       try {
@@ -49,18 +65,21 @@ export default function BarcodeScanner({ onDetected, onClose, audioReady }) {
             fps: 10,
             disableFlip: false
           },
-          decodedText => {
+          async decodedText => {
             if (cancelled || hasDetectedRef.current) return;
             const barcode = normalizeScannedBarcode(decodedText);
-            if (barcode) {
-              hasDetectedRef.current = true;
-              onDetectedRef.current(barcode);
-            }
+            if (!barcode) return;
+            hasDetectedRef.current = true;
+            // Stop the camera and release its video element before closing the
+            // modal. The parent can then play the success beep without racing
+            // the camera teardown or browser audio-route transition.
+            await stopAndClearScanner();
+            if (!cancelled) onDetectedRef.current(barcode);
           },
           () => {}
         );
         if (!cancelled) setStarting(false);
-        else await scanner.stop().catch(() => {});
+        else await stopAndClearScanner();
       } catch (scanError) {
         if (!cancelled) {
           setStarting(false);
@@ -73,17 +92,7 @@ export default function BarcodeScanner({ onDetected, onClose, audioReady }) {
 
     return () => {
       cancelled = true;
-      if (scanner) {
-        const stopAndClear = async () => {
-          try {
-            if (scanner.isScanning) await scanner.stop();
-          } catch {}
-          try {
-            scanner.clear();
-          } catch {}
-        };
-        stopAndClear();
-      }
+      void stopAndClearScanner();
     };
   }, []);
 
