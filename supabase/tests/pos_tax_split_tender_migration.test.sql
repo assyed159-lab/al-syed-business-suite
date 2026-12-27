@@ -32,6 +32,7 @@ begin
 
   if position('payment_event_keys' in v_pos)=0
      or position('payment_allocations' in v_pos)=0
+     or position('Physical cash received requires a cash payment allocation' in v_pos)=0
      or position('taxable_base' in v_pos)=0
      or position('v_tax_mode=''inclusive''' in v_pos)=0 then
     raise exception 'POS sale RPC did not receive tax/split tender/replay updates';
