@@ -32,8 +32,19 @@ export default function PlatformSubscriptionReview() {
     event.preventDefault();
     const form = event.currentTarget;
     const decision = event.nativeEvent?.submitter?.value || "approved";
-    if (decision === "approved" && !window.confirm("Confirm: kya aap ne payment provider/bank record se exact amount verify kar li hai aur ab subscription activate karni hai?")) return;
     const data = new FormData(form);
+    if (decision === "approved") {
+      const amount = Number(data.get("verified_amount"));
+      const days = Number(data.get("period_days"));
+      const devices = Number(data.get("max_devices"));
+      if (!Number.isFinite(amount) || amount <= 0 ||
+          !Number.isInteger(days) || days < 1 || days > 3660 ||
+          !Number.isInteger(devices) || devices < 1 || devices > 100) {
+        setError("Approval se pehle independently verified amount, valid subscription days aur device limit enter karein.");
+        return;
+      }
+      if (!window.confirm("Confirm: kya aap ne payment provider/bank record se exact amount verify kar li hai aur ab subscription activate karni hai?")) return;
+    }
     setBusyId(payment.id);
     setError("");
     setMessage("");
@@ -84,13 +95,13 @@ export default function PlatformSubscriptionReview() {
                 {payment.payer_note && <p style={{ fontSize: 13, marginBottom: 0 }}>Customer note: {payment.payer_note}</p>}
                 <form onSubmit={event => review(event, payment)} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 14 }}>
                   <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 700 }}>Verified amount (PKR)
-                    <input name="verified_amount" type="number" min="0.01" step="0.01" defaultValue={payment.amount} required style={field} />
+                    <input name="verified_amount" type="number" min="0.01" step="0.01" placeholder={String(payment.amount)} style={field} />
                   </label>
                   <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 700 }}>Subscription days
-                    <input name="period_days" type="number" min="1" max="3660" step="1" defaultValue="30" required style={field} />
+                    <input name="period_days" type="number" min="1" max="3660" step="1" placeholder="Enter approved days" style={field} />
                   </label>
                   <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 700 }}>Allowed devices
-                    <input name="max_devices" type="number" min="1" max="100" step="1" defaultValue="1" required style={field} />
+                    <input name="max_devices" type="number" min="1" max="100" step="1" placeholder="Enter device limit" style={field} />
                   </label>
                   <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 700, gridColumn: "1 / -1" }}>Admin note
                     <textarea name="admin_note" maxLength="500" rows="2" style={{ ...field, resize: "vertical" }} placeholder="Verification details / reason" />
