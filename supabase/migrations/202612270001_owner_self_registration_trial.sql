@@ -29,6 +29,9 @@ declare
   v_business_name text;
 begin
   if coalesce(new.raw_user_meta_data->>'onboarding_type', '') <> 'business_owner' then return new; end if;
+  -- Wait for email verification so unconfirmed signups cannot reserve workspaces.
+  if new.email_confirmed_at is null then return new; end if;
+  if exists (select 1 from public.business_group_members gm where gm.user_id = new.id and gm.role = 'owner') then return new; end if;
   v_group_name := left(trim(coalesce(new.raw_user_meta_data->>'group_name', 'Al Syed Group')), 120);
   v_business_name := left(trim(coalesce(new.raw_user_meta_data->>'business_name', '')), 120);
   if length(v_group_name) < 2 or length(v_business_name) < 2 then
@@ -49,7 +52,7 @@ end;
 $function$;
 revoke all on function public.provision_new_business_owner() from public, anon, authenticated;
 drop trigger if exists on_auth_user_created_business_owner on auth.users;
-create trigger on_auth_user_created_business_owner after insert on auth.users
+create trigger on_auth_user_created_business_owner after insert or update of email_confirmed_at on auth.users
   for each row execute function public.provision_new_business_owner();
 comment on function public.provision_new_business_owner() is
-  'Atomically provisions a new owner group, first business, memberships, default branch, PKR settings and 14-day trial.';
+  'After email confirmation, atomically provisions a new owner group, first business, memberships, default branch, PKR settings and 14-day trial.';
