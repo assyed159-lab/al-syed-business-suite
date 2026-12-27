@@ -1,9 +1,15 @@
 -- Verify only explicit owner-signup metadata provisions a workspace and a 14-day trial.
 begin;
-insert into auth.users(id,raw_user_meta_data) values (
+insert into auth.users(id,raw_user_meta_data,email_confirmed_at) values (
   '10000000-0000-4000-8000-000000000001',
-  '{"onboarding_type":"business_owner","full_name":"Test Owner","business_name":"Synthetic Test Shop","group_name":"Al Syed Group"}'
+  '{"onboarding_type":"business_owner","full_name":"Test Owner","business_name":"Synthetic Test Shop","group_name":"Al Syed Group"}',
+  null
 );
+do $
+begin
+  if exists(select 1 from public.business_groups) then raise exception 'Unconfirmed signup must not provision a workspace'; end if;
+end $;
+update auth.users set email_confirmed_at=now() where id='10000000-0000-4000-8000-000000000001';
 do $$
 declare
   v_business_id uuid;
@@ -21,7 +27,7 @@ begin
   if v_started is null or v_ends is null or v_ends < v_started + interval '13 days 23 hours' or v_ends > v_started + interval '14 days 1 hour' then raise exception 'Trial is not 14 days: %, %',v_started,v_ends; end if;
   if (select max_devices from public.business_subscriptions where business_id=v_business_id)<>1 then raise exception 'Initial device allowance must be one'; end if;
 end $$;
-insert into auth.users(id,raw_user_meta_data) values ('10000000-0000-4000-8000-000000000002','{"full_name":"Ordinary User"}');
+insert into auth.users(id,raw_user_meta_data,email_confirmed_at) values ('10000000-0000-4000-8000-000000000002','{"full_name":"Ordinary User"}',now());
 do $$
 begin
   if exists(select 1 from public.business_groups where name='Ordinary User') then raise exception 'Non-owner signup unexpectedly created a group'; end if;
