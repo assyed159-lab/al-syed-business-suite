@@ -1,12 +1,12 @@
 ## Live deployment and current queue — 2026-12-27 (latest verified)
 
-- PR #205 — corrected Cash Register review UI candidate. Code-validation commit `bc54d7a59c5bec5affda293b5c22f7d73d7f0903` passed all 9/9 workflows (app build + disposable PostgreSQL permissions integration included). Latest PR head `a63321a14ee91f79f5019506b7430b5a5b0a8709` contains documentation-only synchronization with `main`; no workflows are attached to that documentation commit. PR branch is two documentation commits behind `main` and still reports non-mergeable. Keep Draft/unmerged: staff cash approvals/rejections are consequential, and a fresh validation against an up-to-date base plus explicit owner authorization are required.
+- PR #206 — clean-main Cash Register review UI candidate. Code head `d9a7e636f930c15c74b97c1c16b5c12cc687b2db` passed all 9/9 workflows (375 Node tests, production build and disposable PostgreSQL permissions integration). No new migration is added. Keep Draft/unmerged: staff cash approvals/rejections are consequential and require explicit owner authorization. PRs #204 and #205 were closed as superseded.
 
 
 - Main includes the scanner lifecycle/laptop camera removal work from PR #197, squash-merged as `69f77b5f6b83e2d066618f6b4a4a9a57555d3573`. Main Build and GitHub Pages Deploy both completed successfully. Mobile POS/Inventory camera scanning is preserved; laptop camera UI/startup is disabled; laptop product search, manual barcode entry and USB/Bluetooth keyboard-wedge scanners remain.
 - PR #194 authenticated cloud transaction RPC client tests are merged to main as `293bf59d0062076c7ed495196f903f421e403766` (test-only; no runtime/database behavior change).
 - Latest deployed site: https://assyed159-lab.github.io/al-syed-business-suite/
-- PR #204 was closed without merge after its test syntax issue; the corrected, current-main replacement is PR #205. PR #205 CI and disposable PostgreSQL checks are running. Because this exposes financial approval controls, keep it unmerged until all checks pass and the owner explicitly authorizes the exact behavior.
+- PR #204 was closed after a test syntax issue; PR #205 was closed as superseded after concurrent status-file updates. Current clean-main replacement is PR #206; all 9/9 checks passed. Because this exposes financial approval controls, keep it unmerged until the owner explicitly authorizes the exact behavior.
 - PR #195 POS tax/split tender, #198 Store Credit permissions, #199 paid branding, #200 owner registration/trial, #201 device licensing/payments, and #202 additional shop licensing remain draft/staging-gated. Do not apply their production migrations, change subscriptions/payment state, or enable platform-admin access without isolated staging validation and explicit owner approval. PR #201 depends on #200; PR #202 depends on #201.
 - No production Supabase schema, authentication accounts, subscription/payment records, device activations, inventory, sales, cash ledger or financial data were changed by the PR #194/#197 merges.
 - Scanner owner confirmation: mobile POS and Inventory scanning work correctly. Preserve these paths. Laptop camera scanning is intentionally removed per owner request; do not resume laptop-camera troubleshooting.
@@ -20,7 +20,8 @@
 - PR #200 — owner registration and first-shop 14-day trial: 10/10 workflows passed; staging, email delivery and platform-admin configuration remain gated.
 - PR #201 — device licensing and secure subscription payment review: all 3 dedicated client/build, Deno and disposable PostgreSQL workflows passed. Stacked on PR #200.
 - PR #202 — additional paid shop licensing: all 3 dedicated client/build, Deno and disposable PostgreSQL workflows passed. Stacked on PR #201. Additional shops receive no second free trial and remain pending until payment approval.
-- PRs #195 and #198–#202 are open Drafts. PR #201 depends on #200; PR #202 depends on #201. Do not merge stacked PRs out of order.
+- PR #206 — Cash Register staff review UI: 9/9 workflows passed, 375 Node tests, production build and existing disposable PostgreSQL permission tests. Allows only staff with explicit branch-scoped approve/reject grants; opening balances and daily closing remain admin-only. Keep Draft pending owner authorization.
+- PRs #195, #198–#202 and #206 are open Drafts. PR #201 depends on #200; PR #202 depends on #201. PR #206 is independent and has no database migration. Do not merge stacked PRs out of order.
 - None of these draft candidates has changed production Supabase schema, accounts, entitlements, subscriptions, payment records, devices, inventory, sales or financial data. Real staging and owner authorization remain mandatory for consequential rollout.
 
 ## Mobile scanner preservation and laptop camera removal — PR #197 updated (2026-12-27)
