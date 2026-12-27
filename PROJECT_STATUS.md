@@ -1,6 +1,6 @@
 ## Live deployment and current queue — 2026-12-27 (latest verified)
 
-- PR #205 — corrected current-main Cash Register review UI candidate. Test syntax defect in prior PR #204 was fixed and the work was recreated on the latest main; all nine workflow checks are currently running. It remains draft and gated because it enables staff cash approvals/rejections.
+- PR #205 — corrected Cash Register review UI candidate. The code-validation commit `bc54d7a59c5bec5affda293b5c22f7d73d7f0903` passed all 9/9 workflows (including app build and disposable PostgreSQL permissions integration). The latest PR head `3a46732f49914f010744ab89a97dae22a94cd15a` adds a status-only documentation update; no workflow runs are attached to that final docs commit. PR branch is one documentation commit behind `main` and currently reports non-mergeable; do not merge. It remains Draft and gated because it enables staff cash approvals/rejections; explicit owner authorization and a fresh up-to-date validation are still required.
 
 
 - Main includes the scanner lifecycle/laptop camera removal work from PR #197, squash-merged as `69f77b5f6b83e2d066618f6b4a4a9a57555d3573`. Main Build and GitHub Pages Deploy both completed successfully. Mobile POS/Inventory camera scanning is preserved; laptop camera UI/startup is disabled; laptop product search, manual barcode entry and USB/Bluetooth keyboard-wedge scanners remain.
