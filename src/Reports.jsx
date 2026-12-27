@@ -680,7 +680,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
         gap: 14
       }}>
         <ReportCard title="Total Sales" value={totalSales} icon={TrendingUp} color="#2563eb" />
-        <ReportCard title="Net Tax Collected" value={taxCollected} icon={Receipt} color="#0d9488" />
+        <ReportCard title="Net Tax Charged" value={taxCollected} icon={Receipt} color="#0d9488" />
         <ReportCard title="Sales Received" value={received} icon={Wallet} color="#16a34a" />
         <ReportCard title="Customer Outstanding" value={customerDue} icon={Receipt} color="#d97706" />
         <ReportCard title="Sales Returns" value={returnTotal} icon={Receipt} color="#dc2626" />
