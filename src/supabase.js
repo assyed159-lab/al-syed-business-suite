@@ -409,7 +409,7 @@ export async function signUpBusinessOwner({ name, businessName, email, password 
   if (auth?.access_token && auth?.user?.id) {
     return { session: await completeSession(auth), message: "Account aur business setup ho gaya." };
   }
-  return { session: null, message: "Account request submit ho gayi. Email confirmation link open karein; phir isi email aur password se login karein." };
+  return { session: null, message: "Account request submit ho gayi. Email confirmation link open karein. Confirmation ke baad first business aur 14-day trial automatically create hoga; phir isi email aur password se login karein." };
 }
 
 export async function signInWithEmail(email, password) {
