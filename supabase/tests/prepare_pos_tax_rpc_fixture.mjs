@@ -4,7 +4,7 @@ import path from 'node:path';
 const functions = [
   { name: 'commit_pos_sale', source: 'supabase/migrations/202612200002_cloud_pos_voucher_loyalty_invoice.sql' },
   { name: 'commit_sales_return', source: 'supabase/migrations/202612200010_atomic_sales_returns.sql' },
-  { name: 'commit_sales_exchange', source: 'supabase/migrations/202612210001_atomic_sales_exchange.sql' },
+  { name: 'commit_sales_exchange', source: 'supabase/migrations/202612210002_harden_exchange_balance.sql' },
 ];
 
 const extracted = functions.map(({ name, source }) => {
