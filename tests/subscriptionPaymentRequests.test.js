@@ -24,7 +24,9 @@ test("only business admins can submit payment requests through a validated RPC",
   assert.match(migration, /public\.is_business_admin\(p_business_id\)/);
   assert.match(client, /p_business_id: session\.business_id/);
   assert.match(migration, /p_payment_method not in \('jazzcash','easypaisa','bank'\)/);
-  assert.match(migration, /amount numeric\\(14,2\\) not null/);\n  assert.match(migration, /p_amount is null or p_amount <= 0/);\n  assert.match(client, /maximum 2 decimal places allowed hain/);
+  assert.match(migration, /amount numeric\(14,2\) not null/);
+  assert.match(migration, /p_amount is null or p_amount <= 0/);
+  assert.match(client, /maximum 2 decimal places allowed hain/);
   assert.match(migration, /unique \(business_id, payment_method, payment_reference\)/);
   assert.match(migration, /revoke all on function public\.submit_business_subscription_payment[\s\S]*from public, anon/);
   assert.match(migration, /grant execute on function public\.submit_business_subscription_payment\(uuid,text,numeric,text,text,text\)\s+to authenticated/);
