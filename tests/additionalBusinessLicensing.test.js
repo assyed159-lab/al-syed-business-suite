@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-
 const migration = await readFile(new URL("../supabase/migrations/202612270006_additional_paid_shop_licensing.sql", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
