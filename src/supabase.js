@@ -621,7 +621,11 @@ function mapCloudBusinessSettings(row) {
     currency: row.currency || null,
     dateFormat: row.date_format || null,
     invoiceFooter: row.invoice_footer ?? null,
-    receiptMessage: row.receipt_message ?? null
+    receiptMessage: row.receipt_message ?? null,
+    taxEnabled: row.pos_tax_enabled === true,
+    taxRate: Number(row.pos_tax_rate || 0),
+    taxLabel: row.pos_tax_label || "Tax",
+    taxMode: row.pos_tax_mode === "inclusive" ? "inclusive" : "exclusive"
   };
 }
 
@@ -653,7 +657,11 @@ export async function getCloudBusinessSettings() {
     currency: null,
     dateFormat: null,
     invoiceFooter: null,
-    receiptMessage: null
+    receiptMessage: null,
+    taxEnabled: false,
+    taxRate: 0,
+    taxLabel: "Tax",
+    taxMode: "exclusive"
   };
 }
 
@@ -673,6 +681,10 @@ export async function saveCloudBusinessSettings(settings) {
   const dateFormat = String(settings?.dateFormat || "DD/MM/YYYY").trim();
   const invoiceFooter = String(settings?.invoiceFooter || "").trim();
   const receiptMessage = String(settings?.receiptMessage || "").trim();
+  const taxEnabled = settings?.taxEnabled === true;
+  const taxRate = Number(settings?.taxRate || 0);
+  const taxLabel = String(settings?.taxLabel || "Tax").trim();
+  const taxMode = settings?.taxMode === "inclusive" ? "inclusive" : "exclusive";
 
   if (!businessName || businessName.length > 150) {
     throw new Error("Business name 1 se 150 characters ka hona chahiye.");
