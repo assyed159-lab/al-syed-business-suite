@@ -37,3 +37,33 @@ test("message handles legacy invoices without item arrays", () => {
   assert.match(message, /No item details recorded/);
   assert.match(message, /TOTAL: Rs\. 500\.00/);
 });
+
+test("WhatsApp invoice includes tax and each split tender allocation", () => {
+  const message = buildWhatsAppInvoiceMessage({
+    sale: {
+      id: "INV-TAX-1",
+      subtotal: 1000,
+      discount: 100,
+      taxAmount: 162,
+      taxRate: 18,
+      taxLabel: "GST",
+      taxMode: "exclusive",
+      total: 1062,
+      received: 1062,
+      remaining: 0,
+      paymentMethod: "other",
+      paymentHistory: [
+        { id: "p1", method: "cash", amount: 500 },
+        { id: "p2", method: "jazzcash", amount: 562 }
+      ]
+    },
+    business: { businessName: "Al Syed Group", currency: "PKR" },
+    invoiceNumber: value => value.id,
+    formatDate,
+    money
+  });
+  assert.match(message, /GST \(18% exclusive\): Rs\. 162\.00/);
+  assert.match(message, /Payment Methods:/);
+  assert.match(message, /cash: Rs\. 500\.00/);
+  assert.match(message, /jazzcash: Rs\. 562\.00/);
+});
