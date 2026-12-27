@@ -65,6 +65,7 @@ The subscription feature is a separate, staged migration chain. PR #201 is stack
 3. `202612270003_subscription_payment_requests.sql` — owner/admin PKR requests for JazzCash, Easypaisa, and bank transfer.
 4. `202612270004_secure_subscription_review.sql` — service-role-only payment approval, paid period dates, and expired paid-device activation guard.
 5. `202612270005_enforce_active_business_entitlements.sql` — database write guards after trial/paid expiry.
+6. `202612270006_additional_paid_shop_licensing.sql` — group-owner creation of separately licensed additional shops; new shops start pending with no second free trial and become operational only after payment approval.
 
 **Do not apply this chain to production until the full chain passes in a disposable staging project and the owner explicitly authorizes rollout.** The PostgreSQL CI fixture is synthetic and is not a substitute for testing the actual Supabase Auth schema, RLS, PostgREST, Storage, and Edge Runtime.
 
@@ -90,7 +91,7 @@ The Edge Function revalidates the operator with Supabase Auth and requires immut
 ### Required staging checks
 
 - Test unconfirmed owner signup creates no group/business; confirming the email creates exactly one group, business, owner/admin memberships, Main Branch, PKR settings, and 14-day trial.
-- Test the owner trigger after the entitlement guard migration is installed; the initial business INSERT must work while later expired-business updates/deletes are blocked.
+- Test the owner trigger after the entitlement guard migration is installed; the initial business INSERT must work while later expired-business updates/deletes are blocked. Test additional shop creation by a group owner, no free trial, idempotent retries, unauthorized group denial, pending device/write denial, and activation only after a verified payment.
 - Test same-device staff login, new-device admin-only activation, concurrent slot contention, deactivation after expiry, and device-limit enforcement.
 - Test payment duplicate references, amount mismatch, rejected requests, duplicate approval, approved period extension, and renewal after expiry.
 - Test Edge Function origin allowlist, expired/invalid sessions, non-platform-admin denial, pending-list isolation, service-role secret handling, and actual cold start.
