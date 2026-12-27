@@ -1,4 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { selectBusinessMembershipForBranch } from "./access.js";
+import { resolvePaidAiProviderConfig } from "./aiProviderConfig.js";
+import { resolvePaidAiProviderConfig } from "./aiProviderConfig.js";
 
 const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") || "https://assyed159-lab.github.io")
   .split(",")
@@ -69,30 +72,34 @@ Deno.serve(async (req: Request) => {
     const user = await readJson(userResponse);
     if (!user?.id) return json(401, { error: "invalid_session" }, origin);
 
-    const membershipUrl = new URL(`${supabaseUrl}/rest/v1/business_members`);
-    membershipUrl.searchParams.set("select", "business_id,role");
-    membershipUrl.searchParams.set("user_id", `eq.${user.id}`);
-    membershipUrl.searchParams.set("limit", "2");
-    const membershipResponse = await fetch(membershipUrl, { headers: authHeaders });
-    if (!membershipResponse.ok) return json(403, { error: "membership_unavailable" }, origin);
-    const memberships = await readJson(membershipResponse);
-    if (!Array.isArray(memberships) || memberships.length !== 1 || !["admin", "staff"].includes(memberships[0]?.role)) {
-      return json(403, { error: "business_access_required" }, origin);
-    }
-    const businessId = String(memberships[0].business_id);
-
+// Resolve the requested active branch first. RLS limits visible branches to
+    // the caller's permitted business scope; the membership check below binds
+    // the caller to that branch's business rather than assuming one membership.
     const branchUrl = new URL(`${supabaseUrl}/rest/v1/branches`);
-    branchUrl.searchParams.set("select", "id,name,is_active");
+    branchUrl.searchParams.set("select", "id,name,business_id,is_active");
     branchUrl.searchParams.set("id", `eq.${branchId}`);
-    branchUrl.searchParams.set("business_id", `eq.${businessId}`);
     branchUrl.searchParams.set("is_active", "eq.true");
     branchUrl.searchParams.set("limit", "1");
     const branchResponse = await fetch(branchUrl, { headers: authHeaders });
     if (!branchResponse.ok) return json(403, { error: "branch_access_denied" }, origin);
     const branches = await readJson(branchResponse);
-    if (!Array.isArray(branches) || branches.length !== 1) return json(403, { error: "active_branch_required" }, origin);
+    if (!Array.isArray(branches) || branches.length !== 1 || !branches[0]?.business_id) {
+      return json(403, { error: "active_branch_required" }, origin);
+    }
 
-    if (memberships[0].role === "staff") {
+    const businessId = String(branches[0].business_id);
+    const membershipUrl = new URL(`${supabaseUrl}/rest/v1/business_members`);
+    membershipUrl.searchParams.set("select", "business_id,role");
+    membershipUrl.searchParams.set("user_id", `eq.${user.id}`);
+    membershipUrl.searchParams.set("business_id", `eq.${businessId}`);
+    membershipUrl.searchParams.set("limit", "2");
+    const membershipResponse = await fetch(membershipUrl, { headers: authHeaders });
+    if (!membershipResponse.ok) return json(403, { error: "membership_unavailable" }, origin);
+    const memberships = await readJson(membershipResponse);
+    const membership = selectBusinessMembershipForBranch(memberships, businessId);
+    if (!membership) return json(403, { error: "business_access_required" }, origin);
+
+    if (membership.role === "staff") {
       const assignmentUrl = new URL(`${supabaseUrl}/rest/v1/branch_memberships`);
       assignmentUrl.searchParams.set("select", "branch_id");
       assignmentUrl.searchParams.set("branch_id", `eq.${branchId}`);
@@ -105,19 +112,26 @@ Deno.serve(async (req: Request) => {
       if (!Array.isArray(assignments) || assignments.length !== 1) return json(403, { error: "active_branch_assignment_required" }, origin);
     }
 
-    const context = cleanContext(body.context);
+        const context = cleanContext(body.context);
     context.branchName = String(branches[0].name || "").slice(0, 80);
 
-    const apiKeyForAi = Deno.env.get("OPENAI_API_KEY");
-    if (!apiKeyForAi) {
+    // Never incur optional third-party AI usage merely because a secret exists.
+    // The owner must explicitly set ENABLE_PAID_AI=true as well as the provider key.
+    const paidAi = resolvePaidAiProviderConfig({
+      enabled: Deno.env.get("ENABLE_PAID_AI"),
+      apiKey: Deno.env.get("OPENAI_API_KEY"),
+      model: Deno.env.get("OPENAI_MODEL")
+    });
+    if (!paidAi) {
       return json(200, {
         mode: "basic",
-        reply: "Al Syed Business Suite basic assistant active hai. Aapke selected branch ka context load ho gaya. Advanced AI chat activate karne ke liye secure AI provider key configure karna abhi baqi hai. Main filhal POS, inventory, reports aur software navigation mein basic madad de sakta hoon.",
+        reply: "Al Syed Business Suite basic assistant active hai. Aapke selected branch ka context load ho gaya. Basic mode free hai. Advanced paid AI sirf owner ki explicit enablement aur secure provider configuration ke baad chalegi. Main filhal POS, inventory, reports aur software navigation mein basic madad de sakta hoon.",
         context
       }, origin);
     }
 
-    const model = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
+    const apiKeyForAi = paidAi.apiKey;
+    const model = paidAi.model;
     const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKeyForAi}`, "Content-Type": "application/json" },
