@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { normalizeScannedBarcode } from "./barcodeUtils.js";
 import { isMobileScannerDevice } from "./scannerDevice.js";
+import { createScannerTeardown } from "./barcodeScannerLifecycle.js";
 
 const scannerFormats = [
   Html5QrcodeSupportedFormats.EAN_13,
@@ -24,22 +25,7 @@ export default function BarcodeScanner({ onDetected, onClose, audioReady }) {
   useEffect(() => {
     let scanner;
     let cancelled = false;
-    let stopPromise = null;
-
-    async function stopAndClearScanner() {
-      if (stopPromise) await stopPromise;
-      if (!scanner) return;
-      stopPromise = (async () => {
-        try {
-          if (scanner.isScanning) await scanner.stop();
-        } catch {}
-        try {
-          scanner.clear();
-        } catch {}
-      })();
-      await stopPromise;
-      stopPromise = null;
-    }
+    const stopAndClearScanner = createScannerTeardown(() => scanner);
 
     async function startScanner() {
       try {
