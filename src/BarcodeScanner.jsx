@@ -39,7 +39,7 @@ export default function BarcodeScanner({ onDetected, onClose, audioReady }) {
         const cameraConfig = { facingMode: "environment" };
         scanner = new Html5Qrcode("inventory-barcode-camera-reader", {
           verbose: false,
-          // Preserve mobile native decoding; use ZXing for laptop webcams.
+          // Preserve the verified mobile native-decoder path.
           experimentalFeatures: { useBarCodeDetectorIfSupported: isMobileCamera },
           formatsToSupport: scannerFormats
         });
