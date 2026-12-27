@@ -133,10 +133,10 @@ test("expired trial keeps the owner signed in with restricted recovery access", 
 test("database enforces subscription expiry on all business-owned writes", () => {
   assert.match(entitlementMigration, /before insert or update or delete on public\.%I/);
   assert.match(entitlementMigration, /Business subscription is not active/);
-  for (const table of ["sales", "products", "expenses", "customers", "business_settings", "branch_memberships", "businesses"]) {
+  for (const table of ["sales", "products", "expenses", "customers", "business_settings", "branch_memberships"]) {
     assert.match(entitlementMigration, new RegExp("'" + table + "'"));
   }
-  assert.match(entitlementMigration, /if not found then[\s\S]*Existing pre-subscription businesses remain grandfathered/);
+  assert.match(entitlementMigration, /if not found then[\s\S]*Existing pre-subscription businesses remain grandfathered/);\n  assert.match(entitlementMigration, /before update or delete on public\\.businesses/);
   assert.doesNotMatch(entitlementMigration, /'business_subscription_payments'/);
   assert.doesNotMatch(entitlementMigration, /'business_device_activations'/);
 });
