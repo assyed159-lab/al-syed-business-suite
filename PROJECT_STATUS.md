@@ -1,9 +1,12 @@
-## Mobile Inventory scan beep and compact POS preview — rebased draft (2026-12-27)
+## Mobile scanner preservation and laptop camera removal — PR #197 updated (2026-12-27)
 
-- Rebased scanner correction on the current `main` branch in PR #197: Inventory scanner waits for camera stop/clear before invoking the decoded-barcode callback; the success beep no longer relies on a fixed 140 ms timer.
-- Mobile/touch POS camera preview in Modern and Classic layouts is reduced from 250×145 px to 210×120 px. Desktop camera remains intentionally disabled; USB/Bluetooth and manual barcode entry remain available.
-- The earlier PR #196 passed its 10 checks, but this rebased branch requires its own complete CI/build checks. Keep draft pending checks and owner device confirmation.
-- Frontend-only change; no production database, authentication, payment, financial, inventory, stock, or sales records changed.
+- Inventory scanner stops and clears the camera before invoking the decoded-barcode callback; the success beep no longer relies on a fixed timer.
+- Mobile/touch POS preview in Modern and Classic layouts remains compact at 210×120 px.
+- Camera scanning is restricted to Android/iPhone/iPad/iPod in both POS layouts and Inventory. Windows/macOS laptop camera controls and camera modal are hidden, and direct desktop camera startup is blocked.
+- Laptop users retain product search, manual barcode entry and USB/Bluetooth keyboard-wedge scanners.
+- Mobile rear-camera selection, native decoder, 10 fps scan loop, audio/beep behavior and existing mobile scanner UI are preserved.
+- Added tests that mobile devices retain camera access and Windows/macOS desktop browsers do not.
+- Keep PR draft pending complete CI/build and owner device verification. Frontend-only; no production database, authentication, payment, financial, inventory, stock or sales records changed.
 
 ## Cloud transaction RPC client tests — PR validation pending (2026-12-26)
 
