@@ -1,4 +1,4 @@
--- Run after the disposable fixture and subscription migrations 202612270001–005.
+-- Run after the disposable fixture and subscription migrations 202612270001–006.
 -- All rows and users are synthetic and confined to disposable PostgreSQL.
 
 insert into auth.users(id,raw_user_meta_data,raw_app_meta_data,email_confirmed_at)
