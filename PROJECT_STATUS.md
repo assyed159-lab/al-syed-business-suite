@@ -1,3 +1,11 @@
+## Customer Store Credit permissions — clean current-main draft (2026-12-27)
+
+- Ported the independent `customers.issue_store_credit` and `customers.redeem_store_credit` permissions onto current `main` (including the latest backup/import-plan and transaction-client test changes).
+- Customers UI hides and guards issue/redeem separately; staff controls default both to false; the staff invitation Edge Function allow-lists only those two actions.
+- The proposed PostgreSQL migration adds Customers to the strict module-permission allow-list and enforces each permission inside the corresponding SECURITY DEFINER credit RPC.
+- Dedicated disposable PostgreSQL fixture, SQL permission tests, Node contract tests, and CI workflow are included.
+- **Draft only:** security-sensitive production migration. No production schema, live permissions, staff memberships, invitations, customer credits, or financial records changed. Do not merge/apply until the owner reviews and explicitly authorizes the exact migration and rollout.
+
 ## Cloud transaction RPC client tests — PR validation pending (2026-12-26)
 
 - Ported the focused authenticated-client contract tests from the stale PR #4 branch onto current `main`.
