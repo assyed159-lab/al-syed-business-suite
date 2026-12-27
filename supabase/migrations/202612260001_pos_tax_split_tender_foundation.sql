@@ -288,11 +288,9 @@ $new$;
       created_by, reference, party_label, metadata
     ) values (
       p_business_id, v_branch_id, 'sale_receipt', 'in', v_applied,
-      v_payment_method, 'sales', v_sale_id,
-      (select sp.id from public.sale_payments sp where sp.business_id=p_business_id and sp.sale_id=v_sale_id and sp.idempotency_key=p_idempotency_key),
-      p_idempotency_key,
+      v_payment_method, 'sales', v_sale_id, (select sp.id from public.sale_payments sp where sp.business_id=p_business_id and sp.sale_id=v_sale_id and sp.idempotency_key=p_idempotency_key), p_idempotency_key,
       v_user_id, v_invoice_number, v_customer_name,
-      pg_catalog.jsonb_build_object('sale_id', v_sale_id, 'change_amount', v_change)
+      jsonb_build_object('sale_id', v_sale_id, 'change_amount', v_change)
     );
   end if;
 $old$;
