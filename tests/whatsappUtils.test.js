@@ -90,9 +90,9 @@ test("inclusive-tax WhatsApp invoice shows taxable base and marks tax as include
     formatDate,
     money
   });
-  assert.match(message, /Subtotal \\(tax-inclusive\\): Rs\\. 100\\.00/);
-  assert.match(message, /Discount: Rs\\. 10\\.00/);
-  assert.match(message, /Taxable Amount \\(after discount\\): Rs\\. 81\\.82/);
-  assert.match(message, /GST \\(10% inclusive, included in total\\): Rs\\. 8\\.18/);
-  assert.match(message, /TOTAL: Rs\\. 90\\.00/);
+  assert.match(message, /Subtotal \(tax-inclusive\): Rs\. 100\.00/);
+  assert.match(message, /Discount: Rs\. 10\.00/);
+  assert.match(message, /Taxable Amount \(after discount\): Rs\. 81\.82/);
+  assert.match(message, /GST \(10% inclusive, included in total\): Rs\. 8\.18/);
+  assert.match(message, /TOTAL: Rs\. 90\.00/);
 });
