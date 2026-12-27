@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { signInWithEmail } from "../src/supabase.js";
 
 const migration = await readFile(new URL("../supabase/migrations/202612270002_business_device_licensing.sql", import.meta.url), "utf8");
-const entitlementMigration = await readFile(new URL("../supabase/migrations/202612210049_enforce_active_business_entitlements.sql", import.meta.url), "utf8");
+const entitlementMigration = await readFile(new URL("../supabase/migrations/202612270005_enforce_active_business_entitlements.sql", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const screen = await readFile(new URL("../src/DeviceLicensing.jsx", import.meta.url), "utf8");
