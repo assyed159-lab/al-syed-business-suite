@@ -683,7 +683,7 @@ export async function saveCloudBusinessSettings(settings) {
   const receiptMessage = String(settings?.receiptMessage || "").trim();
   const taxEnabled = settings?.taxEnabled === true;
   const taxRate = Number(settings?.taxRate || 0);
-  const taxLabel = String(settings?.taxLabel || "Tax").trim();
+  const taxLabel = String(settings?.taxLabel || "Tax").trim() || "Tax";
   const taxMode = settings?.taxMode === "inclusive" ? "inclusive" : "exclusive";
 
   if (!businessName || businessName.length > 150) {
