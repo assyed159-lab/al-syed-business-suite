@@ -1,3 +1,14 @@
+## POS tax and split tender integration — frontend and RPC foundation in progress (2026-12-26)
+
+- Branch: `feature/pos-tax-split-tender-integration-current-main`, based on main after PR #194.
+- Ported and retained calculation helpers/tests for exclusive and inclusive tax, tax-after-discount, exact line-tax cent allocation, cumulative partial-return tax rounding, split-tender validation, partial balances and cash-only change.
+- Added business-admin POS tax settings (disabled by default; label, 0–100% rate, inclusive/exclusive mode) with cloud settings mapping and validation.
+- Modern and Classic POS now read business tax settings, calculate a tax-aware total, and offer multiple tender allocations (Cash, JazzCash, Easypaisa, Bank, Card, Other) with separate physical cash received/change. Legacy single-tender UI remains the default.
+- Authenticated POS payload includes immutable payment allocation details; draft SQL migration `202612260001_pos_tax_split_tender_foundation.sql` adds tax fields and extends `commit_pos_sale` with server-side tax calculation, multiple receipt/payment-ledger events and replay evidence.
+- Invoice display maps tax fields and shows individual methods/amounts for split-tender sales.
+- **Not ready to merge or deploy:** return/exchange RPCs still need exact tax allocation and reversal handling; report tax presentation, disposable PostgreSQL RPC/migration tests, and complete regression/build checks remain pending. Tax must not be enabled in production until those are complete.
+- No production database migration, business setting, sale, invoice, payment, cash-ledger, stock or financial record has been changed. Production rollout requires explicit owner authorization after review.
+
 ## POS tax and split tender integration — implementation started on latest main (2026-12-26)
 
 - PR #194 test-only current-main RPC client coverage was merged as `293bf59d0062076c7ed495196f903f421e403766`; all 10/10 checks passed before merge.
