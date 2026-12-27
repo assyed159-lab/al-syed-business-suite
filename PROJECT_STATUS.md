@@ -10,15 +10,13 @@
 
 ## Live deployment and current queue — 2026-12-27 (latest verified)
 
-## Hamdan Shah multi-business membership correction — PR #210 (2026-12-27)
+## Hamdan Shah and free-cost AI safeguards — PRs #211 and #212 (2026-12-27)
 
-- PR #210: https://github.com/assyed159-lab/al-syed-business-suite/pull/210; based on the latest main after PR #207 deployment.
-- Fixes the assistant's previous single-business assumption: it resolves the selected active branch, then verifies the caller's membership in that branch's business.
-- Keeps branch-staff assignment validation scoped to the selected branch and business; uses the caller JWT and existing RLS, with no service-role access.
-- Adds focused tests for multi-business selection, wrong-business rejection, unsupported roles, duplicate matching memberships, and malformed input.
-- Earlier PRs #208 and #209 were superseded/closed during rebasing. PR #210 passed all 11/11 workflows, including the dedicated Deno type-check.
-- No production Edge Function deployment, database migration, data write, secret change, or billing change. Keep the Edge Function deployment gated until isolated staging validation and explicit owner approval.
-
+- PR #211: https://github.com/assyed159-lab/al-syed-business-suite/pull/211. Fixes the assistant's previous single-business assumption by resolving the selected active branch first, then checking the caller's membership against that branch's business. Branch staff assignment validation remains scoped to the selected branch. Uses caller JWT and existing RLS; no service-role access.
+- PR #211 passed all 11/11 checks, including full Node tests, production build, disposable PostgreSQL integration/security tests, and Deno Edge Function type-check. It remains Draft because this authorization-path change requires isolated staging validation and explicit owner approval before production Edge Function deployment. PR #210 was superseded and closed after rebasing.
+- PR #212: https://github.com/assyed159-lab/al-syed-business-suite/pull/212. Adds a hard opt-in for optional paid AI: both `ENABLE_PAID_AI=true` and a server-side `OPENAI_API_KEY` are required before any OpenAI request can occur. A key alone cannot trigger billable API usage. Basic assistant mode remains available without paid AI.
+- PR #212 passed all 11/11 checks, including full Node tests, production build, disposable PostgreSQL checks, and Deno type-check. No provider calls were made by tests. PR remains Draft pending review and explicit owner approval before any production Edge Function deployment.
+- Neither PR changes production Supabase secrets, Edge Functions, database, billing, subscriptions, customer data, inventory, sales, or financial records.
 
 - PR #206 — Cash Register staff review controls merged and deployed to `main` as `fb2fee725d88ed4331f677d16e197dd10e525b6f` after explicit owner authorization. All 9/9 PR workflows passed (375 Node tests, production build and disposable PostgreSQL permission integration); main Build #1952 and GitHub Pages Deploy #805 both succeeded. Staff can Approve/Reject only with the active-branch `cash_register.approve` / `cash_register.reject` grants; opening balances, ledger summaries and daily closing remain admin-only. UI-only; no new migration or live financial data change. PRs #204 and #205 are closed as superseded.
 
