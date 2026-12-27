@@ -5,7 +5,7 @@ Authenticated, read-only assistant endpoint for Al Syed Business Suite.
 ## Security
 - Keep platform JWT verification enabled.
 - Requires a valid Supabase Auth user JWT.
-- Resolves the caller's single business membership and validates the selected active branch using the caller's JWT and existing RLS.
+- Resolves the selected active branch first, then verifies the caller's membership in that branch's business using the caller's JWT and existing RLS. Users with multiple business memberships can use the assistant in the selected business without weakening branch isolation.
 - Branch staff must have an active assignment to that branch.
 - Does not use a service-role key, write to the database, or perform POS/stock/cash actions.
 - Only sends a small allow-listed numeric dashboard summary and the user's question to the optional AI provider. Customer names, phone numbers, addresses, invoice lines, and other PII are not sent.
