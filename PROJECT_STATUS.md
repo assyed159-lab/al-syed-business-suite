@@ -1,11 +1,19 @@
-## Inventory mobile product cards — PR validation pending (2026-12-26)
+## Inventory mobile product cards — merged and deployed (2026-12-26)
 
-- New branch `feat/inventory-mobile-product-cards` adds a phone-friendly product-card list to Inventory while preserving the full desktop product table.
-- Mobile cards show product name, item code, barcode, SKU, category, purchase/sale price, current/minimum stock, stock valuation, expected margin, and the same Edit Details / Update Qty / Add Stock / Delete actions.
-- Search, category filters, All/Low/Out/Reorder tabs and underlying cloud data operations are unchanged; both views use the same filtered product records.
-- Reduced Inventory page/section padding on narrow screens and kept action targets touch-friendly. The product drawer, category management and stock history logic are untouched.
+- PR #191: https://github.com/assyed159-lab/al-syed-business-suite/pull/191; squash-merged to `main` as `a4d0674e297ffb58c40c4bfde9d21e6db1d7d0b4`.
+- All 10/10 PR checks passed. Main Build run `52073342053` and GitHub Pages Deploy run `52073342031` both completed successfully.
+- Phone-sized Inventory screens now show compact product cards with name, item code, barcode, SKU, category, purchase/sale prices, current/minimum stock, stock valuation, expected profit, and Edit Details / Update Qty / Add Stock / Delete actions.
+- The complete product table remains on larger screens. Search, category filters, All/Low/Out/Reorder tabs and cloud data operations are shared and unchanged.
+- Product drawer, category management, stock history and all inventory write paths are unchanged.
 - Frontend-only; no Supabase schema, RLS, RPC, product, stock, sales, or financial records changed.
-- PR CI/build and review pending. Do not deploy until all checks pass.
+
+## Customer Store Credit permissions — current-main security draft (2026-12-26)
+
+- Refreshed implementation is PR #192: https://github.com/assyed159-lab/al-syed-business-suite/pull/192, based on the latest `main`.
+- All 12/12 PR checks passed, including the dedicated disposable PostgreSQL permission migration test and application build.
+- Separate `customers.issue_store_credit` and `customers.redeem_store_credit` grants default to false and are enforced in the UI, invitation sanitizer, and server-side SECURITY DEFINER RPCs.
+- Older duplicate drafts #171, #173, #174 and #178 were closed as superseded by #192.
+- **Not merged and not applied to production.** This is a security-sensitive migration; owner review and explicit authorization for the exact production rollout are still required. No live permissions, staff memberships, invitations, or customer credit records were changed.
 
 ## Laptop camera scanner removal — merged and deployed; owner verification pending (2026-12-26)
 
