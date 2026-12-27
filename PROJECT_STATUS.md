@@ -1,3 +1,12 @@
+## Latest owner confirmation — mobile scanning fully working; laptop decoding still fails (2026-12-26)
+
+- Owner confirms mobile is now fully correct: POS and Inventory camera scanning both work on mobile. Preserve the current mobile decoder, rear-camera behavior, beep/audio path, and mobile preview sizing; do not change or regress these paths.
+- Remaining confirmed defect is laptop-only: camera preview opens, but barcode decoding fails in both POS and Inventory.
+- PR #187 is already merged/deployed, but its desktop ZXing and physical-camera selection changes did not resolve laptop decoding. Do not repeat those same changes or mark the laptop issue resolved.
+- Current shared camera dependency is `html5-qrcode@^2.3.8`; both POS and Inventory use it. Desktop is configured for the bundled ZXing decoder, with mobile retaining its known-working native path.
+- Next investigation must isolate the laptop camera track/device and actual decoded-frame behavior (including selected device and capture resolution) before another speculative scanner rewrite. Add diagnostics or a narrowly targeted correction only when supported by code/tests.
+- No new scanner fix is deployed from this owner report. No production database, authentication, payment, financial, inventory, stock, or sales data changed.
+
 ## Scanner follow-up after owner device retest — PR #187 merged and deployed; device retest pending (2026-12-27)
 
 - Owner confirmed PR #186 was deployed but did not resolve the device issues. Keep it recorded as a failed device fix; do not mark laptop scanning, Inventory beep, or mobile preview complete until owner verifies.
