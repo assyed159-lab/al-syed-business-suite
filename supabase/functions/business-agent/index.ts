@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { resolvePaidAiProviderConfig } from "./aiProviderConfig.js";
 
 const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") || "https://assyed159-lab.github.io")
   .split(",")
@@ -108,16 +109,23 @@ Deno.serve(async (req: Request) => {
     const context = cleanContext(body.context);
     context.branchName = String(branches[0].name || "").slice(0, 80);
 
-    const apiKeyForAi = Deno.env.get("OPENAI_API_KEY");
-    if (!apiKeyForAi) {
+    // Never incur optional third-party AI usage merely because a secret exists.
+    // The owner must explicitly set ENABLE_PAID_AI=true as well as the provider key.
+    const paidAi = resolvePaidAiProviderConfig({
+      enabled: Deno.env.get("ENABLE_PAID_AI"),
+      apiKey: Deno.env.get("OPENAI_API_KEY"),
+      model: Deno.env.get("OPENAI_MODEL")
+    });
+    if (!paidAi) {
       return json(200, {
         mode: "basic",
-        reply: "Al Syed Business Suite basic assistant active hai. Aapke selected branch ka context load ho gaya. Advanced AI chat activate karne ke liye secure AI provider key configure karna abhi baqi hai. Main filhal POS, inventory, reports aur software navigation mein basic madad de sakta hoon.",
+        reply: "Al Syed Business Suite basic assistant active hai. Aapke selected branch ka context load ho gaya. Basic mode free hai. Advanced paid AI sirf owner ki explicit enablement aur secure provider configuration ke baad chalegi. Main filhal POS, inventory, reports aur software navigation mein basic madad de sakta hoon.",
         context
       }, origin);
     }
 
-    const model = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
+    const apiKeyForAi = paidAi.apiKey;
+    const model = paidAi.model;
     const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKeyForAi}`, "Content-Type": "application/json" },
