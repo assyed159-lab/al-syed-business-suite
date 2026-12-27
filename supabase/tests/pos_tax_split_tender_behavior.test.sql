@@ -130,6 +130,7 @@ declare
   v_base numeric(14,2);
   v_qty numeric(14,3);
   v_returned_tax numeric(14,2);
+  v_count integer;
 begin
   perform set_config('request.jwt.claim.sub',v_user::text,true);
   select (result->>'sale_id')::uuid into v_sale_id
