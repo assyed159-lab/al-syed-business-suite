@@ -109,3 +109,186 @@ end
 $$;
 
 select 'POS checkout transaction behavior passed: exclusive/inclusive tax, split tender, cash change, stock and idempotent replay' as result;
+
+
+-- Repeated partial returns must reverse the original line tax cumulatively
+-- without rounding drift, restock correctly, or refund the same tax twice.
+do $$
+declare
+  v_business uuid := '10000000-0000-0000-0000-000000000001';
+  v_branch uuid := '20000000-0000-0000-0000-000000000001';
+  v_user uuid := '40000000-0000-0000-0000-000000000001';
+  v_sale_id uuid;
+  v_item_id uuid;
+  v_return_one uuid := '60000000-0000-0000-0000-000000000001';
+  v_return_two uuid := '60000000-0000-0000-0000-000000000002';
+  v_payload jsonb;
+  v_result jsonb;
+  v_tax numeric(14,2);
+  v_total numeric(14,2);
+  v_base numeric(14,2);
+  v_qty numeric(14,3);
+  v_returned_tax numeric(14,2);
+begin
+  perform set_config('request.jwt.claim.sub',v_user::text,true);
+  select (result->>'sale_id')::uuid into v_sale_id
+  from public.business_transaction_requests
+  where operation='pos_sale'
+    and idempotency_key='50000000-0000-0000-0000-000000000001';
+  select id into v_item_id from public.sale_items where sale_id=v_sale_id;
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,'sale_id',v_sale_id,'restock',true,
+    'refund_method','cash',
+    'items',jsonb_build_array(jsonb_build_object('sale_item_id',v_item_id,'quantity',1))
+  );
+  v_result:=public.commit_sales_return(v_business,v_return_one,v_payload);
+  if (v_result->>'tax_amount')::numeric<>10
+     or (v_result->>'amount')::numeric<>110
+     or (v_result->>'refund_amount')::numeric<>110 then
+    raise exception 'First partial return did not reverse the correct gross/tax amount: %',v_result;
+  end if;
+  select tax_amount,taxable_base,total into v_tax,v_base,v_total
+  from public.sales where id=v_sale_id;
+  if v_tax<>10 or v_base<>100 or v_total<>110 then
+    raise exception 'First partial return left incorrect invoice tax totals';
+  end if;
+  select returned_tax_amount,returned_quantity into v_returned_tax,v_qty
+  from public.sale_items where id=v_item_id;
+  if v_returned_tax<>10 or v_qty<>1 then
+    raise exception 'First partial return did not persist cumulative line tax';
+  end if;
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,'sale_id',v_sale_id,'restock',true,
+    'refund_method','cash',
+    'items',jsonb_build_array(jsonb_build_object('sale_item_id',v_item_id,'quantity',1))
+  );
+  v_result:=public.commit_sales_return(v_business,v_return_two,v_payload);
+  if (v_result->>'tax_amount')::numeric<>10
+     or (v_result->>'amount')::numeric<>110 then
+    raise exception 'Second partial return did not reverse only the remaining tax: %',v_result;
+  end if;
+  select tax_amount,taxable_base,total into v_tax,v_base,v_total
+  from public.sales where id=v_sale_id;
+  if v_tax<>0 or v_base<>0 or v_total<>0 then
+    raise exception 'Fully returned invoice did not reach zero taxable base/tax/total';
+  end if;
+  select returned_tax_amount,returned_quantity into v_returned_tax,v_qty
+  from public.sale_items where id=v_item_id;
+  if v_returned_tax<>20 or v_qty<>2 then
+    raise exception 'Repeated partial returns did not conserve original line tax';
+  end if;
+  select coalesce(sum(tax_amount),0) into v_tax
+  from public.sales_returns where sale_id=v_sale_id;
+  if v_tax<>20 then raise exception 'Return records do not conserve the original tax'; end if;
+  select quantity into v_qty from public.products
+  where id='30000000-0000-0000-0000-000000000001';
+  if v_qty<>4 then raise exception 'Repeated returns did not restock the original product'; end if;
+end
+$$;
+
+-- Exchange replacement tax is included before payment-limit checks. A rejected
+-- overpayment must roll back; a valid payment updates tax, profit, stock and ledger.
+do $$
+declare
+  v_business uuid := '10000000-0000-0000-0000-000000000001';
+  v_branch uuid := '20000000-0000-0000-0000-000000000001';
+  v_product_a uuid := '30000000-0000-0000-0000-000000000001';
+  v_product_b uuid := '30000000-0000-0000-0000-000000000002';
+  v_user uuid := '40000000-0000-0000-0000-000000000001';
+  v_sale_key uuid := '50000000-0000-0000-0000-000000000004';
+  v_bad_exchange_key uuid := '70000000-0000-0000-0000-000000000001';
+  v_exchange_key uuid := '70000000-0000-0000-0000-000000000002';
+  v_sale_id uuid;
+  v_item_id uuid;
+  v_exchange_id uuid;
+  v_payload jsonb;
+  v_sale_result jsonb;
+  v_result jsonb;
+  v_total numeric(14,2);
+  v_tax numeric(14,2);
+  v_base numeric(14,2);
+  v_received numeric(14,2);
+  v_due numeric(14,2);
+  v_profit numeric(14,2);
+  v_qty_a numeric(14,3);
+  v_qty_b numeric(14,3);
+  v_count integer;
+begin
+  perform set_config('request.jwt.claim.sub',v_user::text,true);
+  update public.business_settings set pos_tax_mode='exclusive' where business_id=v_business;
+  insert into public.products(id,business_id,branch_id,name,code,sale_price,purchase_price,quantity)
+  values(v_product_b,v_business,v_branch,'Replacement item','R-002',150,60,5);
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,
+    'items',jsonb_build_array(jsonb_build_object('product_id',v_product_a,'quantity',1)),
+    'received',0
+  );
+  v_sale_result:=public.commit_pos_sale(v_business,v_sale_key,v_payload);
+  v_sale_id:=(v_sale_result->>'sale_id')::uuid;
+  select id into v_item_id from public.sale_items
+  where sale_id=v_sale_id and product_id=v_product_a and returned_quantity=0;
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,'sale_id',v_sale_id,'payment_received',166,
+    'payment_method','cash',
+    'returned_items',jsonb_build_array(jsonb_build_object('sale_item_id',v_item_id,'quantity',1)),
+    'replacement_items',jsonb_build_array(jsonb_build_object('product_id',v_product_b,'quantity',1))
+  );
+  begin
+    perform public.commit_sales_exchange(v_business,v_bad_exchange_key,v_payload);
+    raise exception 'Exchange payment above tax-adjusted amount should have been rejected';
+  exception when others then
+    if sqlerrm='Exchange payment above tax-adjusted amount should have been rejected' then raise; end if;
+    if position('Payment exceeds exchange amount due' in sqlerrm)=0 then raise; end if;
+  end;
+  if exists(select 1 from public.business_transaction_requests where idempotency_key=v_bad_exchange_key)
+     or exists(select 1 from public.sales_exchanges where sale_id=v_sale_id) then
+    raise exception 'Rejected exchange left transaction records';
+  end if;
+  select quantity into v_qty_a from public.products where id=v_product_a;
+  select quantity into v_qty_b from public.products where id=v_product_b;
+  if v_qty_a<>3 or v_qty_b<>5 then raise exception 'Rejected exchange changed stock'; end if;
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,'sale_id',v_sale_id,'payment_received',165,
+    'payment_method','cash',
+    'returned_items',jsonb_build_array(jsonb_build_object('sale_item_id',v_item_id,'quantity',1)),
+    'replacement_items',jsonb_build_array(jsonb_build_object('product_id',v_product_b,'quantity',1))
+  );
+  v_result:=public.commit_sales_exchange(v_business,v_exchange_key,v_payload);
+  v_exchange_id:=(v_result->>'exchange_id')::uuid;
+  if (v_result->>'replacement_value')::numeric<>165
+     or (v_result->>'returned_tax_amount')::numeric<>10
+     or (v_result->>'replacement_tax_amount')::numeric<>15
+     or (v_result->>'customer_pays')::numeric<>165
+     or (v_result->>'remaining')::numeric<>0 then
+    raise exception 'Exchange result did not include replacement tax before payment settlement: %',v_result;
+  end if;
+
+  select total,tax_amount,taxable_base,received,remaining,profit
+    into v_total,v_tax,v_base,v_received,v_due,v_profit
+  from public.sales where id=v_sale_id;
+  if v_total<>165 or v_tax<>15 or v_base<>150
+     or v_received<>165 or v_due<>0 or v_profit<>90 then
+    raise exception 'Exchange did not update invoice total/tax/base/payment/profit correctly';
+  end if;
+  select quantity into v_qty_a from public.products where id=v_product_a;
+  select quantity into v_qty_b from public.products where id=v_product_b;
+  if v_qty_a<>4 or v_qty_b<>4 then raise exception 'Exchange stock movements are incorrect'; end if;
+
+  select count(*) into v_count from public.sales_exchange_items
+  where exchange_id=v_exchange_id and tax_amount in (10,15);
+  if v_count<>2 then raise exception 'Exchange line records do not contain both returned and replacement tax'; end if;
+  select count(*) into v_count from public.cash_ledger_entries
+  where source_table='sales_exchanges' and source_id=v_exchange_id and amount=165;
+  if v_count<>1 then raise exception 'Exchange additional payment is missing its linked cash-ledger entry'; end if;
+  select returned_tax_amount into v_tax from public.sale_items
+  where id=v_item_id;
+  if v_tax<>10 then raise exception 'Exchange did not persist returned tax on original sale line'; end if;
+end
+$$;
+
+select 'POS return/exchange transaction behavior passed: repeated partial tax reversal, restock, tax-aware due limit, replacement tax, profit and ledger' as result;
