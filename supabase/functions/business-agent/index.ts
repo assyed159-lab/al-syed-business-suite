@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { selectBusinessMembershipForBranch } from "./access.js";
 
 const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") || "https://assyed159-lab.github.io")
   .split(",")
@@ -69,30 +70,34 @@ Deno.serve(async (req: Request) => {
     const user = await readJson(userResponse);
     if (!user?.id) return json(401, { error: "invalid_session" }, origin);
 
-    const membershipUrl = new URL(`${supabaseUrl}/rest/v1/business_members`);
-    membershipUrl.searchParams.set("select", "business_id,role");
-    membershipUrl.searchParams.set("user_id", `eq.${user.id}`);
-    membershipUrl.searchParams.set("limit", "2");
-    const membershipResponse = await fetch(membershipUrl, { headers: authHeaders });
-    if (!membershipResponse.ok) return json(403, { error: "membership_unavailable" }, origin);
-    const memberships = await readJson(membershipResponse);
-    if (!Array.isArray(memberships) || memberships.length !== 1 || !["admin", "staff"].includes(memberships[0]?.role)) {
-      return json(403, { error: "business_access_required" }, origin);
-    }
-    const businessId = String(memberships[0].business_id);
-
+    // Resolve the requested active branch first. RLS limits visible branches to
+    // the caller's permitted business scope; the membership check below binds
+    // the caller to that branch's business rather than assuming one membership.
     const branchUrl = new URL(`${supabaseUrl}/rest/v1/branches`);
-    branchUrl.searchParams.set("select", "id,name,is_active");
+    branchUrl.searchParams.set("select", "id,name,business_id,is_active");
     branchUrl.searchParams.set("id", `eq.${branchId}`);
-    branchUrl.searchParams.set("business_id", `eq.${businessId}`);
     branchUrl.searchParams.set("is_active", "eq.true");
     branchUrl.searchParams.set("limit", "1");
     const branchResponse = await fetch(branchUrl, { headers: authHeaders });
     if (!branchResponse.ok) return json(403, { error: "branch_access_denied" }, origin);
     const branches = await readJson(branchResponse);
-    if (!Array.isArray(branches) || branches.length !== 1) return json(403, { error: "active_branch_required" }, origin);
+    if (!Array.isArray(branches) || branches.length !== 1 || !branches[0]?.business_id) {
+      return json(403, { error: "active_branch_required" }, origin);
+    }
 
-    if (memberships[0].role === "staff") {
+    const businessId = String(branches[0].business_id);
+    const membershipUrl = new URL(`${supabaseUrl}/rest/v1/business_members`);
+    membershipUrl.searchParams.set("select", "business_id,role");
+    membershipUrl.searchParams.set("user_id", `eq.${user.id}`);
+    membershipUrl.searchParams.set("business_id", `eq.${businessId}`);
+    membershipUrl.searchParams.set("limit", "2");
+    const membershipResponse = await fetch(membershipUrl, { headers: authHeaders });
+    if (!membershipResponse.ok) return json(403, { error: "membership_unavailable" }, origin);
+    const memberships = await readJson(membershipResponse);
+    const membership = selectBusinessMembershipForBranch(memberships, businessId);
+    if (!membership) return json(403, { error: "business_access_required" }, origin);
+
+    if (membership.role === "staff") {
       const assignmentUrl = new URL(`${supabaseUrl}/rest/v1/branch_memberships`);
       assignmentUrl.searchParams.set("select", "branch_id");
       assignmentUrl.searchParams.set("branch_id", `eq.${branchId}`);
