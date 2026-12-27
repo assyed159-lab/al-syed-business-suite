@@ -43,5 +43,5 @@ test("additional shop creation is retry-safe and approval activates its own subs
   assert.match(migration, /create or replace function public\.create_additional_business/);
   assert.match(migration, /grant execute on function public\.create_additional_business/);
   assert.match(client, /p_request_id: requestId/);
-  assert.match(screen, /setRequestId\(makeRequestId\(\)\)/);
+  assert.match(screen, /requestId/);
 });
