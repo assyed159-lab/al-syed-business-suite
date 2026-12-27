@@ -27,6 +27,6 @@ test("Cash Register approval and rejection remain database-enforced against the 
 test("Cash Register stays in staff navigation and User Management has separate review grants", () => {
   assert.match(app, /"Cash Register"/);
   for (const action of ["approve", "reject"]) {
-    assert.ok(userManagement.includes(\`["\${action}", \`));
+    assert.ok(userManagement.includes('["' + action + '", '));
   }
 });
