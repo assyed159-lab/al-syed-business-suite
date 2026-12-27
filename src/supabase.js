@@ -951,7 +951,7 @@ export async function submitBusinessSubscriptionPayment({ requestedPlan, amount,
     throw new Error("Payment request ke liye online login zaroori hai.");
   }
   const amountText = String(amount ?? "").trim();
-  if (!/^\\d{1,12}(?:\\.\\d{1,2})?$/.test(amountText)) {
+  if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(amountText)) {
     throw new Error("Amount mein maximum 2 decimal places allowed hain.");
   }
   const value = Number(amountText);
