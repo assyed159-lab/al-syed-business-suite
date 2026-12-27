@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  allocatePosLineTaxForReturn,
+  allocatePosTaxToLines,
+  calculatePosTaxTotals,
+  calculateSplitTender
+} from "../src/posTaxSplitTenderUtils.js";
+
+const sumMoneyInCents = values => values.reduce(
+  (sum, value) => sum + Math.round(value * 100),
+  0
+);
+
+test("disabled tax leaves the discounted checkout total unchanged", () => {
+  assert.deepEqual(calculatePosTaxTotals({
+    subtotal: 1500, discount: 100, enabled: false, rate: 18
+  }), {
+    subtotal: 1500, discount: 100, discountedAmount: 1400,
+    taxableBase: 1400, taxRate: 0, taxLabel: "Tax",
+    taxMode: "exclusive", taxAmount: 0, total: 1400
+  });
+});
+
+test("exclusive tax is calculated after discount", () => {
+  const result = calculatePosTaxTotals({
+    subtotal: 2000, discount: 200, enabled: true, rate: 10, label: "GST"
+  });
+  assert.equal(result.taxableBase, 1800);
+  assert.equal(result.taxAmount, 180);
+  assert.equal(result.total, 1980);
+});
+
+test("inclusive tax is extracted from the discounted amount", () => {
+  const result = calculatePosTaxTotals({
+    subtotal: 1180, enabled: true, rate: 18, mode: "inclusive"
+  });
+  assert.equal(result.taxableBase, 1000);
+  assert.equal(result.taxAmount, 180);
+  assert.equal(result.total, 1180);
+});
+
+test("line tax allocations add up exactly despite rounding", () => {
+  const lines = allocatePosTaxToLines([
+    { id: "a", amount: 33.33 },
+    { id: "b", amount: 33.33 },
+    { id: "c", amount: 33.34 }
+  ], 18.01);
+  assert.deepEqual(lines.map(line => line.taxAmount), [6, 6, 6.01]);
+  assert.equal(sumMoneyInCents(lines.map(line => line.taxAmount)), 1801);
+});
+
+test("tiny tax amounts across many lines never create negative allocations", () => {
+  const lines = allocatePosTaxToLines(
+    Array.from({ length: 6 }, (_, index) => ({ id: String(index), amount: 1 })),
+    0.04
+  );
+  assert.deepEqual(lines.map(line => line.taxAmount), [0.01, 0.01, 0.01, 0.01, 0, 0]);
+  assert.equal(sumMoneyInCents(lines.map(line => line.taxAmount)), 4);
+  assert.ok(lines.every(line => line.taxAmount >= 0));
+});
+
+test("partial returns allocate cumulative line tax without losing rounding cents", () => {
+  const first = allocatePosLineTaxForReturn({
+    lineTaxAmount: 0.05, soldQuantity: 3, alreadyReturnedQuantity: 0, returnQuantity: 1
+  });
+  const second = allocatePosLineTaxForReturn({
+    lineTaxAmount: 0.05, soldQuantity: 3, alreadyReturnedQuantity: 1, returnQuantity: 1
+  });
+  const final = allocatePosLineTaxForReturn({
+    lineTaxAmount: 0.05, soldQuantity: 3, alreadyReturnedQuantity: 2, returnQuantity: 1
+  });
+  assert.deepEqual([first, second, final], [0.02, 0.01, 0.02]);
+  assert.equal(sumMoneyInCents([first, second, final]), 5);
+});
+
+test("partial return tax rejects quantities outside the original invoice line", () => {
+  assert.throws(() => allocatePosLineTaxForReturn({
+    lineTaxAmount: 1, soldQuantity: 2, alreadyReturnedQuantity: 1, returnQuantity: 2
+  }), /cannot exceed/);
+});
+
+test("split tender aggregates methods and leaves change to cash only", () => {
+  assert.deepEqual(calculateSplitTender({
+    total: 1500,
+    allocations: [
+      { method: "cash", amount: 500 },
+      { method: "jazzcash", amount: 600 },
+      { method: "easypaisa", amount: 400 }
+    ],
+    cashReceived: 700
+  }), {
+    allocations: [
+      { method: "cash", amount: 500, allocationIndex: 0 },
+      { method: "jazzcash", amount: 600, allocationIndex: 1 },
+      { method: "easypaisa", amount: 400, allocationIndex: 2 }
+    ],
+    applied: 1500, cashApplied: 500, cashReceived: 700,
+    remaining: 0, change: 200
+  });
+});
+
+test("split tender supports partial payment and no artificial non-cash change", () => {
+  const result = calculateSplitTender({
+    total: 2000,
+    allocations: [{ method: "bank", amount: 700 }, { method: "cash", amount: 300 }],
+    cashReceived: 300
+  });
+  assert.equal(result.remaining, 1000);
+  assert.equal(result.change, 0);
+});
+
+test("split tender rejects unsupported methods, excess allocation and underfunded cash", () => {
+  assert.throws(() => calculateSplitTender({
+    total: 100, allocations: [{ method: "crypto", amount: 100 }]
+  }), /supported method/);
+  assert.throws(() => calculateSplitTender({
+    total: 100, allocations: [{ method: "cash", amount: 101 }], cashReceived: 101
+  }), /cannot exceed/);
+  assert.throws(() => calculateSplitTender({
+    total: 100, allocations: [{ method: "cash", amount: 80 }], cashReceived: 50
+  }), /less than the cash allocation/);
+});
