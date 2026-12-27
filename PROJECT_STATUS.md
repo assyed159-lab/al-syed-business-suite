@@ -1,3 +1,13 @@
+## Scanner follow-up after owner device retest — in progress (2026-12-27)
+
+- Owner confirmed PR #186 did not resolve the device issues: mobile POS still scans and beeps; Inventory mobile scan reads but gives no beep; laptop camera scanning does not work in POS or Inventory; mobile POS preview remains too large.
+- Treat PR #186 as deployed but NOT as a successful device fix. Do not ask the owner to retest until the new corrective build is deployed.
+- Desktop POS now explicitly forces the bundled ZXing decoder instead of enabling the browser-native BarcodeDetector based on reported format support; the complete configured QR/retail format list is preserved. Mobile POS keeps its known-working decoder path.
+- Desktop Inventory camera now enumerates labeled cameras, prefers a physical built-in/webcam, avoids known virtual cameras, falls back to the browser's user-facing webcam, and explicitly uses ZXing. Mobile Inventory keeps the rear camera and native decoder path.
+- Inventory confirmation beep is scheduled after the scanner modal closes so camera teardown cannot interrupt the sound; the scanner accepts only one decoded result per open session.
+- POS camera preview is reduced to 250×145 px on narrow or touch-sized screens; desktop preview remains 420×280 px.
+- Frontend-only. No production database, authentication, payment, financial, inventory, stock, or sales records changed. CI and device verification pending.
+
 ## POS laptop decoding, Inventory beep, and mobile preview follow-up — merged and deployed; owner device verification pending (2026-12-26)
 
 - PR #186: https://github.com/assyed159-lab/al-syed-business-suite/pull/186; squash-merged to `main` as `a97213dd5041afa85983e9a644735782763ace0f`.
