@@ -18,7 +18,8 @@ test("additional shops are group-owner/admin only and require a paid pending lic
   assert.match(migration, /business_creation_requests/);
   assert.match(migration, /select v_business_id, gm.user_id/);
   assert.match(migration, /on conflict \(request_id\) do nothing/);
-  assert.match(migration, /businesses b[\s\S]*lower\(trim\(b\.name\)\)/);\n  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /businesses b[\s\S]*lower\(trim\(b\.name\)\)/);
+  assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(client, /create_additional_business/);
   assert.match(client, /session\.group_role/);
   assert.match(app, /const isGroupAdmin = \["owner", "admin"\]/);
