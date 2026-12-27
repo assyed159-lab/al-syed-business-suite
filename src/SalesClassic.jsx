@@ -16,6 +16,7 @@ import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from 
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
 import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.js";
+import { getDesktopNativeFormatEntries, getPosCameraDecoderConfig } from "./posCameraConfig.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -461,29 +462,44 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       if (scannerRef.current) await stopCamera();
 
       const isMobileCamera = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const allScannerFormats = [
+        Html5QrcodeSupportedFormats.QR_CODE,
+        Html5QrcodeSupportedFormats.AZTEC,
+        Html5QrcodeSupportedFormats.CODABAR,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.CODE_93,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.DATA_MATRIX,
+        Html5QrcodeSupportedFormats.ITF,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.PDF_417,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E
+      ];
+      let nativeSupportedFormats = [];
+      if (!isMobileCamera && typeof window.BarcodeDetector === "function" && typeof window.BarcodeDetector.getSupportedFormats === "function") {
+        try {
+          nativeSupportedFormats = await window.BarcodeDetector.getSupportedFormats();
+        } catch {
+          nativeSupportedFormats = [];
+        }
+      }
+      const decoderConfig = getPosCameraDecoderConfig({
+        isMobileCamera,
+        supportedFormats: allScannerFormats,
+        nativeSupportedFormats,
+        formatEntries: getDesktopNativeFormatEntries(Html5QrcodeSupportedFormats),
+        qrCodeFormat: Html5QrcodeSupportedFormats.QR_CODE
+      });
       const scanner = new Html5Qrcode(scannerElementId, {
         verbose: false,
-        // Keep the mobile decoder exactly as before; use the bundled ZXing
-        // decoder on desktop where native BarcodeDetector support can be
-        // incomplete or inconsistent for retail barcode formats.
+        // Desktop uses only browser-reported formats; html5-qrcode alternates
+        // with ZXing. Mobile retains its existing decoder configuration.
         experimentalFeatures: {
-          useBarCodeDetectorIfSupported: isMobileCamera
+          useBarCodeDetectorIfSupported: decoderConfig.useBarCodeDetectorIfSupported
         },
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.QR_CODE,
-          Html5QrcodeSupportedFormats.AZTEC,
-          Html5QrcodeSupportedFormats.CODABAR,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.CODE_93,
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.DATA_MATRIX,
-          Html5QrcodeSupportedFormats.ITF,
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.PDF_417,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E
-        ]
+        formatsToSupport: decoderConfig.formatsToSupport
       });
       scannerRef.current = scanner;
 
