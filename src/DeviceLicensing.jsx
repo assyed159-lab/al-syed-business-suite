@@ -87,22 +87,6 @@ export default function DeviceLicensing({ onActivated }) {
     }
   }
 
-  async function retryActivation() {
-    setActivating(true);
-    setError("");
-    setMessage("");
-    try {
-      const updatedSession = await retryBusinessDeviceActivation();
-      onActivated?.(updatedSession);
-      setMessage("Is device ki license activation successful ho gayi.");
-      await load();
-    } catch (err) {
-      setError(err.message || "Device activation dobara nahi ho saki.");
-    } finally {
-      setActivating(false);
-    }
-  }
-
   const activeCount = devices.filter(device => device.is_active).length;
 
   return (
