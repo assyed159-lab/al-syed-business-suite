@@ -638,7 +638,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const remaining = tenderTotals.remaining;
   const change = tenderTotals.change;
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
-  const loyaltyPointsEarned = calculateLoyaltyPoints(total, selectedCustomer?.id ?? selectedCustomer?._id);
+  const loyaltyPointsEarned = calculateLoyaltyPoints(taxTotals.taxableBase, selectedCustomer?.id ?? selectedCustomer?._id);
 
   function setCartItemQuantity(id, requestedQuantity) {
     const item = items.find(i => i.id === id);
@@ -1938,7 +1938,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               <strong style={{ fontSize: 22 }}>Rs. {money(total)}</strong>
             </div>
 
-            {selectedCustomer && <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 9, background: "#ecfeff", color: "#155e75", fontSize: 13 }}><strong>Estimated loyalty points:</strong> {loyaltyPointsEarned} pts <span style={{ color: "#64748b" }}>(1 point per Rs. 100 sale total)</span></div>}
+            {selectedCustomer && <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 9, background: "#ecfeff", color: "#155e75", fontSize: 13 }}><strong>Estimated loyalty points:</strong> {loyaltyPointsEarned} pts <span style={{ color: "#64748b" }}>(1 point per Rs. 100 eligible sale before tax)</span></div>}
 
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, marginTop: 12 }}>
               <input type="checkbox" checked={splitTenderEnabled} onChange={event => {
