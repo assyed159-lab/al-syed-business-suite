@@ -17,7 +17,7 @@ import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
 import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.js";
 import { getPosCameraDecoderConfig } from "./posCameraConfig.js";
-import { getDesktopCameraConstraints } from "./desktopCameraConfig.js";
+import { getDesktopCameraConstraints, getDesktopVideoConstraints } from "./desktopCameraConfig.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -520,6 +520,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
         cameraConfig,
         {
           fps: isMobileCamera ? 10 : 8,
+          videoConstraints: isMobileCamera ? undefined : getDesktopVideoConstraints(),
           disableFlip: false
           // No qrbox: decode the full camera frame so labels near the edges
           // are not silently cropped out of the scan area.

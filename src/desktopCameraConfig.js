@@ -1,15 +1,18 @@
 /**
- * Laptop webcams often default to 640x480. Request an HD stream so small
- * retail barcodes retain enough pixels for reliable local decoding.
- * Ideal constraints remain browser-negotiable and do not hard-fail lower-res cameras.
+ * html5-qrcode accepts exactly one camera selector key in its first start()
+ * argument. Keep device selection separate from optional HD stream constraints,
+ * which belong in the second start() configuration argument.
  */
 export function getDesktopCameraConstraints(cameraId = "") {
-  const constraints = {
+  return cameraId
+    ? { deviceId: { exact: cameraId } }
+    : { facingMode: "user" };
+}
+
+export function getDesktopVideoConstraints() {
+  return {
     width: { ideal: 1920 },
     height: { ideal: 1080 },
     frameRate: { ideal: 15, max: 30 }
   };
-  if (cameraId) constraints.deviceId = { exact: cameraId };
-  else constraints.facingMode = "user";
-  return constraints;
 }
