@@ -15,9 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - name: Install locked dependencies
-        run: npm ci
+      - name: Install dependencies without generating an untracked lockfile
+        run: npm install --no-package-lock
       - name: Run complete Node test suite
         run: npm test
       - name: Build application
