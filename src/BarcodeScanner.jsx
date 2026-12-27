@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { normalizeScannedBarcode } from "./barcodeUtils.js";
+import { playPosFeedbackBeep } from "./posFeedbackSound.js";
 
 const scannerFormats = [
   Html5QrcodeSupportedFormats.EAN_13,
@@ -13,7 +14,7 @@ const scannerFormats = [
   Html5QrcodeSupportedFormats.CODABAR
 ];
 
-export default function BarcodeScanner({ onDetected, onClose }) {
+export default function BarcodeScanner({ onDetected, onClose, audioReady }) {
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(true);
   const onDetectedRef = useRef(onDetected);
@@ -25,6 +26,9 @@ export default function BarcodeScanner({ onDetected, onClose }) {
 
     async function startScanner() {
       try {
+        // Await the AudioContext unlock initiated by the Inventory camera button.
+        if (audioReady && typeof audioReady.then === "function") await audioReady;
+        if (cancelled) return;
         scanner = new Html5Qrcode("inventory-barcode-camera-reader", {
           verbose: false,
           formatsToSupport: scannerFormats
@@ -35,7 +39,10 @@ export default function BarcodeScanner({ onDetected, onClose }) {
           decodedText => {
             if (cancelled) return;
             const barcode = normalizeScannedBarcode(decodedText);
-            if (barcode) onDetectedRef.current(barcode);
+            if (barcode) {
+              playPosFeedbackBeep();
+              onDetectedRef.current(barcode);
+            }
           },
           () => {}
         );
@@ -81,7 +88,7 @@ export default function BarcodeScanner({ onDetected, onClose }) {
             style={{ border: 0, borderRadius: 8, padding: "7px 12px", background: "#e2e8f0", fontSize: 20, cursor: "pointer" }}>×</button>
         </div>
         <p style={{ color: "#64748b", fontSize: 13 }}>Barcode ko camera ke frame ke andar seedha rakhein.</p>
-        <div id="inventory-barcode-camera-reader" style={{ width: "100%", minHeight: 180, overflow: "hidden", borderRadius: 10 }} />
+        <div id="inventory-barcode-camera-reader" style={{ width: "100%", minHeight: 180, maxHeight: 220, overflow: "hidden", borderRadius: 10 }} />
         {starting && <p role="status" style={{ color: "#64748b" }}>Camera start ho raha hai...</p>}
         {error && <p role="alert" style={{ color: "#b91c1c", background: "#fef2f2", borderRadius: 8, padding: 10 }}>{error}</p>}
         <p style={{ color: "#64748b", fontSize: 12, marginBottom: 0 }}>Camera scanning ke liye secure HTTPS connection aur browser permission zaroori hai. USB/Bluetooth scanner barcode field mein direct type kar sakta hai.</p>

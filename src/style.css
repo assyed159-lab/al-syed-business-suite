@@ -2434,3 +2434,24 @@ a:focus-visible {
   cursor: pointer;
   -webkit-tap-highlight-color: rgba(185, 155, 97, .18);
 }
+/* POS camera preview sizing: preserve a compact view on touch-sized screens. */
+.pos-camera-frame {
+  max-width: 420px;
+  height: 280px;
+}
+.pos-camera-frame video {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  object-fit: contain !important;
+}
+@media (max-width: 650px) {
+  .pos-camera-frame {
+    width: min(100%, 300px) !important;
+    max-width: 300px !important;
+    height: 170px !important;
+    max-height: 170px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
