@@ -17,7 +17,7 @@ import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
 import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.js";
 import { getPosCameraDecoderConfig } from "./posCameraConfig.js";
-import { getDesktopCameraConstraints, getDesktopVideoConstraints } from "./desktopCameraConfig.js";
+import { isMobileScannerDevice } from "./scannerDevice.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -51,6 +51,7 @@ const buttonStyle = {
 };
 
 function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChange = () => {} }) {
+  const cameraScanningSupported = isMobileScannerDevice();
   // Unlock browser audio synchronously from real POS interaction events.
   // Barcode scanners commonly send keyboard events; camera scans need audio
   // primed before their asynchronous decode callback runs.
@@ -442,6 +443,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   }
 
   async function startCamera() {
+    if (!isMobileScannerDevice()) return;
     // Keep the existing mobile audio behavior; unlock audio from the user's
     // camera-button gesture for browsers that require it.
     const audioUnlock = primePosFeedbackAudio();
@@ -462,7 +464,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
     try {
       if (scannerRef.current) await stopCamera();
 
-      const isMobileCamera = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const isMobileCamera = true;
       const allScannerFormats = [
         Html5QrcodeSupportedFormats.QR_CODE,
         Html5QrcodeSupportedFormats.AZTEC,
@@ -492,35 +494,10 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       });
       scannerRef.current = scanner;
 
-      // Phones should continue using their rear camera. Desktop browsers often
-      // ignore facingMode=environment or choose a virtual camera, so enumerate
-      // available devices and explicitly select a physical webcam instead.
-      let cameraConfig = isMobileCamera ? { facingMode: "environment" } : getDesktopCameraConstraints();
-      if (!isMobileCamera) {
-        try {
-          const cameras = await Html5Qrcode.getCameras();
-          if (cameras.length) {
-            const labeledCameras = cameras.filter(camera => String(camera.label || "").trim());
-            const physicalCameras = labeledCameras.filter(camera => !/virtual|obs|snap camera|manycam|droidcam/i.test(camera.label));
-            const preferredCamera =
-              physicalCameras.find(camera => /integrated|built.?in|webcam|camera|uvc|hd/i.test(camera.label)) ||
-              physicalCameras[0];
-            // If labels are unavailable, let the browser choose the normal laptop webcam.
-            cameraConfig = getDesktopCameraConstraints(preferredCamera?.id);
-          } else {
-            cameraConfig = getDesktopCameraConstraints();
-          }
-        } catch {
-          // If device enumeration is blocked, let the browser choose its webcam.
-          cameraConfig = getDesktopCameraConstraints();
-        }
-      }
-
       await scanner.start(
         cameraConfig,
         {
-          fps: isMobileCamera ? 10 : 8,
-          videoConstraints: isMobileCamera ? undefined : getDesktopVideoConstraints(),
+          fps: 10,
           disableFlip: false
           // No qrbox: decode the full camera frame so labels near the edges
           // are not silently cropped out of the scan area.
@@ -1359,6 +1336,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
               </div>
             </form>
 
+            {cameraScanningSupported && (
+              <>
             <div style={{
               display: "flex",
               gap: 8,
@@ -1415,6 +1394,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
                 background: "#0b1220"
               }}
             />
+              </>
+            )}
 
             {cameraMessage && (
               <p style={{ fontSize: 13, color: "#1d4ed8", marginBottom: 0 }}>
