@@ -10,14 +10,14 @@
 
 ## Live deployment and current queue — 2026-12-27 (latest verified)
 
-## Hamdan Shah multi-business membership correction — PR #209 (2026-12-27)
+## Hamdan Shah multi-business membership correction — PR #210 (2026-12-27)
 
-- PR #209: https://github.com/assyed159-lab/al-syed-business-suite/pull/209; rebased onto the latest `main` after PR #207 deployment.
+- PR #210: https://github.com/assyed159-lab/al-syed-business-suite/pull/210; based on the latest main after PR #207 deployment.
 - Fixes the assistant's previous single-business assumption: it resolves the selected active branch, then verifies the caller's membership in that branch's business.
 - Keeps branch-staff assignment validation scoped to the selected branch and business; uses the caller JWT and existing RLS, with no service-role access.
 - Adds focused tests for multi-business selection, wrong-business rejection, unsupported roles, duplicate matching memberships, and malformed input.
-- Original PR #208 passed 9/9 workflows; superseded/closed after rebasing. PR #209 full current-main CI is running.
-- No production Edge Function deployment, database migration, data write, secret change, or billing change. Keep the Edge Function deployment gated until the current-main checks and security review pass.
+- Earlier PRs #208 and #209 were superseded/closed during rebasing. PR #210 passed all 11/11 workflows, including the dedicated Deno type-check.
+- No production Edge Function deployment, database migration, data write, secret change, or billing change. Keep the Edge Function deployment gated until isolated staging validation and explicit owner approval.
 
 
 - PR #206 — Cash Register staff review controls merged and deployed to `main` as `fb2fee725d88ed4331f677d16e197dd10e525b6f` after explicit owner authorization. All 9/9 PR workflows passed (375 Node tests, production build and disposable PostgreSQL permission integration); main Build #1952 and GitHub Pages Deploy #805 both succeeded. Staff can Approve/Reject only with the active-branch `cash_register.approve` / `cash_register.reject` grants; opening balances, ledger summaries and daily closing remain admin-only. UI-only; no new migration or live financial data change. PRs #204 and #205 are closed as superseded.
