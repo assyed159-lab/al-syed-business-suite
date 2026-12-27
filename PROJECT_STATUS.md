@@ -1,4 +1,15 @@
-## POS laptop decoding, Inventory beep, and mobile preview follow-up — in progress (2026-12-26)
+## POS laptop decoding, Inventory beep, and mobile preview follow-up — merged and deployed; owner device verification pending (2026-12-26)
+
+- PR #186: https://github.com/assyed159-lab/al-syed-business-suite/pull/186; squash-merged to `main` as `a97213dd5041afa85983e9a644735782763ace0f`.
+- All 9 PR workflows passed, including the application build and inventory permission PostgreSQL integration checks.
+- Main Build run `52067466498` and GitHub Pages Deploy run `52067466481` both completed successfully for the merge commit.
+- Desktop POS now selects only browser-reported native QR/retail barcode formats and retains ZXing as the alternate decoder; browsers without suitable native support use the full ZXing format list. Mobile POS decoder settings remain unchanged.
+- Inventory camera audio is unlocked from the Scan with Camera tap and plays one confirmation beep after a valid barcode is decoded.
+- POS camera preview is limited to 300×170 px on narrow screens; desktop retains its 420×280 px preview and full-frame decoding.
+- Frontend-only. No production database, authentication, payment, financial, inventory, stock, or sales records changed.
+- Owner still needs to verify laptop POS decoding, Inventory mobile beep, and compact mobile POS preview. Do not mark these device issues resolved until confirmed.
+
+
 
 - Owner verification after PR #185: mobile POS barcode reading and beep now work; preserve this working behavior.
 - Remaining owner-reported issues: laptop POS camera preview opens but still does not decode; Inventory camera reads but has no beep; mobile POS camera preview is too large.
