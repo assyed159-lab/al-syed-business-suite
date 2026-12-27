@@ -1,3 +1,13 @@
+## POS laptop decoding, Inventory beep, and mobile preview follow-up — in progress (2026-12-26)
+
+- Owner verification after PR #185: mobile POS barcode reading and beep now work; preserve this working behavior.
+- Remaining owner-reported issues: laptop POS camera preview opens but still does not decode; Inventory camera reads but has no beep; mobile POS camera preview is too large.
+- New targeted change: desktop POS uses BarcodeDetector only for QR/retail formats explicitly reported by that browser, retaining html5-qrcode's ZXing alternate decoder; unsupported/incomplete native support falls back to the full ZXing format list. Mobile POS decoder settings remain unchanged.
+- Inventory camera audio is primed synchronously from the Scan with Camera tap, awaited before scanner startup, and plays one confirmation beep only after a valid barcode is decoded.
+- POS preview is constrained to 300×170 px on narrow screens, while desktop keeps its 420×280 px viewport and full-frame decoding.
+- Added unit coverage for desktop decoder capability selection and mobile decoder preservation.
+- Frontend-only. No production database, authentication, payment, financial, inventory, stock, or sales records changed. Automated checks and owner device verification are pending.
+
 ## POS compact camera preview, repeat-scan quantity, and mobile audio follow-up — in progress (2026-12-25)
 
 - Owner clarified the laptop camera opens, but its preview window is excessively large/wide; keep full-frame decoding while constraining the visible preview to a compact responsive viewport.
@@ -54,7 +64,7 @@
 
 # Al Syed Business Suite — Project Status
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 Repository: `assyed159-lab/al-syed-business-suite`
 Production URL: https://assyed159-lab.github.io/al-syed-business-suite/
 
