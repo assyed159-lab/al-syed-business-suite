@@ -1,3 +1,15 @@
+## Current verified development queue — 2026-12-27
+
+- PR #195 — POS tax and split tender: 11/11 workflows passed; financial rollout remains gated for explicit owner review and production migration approval.
+- PR #197 — mobile scanner preservation and laptop camera removal: current implementation restricts camera scanning to mobile user agents in Modern POS, Classic POS and Inventory. Mobile rear-camera path, 10 fps, beep and compact preview remain intact; desktop camera UI/startup are disabled. Desktop product search, manual entry and USB/Bluetooth keyboard-wedge scanning remain available. Latest CI is running; device verification is still required.
+- PR #198 — separate issue/redeem store-credit permissions: 10/10 workflows passed; production permission migration remains gated.
+- PR #199 — paid white-label branding: 10/10 workflows passed; real Supabase staging verification and subscription entitlement activation remain gated.
+- PR #200 — owner registration and first-shop 14-day trial: 10/10 workflows passed; staging, email delivery and platform-admin configuration remain gated.
+- PR #201 — device licensing and secure subscription payment review: all 3 dedicated client/build, Deno and disposable PostgreSQL workflows passed. Stacked on PR #200.
+- PR #202 — additional paid shop licensing: all 3 dedicated client/build, Deno and disposable PostgreSQL workflows passed. Stacked on PR #201. Additional shops receive no second free trial and remain pending until payment approval.
+- PRs #195 and #198–#202 are open Drafts. PR #201 depends on #200; PR #202 depends on #201. Do not merge stacked PRs out of order.
+- None of these draft candidates has changed production Supabase schema, accounts, entitlements, subscriptions, payment records, devices, inventory, sales or financial data. Real staging and owner authorization remain mandatory for consequential rollout.
+
 ## Mobile scanner preservation and laptop camera removal — PR #197 updated (2026-12-27)
 
 - Inventory scanner stops and clears the camera before invoking the decoded-barcode callback; the success beep no longer relies on a fixed timer.
