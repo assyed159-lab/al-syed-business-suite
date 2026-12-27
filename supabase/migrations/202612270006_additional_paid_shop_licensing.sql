@@ -119,7 +119,11 @@ begin
   -- initial workspace rows as provisioning. The pending subscription is added
   -- last; all later operational writes are blocked until payment approval.
   insert into public.business_members(business_id, user_id, role)
-  values (v_business_id, auth.uid(), 'admin');
+  select v_business_id, gm.user_id, 'admin'
+  from public.business_group_members gm
+  where gm.group_id = p_group_id
+    and gm.role in ('owner','admin')
+  on conflict (business_id, user_id) do nothing;
 
   insert into public.branches(business_id, name, code, is_default, is_active)
   values (v_business_id, 'Main Branch', 'MAIN', true, true);
