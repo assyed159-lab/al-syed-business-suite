@@ -21,7 +21,7 @@ const field = {
 export default function AddShop({ groupId, onCreated }) {
   const [businessName, setBusinessName] = useState("");
   const [planCode, setPlanCode] = useState("basic");
-  const [requestId, setRequestId] = useState(makeRequestId);
+  const [requestId] = useState(makeRequestId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
