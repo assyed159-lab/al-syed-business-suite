@@ -34,7 +34,7 @@ import SubscriptionPayments from "./SubscriptionPayments.jsx";
 import PlatformSubscriptionReview from "./PlatformSubscriptionReview.jsx";
 import AddShop from "./AddShop.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getBusinessSubscription, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness, createAdditionalBusiness, getCurrentBranchPermissions } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getBusinessSubscription, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness, getCurrentBranchPermissions } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
 import { isBusinessSubscriptionExpired } from "./subscriptionAccessUtils.js";
 import { clearOfflineUserCache } from "./offlinePosStorage.js";
