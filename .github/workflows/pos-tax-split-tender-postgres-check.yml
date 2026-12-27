@@ -47,3 +47,5 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612260002_pos_tax_return_exchange_accounting.sql
       - name: Verify migration schema and RPC rewrites
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/pos_tax_split_tender_migration.test.sql
+      - name: Verify real checkout transaction behavior
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/pos_tax_split_tender_behavior.test.sql
