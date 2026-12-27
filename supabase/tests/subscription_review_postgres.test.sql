@@ -254,6 +254,11 @@ begin
   select group_id into v_group_id from public.businesses where name='Test Shop';
   if v_group_id is null then raise exception 'Existing owner group not found for additional shop test'; end if;
 
+  insert into auth.users(id,raw_user_meta_data,raw_app_meta_data,email_confirmed_at)
+  values ('40000000-0000-4000-8000-000000000003','{"full_name":"Test Group Admin"}'::jsonb,'{}'::jsonb,now());
+  insert into public.business_group_members(group_id,user_id,role)
+  values (v_group_id,'40000000-0000-4000-8000-000000000003','admin');
+
   perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
   perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
   v_result := public.create_additional_business(v_group_id,'Second Shop','pro',v_request_id);
@@ -269,6 +274,10 @@ begin
   if not exists(select 1 from public.business_members
       where business_id=v_shop_id and user_id='40000000-0000-4000-8000-000000000001' and role='admin') then
     raise exception 'Group owner was not made additional-shop admin';
+  end if;
+  if not exists(select 1 from public.business_members
+      where business_id=v_shop_id and user_id='40000000-0000-4000-8000-000000000003' and role='admin') then
+    raise exception 'Existing group admin was not granted access to the additional shop';
   end if;
   if not exists(select 1 from public.branches
       where business_id=v_shop_id and code='MAIN' and is_default and is_active) then
