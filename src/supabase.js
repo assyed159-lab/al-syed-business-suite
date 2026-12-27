@@ -396,7 +396,7 @@ export async function signUpBusinessOwner({ name, businessName, email, password 
   const cleanEmail = String(email || "").trim().toLowerCase();
   if (cleanName.length < 2) throw new Error("Owner name kam az kam 2 characters ka hona chahiye.");
   if (cleanBusinessName.length < 2 || cleanBusinessName.length > 120) throw new Error("Business name 2 se 120 characters ke darmiyan hona chahiye.");
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail)) throw new Error("Email address durust enter karein.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw new Error("Email address durust enter karein.");
   if (String(password || "").length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
   const redirectTo = `${window.location.origin}${window.location.pathname}`;
   const auth = await request(`/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`, {
