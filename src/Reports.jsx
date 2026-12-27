@@ -441,7 +441,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
       ["FINANCIAL SUMMARY"],
       ["Report", "Amount (PKR)"],
       ["Total Sales", totalSales],
-      ["Tax Collected (net of returns/exchanges)", taxCollected],
+      ["Net Tax Collected", taxCollected],
       ["Sales Received", received],
       ["Customer Outstanding", customerDue],
       ["Store Credit Applied (Non-cash)", storeCreditAppliedTotal],
@@ -680,7 +680,7 @@ export default function Reports({ branchId = "", branchIsDefault = false, canExp
         gap: 14
       }}>
         <ReportCard title="Total Sales" value={totalSales} icon={TrendingUp} color="#2563eb" />
-        <ReportCard title="Tax Collected" value={taxCollected} icon={Receipt} color="#0d9488" />
+        <ReportCard title="Net Tax Collected" value={taxCollected} icon={Receipt} color="#0d9488" />
         <ReportCard title="Sales Received" value={received} icon={Wallet} color="#16a34a" />
         <ReportCard title="Customer Outstanding" value={customerDue} icon={Receipt} color="#d97706" />
         <ReportCard title="Sales Returns" value={returnTotal} icon={Receipt} color="#dc2626" />
