@@ -18,10 +18,10 @@ create index if not exists business_device_activations_active_idx
   on public.business_device_activations(business_id, is_active);
 
 alter table public.business_device_activations enable row level security;
-drop policy if exists "Business members can view device activations" on public.business_device_activations;
+drop policy if exists "Business admins can view device activations" on public.business_device_activations;
 create policy "Business members can view device activations"
   on public.business_device_activations for select
-  using (public.is_business_member(business_id));
+  using (public.is_business_admin(business_id));
 
 revoke all on public.business_device_activations from anon;
 revoke insert, update, delete on public.business_device_activations from authenticated;
