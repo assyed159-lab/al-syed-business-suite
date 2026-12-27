@@ -698,6 +698,9 @@ export async function saveCloudBusinessSettings(settings) {
   if (!["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"].includes(dateFormat)) {
     throw new Error("Selected date format supported nahi hai.");
   }
+  if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100 || taxLabel.length > 40) {
+    throw new Error("Tax rate 0 se 100 aur tax label 40 characters tak hona chahiye.");
+  }
 
   const rows = await request(
     "/rest/v1/business_settings?on_conflict=business_id",
@@ -713,6 +716,10 @@ export async function saveCloudBusinessSettings(settings) {
         date_format: dateFormat,
         invoice_footer: invoiceFooter,
         receipt_message: receiptMessage,
+        pos_tax_enabled: taxEnabled,
+        pos_tax_rate: taxRate,
+        pos_tax_label: taxLabel,
+        pos_tax_mode: taxMode,
         updated_at: new Date().toISOString()
       })
     },
