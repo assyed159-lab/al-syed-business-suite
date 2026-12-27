@@ -5,7 +5,7 @@ create table if not exists public.business_subscription_payments (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references public.businesses(id) on delete cascade,
   requested_plan text not null check (requested_plan in ('basic','pro')),
-  amount numeric(12,2) not null check (amount > 0),
+  amount numeric(14,2) not null check (amount > 0),
   currency text not null default 'PKR' check (currency = 'PKR'),
   payment_method text not null check (payment_method in ('jazzcash','easypaisa','bank')),
   payment_reference text not null,
@@ -69,7 +69,7 @@ begin
   if p_requested_plan not in ('basic','pro') then
     raise exception 'Choose a valid subscription plan';
   end if;
-  if p_amount is null or p_amount <= 0 or p_amount > 999999999999 then
+  if p_amount is null or p_amount <= 0 or p_amount > 999999999999.99 then
     raise exception 'Enter a valid payment amount in PKR';
   end if;
   if p_payment_method not in ('jazzcash','easypaisa','bank') then
