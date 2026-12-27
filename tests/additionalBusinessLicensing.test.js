@@ -38,6 +38,7 @@ test("new shop UI warns about no trial and routes owners to payment until verifi
 test("additional shop creation is retry-safe and approval activates its own subscription", () => {
   assert.match(migration, /request_id uuid primary key/);
   assert.match(migration, /v_request\.business_id is not null/);
+  assert.match(migration, /business_name/);
   assert.match(migration, /'reused', true/);
   assert.match(migration, /create or replace function public\.create_additional_business/);
   assert.match(migration, /grant execute on function public\.create_additional_business/);
