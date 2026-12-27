@@ -18,7 +18,7 @@ import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from 
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
 import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.js";
-import { getDesktopNativeFormatEntries, getPosCameraDecoderConfig } from "./posCameraConfig.js";
+import { getPosCameraDecoderConfig } from "./posCameraConfig.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -479,25 +479,13 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         Html5QrcodeSupportedFormats.UPC_A,
         Html5QrcodeSupportedFormats.UPC_E
       ];
-      let nativeSupportedFormats = [];
-      if (!isMobileCamera && typeof window.BarcodeDetector === "function" && typeof window.BarcodeDetector.getSupportedFormats === "function") {
-        try {
-          nativeSupportedFormats = await window.BarcodeDetector.getSupportedFormats();
-        } catch {
-          nativeSupportedFormats = [];
-        }
-      }
       const decoderConfig = getPosCameraDecoderConfig({
         isMobileCamera,
-        supportedFormats: allScannerFormats,
-        nativeSupportedFormats,
-        formatEntries: getDesktopNativeFormatEntries(Html5QrcodeSupportedFormats),
-        qrCodeFormat: Html5QrcodeSupportedFormats.QR_CODE
+        supportedFormats: allScannerFormats
       });
       const scanner = new Html5Qrcode(scannerElementId, {
         verbose: false,
-        // Desktop uses only browser-reported formats; html5-qrcode alternates
-        // with ZXing. Mobile retains its existing decoder configuration.
+        // Keep the working mobile decoder; desktop always uses ZXing.
         experimentalFeatures: {
           useBarCodeDetectorIfSupported: decoderConfig.useBarCodeDetectorIfSupported
         },
