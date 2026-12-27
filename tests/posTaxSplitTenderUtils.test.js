@@ -121,3 +121,11 @@ test("split tender rejects unsupported methods, excess allocation and underfunde
     total: 100, allocations: [{ method: "cash", amount: 80 }], cashReceived: 50
   }), /less than the cash allocation/);
 });
+
+test("split tender rejects physical cash when no cash allocation exists", () => {
+  assert.throws(() => calculateSplitTender({
+    total: 100,
+    allocations: [{ method: "jazzcash", amount: 100 }],
+    cashReceived: 50
+  }), /requires a cash payment allocation/);
+});
