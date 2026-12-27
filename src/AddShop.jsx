@@ -36,7 +36,7 @@ export default function AddShop({ groupId, onCreated }) {
         planCode,
         requestId
       });
-      await onCreated?.(result.business_id);
+      await onCreated?.(result.business_id, result.status);
       setRequestId(makeRequestId());
     } catch (err) {
       setError(err.message || "Shop create nahi ho saka. Retry karein; same request ID duplicate shop banne se bachayegi.");
