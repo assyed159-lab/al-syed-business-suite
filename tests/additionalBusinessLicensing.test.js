@@ -8,6 +8,7 @@ const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const screen = await readFile(new URL("../src/AddShop.jsx", import.meta.url), "utf8");
 const payments = await readFile(new URL("../src/SubscriptionPayments.jsx", import.meta.url), "utf8");
 const workflow = await readFile(new URL("../.github/workflows/subscription-review-postgres-check.yml", import.meta.url), "utf8");
+import { isBusinessSubscriptionExpired } from "../src/subscriptionAccessUtils.js";
 
 test("additional shops are group-owner/admin only and require a paid pending license without a second trial", () => {
   assert.match(migration, /role in \('owner','admin'\)/);
@@ -44,4 +45,9 @@ test("additional shop creation is retry-safe and approval activates its own subs
   assert.match(migration, /grant execute on function public\.create_additional_business/);
   assert.match(client, /p_request_id: requestId/);
   assert.match(screen, /requestId/);
+});
+
+test("pending additional shops are treated as expired/inactive by workspace access checks", () => {
+  assert.equal(isBusinessSubscriptionExpired({ status: "pending" }), true);
+  assert.equal(isBusinessSubscriptionExpired({ status: "active", current_period_ends_at: new Date(Date.now() + 86400000).toISOString() }), false);
 });
