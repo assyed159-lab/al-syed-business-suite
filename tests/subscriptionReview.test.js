@@ -35,7 +35,9 @@ test("Edge Function verifies the caller with Auth and checks immutable app metad
 });
 
 test("the privileged Edge Function rejects unknown browser origins and malformed JSON shapes", () => {
-  assert.match(edge, /APP_ALLOWED_ORIGINS/);\n  assert.match(edge, /action === "list_pending"/);\n  assert.match(edge, /raw_app_meta_data/);
+  assert.match(edge, /APP_ALLOWED_ORIGINS/);
+  assert.match(edge, /action === "list_pending"/);
+  assert.match(edge, /raw_app_meta_data/);
   assert.match(edge, /allowedOrigins\.includes\(origin\)/);
   assert.doesNotMatch(edge, /Access-Control-Allow-Origin": "\*"/);
   assert.match(edge, /typeof parsedBody !== "object" \|\| Array\.isArray\(parsedBody\)/);
