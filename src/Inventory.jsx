@@ -14,7 +14,7 @@ import { buildCsv } from "./csvExportUtils.js";
 import { parseInventoryQuantity } from "./inventoryQuantityUtils.js";
 import { getVisibleStockMovements } from "./stockMovementHistoryUtils.js";
 import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.js";
-import { isMobileScannerDevice } from "./scannerDevice.js";
+import { canUseCamera } from "./scannerDevice.js";
 
 const colors = {
   primary: "#6d28d9",
@@ -66,7 +66,7 @@ const getBarcode = product => product.barcode || "";
 const getSku = product => product.sku || "";
 
 export default function Inventory({ branchId = "", branchIsDefault = false }) {
-  const cameraScanningSupported = isMobileScannerDevice();
+  const cameraScanningSupported = canUseCamera();
   const [products, setProducts] = useState([]);
   const [stockMovements, setStockMovements] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -171,7 +171,6 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   const scannerAudioReadyRef = useRef(null);
 
   function openBarcodeScanner() {
-    if (!isMobileScannerDevice()) return;
     // Unlock audio synchronously from the trusted tap/click that opens the camera.
     scannerAudioReadyRef.current = primePosFeedbackAudio();
     setShowBarcodeScanner(true);
