@@ -49,6 +49,7 @@ declare
   v_name text;
   v_business_id uuid;
   v_request public.business_creation_requests%rowtype;
+  v_subscription public.business_subscriptions%rowtype;
 begin
   if auth.uid() is null then
     raise exception 'Authentication required';
@@ -89,10 +90,15 @@ begin
   end if;
 
   if v_request.business_id is not null then
+    select * into v_subscription
+    from public.business_subscriptions
+    where business_id = v_request.business_id;
     return jsonb_build_object(
       'success', true,
       'business_id', v_request.business_id,
-      'status', 'pending',
+      'status', coalesce(v_subscription.status, 'pending'),
+      'plan_code', v_subscription.plan_code,
+      'max_devices', v_subscription.max_devices,
       'reused', true
     );
   end if;
