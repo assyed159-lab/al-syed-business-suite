@@ -146,5 +146,5 @@ test("open app sessions periodically recheck subscription and route expired owne
   assert.match(app, /isBusinessSubscriptionExpired\(businessSubscription\)/);
   assert.match(app, /const accessRestricted = activationBlocked \|\| subscriptionExpired/);
   assert.match(app, /accessRestricted && isAdmin/);
-  assert.match(app, /accessRestricted && !isAdmin/);
+  assert.match(app, /accessRestricted && !isAdmin && !isPlatformAdmin/);
 });
