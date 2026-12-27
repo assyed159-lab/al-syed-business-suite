@@ -830,8 +830,8 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           onDetected={value => {
             update("barcode", value);
             setShowBarcodeScanner(false);
-            // Let the camera modal close before playing the confirmation tone.
-            window.setTimeout(() => playPosFeedbackBeep(), 140);
+            // BarcodeScanner stops the camera before invoking this callback.
+            playPosFeedbackBeep();
           }}
           onClose={() => setShowBarcodeScanner(false)}
         />

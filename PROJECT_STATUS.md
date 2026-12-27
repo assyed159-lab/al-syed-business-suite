@@ -1,35 +1,38 @@
-## POS tax and split tender integration — disposable behavioral acceptance verified; draft gated (2026-12-27)
+## Live deployment and current queue — 2026-12-27 (latest verified)
 
-- Draft PR #195: https://github.com/assyed159-lab/al-syed-business-suite/pull/195. Latest verified head: `ab227349994c70865b03535040180422ff3c0c93`; all 11/11 GitHub workflows passed on this head. PR remains Draft and has not been merged or deployed.
-- Business settings: tax disabled by default; business admins configure label, 0–100% rate, and inclusive/exclusive mode. Cloud mapping, persistence validation, and tests are included.
-- Modern and Classic POS: tax preview after discounts; Cash, JazzCash, Easypaisa, Bank, Card and Other split allocations; separate physical cash tender and cash-only change; legacy single-tender compatibility retained.
-- Server checkout: recalculates tax from server-side settings, allocates tax across lines, records per-method payment and linked cash-ledger events, validates idempotent replay evidence, and preserves stock atomicity.
-- Return/exchange: cumulative tax reversal across repeated partial returns; replacement tax allocation; due-aware exchange payment validation; tax-adjusted customer store credit; pre-tax profit and loyalty calculations.
-- Disposable PostgreSQL suite generates the canonical current-main checkout/return/exchange RPC bodies, applies intervening mainline hardening migrations, then applies both tax migrations. Behavioral tests passed for inclusive/exclusive tax, split tender, cash change, stock, linked payment/ledger evidence, idempotent checkout/return/exchange retries, rejected checkout/exchange rollback, repeated partial-return tax, exchange tax, and customer credit/loyalty reversal.
-- Invoice and WhatsApp: inclusive-tax invoices now show tax-inclusive subtotal, taxable amount after discount, and tax marked as already included in total, preventing the tax from appearing to be added twice. Exclusive-tax presentation remains unchanged. WhatsApp inclusive breakdown regression test added.
-- Reports: net tax collected is attributed by sale, return and exchange event date; report/export and receipt breakdown tests are included.
-- Latest verified checks: POS regression tests, full Node regression suite, application build, POS PostgreSQL migration and behavioral acceptance, inventory permissions, business settings/RLS, branch financial RLS, support tickets, offline POS reconciliation, backup export, voucher expiry, and cloud stock transfer — all green.
-- Remaining before production: final code review and owner-facing UI acceptance for invoice/WhatsApp/report presentation, then explicit owner authorization for any production migration, tax activation or deployment. Keep this PR draft until that review is complete.
-- No production Supabase migration or live business settings, sales, invoices, payments, cash ledger, stock, or financial records have been changed.
+- PR #206 — Cash Register staff review controls merged and deployed to `main` as `fb2fee725d88ed4331f677d16e197dd10e525b6f` after explicit owner authorization. All 9/9 PR workflows passed (375 Node tests, production build and disposable PostgreSQL permission integration); main Build #1952 and GitHub Pages Deploy #805 both succeeded. Staff can Approve/Reject only with the active-branch `cash_register.approve` / `cash_register.reject` grants; opening balances, ledger summaries and daily closing remain admin-only. UI-only; no new migration or live financial data change. PRs #204 and #205 are closed as superseded.
 
-## POS tax and split tender integration — frontend and RPC foundation in progress (2026-12-26)
 
-- Branch: `feature/pos-tax-split-tender-integration-current-main`, based on main after PR #194.
-- Ported and retained calculation helpers/tests for exclusive and inclusive tax, tax-after-discount, exact line-tax cent allocation, cumulative partial-return tax rounding, split-tender validation, partial balances and cash-only change.
-- Added business-admin POS tax settings (disabled by default; label, 0–100% rate, inclusive/exclusive mode) with cloud settings mapping and validation.
-- Modern and Classic POS now read business tax settings, calculate a tax-aware total, and offer multiple tender allocations (Cash, JazzCash, Easypaisa, Bank, Card, Other) with separate physical cash received/change. Legacy single-tender UI remains the default.
-- Authenticated POS payload includes immutable payment allocation details; draft SQL migration `202612260001_pos_tax_split_tender_foundation.sql` adds tax fields and extends `commit_pos_sale` with server-side tax calculation, multiple receipt/payment-ledger events and replay evidence.
-- Invoice display maps tax fields and shows individual methods/amounts for split-tender sales.
-- **Not ready to merge or deploy:** return/exchange RPCs still need exact tax allocation and reversal handling; report tax presentation, disposable PostgreSQL RPC/migration tests, and complete regression/build checks remain pending. Tax must not be enabled in production until those are complete.
-- No production database migration, business setting, sale, invoice, payment, cash-ledger, stock or financial record has been changed. Production rollout requires explicit owner authorization after review.
+- Main includes the scanner lifecycle/laptop camera removal work from PR #197, squash-merged as `69f77b5f6b83e2d066618f6b4a4a9a57555d3573`. Main Build and GitHub Pages Deploy both completed successfully. Mobile POS/Inventory camera scanning is preserved; laptop camera UI/startup is disabled; laptop product search, manual barcode entry and USB/Bluetooth keyboard-wedge scanners remain.
+- PR #194 authenticated cloud transaction RPC client tests are merged to main as `293bf59d0062076c7ed495196f903f421e403766` (test-only; no runtime/database behavior change).
+- Latest deployed site: https://assyed159-lab.github.io/al-syed-business-suite/
+- PR #204 was closed after a test syntax issue; PR #205 was closed as superseded. PR #206 is now merged and deployed after the owner explicitly authorized the exact staff approval/rejection behavior.
+- PR #195 POS tax/split tender, #198 Store Credit permissions, #199 paid branding, #200 owner registration/trial, #201 device licensing/payments, and #202 additional shop licensing remain draft/staging-gated. Do not apply their production migrations, change subscriptions/payment state, or enable platform-admin access without isolated staging validation and explicit owner approval. PR #201 depends on #200; PR #202 depends on #201.
+- No production Supabase schema, authentication accounts, subscription/payment records, device activations, inventory, sales, cash ledger or financial data were changed by the PR #194/#197 merges.
+- Scanner owner confirmation: mobile POS and Inventory scanning work correctly. Preserve these paths. Laptop camera scanning is intentionally removed per owner request; do not resume laptop-camera troubleshooting.
 
-## POS tax and split tender integration — implementation started on latest main (2026-12-26)
+## Current verified development queue — 2026-12-27
 
-- PR #194 test-only current-main RPC client coverage was merged as `293bf59d0062076c7ed495196f903f421e403766`; all 10/10 checks passed before merge.
-- Started branch `feature/pos-tax-split-tender-integration-current-main` from that latest main commit; this supersedes stale calculation-only drafts #176/#179 for new implementation work.
-- Ported the isolated tax totals, exact line-tax allocation, cumulative partial-return tax rounding, split-tender validation helpers and regression tests onto current main.
-- Next integration must cover both Modern and Classic POS, authenticated atomic `commit_pos_sale`, per-method `sale_payments` and linked cash-ledger receipts, business tax settings, invoice display, and return/exchange tax allocation. Include idempotent retry and backward compatibility for legacy single-tender requests.
-- Production migration, live business settings, sales, invoices, payments, cash ledger and stock remain untouched. Keep this work in draft until disposable PostgreSQL tests and complete frontend regression/build checks pass; production rollout requires separate owner authorization.
+- PR #195 — POS tax and split tender: 11/11 workflows passed; financial rollout remains gated for explicit owner review and production migration approval.
+- PR #197 — mobile scanner preservation and laptop camera removal: merged to main; Build and Deploy passed. Mobile rear-camera scanning and beep paths remain; desktop camera UI/startup are disabled. Desktop product search, manual entry and USB/Bluetooth keyboard-wedge scanning remain available. Owner reports mobile POS and Inventory scanning work correctly.
+- PR #198 — separate issue/redeem store-credit permissions: 10/10 workflows passed; production permission migration remains gated.
+- PR #199 — paid white-label branding: 10/10 workflows passed; real Supabase staging verification and subscription entitlement activation remain gated.
+- PR #200 — owner registration and first-shop 14-day trial: 10/10 workflows passed; staging, email delivery and platform-admin configuration remain gated.
+- PR #201 — device licensing and secure subscription payment review: all 3 dedicated client/build, Deno and disposable PostgreSQL workflows passed. Stacked on PR #200.
+- PR #202 — additional paid shop licensing: all 3 dedicated client/build, Deno and disposable PostgreSQL workflows passed. Stacked on PR #201. Additional shops receive no second free trial and remain pending until payment approval.
+- PR #206 — Cash Register staff review UI: merged/deployed to main; 9/9 PR workflows passed, 375 Node tests, main Build #1952 and Pages Deploy #805 succeeded. Staff review is limited to explicit active-branch approve/reject grants; opening balances, ledger summaries and daily closing remain admin-only. No migration or live financial data change.
+- PRs #195, #198–#202 and #206 are open Drafts. PR #201 depends on #200; PR #202 depends on #201. PR #206 is independent and has no database migration. Do not merge stacked PRs out of order.
+- None of these draft candidates has changed production Supabase schema, accounts, entitlements, subscriptions, payment records, devices, inventory, sales or financial data. Real staging and owner authorization remain mandatory for consequential rollout.
+
+## Mobile scanner preservation and laptop camera removal — PR #197 updated (2026-12-27)
+
+- Inventory scanner stops and clears the camera before invoking the decoded-barcode callback; the success beep no longer relies on a fixed timer.
+- Mobile/touch POS preview in Modern and Classic layouts remains compact at 210×120 px.
+- Camera scanning is restricted to Android/iPhone/iPad/iPod in both POS layouts and Inventory. Windows/macOS laptop camera controls and camera modal are hidden, and direct desktop camera startup is blocked.
+- Laptop users retain product search, manual barcode entry and USB/Bluetooth keyboard-wedge scanners.
+- Mobile rear-camera selection, native decoder, 10 fps scan loop, audio/beep behavior and existing mobile scanner UI are preserved.
+- Added tests that mobile devices retain camera access and Windows/macOS desktop browsers do not.
+- Scanner code commit `9d35e058c51d82feef59fbdffc1ed53f5d3707e5` passed all 9/9 GitHub Actions workflows, including production build. A later status-only documentation commit was added; its CI rerun is pending. Owner physical-device verification is still required. Frontend-only; no production database, authentication, payment, financial, inventory, stock or sales records changed.
 
 ## Cloud transaction RPC client tests — PR validation pending (2026-12-26)
 
