@@ -468,7 +468,14 @@ begin
      or pg_catalog.strpos(v_definition, v_old_payment_block) = 0
      or pg_catalog.strpos(v_definition, v_old_result) = 0
      or pg_catalog.strpos(v_definition, v_old_replay_guard) = 0 then
-    raise exception 'Expected current-main POS RPC anchors were not found; no POS tax/split-tender changes applied';
+    raise exception 'Expected current-main POS RPC anchors missing (declarations %, totals %, sales insert %, line block %, payment block %, result %, replay guard %); no POS tax/split-tender changes applied',
+      pg_catalog.strpos(v_definition, v_old_declarations) > 0,
+      pg_catalog.strpos(v_definition, v_old_totals) > 0,
+      pg_catalog.strpos(v_definition, v_old_sales_insert) > 0,
+      pg_catalog.strpos(v_definition, v_old_line_block) > 0,
+      pg_catalog.strpos(v_definition, v_old_payment_block) > 0,
+      pg_catalog.strpos(v_definition, v_old_result) > 0,
+      pg_catalog.strpos(v_definition, v_old_replay_guard) > 0;
   end if;
 
   v_definition := pg_catalog.replace(v_definition, v_old_declarations, v_new_declarations);
