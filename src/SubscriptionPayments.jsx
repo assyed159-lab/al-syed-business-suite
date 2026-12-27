@@ -154,7 +154,7 @@ export default function SubscriptionPayments() {
           </label>
           <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
             Paid amount (PKR)
-            <input type="number" min="1" max="999999999999" step="0.01" required value={amount} onChange={event => setAmount(event.target.value)} placeholder="Confirmed amount" style={field} />
+            <input type="number" min="1" max="999999999999.99" step="0.01" required value={amount} onChange={event => setAmount(event.target.value)} placeholder="Confirmed amount" style={field} />
           </label>
           <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
             Payment method
