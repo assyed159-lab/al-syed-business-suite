@@ -958,7 +958,7 @@ export async function createAdditionalBusiness({ groupId, businessName, planCode
       p_request_id: requestId
     })
   }, session.access_token);
-  if (!result?.success || !result?.business_id || result.status !== "pending") {
+  if (!result?.success || !result?.business_id || !result?.status) {
     throw new Error("Naya shop database se confirm nahi hua.");
   }
   return result;
