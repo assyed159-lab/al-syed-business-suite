@@ -688,7 +688,13 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
                 <div><span>Subtotal</span><strong>{money(selected.subtotal, business.currency)}</strong></div>
                 <div><span>Discount</span><strong>{money(selected.discount, business.currency)}</strong></div>
                 <div style={ui.grand}><span>Grand Total</span><strong>{money(selected.total, business.currency)}</strong></div>
-                <div><span>Payment Method</span><strong>{selected.paymentMethod || "Not recorded"}</strong></div>
+                <div><span>Payment Method</span><strong>{(selected.paymentHistory || []).length > 1 ? "Split payment" : selected.paymentMethod || "Not recorded"}</strong></div>
+                {(selected.paymentHistory || []).length > 1 && (selected.paymentHistory || []).map(payment => (
+                  <div key={"payment-method-" + payment.id}><span>{String(payment.method || "other").replace(/_/g, " ").replace(/^./, value => value.toUpperCase())}</span><strong>{money(payment.amount, business.currency)}</strong></div>
+                ))}
+                {Number(selected.taxAmount || 0) > 0 && (
+                  <div><span>{selected.taxLabel || "Tax"} ({money(selected.taxRate || 0)}% {selected.taxMode || "exclusive"})</span><strong>{money(selected.taxAmount, business.currency)}</strong></div>
+                )}
                 <div><span>Cash / Gateway Received</span><strong>{money((selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0), business.currency)}</strong></div>
                 <div><span>Store Credit Applied</span><strong>{money(selected.storeCreditApplied || 0, business.currency)}</strong></div>
                 {Number(selected.received || 0) - (selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(selected.storeCreditApplied || 0) > 0.01 && <div><span>Earlier Received (no payment detail)</span><strong>{money(Math.max(0, Number(selected.received || 0) - (selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(selected.storeCreditApplied || 0)), business.currency)}</strong><small>Legacy invoice amount; not added to cash ledger by this audit.</small></div>}
