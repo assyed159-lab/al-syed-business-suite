@@ -1,3 +1,16 @@
+## POS tax and split tender integration — full implementation drafted; verification pending (2026-12-26)
+
+- Draft PR #195: https://github.com/assyed159-lab/al-syed-business-suite/pull/195. Branch is based on current main and intentionally remains draft.
+- Business settings: tax disabled by default; business admin can configure label, rate (0–100%), and inclusive/exclusive mode. Cloud mapping, persistence validation, and tests updated.
+- Modern and Classic POS: tax preview after discounts; multiple payment allocations (Cash, JazzCash, Easypaisa, Bank, Card, Other); separate physical cash tender and cash-only change; legacy single-payment flow remains the default.
+- Server transaction draft: `commit_pos_sale` recalculates tax from server-side business settings, allocates tax across lines, records each method as its own `sale_payments` event and linked cash-ledger entry, and stores event keys for idempotent replay evidence. Existing clients without allocation arrays retain the legacy single-payment fallback.
+- Returns/exchanges draft: cumulative per-line tax reversal for partial returns; tax adjustment on exchanges; inclusive/exclusive replacement tax allocation; sales taxable base, profit, and loyalty points remain pre-tax.
+- Invoice and WhatsApp output: tax line, inclusive/exclusive label, and each split payment method/amount. Reports include net tax charged by event date (sales, returns, exchanges), with matching export and regression tests.
+- Draft migrations: `202612260001_pos_tax_split_tender_foundation.sql` and `202612260002_pos_tax_return_exchange_accounting.sql`; disposable PostgreSQL fixture/workflow added to apply both and verify schema/RPC rewrites.
+- A first disposable PostgreSQL run caught SQL dollar-quote issues in the exchange migration; those were corrected. A separate tax-accounting review also corrected inclusive line totals so extracted tax is not double-added.
+- **Not merged or deployed:** current-main CI, business-settings/RLS tests, full build, and disposable PostgreSQL migration/RPC anchor test must all pass on the final head. Continue reviewing return/exchange rounding and split-payment ledger evidence before considering merge.
+- No production Supabase migration or live business settings, sales, invoices, payments, cash ledger, stock, or financial records have been changed. Production rollout still requires separate explicit owner authorization.
+
 ## POS tax and split tender integration — frontend and RPC foundation in progress (2026-12-26)
 
 - Branch: `feature/pos-tax-split-tender-integration-current-main`, based on main after PR #194.
