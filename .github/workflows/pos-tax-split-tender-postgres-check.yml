@@ -37,7 +37,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Prepare disposable PostgreSQL schema
+      - name: Prepare canonical POS RPC definitions
+        run: node supabase/tests/prepare_pos_tax_rpc_fixture.mjs
+      - name: Prepare disposable PostgreSQL schema with real RPC bodies
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/pos_tax_split_tender_migration_fixture.sql
       - name: Apply POS tax and split tender foundation
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612260001_pos_tax_split_tender_foundation.sql
