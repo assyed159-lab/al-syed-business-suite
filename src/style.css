@@ -2445,13 +2445,18 @@ a:focus-visible {
   max-width: 100% !important;
   object-fit: contain !important;
 }
-@media (max-width: 650px) {
+@media (max-width: 768px), (pointer: coarse) {
   .pos-camera-frame {
-    width: min(100%, 300px) !important;
-    max-width: 300px !important;
-    height: 170px !important;
-    max-height: 170px !important;
+    width: min(100%, 250px) !important;
+    max-width: 250px !important;
+    height: 145px !important;
+    max-height: 145px !important;
     margin-left: auto !important;
     margin-right: auto !important;
+  }
+  .pos-camera-frame #reader__scan_region {
+    width: 100% !important;
+    min-height: 0 !important;
+    height: 100% !important;
   }
 }
