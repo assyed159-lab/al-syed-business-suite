@@ -25,7 +25,7 @@ test("platform review list and decisions use a server-side privileged Edge Funct
   assert.match(screen, /getPlatformPendingSubscriptionPayments/);
   assert.match(screen, /Approve & Activate/);
   assert.match(screen, /Reject/);
-  assert.match(screen, /independently verify/);
+  assert.match(screen, /independently verify/);\n  assert.match(screen, /window\\.confirm/);
 });
 
 test("approval requires the verified amount, subscription period, and device limit", () => {
