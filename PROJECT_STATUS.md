@@ -1,13 +1,28 @@
-## Legacy backup migration mapping preview — PR validation pending (2026-12-26)
+## Cloud transaction RPC client tests — PR validation pending (2026-12-26)
 
+- Ported the focused authenticated-client contract tests from the stale PR #4 branch onto current `main`.
+- Tests cover POS sale, purchase, customer profile, customer payment and supplier payment RPC endpoint, HTTP method, authenticated token, API key, business ID, idempotency key and payload.
+- Tests also verify offline/missing-auth rejection before network access, cross-business ID rejection, malformed database confirmations and server error propagation.
+- Test-only change; no app runtime code, database schema, production data, or RPC behavior changed.
+- Full Node test suite and production build checks pending.
+
+## Legacy backup migration mapping preview — merged and deployed (2026-12-26)
+
+- PR #193: https://github.com/assyed159-lab/al-syed-business-suite/pull/193; squash-merged to `main` as `867d8ed359fbbbe17965e196deff15f819a106e5`.
+- All 10/10 checks passed. Main Build run `52074394821` and GitHub Pages Deploy run `52074394819` both completed successfully.
 - Added `buildLegacyImportPlan` as a read-only extension of the existing Legacy Backup Dry-Run.
 - Recognizes candidate mappings for products, categories, customers, suppliers, sales, purchases, supplier payments, expenses, returns, exchanges, customer credits, stock movements, business settings and invoice settings.
 - Separates branch-scoped and unscoped legacy records; does not assume unscoped records belong to the default branch.
 - Flags duplicate/missing stable IDs, unknown sections, branch identity checks, financial/cash/stock reconciliation, and business-wide versus device-local settings review.
-- Backup screen now shows candidate destination, row count, branch scope, readiness status and per-section review checks. There is deliberately no import action.
-- Added Node tests for mapping, financial blockers, duplicate/missing IDs, unknown sections, settings and read-only behavior.
-- Frontend-only preview; no localStorage, Supabase, stock, sales, payments, customer, supplier or settings records are changed. Actual data transformation/import remains blocked pending schema/branch reconciliation and isolated-database verification.
-- PR CI/build pending.
+- Backup screen shows candidate destination, row count, branch scope, readiness status and per-section review checks. There is deliberately no import action.
+- Frontend-only preview; no localStorage, Supabase, stock, sales, payments, customer, supplier or settings records were changed. Actual data transformation/import remains blocked pending schema/branch reconciliation and isolated-database verification.
+
+## Cloud transaction RPC client tests — current-main PR validation pending (2026-12-26)
+
+- PR #194: https://github.com/assyed159-lab/al-syed-business-suite/pull/194.
+- Test-only coverage for POS sale, purchase, customer profile, customer payment and supplier payment RPC clients.
+- Verifies auth headers, business-scoped payloads, idempotency keys, offline/missing-auth rejection, cross-business rejection, malformed confirmations and server error propagation.
+- No runtime code or production data changes; full CI/build pending.
 
 ## Inventory mobile product cards — merged and deployed (2026-12-26)
 
