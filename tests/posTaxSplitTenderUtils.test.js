@@ -92,6 +92,48 @@ test("partial return tax rejects quantities outside the original invoice line", 
   }), /cannot exceed/);
 });
 
+test("cumulative partial-return tax conserves every cent across many quantities", () => {
+  for (let soldQuantity = 1; soldQuantity <= 17; soldQuantity += 1) {
+    for (let taxCents = 1; taxCents <= 37; taxCents += 1) {
+      let returned = 0;
+      let allocatedCents = 0;
+      while (returned < soldQuantity) {
+        const allocation = allocatePosLineTaxForReturn({
+          lineTaxAmount: taxCents / 100,
+          soldQuantity,
+          alreadyReturnedQuantity: returned,
+          returnQuantity: 1
+        });
+        allocatedCents += Math.round(allocation * 100);
+        returned += 1;
+      }
+      assert.equal(
+        allocatedCents,
+        taxCents,
+        `tax cents ${taxCents}, sold quantity ${soldQuantity}`
+      );
+    }
+  }
+});
+
+test("largest-remainder tax allocation conserves cents across varied line counts", () => {
+  for (let lineCount = 1; lineCount <= 25; lineCount += 1) {
+    for (let taxCents = 1; taxCents <= 53; taxCents += 1) {
+      const lines = Array.from({ length: lineCount }, (_, index) => ({
+        id: String(index),
+        amount: ((index * 17) % 29) + 1
+      }));
+      const allocated = allocatePosTaxToLines(lines, taxCents / 100);
+      assert.equal(
+        sumMoneyInCents(allocated.map(line => line.taxAmount)),
+        taxCents,
+        `tax cents ${taxCents}, line count ${lineCount}`
+      );
+      assert.ok(allocated.every(line => line.taxAmount >= 0));
+    }
+  }
+});
+
 test("split tender aggregates methods and leaves change to cash only", () => {
   assert.deepEqual(calculateSplitTender({
     total: 1500,
