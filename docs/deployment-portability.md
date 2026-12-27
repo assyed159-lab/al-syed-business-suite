@@ -16,4 +16,15 @@ For example, set `VITE_BASE_PATH=/` in that hosting platform's build environment
 
 If the future host uses a subdirectory, set that path with leading and trailing slashes, such as `VITE_BASE_PATH=/suite/`.
 
-This setting changes only the public app base path. It does not migrate Supabase data, storage, authentication, secrets, or backend functions; those require a separate planned migration with verified backups and a controlled cutover. No hosting, domain, paid service, or production Supabase setting is changed by this configuration.
+## Backend endpoint configuration
+
+The current Supabase project remains the default. For a future Supabase project, set these build-time values:
+
+```text
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-new-project-anon-or-publishable-key
+```
+
+These are public client configuration values. Never put a Supabase `service_role` key or any other server secret in a `VITE_*` variable or browser bundle.
+
+Changing these values only points the frontend at a different backend; it does not copy data or migrate database schema, Auth users, storage objects, Edge Functions, secrets, email settings, or scheduled jobs. Those require a separate planned migration with verified backups, tenant/RLS checks, and a controlled cutover. No hosting, domain, paid service, or production Supabase setting is changed by this configuration.
