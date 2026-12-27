@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { calculateLoyaltyPoints } from "../src/loyaltyUtils.js";
 import {
   allocatePosLineTaxForReturn,
   allocatePosTaxToLines,
@@ -38,6 +39,17 @@ test("inclusive tax is extracted from the discounted amount", () => {
   assert.equal(result.taxableBase, 1000);
   assert.equal(result.taxAmount, 180);
   assert.equal(result.total, 1180);
+});
+
+test("POS loyalty estimates use eligible pre-tax value for inclusive and exclusive tax", () => {
+  const inclusive = calculatePosTaxTotals({
+    subtotal: 1180, enabled: true, rate: 18, mode: "inclusive"
+  });
+  const exclusive = calculatePosTaxTotals({
+    subtotal: 1000, enabled: true, rate: 18, mode: "exclusive"
+  });
+  assert.equal(calculateLoyaltyPoints(inclusive.taxableBase, "CUS-1"), 10);
+  assert.equal(calculateLoyaltyPoints(exclusive.taxableBase, "CUS-1"), 10);
 });
 
 test("line tax allocations add up exactly despite rounding", () => {
