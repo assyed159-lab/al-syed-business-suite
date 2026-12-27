@@ -32,7 +32,8 @@ begin
 
   if position('payment_event_keys' in v_pos)=0
      or position('payment_allocations' in v_pos)=0
-     or position('taxable_base' in v_pos)=0 then
+     or position('taxable_base' in v_pos)=0
+     or position("v_tax_mode='inclusive'" in v_pos)=0 then
     raise exception 'POS sale RPC did not receive tax/split tender/replay updates';
   end if;
   if position('v_total_tax := v_total_tax+v_item_tax' in v_return)=0
