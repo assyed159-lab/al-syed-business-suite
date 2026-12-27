@@ -1,3 +1,11 @@
+## POS tax and split tender integration — implementation started on latest main (2026-12-26)
+
+- PR #194 test-only current-main RPC client coverage was merged as `293bf59d0062076c7ed495196f903f421e403766`; all 10/10 checks passed before merge.
+- Started branch `feature/pos-tax-split-tender-integration-current-main` from that latest main commit; this supersedes stale calculation-only drafts #176/#179 for new implementation work.
+- Ported the isolated tax totals, exact line-tax allocation, cumulative partial-return tax rounding, split-tender validation helpers and regression tests onto current main.
+- Next integration must cover both Modern and Classic POS, authenticated atomic `commit_pos_sale`, per-method `sale_payments` and linked cash-ledger receipts, business tax settings, invoice display, and return/exchange tax allocation. Include idempotent retry and backward compatibility for legacy single-tender requests.
+- Production migration, live business settings, sales, invoices, payments, cash ledger and stock remain untouched. Keep this work in draft until disposable PostgreSQL tests and complete frontend regression/build checks pass; production rollout requires separate owner authorization.
+
 ## Cloud transaction RPC client tests — PR validation pending (2026-12-26)
 
 - Ported the focused authenticated-client contract tests from the stale PR #4 branch onto current `main`.
