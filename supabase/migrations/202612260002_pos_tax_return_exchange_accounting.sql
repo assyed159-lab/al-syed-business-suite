@@ -160,7 +160,7 @@ begin
   v_definition := pg_catalog.replace(v_definition,v_old_result,v_new_result);
   execute v_definition;
 end
-&returns$;
+$returns$;
 
 do $exchanges$
 declare
