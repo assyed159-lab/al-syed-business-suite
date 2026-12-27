@@ -107,10 +107,26 @@ Deno.serve(async (req: Request) => {
     );
   }
 
+  const customerStoreCreditActions = ["issue_store_credit", "redeem_store_credit"];
+  if (input.permissions?.customers && typeof input.permissions.customers === "object" && !Array.isArray(input.permissions.customers)) {
+    const customerInput = input.permissions.customers as Record<string, unknown>;
+    permissions.customers = Object.fromEntries(
+      customerStoreCreditActions.map((key) => [key, customerInput[key] === true]),
+    );
+  }
+
   if (input.permissions?.cash_register && typeof input.permissions.cash_register === "object" && !Array.isArray(input.permissions.cash_register)) {
     const cashInput = input.permissions.cash_register as Record<string, unknown>;
     permissions.cash_register = Object.fromEntries(
       cashRegisterActions.map((key) => [key, cashInput[key] === true]),
+    );
+  }
+
+  const customerStoreCreditActions = ["issue_store_credit", "redeem_store_credit"];
+  if (input.permissions?.customers && typeof input.permissions.customers === "object" && !Array.isArray(input.permissions.customers)) {
+    const customerInput = input.permissions.customers as Record<string, unknown>;
+    permissions.customers = Object.fromEntries(
+      customerStoreCreditActions.map((key) => [key, customerInput[key] === true]),
     );
   }
 
