@@ -4,7 +4,7 @@
 - Staff Cash Register navigation, permission editor controls and branch-scoped permission lookup already exist. The remaining UI gap was that CashRegister.jsx still limited review buttons to business admins despite the backend's explicit staff grants.
 - This focused candidate makes approve/reject buttons available only when the active branch membership contains the corresponding explicit grant. Opening balances, ledger summaries, daily closing and closing history remain admin-only.
 - Adds regression coverage for the UI grants while retaining the existing disposable PostgreSQL denial/allow tests. No new migration is added and no production permission values or financial records are changed.
-- Keep draft pending CI and owner review because enabling staff financial approval controls is consequential; no production rollout or staff grant changes have occurred.
+- All 9/9 GitHub Actions workflows passed, including production build and disposable PostgreSQL/staff-permission integration. Keep draft pending owner review because enabling staff financial approval controls is consequential; no production rollout or staff grant changes have occurred.
 
 ## Cash Register staff review controls — current-main implementation candidate (2026-12-27)
 
@@ -19,7 +19,7 @@
 - Main includes the scanner lifecycle/laptop camera removal work from PR #197, squash-merged as `69f77b5f6b83e2d066618f6b4a4a9a57555d3573`. Main Build and GitHub Pages Deploy both completed successfully. Mobile POS/Inventory camera scanning is preserved; laptop camera UI/startup is disabled; laptop product search, manual barcode entry and USB/Bluetooth keyboard-wedge scanners remain.
 - PR #194 authenticated cloud transaction RPC client tests are merged to main as `293bf59d0062076c7ed495196f903f421e403766` (test-only; no runtime/database behavior change).
 - Latest deployed site: https://assyed159-lab.github.io/al-syed-business-suite/
-- PR #205 (Cash Register approval/rejection controls for staff with explicit branch-scoped grants) is a draft. Its CI and disposable PostgreSQL checks are running. PR #204 was closed as superseded. Because this exposes financial approval controls, keep it unmerged until all checks pass and owner reviews/authorizes the exact behavior.
+- PR #205 (Cash Register approval/rejection controls for staff with explicit branch-scoped grants) is a draft; all 9/9 workflows passed, including build and disposable PostgreSQL integration. PR #204 was closed as superseded. Because this exposes financial approval controls, keep it unmerged until the owner reviews/authorizes the exact behavior.
 - PR #195 POS tax/split tender, #198 Store Credit permissions, #199 paid branding, #200 owner registration/trial, #201 device licensing/payments, and #202 additional shop licensing remain draft/staging-gated. Do not apply their production migrations, change subscriptions/payment state, or enable platform-admin access without isolated staging validation and explicit owner approval. PR #201 depends on #200; PR #202 depends on #201.
 - No production Supabase schema, authentication accounts, subscription/payment records, device activations, inventory, sales, cash ledger or financial data were changed by the PR #194/#197 merges.
 - Scanner owner confirmation: mobile POS and Inventory scanning work correctly. Preserve these paths. Laptop camera scanning is intentionally removed per owner request; do not resume laptop-camera troubleshooting.
