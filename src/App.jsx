@@ -32,8 +32,9 @@ import SettingsPage from "./Settings.jsx";
 import DeviceLicensing from "./DeviceLicensing.jsx";
 import SubscriptionPayments from "./SubscriptionPayments.jsx";
 import PlatformSubscriptionReview from "./PlatformSubscriptionReview.jsx";
+import AddShop from "./AddShop.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getBusinessSubscription, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness, getCurrentBranchPermissions } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getBusinessSubscription, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness, createAdditionalBusiness, getCurrentBranchPermissions } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
 import { isBusinessSubscriptionExpired } from "./subscriptionAccessUtils.js";
 import { clearOfflineUserCache } from "./offlinePosStorage.js";
@@ -53,6 +54,7 @@ const menu = [
   [Wallet, "Accounts"],
   [Wallet, "Cash Register"],
   [Store, "Branches"],
+  [Store, "Add Shop"],
   [Monitor, "Device Licensing"],
   [Wallet, "Subscription & Payments"],
   [Truck, "Stock Transfers"],
@@ -406,6 +408,29 @@ export default function App() {
     }
   }
 
+  async function handleAdditionalBusinessCreated(businessId) {
+    setBusinessSwitching(true);
+    setBusinessSwitchError("");
+    try {
+      const nextSession = await switchActiveBusiness(businessId);
+      setUser(nextSession);
+      setBranches([]);
+      setSelectedBranchId("");
+      localStorage.removeItem("alsyed_suite_selected_branch");
+      setBranchLoadError("");
+      setPage("Subscription & Payments");
+      setViewMode("workspace");
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("loading");
+      setDashboardRefreshKey(value => value + 1);
+    } catch (error) {
+      setBusinessSwitchError(error.message || "Naye shop par switch nahi ho saka.");
+      throw error;
+    } finally {
+      setBusinessSwitching(false);
+    }
+  }
+
   function handleBranchChange(event) {
     const nextId = event.target.value;
     setSelectedBranchId(nextId);
@@ -414,6 +439,7 @@ export default function App() {
   }
 
   const isAdmin = user?.role === "admin";
+  const isGroupAdmin = ["owner", "admin"].includes(user?.group_role);
   const isPlatformAdmin = user?.platform_admin === true;
   const activationBlocked = user?.device_activation_status === "blocked";
   const subscriptionExpired = isBusinessSubscriptionExpired(businessSubscription);
@@ -430,8 +456,8 @@ export default function App() {
   const allowedMenu = accessRestricted
     ? (isAdmin ? menu.filter(([, name]) => activationPages.includes(name)) : [])
     : (isAdmin
-      ? menu
-      : menu.filter(([, name]) => staffPages.includes(name) || (name === "Reports" && canViewReports)));
+      ? menu.filter(([, name]) => name !== "Add Shop" || isGroupAdmin)
+      : menu.filter(([, name]) => staffPages.includes(name) || (name === "Reports" && canViewReports) || (name === "Add Shop" && isGroupAdmin)));
   const visibleMenu = isPlatformAdmin
     ? [...allowedMenu, [ShieldCheck, "Subscription Review"], [Mail, "Support Inbox"]]
     : allowedMenu;
@@ -462,6 +488,7 @@ export default function App() {
       return;
     }
     if (!isAdmin && !(isPlatformAdmin && platformAdminPages.includes(name)) &&
+        !(name === "Add Shop" && isGroupAdmin) &&
         !staffPages.includes(name) && !(name === "Reports" && canViewReports)) {
       setPage("Dashboard");
       return;
@@ -823,6 +850,8 @@ export default function App() {
           <DeviceLicensing onActivated={setUser} />
         ) : page === "Subscription Review" && isPlatformAdmin ? (
           <PlatformSubscriptionReview />
+        ) : page === "Add Shop" && isGroupAdmin ? (
+          <AddShop groupId={user?.group_id} onCreated={handleAdditionalBusinessCreated} />
         ) : page === "Messages" ? (
           <MessageCenter user={user} businessId={user?.business_id} online={networkOnline && !user?.offline} />
         ) : page === "Branches" && isAdmin ? (
