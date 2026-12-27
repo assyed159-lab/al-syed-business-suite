@@ -55,7 +55,7 @@ export default function BusinessAgent({ user, branchId, context = {}, online = t
         setMode("basic");
         setMessages(previous => [...previous, {
           role: "assistant",
-          text: buildLocalAgentReply(message, safeContext) + "\n\nAdvanced AI mode activate karne ke liye secure provider configuration darkar hogi."
+          text: buildLocalAgentReply(message, safeContext) + "\n\nBasic mode free hai. Advanced paid AI sirf owner ki explicit enablement ke baad available hogi."
         }]);
       }
     } catch (requestError) {
