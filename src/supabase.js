@@ -961,6 +961,9 @@ export async function createAdditionalBusiness({ groupId, businessName, planCode
   if (!result?.success || !result?.business_id || !result?.status) {
     throw new Error("Naya shop database se confirm nahi hua.");
   }
+  if (result.business_name && result.business_name.toLowerCase() !== name.toLowerCase()) {
+    throw new Error(`Is retry request ID par pehle se "${result.business_name}" shop create hai. Duplicate se bachne ke liye wahi shop name enter karke retry karein.`);
+  }
   return result;
 }
 
