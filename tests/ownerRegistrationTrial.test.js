@@ -15,3 +15,8 @@ test("signup is explicit, validates inputs, and preserves existing email login/s
 test("trial end date is visible in authenticated workspace", () => {
   assert.match(app, /Al Syed 14-Day Free Trial/); assert.match(app, /businessSubscription\.trial_ends_at/);
 });
+
+test("owner signup email validation uses a correctly escaped email pattern", () => {
+  assert.ok(client.includes(String.raw`/^[^\s@]+@[^\s@]+\.[^\s@]+$/`));
+  assert.ok(!client.includes(String.raw`/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/`));
+});
