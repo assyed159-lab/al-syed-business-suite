@@ -10,10 +10,13 @@ import { isValidCashRegisterClosingDate } from "./cashRegisterDateUtils.js";
  * Supabase Authentication and Business Access
  */
 
+// Build-time public settings allow a future Supabase project to be selected
+// without editing source. Existing GitHub Pages builds retain these defaults.
 const SUPABASE_URL =
-  "https://aislofgcolnmkredddab.supabase.co";
+  import.meta.env?.VITE_SUPABASE_URL || "https://aislofgcolnmkredddab.supabase.co";
 
 const SUPABASE_ANON_KEY =
+  import.meta.env?.VITE_SUPABASE_ANON_KEY ||
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFpc2xvZmdjb2xubWtyZWRkZGFiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0MTU2MTUsImV4cCI6MjExMjk5MTYxNX0.Cl-54jmVkng11lUvhQ6eFkxH3XKK2JkqVmUwtq1fEGo";
 
 const SESSION_KEY = "alsyed_suite_supabase_session";
@@ -385,11 +388,6 @@ async function completeSession(auth) {
   return session;
 }
 
-/**
- * Public owner signup. The database Auth trigger atomically provisions the
- * first group, business, owner memberships, default branch and 14-day trial.
- * No privileged key is exposed to the browser.
- */
 export async function signUpBusinessOwner({ name, businessName, email, password }) {
   const cleanName = String(name || "").trim();
   const cleanBusinessName = String(businessName || "").trim();
@@ -835,16 +833,6 @@ export async function getCloudBusinessBackup() {
     exportedAt: new Date().toISOString(),
     totalRecords
   };
-}
-
-export async function getBusinessSubscription() {
-  const session = getCurrentSession();
-  if (!session?.access_token || !session?.business_id || session.offline) return null;
-  const rows = await request(
-    `/rest/v1/business_subscriptions?select=plan_code,status,trial_started_at,trial_ends_at,max_devices&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
-    {}, session.access_token
-  );
-  return Array.isArray(rows) ? (rows[0] || null) : null;
 }
 
 export async function getCashRegisterTransactions(branchId = "") {
