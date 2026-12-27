@@ -2447,10 +2447,10 @@ a:focus-visible {
 }
 @media (max-width: 768px), (pointer: coarse) {
   .pos-camera-frame {
-    width: min(100%, 250px) !important;
-    max-width: 250px !important;
-    height: 145px !important;
-    max-height: 145px !important;
+    width: min(100%, 210px) !important;
+    max-width: 210px !important;
+    height: 120px !important;
+    max-height: 120px !important;
     margin-left: auto !important;
     margin-right: auto !important;
   }
