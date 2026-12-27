@@ -964,6 +964,9 @@ export async function createAdditionalBusiness({ groupId, businessName, planCode
   if (result.business_name && result.business_name.toLowerCase() !== name.toLowerCase()) {
     throw new Error(`Is retry request ID par pehle se "${result.business_name}" shop create hai. Duplicate se bachne ke liye wahi shop name enter karke retry karein.`);
   }
+  if (result.plan_code && result.plan_code !== planCode) {
+    throw new Error("Is retry request ID ke saath pehle wala paid plan select karke dobara try karein.");
+  }
   return result;
 }
 
