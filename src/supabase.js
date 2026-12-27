@@ -1513,6 +1513,11 @@ export async function getCloudBranchSales(branchId) {
     manualDiscount: Number(sale.manual_discount || 0),
     voucherDiscount: Number(sale.voucher_discount || 0),
     voucherCode: sale.voucher_code || "",
+    taxableBase: Number(sale.taxable_base || 0),
+    taxAmount: Number(sale.tax_amount || 0),
+    taxRate: Number(sale.tax_rate || 0),
+    taxLabel: sale.tax_label || "Tax",
+    taxMode: sale.tax_mode === "inclusive" ? "inclusive" : "exclusive",
     loyaltyPointsEarned: Number(sale.loyalty_points_earned || 0),
     items: (saleItemsBySale.get(String(sale.id)) || []).map(item => ({
       cloudSaleItemId: item.id,
@@ -1524,6 +1529,8 @@ export async function getCloudBranchSales(branchId) {
       purchasePrice: Number(item.purchase_price || 0),
       quantity: Number(item.quantity || 0),
       discount: Number(item.discount || 0),
+      taxAmount: Number(item.tax_amount || 0),
+      returnedTaxAmount: Number(item.returned_tax_amount || 0),
       total: Number(item.line_total || 0),
       cost: Number(item.line_cost || 0),
       profit: Number(item.line_profit || 0)
