@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { normalizeScannedBarcode } from "./barcodeUtils.js";
-import { getDesktopCameraConstraints } from "./desktopCameraConfig.js";
+import { getDesktopCameraConstraints, getDesktopVideoConstraints } from "./desktopCameraConfig.js";
 
 const scannerFormats = [
   Html5QrcodeSupportedFormats.EAN_13,
@@ -53,7 +53,11 @@ export default function BarcodeScanner({ onDetected, onClose, audioReady }) {
         });
         await scanner.start(
           cameraConfig,
-          { fps: isMobileCamera ? 10 : 8, disableFlip: false },
+          {
+            fps: isMobileCamera ? 10 : 8,
+            videoConstraints: isMobileCamera ? undefined : getDesktopVideoConstraints(),
+            disableFlip: false
+          },
           decodedText => {
             if (cancelled || hasDetectedRef.current) return;
             const barcode = normalizeScannedBarcode(decodedText);
