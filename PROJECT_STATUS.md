@@ -1,3 +1,14 @@
+## Legacy backup migration mapping preview — PR validation pending (2026-12-26)
+
+- Added `buildLegacyImportPlan` as a read-only extension of the existing Legacy Backup Dry-Run.
+- Recognizes candidate mappings for products, categories, customers, suppliers, sales, purchases, supplier payments, expenses, returns, exchanges, customer credits, stock movements, business settings and invoice settings.
+- Separates branch-scoped and unscoped legacy records; does not assume unscoped records belong to the default branch.
+- Flags duplicate/missing stable IDs, unknown sections, branch identity checks, financial/cash/stock reconciliation, and business-wide versus device-local settings review.
+- Backup screen now shows candidate destination, row count, branch scope, readiness status and per-section review checks. There is deliberately no import action.
+- Added Node tests for mapping, financial blockers, duplicate/missing IDs, unknown sections, settings and read-only behavior.
+- Frontend-only preview; no localStorage, Supabase, stock, sales, payments, customer, supplier or settings records are changed. Actual data transformation/import remains blocked pending schema/branch reconciliation and isolated-database verification.
+- PR CI/build pending.
+
 ## Inventory mobile product cards — merged and deployed (2026-12-26)
 
 - PR #191: https://github.com/assyed159-lab/al-syed-business-suite/pull/191; squash-merged to `main` as `a4d0674e297ffb58c40c4bfde9d21e6db1d7d0b4`.
