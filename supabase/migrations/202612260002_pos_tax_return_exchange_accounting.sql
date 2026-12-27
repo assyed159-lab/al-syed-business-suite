@@ -193,6 +193,19 @@ $old$;
     );
     v_return_tax:=v_return_tax+v_item_tax;
 $new$;
+  v_old_exchange_validation text := $old$
+  if v_replacement_value<=0 then raise exception 'Replacement value must be positive'; end if;
+  if v_payment>greatest(v_replacement_value-v_return_value,0) then
+    raise exception 'Payment exceeds exchange amount due';
+  end if;
+  v_credit:=greatest(round(v_return_value-v_sale.remaining-v_replacement_value,2),0);
+  if v_credit>0 and v_customer_id is null then
+    raise exception 'Walk-in invoice cannot receive customer store credit; attach a customer first';
+  end if;
+$old$;
+  v_new_exchange_validation text := $new$
+  -- Payment and credit checks are deferred until replacement tax is included.
+$new$;
   v_old_replacement_round text := $old$
   v_replacement_value:=round(v_replacement_value,2);
   v_replacement_cost:=round(v_replacement_cost,2);
@@ -213,6 +226,14 @@ $old$;
     else round(v_replacement_base_value+v_replacement_tax,2)
   end;
   v_replacement_cost:=round(v_replacement_cost,2);
+  if v_replacement_value<=0 then raise exception 'Replacement value must be positive'; end if;
+  if v_payment>greatest(v_replacement_value-v_return_value,0) then
+    raise exception 'Payment exceeds exchange amount due';
+  end if;
+  v_credit:=greatest(round(v_return_value-v_sale.remaining-v_replacement_value,2),0);
+  if v_credit>0 and v_customer_id is null then
+    raise exception 'Walk-in invoice cannot receive customer store credit; attach a customer first';
+  end if;
 $new$;
   v_old_totals text := $old$
   v_new_total:=greatest(round(v_sale.total-v_return_value+v_replacement_value,2),0);
@@ -360,6 +381,7 @@ begin
 
   if pg_catalog.strpos(v_definition,v_old_decl)=0
      or pg_catalog.strpos(v_definition,v_old_return_calc)=0
+     or pg_catalog.strpos(v_definition,v_old_exchange_validation)=0
      or pg_catalog.strpos(v_definition,v_old_replacement_round)=0
      or pg_catalog.strpos(v_definition,v_old_totals)=0
      or pg_catalog.strpos(v_definition,v_old_exchange_insert)=0
@@ -372,6 +394,7 @@ begin
 
   v_definition := pg_catalog.replace(v_definition,v_old_decl,v_new_decl);
   v_definition := pg_catalog.replace(v_definition,v_old_return_calc,v_new_return_calc);
+  v_definition := pg_catalog.replace(v_definition,v_old_exchange_validation,v_new_exchange_validation);
   v_definition := pg_catalog.replace(v_definition,v_old_replacement_round,v_new_replacement_round);
   v_definition := pg_catalog.replace(v_definition,v_old_totals,v_new_totals);
   v_definition := pg_catalog.replace(v_definition,v_old_exchange_insert,v_new_exchange_insert);
