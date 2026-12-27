@@ -501,11 +501,13 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         try {
           const cameras = await Html5Qrcode.getCameras();
           if (cameras.length) {
+            const labeledCameras = cameras.filter(camera => String(camera.label || "").trim());
+            const physicalCameras = labeledCameras.filter(camera => !/virtual|obs|snap camera|manycam|droidcam/i.test(camera.label));
             const preferredCamera =
-              cameras.find(camera => /integrated|built.?in|webcam/i.test(camera.label || "")) ||
-              cameras.find(camera => !/virtual|obs|snap camera|manycam/i.test(camera.label || "")) ||
-              cameras[0];
-            cameraConfig = preferredCamera.id;
+              physicalCameras.find(camera => /integrated|built.?in|webcam|camera|uvc|hd/i.test(camera.label)) ||
+              physicalCameras[0];
+            // If labels are unavailable, let the browser choose the normal laptop webcam.
+            cameraConfig = preferredCamera?.id || { facingMode: "user" };
           } else {
             cameraConfig = { facingMode: "user" };
           }
