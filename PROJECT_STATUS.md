@@ -18,7 +18,7 @@
 - Laptop users retain product search, manual barcode entry and USB/Bluetooth keyboard-wedge scanners.
 - Mobile rear-camera selection, native decoder, 10 fps scan loop, audio/beep behavior and existing mobile scanner UI are preserved.
 - Added tests that mobile devices retain camera access and Windows/macOS desktop browsers do not.
-- Keep PR draft pending complete CI/build and owner device verification. Frontend-only; no production database, authentication, payment, financial, inventory, stock or sales records changed.
+- Scanner code commit `9d35e058c51d82feef59fbdffc1ed53f5d3707e5` passed all 9/9 GitHub Actions workflows, including production build. A later status-only documentation commit was added; its CI rerun is pending. Owner physical-device verification is still required. Frontend-only; no production database, authentication, payment, financial, inventory, stock or sales records changed.
 
 ## Cloud transaction RPC client tests — PR validation pending (2026-12-26)
 
