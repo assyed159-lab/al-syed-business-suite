@@ -102,7 +102,7 @@ begin
     if position('Payment allocations cannot exceed the invoice total' in sqlerrm)=0 then raise; end if;
   end;
   if exists(select 1 from public.business_transaction_requests where idempotency_key=v_invalid_key)
-     or (select quantity from public.products where id=v_product)<>1 then
+     or (select quantity from public.products where id=v_product)<>2 then
     raise exception 'Rejected checkout left transaction or stock side effects';
   end if;
 end
