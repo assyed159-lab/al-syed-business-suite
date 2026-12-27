@@ -47,7 +47,11 @@ test("business settings load from the current business with the signed-in token"
       currency: "PKR",
       date_format: "DD/MM/YYYY",
       invoice_footer: "Thank you",
-      receipt_message: "Visit again"
+      receipt_message: "Visit again",
+      pos_tax_enabled: true,
+      pos_tax_rate: 18,
+      pos_tax_label: "GST",
+      pos_tax_mode: "inclusive"
     }]), { status: 200, headers: { "Content-Type": "application/json" } });
   };
 
@@ -60,7 +64,11 @@ test("business settings load from the current business with the signed-in token"
       currency: "PKR",
       dateFormat: "DD/MM/YYYY",
       invoiceFooter: "Thank you",
-      receiptMessage: "Visit again"
+      receiptMessage: "Visit again",
+      taxEnabled: true,
+      taxRate: 18,
+      taxLabel: "GST",
+      taxMode: "inclusive"
     });
     assert.ok(call.url.includes("/business_settings?select=*&business_id=eq.business-123"));
     assert.equal(call.authorization, "Bearer settings-admin-token");
@@ -91,6 +99,10 @@ test("missing cloud profile preserves cached optional settings during first migr
     assert.equal(result.dateFormat, null);
     assert.equal(result.invoiceFooter, null);
     assert.equal(result.receiptMessage, null);
+    assert.equal(result.taxEnabled, false);
+    assert.equal(result.taxRate, 0);
+    assert.equal(result.taxLabel, "Tax");
+    assert.equal(result.taxMode, "exclusive");
     assert.equal(calls.length, 2);
   } finally {
     restoreGlobals(oldStorage, oldFetch);
@@ -118,7 +130,11 @@ test("business settings save uses a business-scoped upsert and admin token", asy
       currency: call.body.currency,
       date_format: call.body.date_format,
       invoice_footer: call.body.invoice_footer,
-      receipt_message: call.body.receipt_message
+      receipt_message: call.body.receipt_message,
+      pos_tax_enabled: call.body.pos_tax_enabled,
+      pos_tax_rate: call.body.pos_tax_rate,
+      pos_tax_label: call.body.pos_tax_label,
+      pos_tax_mode: call.body.pos_tax_mode
     }]), { status: 201, headers: { "Content-Type": "application/json" } });
   };
 
@@ -130,15 +146,27 @@ test("business settings save uses a business-scoped upsert and admin token", asy
       currency: "PKR",
       dateFormat: "DD/MM/YYYY",
       invoiceFooter: "Thank you",
-      receiptMessage: "Visit again"
+      receiptMessage: "Visit again",
+      taxEnabled: true,
+      taxRate: 18,
+      taxLabel: "GST",
+      taxMode: "inclusive"
     });
     assert.equal(result.businessName, "HS Jewelers");
+    assert.equal(result.taxEnabled, true);
+    assert.equal(result.taxRate, 18);
+    assert.equal(result.taxLabel, "GST");
+    assert.equal(result.taxMode, "inclusive");
     assert.equal(call.method, "POST");
     assert.ok(call.url.endsWith("/business_settings?on_conflict=business_id"));
     assert.equal(call.authorization, "Bearer settings-admin-token");
     assert.match(call.prefer, /resolution=merge-duplicates/);
     assert.equal(call.body.business_id, "business-123");
     assert.equal(call.body.currency, "PKR");
+    assert.equal(call.body.pos_tax_enabled, true);
+    assert.equal(call.body.pos_tax_rate, 18);
+    assert.equal(call.body.pos_tax_label, "GST");
+    assert.equal(call.body.pos_tax_mode, "inclusive");
   } finally {
     restoreGlobals(oldStorage, oldFetch);
   }
@@ -179,6 +207,27 @@ test("unsupported currency is rejected before sending a database request", async
     await assert.rejects(
       saveCloudBusinessSettings({ businessName: "Shop", currency: "INVALID" }),
       /Selected currency supported/
+    );
+    assert.equal(calls, 0);
+  } finally {
+    restoreGlobals(oldStorage, oldFetch);
+  }
+});
+
+test("invalid POS tax settings are rejected before sending a database request", async () => {
+  const oldStorage = globalThis.localStorage;
+  const oldFetch = globalThis.fetch;
+  let calls = 0;
+  installSession(adminSession);
+  globalThis.fetch = async () => {
+    calls += 1;
+    return new Response("[]", { status: 200 });
+  };
+
+  try {
+    await assert.rejects(
+      saveCloudBusinessSettings({ businessName: "Shop", taxEnabled: true, taxRate: 101, taxLabel: "GST" }),
+      /Tax rate 0 se 100/
     );
     assert.equal(calls, 0);
   } finally {
