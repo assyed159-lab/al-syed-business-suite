@@ -129,3 +129,11 @@ test("split tender rejects physical cash when no cash allocation exists", () => 
     cashReceived: 50
   }), /requires a cash payment allocation/);
 });
+
+test("inclusive line totals remain unchanged because their prices already include tax", () => {
+  const lines = allocatePosTaxToLines([
+    { id: "ring", amount: 1180 }
+  ], 180, "inclusive");
+  assert.equal(lines[0].taxAmount, 180);
+  assert.equal(lines[0].taxInclusiveTotal, 1180);
+});
