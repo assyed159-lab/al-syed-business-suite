@@ -10,7 +10,7 @@ test("owner registration provisions one first business and one 14-day trial atom
 });
 test("signup is explicit, validates inputs, and preserves existing email login/support", () => {
   assert.match(login, /signInWithEmail/); assert.match(login, /signUpBusinessOwner/); assert.match(login, /ContactUs/); assert.match(login, /confirmPassword/);
-  assert.match(client, /onboarding_type: "business_owner"/); assert.match(client, /Confirmation ke baad first business aur 14-day trial automatically create hoga/); assert.match(client, /auth\/v1\/signup/); assert.match(client, /business_subscriptions\?select=plan_code,status,trial_started_at,trial_ends_at,max_devices/);
+  assert.match(client, /onboarding_type: "business_owner"/); assert.match(client, /Confirmation ke baad first business aur 14-day trial automatically create hoga/); assert.match(client, /auth\/v1\/signup/); assert.match(client, /business_subscriptions\?select=plan_code,status,trial_started_at,trial_ends_at,current_period_starts_at,current_period_ends_at,max_devices/);
 });
 test("trial end date is visible in authenticated workspace", () => {
   assert.match(app, /Al Syed 14-Day Free Trial/); assert.match(app, /businessSubscription\.trial_ends_at/);
