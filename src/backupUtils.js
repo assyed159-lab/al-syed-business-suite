@@ -285,6 +285,199 @@ export function analyzeLegacyBackup(parsed) {
 }
 
 
+const LEGACY_IMPORT_TARGETS = Object.freeze({
+  products: {
+    target: "Products",
+    kind: "inventory",
+    note: "Verify item IDs, item-code/barcode/SKU uniqueness, category links and branch stock before any import."
+  },
+  categories: {
+    target: "Product Categories",
+    kind: "inventory",
+    note: "Verify category ownership, duplicate names and every linked product category."
+  },
+  customers: {
+    target: "Customers",
+    kind: "master",
+    note: "Verify customer identity, phone-number duplicates and sale references."
+  },
+  suppliers: {
+    target: "Suppliers",
+    kind: "master",
+    note: "Verify supplier identity, phone-number duplicates and purchase references."
+  },
+  sales: {
+    target: "Sales, Sale Items, Payment Events and Cash Ledger",
+    kind: "financial",
+    note: "Reconcile invoice totals, line items, discounts, receipts, dues, cash movements and stock before import."
+  },
+  purchases: {
+    target: "Purchases, Purchase Items and Supplier Allocations",
+    kind: "financial",
+    note: "Reconcile purchase totals, line items, supplier balances, payment allocations and stock before import."
+  },
+  supplier_payments: {
+    target: "Supplier Payment Events and Allocations",
+    kind: "financial",
+    note: "Match each payment to its supplier and purchase allocations; reconcile the cash/bank ledger."
+  },
+  expenses: {
+    target: "Expenses and Cash Ledger",
+    kind: "financial",
+    note: "Verify expense categories, dates, payment methods and corresponding cash-ledger entries."
+  },
+  sales_returns: {
+    target: "Sales Returns, Refund Events and Stock Movements",
+    kind: "financial",
+    note: "Match each return to its original invoice; reconcile refund amount, damaged quantity and restocked quantity."
+  },
+  sales_exchanges: {
+    target: "Sales Exchanges, Replacement Sales and Stock Movements",
+    kind: "financial",
+    note: "Match original and replacement items; reconcile price differences, payments and both stock movements."
+  },
+  customer_credits: {
+    target: "Customer Store Credits and Credit Transactions",
+    kind: "financial",
+    note: "Reconcile issued balance, redemptions, expiry/status and the linked customer/invoice before import."
+  },
+  stock_movements: {
+    target: "Stock Movements",
+    kind: "inventory",
+    note: "Reconcile opening stock and all sale, purchase, return, exchange and adjustment movements."
+  },
+  business_settings: {
+    target: "Business Settings",
+    kind: "settings",
+    note: "Review which settings are business-wide and compare them with the current cloud business settings."
+  },
+  invoice_settings: {
+    target: "Invoice and Print Settings",
+    kind: "settings",
+    note: "Review print/layout preferences separately; do not overwrite current business settings automatically."
+  }
+});
+
+function getLegacySectionIdentity(key) {
+  const branchPrefix = PREFIX + "branch_";
+  if (key.startsWith(branchPrefix)) {
+    const remainder = key.slice(branchPrefix.length);
+    const separator = remainder.indexOf("_");
+    if (separator > 0 && separator < remainder.length - 1) {
+      return {
+        section: remainder.slice(separator + 1),
+        branchId: remainder.slice(0, separator),
+        scope: "branch"
+      };
+    }
+    return { section: remainder, branchId: "", scope: "branch" };
+  }
+  return {
+    section: key.slice(PREFIX.length),
+    branchId: "",
+    scope: "legacy-unscoped"
+  };
+}
+
+/**
+ * Build a read-only, schema-aware migration preview for an older browser backup.
+ * This intentionally produces candidate destinations and reconciliation blockers,
+ * not database-ready rows. No import or data mutation is performed.
+ */
+export function buildLegacyImportPlan(parsed) {
+  const entries = validateBackup(parsed);
+  const sections = entries.map(([key, serialized]) => {
+    const identity = getLegacySectionIdentity(key);
+    const mapping = LEGACY_IMPORT_TARGETS[identity.section] || null;
+    const value = JSON.parse(serialized);
+    const rows = Array.isArray(value) ? value : [];
+    const ids = new Set();
+    let duplicateStableIds = 0;
+    let recordsWithoutStableId = 0;
+
+    for (const row of rows) {
+      const candidate = row && typeof row === "object"
+        ? (row.id ?? row._id)
+        : null;
+      if (candidate === null || candidate === undefined || String(candidate).trim() === "") {
+        recordsWithoutStableId += 1;
+      } else {
+        const id = String(candidate);
+        if (ids.has(id)) duplicateStableIds += 1;
+        else ids.add(id);
+      }
+    }
+
+    const reviewItems = [];
+    if (!mapping) {
+      reviewItems.push("No verified destination mapping exists for this section.");
+    } else {
+      reviewItems.push(mapping.note);
+    }
+    if (duplicateStableIds > 0) {
+      reviewItems.push(`${duplicateStableIds} duplicate stable ID(s) must be resolved.`);
+    }
+    if (recordsWithoutStableId > 0) {
+      reviewItems.push(`${recordsWithoutStableId} record(s) have no stable ID and need identity matching.`);
+    }
+    if (identity.scope === "branch") {
+      reviewItems.push(identity.branchId
+        ? `Confirm source branch "${identity.branchId}" maps to the intended active cloud branch.`
+        : "Source branch ID could not be parsed; branch assignment is blocked.");
+    } else if (mapping && mapping.kind !== "settings") {
+      reviewItems.push("Legacy unscoped records must be explicitly assigned to a cloud branch; default-branch adoption is not assumed.");
+    }
+    if (mapping?.kind === "financial") {
+      reviewItems.push("Financial import is blocked until invoice/payment/cash and stock reconciliation is approved.");
+    }
+    if (mapping?.kind === "settings") {
+      reviewItems.push("Settings import is blocked until business-wide versus device-local scope is confirmed.");
+    }
+
+    const hasIdentityConflicts = duplicateStableIds > 0 || recordsWithoutStableId > 0;
+    const status = !mapping
+      ? "manual-review"
+      : hasIdentityConflicts
+        ? "blocked"
+        : mapping.kind === "financial" || mapping.kind === "settings"
+          ? "reconciliation-required"
+          : "branch-review";
+
+    return {
+      sourceKey: key,
+      section: identity.section,
+      sourceScope: identity.scope,
+      sourceBranchId: identity.branchId || null,
+      candidateTarget: mapping?.target || "Manual review — no automatic target",
+      kind: mapping?.kind || "unknown",
+      recordCount: Array.isArray(value) ? rows.length : null,
+      duplicateStableIds,
+      recordsWithoutStableId: Array.isArray(value) ? recordsWithoutStableId : null,
+      status,
+      reviewItems,
+      importAllowed: false
+    };
+  });
+
+  return {
+    sectionCount: sections.length,
+    mappedSectionCount: sections.filter(section => section.kind !== "unknown").length,
+    unmappedSectionCount: sections.filter(section => section.kind === "unknown").length,
+    blockedSectionCount: sections.filter(section => section.status === "blocked").length,
+    financialSectionCount: sections.filter(section => section.kind === "financial").length,
+    totalArrayRecords: sections.reduce((sum, section) => sum + (section.recordCount || 0), 0),
+    importAllowed: false,
+    sections,
+    warnings: [
+      "Dry-run only: this plan does not create, update, delete or overwrite localStorage or Supabase records.",
+      "Candidate destinations are not approved import mappings; field transformation and foreign-key matching still require a controlled test.",
+      "Unscoped records are not automatically assigned to the default branch.",
+      "Sales, purchases, payments, returns, exchanges, expenses, credits and stock require reconciliation before migration.",
+      "Login users, passwords and session tokens are protected and are not included in business backups."
+    ]
+  };
+}
+
 /**
  * Read-only integrity inspection for a Supabase cloud export archive.
  * It validates archive metadata and row shape, then reports duplicate IDs
