@@ -16,8 +16,8 @@ import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from 
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
 import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.js";
-import { getPosCameraDecoderConfig, getPosCameraSource } from "./posCameraConfig.js";
-import { canUseCamera, isMobileScannerDevice } from "./scannerDevice.js";
+import { getPosCameraDecoderConfig } from "./posCameraConfig.js";
+import { isMobileScannerDevice } from "./scannerDevice.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -51,7 +51,7 @@ const buttonStyle = {
 };
 
 function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChange = () => {} }) {
-  const cameraScanningSupported = canUseCamera();
+  const cameraScanningSupported = isMobileScannerDevice();
   // Unlock browser audio synchronously from real POS interaction events.
   // Barcode scanners commonly send keyboard events; camera scans need audio
   // primed before their asynchronous decode callback runs.
@@ -443,6 +443,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   }
 
   async function startCamera() {
+    if (!isMobileScannerDevice()) return;
     // Keep the existing mobile audio behavior; unlock audio from the user's
     // camera-button gesture for browsers that require it.
     const audioUnlock = primePosFeedbackAudio();
@@ -463,9 +464,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
     try {
       if (scannerRef.current) await stopCamera();
 
-      const isMobileCamera = isMobileScannerDevice();
-      const availableCameras = isMobileCamera ? [] : await Html5Qrcode.getCameras().catch(() => []);
-      const cameraConfig = getPosCameraSource({ isMobileCamera, cameras: availableCameras });
+      const isMobileCamera = true;
+      const cameraConfig = { facingMode: "environment" };
       const allScannerFormats = [
         Html5QrcodeSupportedFormats.QR_CODE,
         Html5QrcodeSupportedFormats.AZTEC,
