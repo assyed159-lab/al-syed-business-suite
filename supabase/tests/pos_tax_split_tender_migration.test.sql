@@ -47,6 +47,12 @@ begin
      or position('tax_amount' in v_exchange)=0 then
     raise exception 'Sales exchange RPC did not receive tax allocation updates';
   end if;
+  if position('Payment exceeds exchange amount due' in v_exchange)
+       <= position('v_replacement_value:=case' in v_exchange)
+     or position('Walk-in invoice cannot receive customer store credit' in v_exchange)
+       <= position('v_replacement_value:=case' in v_exchange) then
+    raise exception 'Exchange payment and credit validation must run after replacement tax is calculated';
+  end if;
 end
 $$;
 
