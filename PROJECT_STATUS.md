@@ -1,3 +1,14 @@
+## Laptop camera scanner removal — merged and deployed; owner verification pending (2026-12-26)
+
+- PR #190: https://github.com/assyed159-lab/al-syed-business-suite/pull/190; squash-merged to `main` as `917abe8e3c733e0cc64b38478d92a363c315033b`.
+- All 10/10 PR checks passed, including application build and database/security regression checks.
+- Main Build run `52072088458` completed successfully. GitHub Pages Deploy run `52072088436` completed successfully.
+- Laptop POS (Modern and Classic): camera controls and camera preview are hidden; desktop camera startup is blocked. Product search and USB/Bluetooth keyboard-wedge barcode input remain available.
+- Laptop Inventory: camera scan button and modal are hidden/blocked; manual barcode entry and USB/Bluetooth scanner input remain available.
+- Mobile POS and Inventory: retain the rear-camera path, existing decoder, 10 fps behavior, audio/beep behavior, and current mobile scanner interface.
+- Owner verification is pending. After hard-refreshing the live site, confirm laptop camera buttons are gone and mobile POS/Inventory camera scanning still works.
+- Frontend-only. No production database, authentication, payment, financial, inventory, stock, or sales data changed.
+
 ## Laptop camera barcode scanner removed; mobile camera scanning preserved — in progress (2026-12-26)
 
 - Owner explicitly requested removing camera-based barcode scanning from laptop because laptop decoding remained unreliable in both POS and Inventory.
