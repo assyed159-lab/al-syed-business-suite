@@ -12,7 +12,7 @@ Authenticated, read-only assistant endpoint for Al Syed Business Suite.
 - Only sends a small allow-listed numeric dashboard summary and the user's question to the optional AI provider. Customer names, phone numbers, addresses, invoice lines, and other PII are not sent.
 
 ## Optional AI provider
-Set `OPENAI_API_KEY` as a Supabase Edge Function secret to enable advanced AI responses. Optionally set `OPENAI_MODEL`. Never put the key in browser code, GitHub, or app settings. Without the secret, the endpoint returns a basic assistant mode. The feature is read-only in both modes.
+Advanced AI requires both `ENABLE_PAID_AI=true` and `OPENAI_API_KEY` configured as Supabase Edge Function secrets. The opt-in flag defaults to disabled; configuring a key alone does not enable billable AI calls. Optionally set `OPENAI_MODEL`. Never put the key in browser code, GitHub, or app settings. Without the secret, the endpoint returns a basic assistant mode. The feature is read-only in both modes.
 
 ## Local checks
 Run the repository Node test suite and deploy with `verify_jwt=true`.
