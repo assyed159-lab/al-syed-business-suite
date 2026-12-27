@@ -408,7 +408,7 @@ export default function App() {
     }
   }
 
-  async function handleAdditionalBusinessCreated(businessId) {
+  async function handleAdditionalBusinessCreated(businessId, subscriptionStatus) {
     setBusinessSwitching(true);
     setBusinessSwitchError("");
     try {
@@ -418,7 +418,7 @@ export default function App() {
       setSelectedBranchId("");
       localStorage.removeItem("alsyed_suite_selected_branch");
       setBranchLoadError("");
-      setPage("Subscription & Payments");
+      setPage(subscriptionStatus === "active" ? "Dashboard" : "Subscription & Payments");
       setViewMode("workspace");
       setCloudDashboardData(null);
       setCloudDashboardStatus("loading");
