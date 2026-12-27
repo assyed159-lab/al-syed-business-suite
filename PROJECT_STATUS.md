@@ -1,3 +1,11 @@
+## Cash Register staff review controls — current-main draft (2026-12-27)
+
+- Current main already has server-side Cash Register module enforcement, separate view/request-cash-in/request-cash-out/approve/reject grants, the trusted staff provisioning allow-list, and disposable PostgreSQL denial/allow tests in the consolidated staff permission migration.
+- Current CashRegister.jsx already loads the signed-in user's active branch permissions and applies separate cash-in/cash-out request controls, but the review buttons were still admin-only.
+- This current-main UI-only candidate now lets an explicitly authorized branch staff member approve or reject pending cash requests according to the two distinct grants. Backend RPC remains authoritative and checks the request's own branch; opening balances, ledger summary and daily closing remain admin-only.
+- Adds focused Node regression coverage and includes it in the existing inventory/staff-permissions workflow. No database migration or production data change is introduced by this UI port.
+- Keep draft until CI/build and staging review pass. No production deployment or security setting change has occurred.
+
 ## Cloud transaction RPC client tests — PR validation pending (2026-12-26)
 
 - Ported the focused authenticated-client contract tests from the stale PR #4 branch onto current `main`.
