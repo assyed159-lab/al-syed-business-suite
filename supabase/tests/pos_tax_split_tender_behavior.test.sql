@@ -1,0 +1,111 @@
+-- Real checkout behavior tests against the canonical commit_pos_sale RPC
+-- after both tax/split-tender migrations have rewritten the function.
+do $$
+declare
+  v_business uuid := '10000000-0000-0000-0000-000000000001';
+  v_branch uuid := '20000000-0000-0000-0000-000000000001';
+  v_product uuid := '30000000-0000-0000-0000-000000000001';
+  v_user uuid := '40000000-0000-0000-0000-000000000001';
+  v_key uuid := '50000000-0000-0000-0000-000000000001';
+  v_inclusive_key uuid := '50000000-0000-0000-0000-000000000002';
+  v_invalid_key uuid := '50000000-0000-0000-0000-000000000003';
+  v_payload jsonb;
+  v_result jsonb;
+  v_retry jsonb;
+  v_sale_id uuid;
+  v_count integer;
+  v_amount numeric(14,2);
+  v_value numeric(14,2);
+begin
+  perform set_config('request.jwt.claim.sub',v_user::text,true);
+  insert into public.business_settings(business_id,pos_tax_enabled,pos_tax_rate,pos_tax_label,pos_tax_mode)
+  values(v_business,true,10,'GST','exclusive');
+  insert into public.products(id,business_id,branch_id,name,code,sale_price,purchase_price,quantity)
+  values(v_product,v_business,v_branch,'Test item','T-001',100,40,5);
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,
+    'customer_name','Disposable POS Test',
+    'items',jsonb_build_array(jsonb_build_object('product_id',v_product,'quantity',2)),
+    'received',220,
+    'payment_allocations',jsonb_build_array(
+      jsonb_build_object('method','cash','amount',100),
+      jsonb_build_object('method','jazzcash','amount',50),
+      jsonb_build_object('method','easypaisa','amount',70)
+    ),
+    'cash_received',110
+  );
+  v_result:=public.commit_pos_sale(v_business,v_key,v_payload);
+  v_sale_id:=(v_result->>'sale_id')::uuid;
+
+  if (v_result->>'total')::numeric<>220
+     or (v_result->>'taxable_base')::numeric<>200
+     or (v_result->>'tax_amount')::numeric<>20
+     or (v_result->>'received')::numeric<>220
+     or (v_result->>'change_amount')::numeric<>10 then
+    raise exception 'Exclusive-tax split checkout totals or cash change are incorrect: %',v_result;
+  end if;
+
+  select count(*),coalesce(sum(amount),0)
+    into v_count,v_amount
+  from public.sale_payments where sale_id=v_sale_id;
+  if v_count<>3 or v_amount<>220 then
+    raise exception 'Split payment events are not persisted exactly once (count %, amount %)',v_count,v_amount;
+  end if;
+
+  select count(*),coalesce(sum(amount),0),coalesce(sum((metadata->>'change_amount')::numeric),0)
+    into v_count,v_amount,v_value
+  from public.cash_ledger_entries where source_id=v_sale_id and source_table='sales';
+  if v_count<>3 or v_amount<>220 or v_value<>10 then
+    raise exception 'Split cash-ledger evidence or change metadata is incorrect';
+  end if;
+
+  select quantity into v_value from public.products where id=v_product;
+  if v_value<>3 then raise exception 'Stock was not decremented atomically'; end if;
+
+  v_retry:=public.commit_pos_sale(v_business,v_key,v_payload);
+  if v_retry->>'sale_id'<>v_result->>'sale_id' then
+    raise exception 'Idempotent retry did not return the original sale';
+  end if;
+  select count(*) into v_count from public.sales where business_id=v_business;
+  if v_count<>1 then raise exception 'Idempotent retry created a duplicate sale'; end if;
+  select count(*) into v_count from public.sale_payments where sale_id=v_sale_id;
+  if v_count<>3 then raise exception 'Idempotent retry duplicated payment events'; end if;
+
+  update public.business_settings set pos_tax_mode='inclusive' where business_id=v_business;
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,
+    'items',jsonb_build_array(jsonb_build_object('product_id',v_product,'quantity',1)),
+    'received',100,
+    'payment_allocations',jsonb_build_array(jsonb_build_object('method','cash','amount',100)),
+    'cash_received',100
+  );
+  v_result:=public.commit_pos_sale(v_business,v_inclusive_key,v_payload);
+  if (v_result->>'total')::numeric<>100
+     or (v_result->>'taxable_base')::numeric<>90.91
+     or (v_result->>'tax_amount')::numeric<>9.09 then
+    raise exception 'Inclusive-tax checkout totals are incorrect: %',v_result;
+  end if;
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,
+    'items',jsonb_build_array(jsonb_build_object('product_id',v_product,'quantity',1)),
+    'received',110,
+    'payment_allocations',jsonb_build_array(jsonb_build_object('method','cash','amount',110)),
+    'cash_received',110
+  );
+  begin
+    perform public.commit_pos_sale(v_business,v_invalid_key,v_payload);
+    raise exception 'Overpayment allocation should have been rejected';
+  exception when others then
+    if sqlerrm='Overpayment allocation should have been rejected' then raise; end if;
+    if position('Payment allocations cannot exceed the invoice total' in sqlerrm)=0 then raise; end if;
+  end;
+  if exists(select 1 from public.business_transaction_requests where idempotency_key=v_invalid_key)
+     or (select quantity from public.products where id=v_product)<>1 then
+    raise exception 'Rejected checkout left transaction or stock side effects';
+  end if;
+end
+$$;
+
+select 'POS checkout transaction behavior passed: exclusive/inclusive tax, split tender, cash change, stock and idempotent replay' as result;
