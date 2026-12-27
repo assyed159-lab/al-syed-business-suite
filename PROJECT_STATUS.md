@@ -1,3 +1,11 @@
+## Laptop camera capture-resolution correction — PR candidate (2026-12-26)
+
+- Latest owner confirmation: mobile POS and Inventory scanning are fully working; only laptop decoding remains broken in both modules. Mobile camera selection, decoder, audio/beep, and preview behavior must remain unchanged.
+- Inspection confirms both laptop scanners use `html5-qrcode@2.3.8` with ZXing selected. The library's documented default stream is 640×480 when no custom video constraints are supplied; low pixel density can make small retail barcodes difficult to decode on laptop webcams.
+- New isolated candidate requests an ideal 1920×1080 stream and 15 fps from the selected desktop webcam, with a browser-negotiated user-facing-camera fallback; desktop decode loop is reduced to 8 fps to balance higher-resolution processing. Mobile keeps its existing environment-facing camera and 10 fps path.
+- Added pure unit tests for selected-camera and fallback constraints. This remains a hypothesis-driven desktop-only correction, not a verified device fix. Keep pending owner laptop retest after CI/build/deployment.
+- No production database, authentication, payment, financial, inventory, stock, or sales data changed.
+
 ## Latest owner confirmation — mobile scanning fully working; laptop decoding still fails (2026-12-26)
 
 - Owner confirms mobile is now fully correct: POS and Inventory camera scanning both work on mobile. Preserve the current mobile decoder, rear-camera behavior, beep/audio path, and mobile preview sizing; do not change or regress these paths.

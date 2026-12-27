@@ -19,6 +19,7 @@ import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
 import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.js";
 import { getPosCameraDecoderConfig } from "./posCameraConfig.js";
+import { getDesktopCameraConstraints } from "./desktopCameraConfig.js";
 
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
@@ -496,7 +497,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       // Phones should continue using their rear camera. Desktop browsers often
       // ignore facingMode=environment or choose a virtual camera, so enumerate
       // available devices and explicitly select a physical webcam instead.
-      let cameraConfig = { facingMode: "environment" };
+      let cameraConfig = isMobileCamera ? { facingMode: "environment" } : getDesktopCameraConstraints();
       if (!isMobileCamera) {
         try {
           const cameras = await Html5Qrcode.getCameras();
@@ -507,20 +508,20 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               physicalCameras.find(camera => /integrated|built.?in|webcam|camera|uvc|hd/i.test(camera.label)) ||
               physicalCameras[0];
             // If labels are unavailable, let the browser choose the normal laptop webcam.
-            cameraConfig = preferredCamera?.id || { facingMode: "user" };
+            cameraConfig = getDesktopCameraConstraints(preferredCamera?.id);
           } else {
-            cameraConfig = { facingMode: "user" };
+            cameraConfig = getDesktopCameraConstraints();
           }
         } catch {
           // If device enumeration is blocked, let the browser choose its webcam.
-          cameraConfig = { facingMode: "user" };
+          cameraConfig = getDesktopCameraConstraints();
         }
       }
 
       await scanner.start(
         cameraConfig,
         {
-          fps: 10,
+          fps: isMobileCamera ? 10 : 8,
           disableFlip: false
           // No qrbox: decode the full camera frame so labels near the edges
           // are not silently cropped out of the scan area.
