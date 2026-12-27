@@ -1,3 +1,11 @@
+## Cloud transaction RPC client tests — PR validation pending (2026-12-26)
+
+- Ported the focused authenticated-client contract tests from the stale PR #4 branch onto current `main`.
+- Tests cover POS sale, purchase, customer profile, customer payment and supplier payment RPC endpoint, HTTP method, authenticated token, API key, business ID, idempotency key and payload.
+- Tests also verify offline/missing-auth rejection before network access, cross-business ID rejection, malformed database confirmations and server error propagation.
+- Test-only change; no app runtime code, database schema, production data, or RPC behavior changed.
+- Full Node test suite and production build checks pending.
+
 ## Legacy backup migration mapping preview — PR validation pending (2026-12-26)
 
 - Added `buildLegacyImportPlan` as a read-only extension of the existing Legacy Backup Dry-Run.
