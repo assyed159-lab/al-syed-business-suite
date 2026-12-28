@@ -461,6 +461,34 @@ begin
   if has_table_privilege('authenticated','public.platform_manual_shop_registry','select') then
     raise exception 'Authenticated users can read private manual shop registry';
   end if;
+  if has_function_privilege('authenticated',
+       'public.set_platform_manual_shop_license(uuid,text,integer,integer,uuid)','EXECUTE') then
+    raise exception 'Authenticated role can change platform manual shop licenses';
+  end if;
+  if not has_function_privilege('service_role',
+       'public.set_platform_manual_shop_license(uuid,text,integer,integer,uuid)','EXECUTE') then
+    raise exception 'Service role cannot change platform manual shop licenses';
+  end if;
+
+  -- A service-role request is not sufficient by itself: the supplied operator
+  -- must still be an immutable platform administrator for both RPCs.
+  begin
+    perform public.provision_platform_manual_shop(
+      v_owner,'cash-customer@example.test','Cash Customer','Unauthorized Group',
+      'Unauthorized Shop','basic',30,1,v_owner
+    );
+    raise exception 'Non-admin operator unexpectedly provisioned a manual shop';
+  exception when others then
+    if sqlerrm='Non-admin operator unexpectedly provisioned a manual shop' then raise; end if;
+    if position('Trusted platform administrator required' in sqlerrm)=0 then raise; end if;
+  end;
+  begin
+    perform public.set_platform_manual_shop_license(v_business,'suspended',null,null,v_owner);
+    raise exception 'Non-admin operator unexpectedly changed a manual shop license';
+  exception when others then
+    if sqlerrm='Non-admin operator unexpectedly changed a manual shop license' then raise; end if;
+    if position('Trusted platform administrator required' in sqlerrm)=0 then raise; end if;
+  end;
 
   v_result := public.set_platform_manual_shop_license(v_business,'suspended',null,null,v_operator);
   if v_result->>'status'<>'suspended' or
