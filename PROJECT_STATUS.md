@@ -1473,3 +1473,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #235 head `25af91bd18d6a11c971c1ec4d7fd9fdbf1e9f1a4`: all 11/11 checks passed, including Business Agent Deno type-check, complete Node tests + Vite build, and eight existing regression workflows.
 - Hamdan Shah basic mode remains free. Paid AI still requires the exact server-side `ENABLE_PAID_AI=true` opt-in plus a configured provider key; neither was enabled. No AI provider calls, paid usage, secrets, or Edge Function deployment occurred.
 - PR #235 remains Draft pending owner approval and a safe production Edge Function rollout. No production database or business data changed.
+
+## Paid branding tenant-switch action safety — 2026-12-28
+
+- Further hardened PR #239 Settings logo upload and removal handlers. Each operation captures the active business ID before starting and discards its result/error message if the operator switches to a different business before the request completes. This prevents a late response from the previous shop from changing the newly selected shop's Settings UI.
+- Added regression coverage for both upload and removal stale-result paths.
+- PR #239 latest head `4ed4d06fb50ec7326bf2e9349fa436d93a410edf`: all 4/4 required checks passed — full Node test suite + Vite build, subscription/device/manual-shop PostgreSQL integration, trusted subscription-review Edge Function Deno check, and paid white-label Storage/RLS PostgreSQL + image-sanitizer checks.
+- PR #239 is still stacked on PR #237 and remains Draft. No production migration, Storage bucket/policy, Edge Function, subscription, payment, Auth, or business data was changed. Do not merge it independently of its subscription base or claim paid branding is live.
+- PostgreSQL validation ran in disposable GitHub Actions service containers. No Supabase staging branch, paid compute, or new subscription was created.
