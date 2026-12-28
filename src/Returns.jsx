@@ -13,6 +13,7 @@ import {
 } from "./supabase.js";
 import { getReturnableQuantity, getReturnLineAmounts, calculateReturnSettlement } from "./returnUtils.js";
 import { summarizeRefundStatusTotals } from "./receiptBreakdownUtils.js";
+import { buildCsv } from "./csvExportUtils.js";
 
 const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 const round = value => Number(Number(value || 0).toFixed(2));
@@ -28,6 +29,8 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
   const [exchangePayment, setExchangePayment] = useState("");
   const [exchangePaymentMethod, setExchangePaymentMethod] = useState("cash");
   const [search, setSearch] = useState("");
+  const [returnHistorySearch, setReturnHistorySearch] = useState("");
+  const [returnHistoryStatus, setReturnHistoryStatus] = useState("all");
   const [selectedId, setSelectedId] = useState("");
   const [quantities, setQuantities] = useState({});
   const [reason, setReason] = useState("Customer return");
@@ -137,6 +140,45 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
     item.refundStatus === "pending_manual_refund" && Number(item.refundAmount || 0) > 0
   );
   const refundTotals = summarizeRefundStatusTotals(returns);
+
+  const visibleReturns = useMemo(() => {
+    const term = returnHistorySearch.trim().toLowerCase();
+    return returns.filter(item => {
+      const status = String(item.refundStatus || "").toLowerCase();
+      const paid = ["paid", "refunded", "completed", "posted"].includes(status);
+      const pending = status === "pending_manual_refund" && Number(item.refundAmount || 0) > 0;
+      const matchesStatus = returnHistoryStatus === "all" ||
+        (returnHistoryStatus === "pending" && pending) ||
+        (returnHistoryStatus === "paid" && paid) ||
+        (returnHistoryStatus === "no-refund" && Number(item.refundAmount || 0) <= 0);
+      const matchesSearch = !term || [
+        item.id, item.saleId, item.customer, item.date, item.refundMethod, item.refundStatus
+      ].some(value => String(value ?? "").toLowerCase().includes(term));
+      return matchesStatus && matchesSearch;
+    }).slice().sort((a, b) => new Date(b.date || b.createdAt || 0).getTime() - new Date(a.date || a.createdAt || 0).getTime());
+  }, [returns, returnHistorySearch, returnHistoryStatus]);
+
+  function exportVisibleReturns() {
+    if (cloudStatus !== "ready" || !visibleReturns.length) return;
+    const rows = [
+      ["Return Date", "Return ID", "Invoice", "Customer", "Returned Amount (PKR)", "Refund Amount (PKR)", "Refund Method", "Refund Status", "Restocked"],
+      ...visibleReturns.map(item => [
+        item.date || item.createdAt || "", item.id || "", item.saleId || "", item.customer || "",
+        Number(item.amount || 0), Number(item.refundAmount || 0), item.refundMethod || "",
+        item.refundStatus || "not_applicable", item.restocked ? "Yes" : "No"
+      ])
+    ];
+    const blob = new Blob([buildCsv(rows)], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const dateLabel = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    link.download = "al-syed-sales-returns-" + (branchId || "branch") + "-" + dateLabel + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
 
   const remainingQty = (sale, lineIndex) => getReturnableQuantity(sale.items?.[lineIndex]);
 
@@ -371,6 +413,38 @@ export default function Returns({ branchId = "", branchIsDefault = false }) {
         <div><div style={styles.muted}>Paid Customer Refunds</div><strong style={{ fontSize: 22 }}>{money(refundTotals.paid)}</strong></div>
         <div><div style={styles.muted}>Pending Customer Refunds</div><strong style={{ fontSize: 22 }}>{money(refundTotals.pending)}</strong></div>
       </div>
+
+      <section style={styles.panel}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div>
+            <h3 style={{ margin: 0 }}>Return History ({visibleReturns.length} shown / {returns.length} total)</h3>
+            <p style={{ ...styles.muted, marginBottom: 0 }}>Read-only history for the selected branch.</p>
+          </div>
+          <button type="button" onClick={exportVisibleReturns} disabled={cloudStatus !== "ready" || !visibleReturns.length} style={{ ...styles.button, opacity: cloudStatus === "ready" && visibleReturns.length ? 1 : 0.55 }}>Export Visible CSV</button>
+        </div>
+        {cloudStatus === "ready" && returns.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "minmax(220px,1fr) minmax(150px,220px)", gap: 10, marginTop: 12 }}>
+          <input aria-label="Search return history" style={styles.input} value={returnHistorySearch} onChange={event => setReturnHistorySearch(event.target.value)} placeholder="Search invoice, customer, date, method or ID..." />
+          <select aria-label="Filter return history by refund status" style={styles.input} value={returnHistoryStatus} onChange={event => setReturnHistoryStatus(event.target.value)}>
+            <option value="all">All returns</option><option value="pending">Pending refund</option><option value="paid">Refund paid</option><option value="no-refund">No cash refund</option>
+          </select>
+        </div>}
+        {cloudStatus === "loading" ? <p style={styles.muted}>Return history loading...</p> : cloudStatus !== "ready" ? <p style={styles.muted}>Cloud data ready hone par return history yahan show hogi.</p> : returns.length === 0 ? <p style={styles.muted}>Is branch mein abhi koi return record nahi.</p> : visibleReturns.length === 0 ? <p style={styles.muted}>Search/filter ke mutabiq koi return record nahi mila.</p> : (
+          <div style={{ overflowX: "auto", marginTop: 12 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760, fontSize: 13 }}>
+              <thead><tr>{["Date", "Invoice", "Customer", "Returned", "Refund", "Refund Status", "Restocked"].map(label => <th key={label} style={{ textAlign: "left", padding: 9, borderBottom: "1px solid var(--border-color, #e5e7eb)" }}>{label}</th>)}</tr></thead>
+              <tbody>{visibleReturns.map(item => <tr key={item.id}>
+                <td style={{ padding: 9, borderBottom: "1px solid var(--border-color, #e5e7eb)" }}>{item.date ? new Date(item.date).toLocaleDateString("en-PK") : "—"}</td>
+                <td style={{ padding: 9, borderBottom: "1px solid var(--border-color, #e5e7eb)" }}>{item.saleId || "—"}</td>
+                <td style={{ padding: 9, borderBottom: "1px solid var(--border-color, #e5e7eb)" }}>{item.customer || "Walk-in Customer"}</td>
+                <td style={{ padding: 9, borderBottom: "1px solid var(--border-color, #e5e7eb)" }}>{money(item.amount)}</td>
+                <td style={{ padding: 9, borderBottom: "1px solid var(--border-color, #e5e7eb)" }}>{money(item.refundAmount)}</td>
+                <td style={{ padding: 9, borderBottom: "1px solid var(--border-color, #e5e7eb)", textTransform: "capitalize" }}>{String(item.refundStatus || "No refund").replace(/_/g, " ")}</td>
+                <td style={{ padding: 9, borderBottom: "1px solid var(--border-color, #e5e7eb)" }}>{item.restocked ? "Yes" : "No"}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <section style={styles.panel}>
         <h3 style={{ marginTop: 0 }}>1. Find Original Invoice</h3>
