@@ -59,7 +59,7 @@ begin
  if not has_column_privilege('authenticated','public.customers','name','SELECT') then
   raise exception 'Customer profile name SELECT was removed';
  end if;
- select count(*) into v_profiles from public.customers;
+ select count(name) into v_profiles from public.customers;
  if v_profiles<>1 then raise exception 'Branch-scoped customer profile should remain readable'; end if;
  begin
   perform loyalty_points from public.customers;
