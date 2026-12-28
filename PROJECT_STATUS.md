@@ -1270,3 +1270,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #199 paid white-label branding is not yet ready to integrate. Its current implementation depends on a separate `business_subscription_entitlements` table, while the new owner/device/payment system uses `business_subscriptions`. Before porting branding, unify the entitlement source and make the white-label flag/date/plan checks derive from the authoritative paid subscription workflow; do not create a parallel entitlement that could drift from payment status. Preserve free/trial Al Syed branding and platform attribution.
 - No production schema, Storage bucket, Edge Function, secret, Auth, payment, subscription, credit, stock or financial data was changed. No paid resource was created. Production remains forbidden as staging.
 - Next: reconcile branding entitlement with PR #237 on a branch stacked on PR #234/#237 after its tests are stable; then finish Store Credit/financial acceptance and end-to-end shop readiness. Continue preserving mobile barcode scanning and the disabled laptop camera scanner.
+
+
+- Follow-up deployment verification: documentation checkpoint `161ee601a3c9656c2e87bea891debc898b6269e6` passed main Build run #52258631170 and GitHub Pages Deploy run #52258631271. This was a documentation-only update; it did not deploy feature PRs.
+- PR #195 (older POS tax/split tender branch) was closed unmerged as superseded by current-main PR #238. PR #238 is the only active POS tax/split-tender integration review target.
