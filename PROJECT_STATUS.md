@@ -1447,3 +1447,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #238 head `a0853337b7dd2ac717a4cfaf57d859c71195ad43`: all 12 required GitHub checks passed, including the production Vite build, POS tax/split-tender unit suite, disposable PostgreSQL tax/return/exchange integration, branch financial-read RLS, inventory permissions, stock transfers, offline POS reconciliation, supplier payment backup, cloud backup export, business settings, support tickets, and voucher expiry.
 - This is a financial/stock-sensitive change and remains in draft PR #238. The isolated PostgreSQL and automated suites pass, but no production database migration or financial checkout code has been deployed. Production rollout remains gated on explicit owner authorization after the user-facing acceptance review.
 - No paid resources or production Supabase objects were created or modified.
+
+## Manual shop platform-admin authorization regression coverage — 2026-12-28
+
+- Strengthened PR #237's disposable PostgreSQL integration test for manual cash-sale shop registration.
+- The test now verifies both manual-shop provisioning and manual-license activation/suspension are executable by service_role only, and that a service-role request naming a non-platform-admin user is rejected by the immutable `raw_app_meta_data.platform_admin` check.
+- PR #237 head `7c73396f8d7a2f93b97efae4a0224f15430db0a1`: all 3/3 checks passed — full Node suite + Vite build, trusted Edge Function Deno type check, and ordered PostgreSQL migrations 001–007 with subscription/device/manual-shop integration tests.
+- These are automated security regression tests only. The production Supabase database, Auth configuration, service secrets, Edge Functions, subscriptions and shop data were not changed. Manual shop registration remains draft pending the production rollout gate.
+- All work used existing GitHub Actions and the existing free project; no paid branch, compute upgrade or subscription was created.
