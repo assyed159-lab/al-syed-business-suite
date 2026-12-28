@@ -75,6 +75,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
   const [membershipFilter, setMembershipFilter] = useState("All");
+  const [customerSort, setCustomerSort] = useState("name-asc");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [message, setMessage] = useState("");
 
@@ -316,6 +317,18 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
 
   const totalDue = (customer) =>
     customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
+
+  const sortedCustomers = useMemo(() => {
+    const rows = filteredCustomers.slice();
+    const compareText = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "en", { sensitivity: "base" });
+    rows.sort((a, b) => {
+      if (customerSort === "sales-desc") return totalSales(b) - totalSales(a) || compareText(a, b);
+      if (customerSort === "due-desc") return totalDue(b) - totalDue(a) || compareText(a, b);
+      if (customerSort === "points-desc") return loyaltyPoints(b) - loyaltyPoints(a) || compareText(a, b);
+      return compareText(a, b);
+    });
+    return rows;
+  }, [filteredCustomers, customerSort, cloudSales, cloudSalesStatus]);
 
   const collectCustomerPayment = async (sale) => {
     if (!canCreatePayment) return window.alert("Aapko customer payment record karne ki permission nahi di gayi.");
@@ -598,13 +611,19 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
       </div>
 
       <div style={styles.panel}>
-        <h3 style={{ marginTop: 0 }}>Customer Directory</h3>
+        <h3 style={{ marginTop: 0 }}>Customer Directory ({sortedCustomers.length} shown / {customers.length} total)</h3>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 10, marginBottom: 15 }}>
           <input style={styles.input} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone or address..." />
           <select style={styles.input} value={membershipFilter} onChange={(e) => setMembershipFilter(e.target.value)}>
             <option value="All">All Memberships</option>
             {MEMBERSHIPS.map((level) => <option key={level}>{level}</option>)}
+          </select>
+          <select style={styles.input} aria-label="Sort customer directory" value={customerSort} onChange={(e) => setCustomerSort(e.target.value)}>
+            <option value="name-asc">Name A–Z</option>
+            <option value="sales-desc">Highest Sales</option>
+            <option value="due-desc">Highest Outstanding</option>
+            <option value="points-desc">Most Loyalty Points</option>
           </select>
         </div>
 
@@ -623,7 +642,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
               </tr>
             </thead>
             <tbody>
-              {filteredCustomers.map((customer) => {
+              {sortedCustomers.map((customer) => {
                 const history = customerSales(customer);
                 return (
                   <tr key={customer.id}>
@@ -648,8 +667,8 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
                 );
               })}
 
-              {filteredCustomers.length === 0 && (
-                <tr><td style={styles.td} colSpan="8">No customers found. Register your first customer above.</td></tr>
+              {sortedCustomers.length === 0 && (
+                <tr><td style={styles.td} colSpan="8">No customers match the current search or membership filter.</td></tr>
               )}
             </tbody>
           </table>
