@@ -1512,3 +1512,15 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #238 latest head `e789883f373bc23bb67bdf3a1860bbf155e03811`: all 12/12 GitHub check runs passed on this exact head, including dedicated POS tax/split-tender tests, full Node regression suite + Vite build, PostgreSQL migration integration (real checkout/return/exchange RPC bodies in disposable PostgreSQL), business settings RLS, stock transfer, branch-scoped financial reads, backup export, inventory permissions, voucher expiry, offline POS reconciliation, supplier-payment backup, and support-ticket RLS.
 - PR #238 remains Draft. It contains financial/checkout/return tax logic and database migration changes, so passing automated checks does not authorize production merge/deployment. No live Supabase schema, stock, sales, payment, or business data changed.
 - All database checks ran in ephemeral GitHub Actions PostgreSQL containers. No paid Supabase branch, paid compute, or additional service was created.
+
+
+## Owner self-registration + 14-day trial current-main port — 2026-12-28
+
+- Created a clean branch from current `main` (`56000b755678f6d680dd6635227fcb446316f64c`) because earlier PR #234 was based 65 commits behind.
+- Ported explicit owner signup in Login with owner name, business/shop name, email, password confirmation, input validation, and preserved existing login/Contact Us flows.
+- Added authenticated signup helper with confirmation redirect; if email confirmation is required, the UI instructs the owner to confirm before the workspace is provisioned.
+- Added an idempotent Auth trigger migration: after confirmed owner signup it provisions one Al Syed Group, first business, owner/admin memberships, default active MAIN branch, PKR business settings, and a 14-day trial with one initial device.
+- Added read-only business subscription access for the authenticated member and a trial-end notice in the workspace.
+- Added disposable PostgreSQL fixture and tests for unconfirmed signup denial, confirmed owner provisioning, idempotent confirmation, non-owner signup isolation, 14-day duration, device allowance, and subscription RLS.
+- Draft current-main port only. Fresh Node suite, Vite build, and PostgreSQL trigger/RLS tests must pass before integration. No live Auth trigger, migration, user, subscription, or business record changed.
+- Production migration/Auth trigger rollout requires explicit owner approval and isolated schema/trigger review. No paid resources used.
