@@ -334,7 +334,8 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
     customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
 
   const collectCustomerPayment = async (sale) => {
-    if (!canViewFinancials || !canCreatePayment) return window.alert("Aapko customer payment record karne ki permission nahi di gayi.");
+    if (!canCreatePayment) return window.alert("Aapko customer payment record karne ki permission nahi di gayi.");
+    if (!canViewFinancials) return window.alert("Customer financial view permission bhi zaroori hai.");
     const outstanding = Math.max(0, Number(sale.remaining || 0));
     if (!sale.cloudSaleId || outstanding <= 0) {
       setMessage("Cloud invoice unavailable ya outstanding balance zero hai.");
