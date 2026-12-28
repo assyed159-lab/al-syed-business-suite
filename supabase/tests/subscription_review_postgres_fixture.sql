@@ -97,27 +97,17 @@ $function$;
 create function public.is_business_member(p_business_id uuid)
 returns boolean language sql stable security definer set search_path=''
 as $function$
-  select auth.uid() is not null and (
-    exists(select 1 from public.business_members bm
-      where bm.business_id=p_business_id and bm.user_id=auth.uid())
-    or exists(
-      select 1 from public.businesses b
-      join public.business_group_members gm on gm.group_id=b.group_id
-      where b.id=p_business_id and gm.user_id=auth.uid()
-    )
+  select auth.uid() is not null and exists(
+    select 1 from public.business_members bm
+    where bm.business_id=p_business_id and bm.user_id=auth.uid()
   );
 $function$;
 
 create function public.is_business_admin(p_business_id uuid)
 returns boolean language sql stable security definer set search_path=''
 as $function$
-  select auth.uid() is not null and (
-    exists(select 1 from public.business_members bm
-      where bm.business_id=p_business_id and bm.user_id=auth.uid() and bm.role='admin')
-    or exists(
-      select 1 from public.businesses b
-      join public.business_group_members gm on gm.group_id=b.group_id
-      where b.id=p_business_id and gm.user_id=auth.uid() and gm.role in ('owner','manager')
-    )
+  select auth.uid() is not null and exists(
+    select 1 from public.business_members bm
+    where bm.business_id=p_business_id and bm.user_id=auth.uid() and bm.role='admin'
   );
 $function$;
