@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   commitPosSale,
+  commitOfflinePosSale,
   commitPurchase,
   commitCustomerProfile,
   commitCustomerPayment,
@@ -164,5 +165,68 @@ test("cloud transaction RPCs reject malformed database confirmations and surface
     await assert.rejects(commitPurchase(transaction), /Branch create permission required/);
   } finally {
     failed.restore();
+  }
+});
+
+
+test("offline POS replay calls only the dedicated guarded RPC with cached expected prices", async () => {
+  const mocks = installCloudMocks({
+    session: onlineSession,
+    responseBody: { success: true, sale_id: "offline-sale-1", invoice_number: "INV-OFF-1" }
+  });
+  const offlineTransaction = {
+    ...transaction,
+    payload: {
+      ...transaction.payload,
+      items: [{
+        product_id: "123e4567-e89b-42d3-a456-426614174004",
+        quantity: 1.25,
+        expected_unit_price: 99.99
+      }]
+    }
+  };
+
+  try {
+    const result = await commitOfflinePosSale(offlineTransaction);
+    assert.deepEqual(result, {
+      success: true, sale_id: "offline-sale-1", invoice_number: "INV-OFF-1"
+    });
+    assert.equal(mocks.calls.length, 1);
+    const [{ url, options }] = mocks.calls;
+    assert.equal(
+      url,
+      "https://aislofgcolnmkredddab.supabase.co/rest/v1/rpc/commit_offline_pos_sale"
+    );
+    assert.equal(options.method, "POST");
+    assert.equal(options.headers.get("Authorization"), "Bearer test-user-access-token");
+    assert.deepEqual(JSON.parse(options.body), {
+      p_business_id: BUSINESS_ID,
+      p_idempotency_key: IDEMPOTENCY_KEY,
+      p_payload: offlineTransaction.payload
+    });
+  } finally {
+    mocks.restore();
+  }
+});
+
+test("offline POS RPC adapter rejects missing, negative, over-precision prices and vouchers before network access", async () => {
+  const invalidPayloads = [
+    { items: [{ product_id: "p1", quantity: 1 }] },
+    { items: [{ product_id: "p1", quantity: 1, expected_unit_price: -1 }] },
+    { items: [{ product_id: "p1", quantity: 1, expected_unit_price: 1.001 }] },
+    { items: [{ product_id: "p1", quantity: 1, expected_unit_price: 1 }], voucher_code: "SAVE10" }
+  ];
+
+  for (const payload of invalidPayloads) {
+    const mocks = installCloudMocks({ session: onlineSession });
+    try {
+      await assert.rejects(
+        commitOfflinePosSale({ ...transaction, payload }),
+        /expected price|voucher redemption/
+      );
+      assert.equal(mocks.calls.length, 0);
+    } finally {
+      mocks.restore();
+    }
   }
 });
