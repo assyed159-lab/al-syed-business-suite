@@ -61,9 +61,9 @@ begin
     select 1 from public.business_group_members gm
     where gm.group_id = p_group_id
       and gm.user_id = auth.uid()
-      and gm.role in ('owner','manager')
+      and gm.role = 'owner'
   ) then
-    raise exception 'Only a business group owner/manager can add another shop';
+    raise exception 'Only the business group owner can add another shop';
   end if;
 
   v_name := left(trim(coalesce(p_business_name, '')), 120);
@@ -129,7 +129,7 @@ begin
   select v_business_id, gm.user_id, 'admin'
   from public.business_group_members gm
   where gm.group_id = p_group_id
-    and gm.role in ('owner','manager')
+    and gm.role = 'owner'
   on conflict (business_id, user_id) do nothing;
 
   insert into public.branches(business_id, name, code, is_default, is_active)
