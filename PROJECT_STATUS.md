@@ -1549,3 +1549,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - First fresh full build after the profile-only projection change reported 388/389 Node tests passing. The one failure was an existing pagination contract test that still expected the old literal `customers?select=*` query.
 - Updated that test to assert the new dynamic projection query and the exact profile-only column list. This is a test expectation update for the intended query change; no production behavior was weakened.
 - Correction commit: `83ef84df67ec0e86a45a00861666c64ba774b76e`. Fresh full suite/build and all permission workflows must pass on the corrected head before further readiness claims.
+
+
+### Customer financial data — follow-up privacy hardening (2026-12-28)
+- PR #243 follow-up: changed `getCloudBranchCustomers` to request profile-only fields by default. Financial columns are now requested only when Customer Management explicitly passes the verified `customers.view_financials` grant. This also covers POS Modern, POS Classic, and the post-save customer refresh, which now inherit the profile-only default.
+- Added regression assertions for the default-deny client projection and both POS layouts. This reduces unnecessary exposure in app requests but does **not** replace database column-level authorization: the existing customers table still grants authenticated SELECT on all columns and branch RLS only scopes rows. A direct PostgREST caller may still request a financial column; resolving that requires a full audit of every consumer and a separately reviewed database authorization design. No live schema, RLS, grants, or customer data was changed.
+- Exact code/test head: `d13a0a715e0b6df6ffe0b39b5dd1b56b10266467`; fresh full CI is running. PR remains Draft and no deployment was made.
