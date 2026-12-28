@@ -98,7 +98,7 @@ Deno.serve(async (request) => {
         ownerName.length < 2 || ownerName.length > 120 ||
         groupName.length < 2 || groupName.length > 120 ||
         businessName.length < 2 || businessName.length > 120 ||
-        !["basic", "pro"].includes(planCode) ||
+        typeof planCode !== "string" || !["basic", "pro"].includes(planCode) ||
         typeof periodDays !== "number" || !Number.isInteger(periodDays) || periodDays < 1 || periodDays > 3660 ||
         typeof maxDevices !== "number" || !Number.isInteger(maxDevices) || maxDevices < 1 || maxDevices > 100 ||
         body.cash_received !== true) {
@@ -159,7 +159,7 @@ Deno.serve(async (request) => {
     const periodDays = body.period_days;
     const maxDevices = body.max_devices;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(businessId) ||
-        !["active", "suspended"].includes(status) ||
+        typeof status !== "string" || !["active", "suspended"].includes(status) ||
         (status === "active" && (
           typeof periodDays !== "number" || !Number.isInteger(periodDays) || periodDays < 1 || periodDays > 3660 ||
           typeof maxDevices !== "number" || !Number.isInteger(maxDevices) || maxDevices < 1 || maxDevices > 100
