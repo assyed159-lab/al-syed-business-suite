@@ -223,3 +223,33 @@ test("split tender rejects negative and non-finite physical cash values", () => 
     );
   }
 });
+
+
+test("split tender rejects malformed and oversized invoice totals", () => {
+  for (const total of [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1000000000000]) {
+    assert.throws(
+      () => calculateSplitTender({ total, allocations: [] }),
+      /Invoice total/
+    );
+  }
+});
+
+test("split tender rejects malformed and oversized payment allocations", () => {
+  for (const amount of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1000000000000]) {
+    assert.throws(
+      () => calculateSplitTender({ total: 100, allocations: [{ method: "cash", amount }] }),
+      /payment/
+    );
+  }
+});
+
+test("split tender rejects cash received above the supported amount limit", () => {
+  assert.throws(
+    () => calculateSplitTender({
+      total: 100,
+      allocations: [{ method: "cash", amount: 50 }],
+      cashReceived: 1000000000000
+    }),
+    /Cash received/
+  );
+});
