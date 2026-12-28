@@ -1,3 +1,11 @@
+## Continuation checkpoint — 2026-12-28 (Invoice history improvements in review)
+
+- PR #232 opened on head `4500522007f40799858f5b76c258bf16c207ac51`; CI pending.
+- Invoice history search now covers invoice number, customer, date and payment method; adds All / Paid / Partially paid / Unpaid filters, newest-first sorting and visible/total count.
+- Adds Export Visible CSV for the current filtered invoice rows: invoice number/date, customer, total, received, remaining, payment method and item count. Customer phone/address and free-text notes are excluded.
+- Uses shared CSV helper for UTF-8 BOM, CSV quoting and spreadsheet formula-injection protection. Export disabled until selected-branch cloud data is ready or no rows match.
+- Read-only presentation/export only. No invoice creation, payment collection, refund, store credit, stock, ledger, database or RLS behavior changed.
+
 ## Continuation checkpoint — 2026-12-28 (Sales return history merged)
 
 - PR #231 merged as `3cea054ddbb6eb02a1b1d5bef0195435a4aeb1ed` after **10/10 CI checks passed** and clean mergeable state.
@@ -5,7 +13,7 @@
 - Adds Export Visible CSV for currently filtered return records. Includes date, return ID, invoice, customer, returned/refund amounts, refund method/status and restocked indicator. Excludes customer contact details and free-text return reasons.
 - Uses shared CSV helper for UTF-8 BOM, quoting and spreadsheet formula-injection protection. Export disabled until cloud data is ready or no matching rows.
 - No return creation, refund confirmation, stock restoration, exchange, cash ledger, database or RLS behavior changed.
-- Exact-main build and Pages deployment for PR #231 and this status update pending verification.
+- Exact-main Build run #2037 (`52250093534`) and Pages Deploy run #849 (`52250093446`) both completed successfully for main checkpoint `c413ace6d84b1799f7f6c67538bcc6e3196ff3f9`; PR #231 is live.
 
 ## Continuation checkpoint — 2026-12-28 (Stock transfer history usability merged)
 
