@@ -802,6 +802,13 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
 update public.vouchers set is_active=false
 where business_id='10000000-0000-4000-8000-000000000001' and code='CREATE1';
+do $voucher_edit_granted$
+declare v_count integer;
+begin
+  get diagnostics v_count = row_count;
+  if v_count<>1 then raise exception 'Voucher edit grant did not authorize the update'; end if;
+end;
+$voucher_edit_granted$;
 do $voucher_delete_denied$
 declare v_count integer;
 begin
