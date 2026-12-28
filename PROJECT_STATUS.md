@@ -1514,3 +1514,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Code commits: `75db9041db2d4d9c22ea986d7067171156c335d8`, `d62fc91c2e6f8ab124ab1b7f97471b25d00d3da6`, `72fca328b37d2fba35ad6f445074c8a76590f388`, `2fc11bc25823460ea6b96386635493b1cb94fd7e`, `297fb938f287da94d77a4507c57fe35738b82013`, `c4116bf3d03da20170cb21d439052b4444a11f11`, `9d3d569756aed126075df116ea392af637454b36`, `3b613d563fee4d61fa9a8b94da9b6f6ea36a9627`, `f8e8e3533c3fc70f9fd6a3c9f5c11090d9a73929`.
 - PostgreSQL voucher/RLS/POS integration passed in workflow run #52285825583 while its final Node regression step was still running at the last check. That run was triggered on earlier commit `c4116bf`, so a fresh full check on the final code head is still required before calling this change verified.
 - PR #240 remains Draft and diverged from current main (23 ahead / 18 behind); no merge, production RLS/migration, voucher records, Auth settings, or paid resources changed.
+
+
+## PR #240 voucher permission regression test correction — 2026-12-28
+
+- The fresh PostgreSQL integration workflow on prior head `b7a3ef4749664f0ee2e1ad71b5649beaca2e6480` exposed a syntax error in the Node contract test's regular expression (the database migration and PostgreSQL permission integration steps had passed).
+- Replaced the brittle regular expression with explicit ordered assertions that verify the permission-revocation guard clears the voucher code, applied voucher and message in both Modern and Classic POS.
+- Corrected test commit: `3dfeb573ecfa857f04d86f9ce0e7a91620ad949e`.
+- Fresh PostgreSQL integration workflow #52288503999: **passed**. Fresh staff invitation Edge Function Deno workflow #52288504241: **passed**. These both ran on the corrected exact head.
+- PR #240 remains Draft and is still not merge-ready because its history diverges from current main. No production RLS/migration, live voucher data, Auth configuration, or paid resources were changed.
