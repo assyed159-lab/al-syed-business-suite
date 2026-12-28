@@ -9,6 +9,8 @@ const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const staff = readFileSync(new URL("../src/UserManagement.jsx", import.meta.url), "utf8");
 const invitation = readFileSync(new URL("../supabase/functions/invite-branch-staff/index.ts", import.meta.url), "utf8");
 const supabaseClient = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
+const pos = readFileSync(new URL("../src/Sales.jsx", import.meta.url), "utf8");
+const classicPos = readFileSync(new URL("../src/SalesClassic.jsx", import.meta.url), "utf8");
 const postgres = readFileSync(new URL("../supabase/tests/customer_store_credit_permissions.test.sql", import.meta.url), "utf8");
 
 test("customer store-credit balances and ledger reads require customers.view_financials", () => {
@@ -36,6 +38,9 @@ test("Customer Management avoids loading or exporting financial data without the
   assert.match(customers, /canViewFinancials \? getCloudBranchStoreCredits\(branchId\) : Promise\.resolve\(\[\]\)/);
   assert.match(customers, /getCloudBranchCustomers\(branchId, \{ includeFinancials: canViewFinancials \}\)/);
   assert.match(supabaseClient, /getCloudBranchCustomers\(branchId, \{ includeFinancials = false \} = \{\}\)/);
+  assert.match(customers, /getCloudBranchCustomers\(branchId, \{ includeFinancials: canViewFinancials \}\);/);
+  assert.match(pos, /getCloudBranchCustomers\(branchId\)/);
+  assert.match(classicPos, /getCloudBranchCustomers\(branchId\)/);
   assert.match(supabaseClient, /id,business_id,branch_id,name,phone,address,membership,notes,created_at,updated_at/);
   assert.match(supabaseClient, /select=\$\{customerColumns\}/);
   assert.match(customers, /if \(!canViewFinancials\) return \[\]/);
