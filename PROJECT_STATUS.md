@@ -1455,3 +1455,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #237 head `7c73396f8d7a2f93b97efae4a0224f15430db0a1`: all 3/3 checks passed — full Node suite + Vite build, trusted Edge Function Deno type check, and ordered PostgreSQL migrations 001–007 with subscription/device/manual-shop integration tests.
 - These are automated security regression tests only. The production Supabase database, Auth configuration, service secrets, Edge Functions, subscriptions and shop data were not changed. Manual shop registration remains draft pending the production rollout gate.
 - All work used existing GitHub Actions and the existing free project; no paid branch, compute upgrade or subscription was created.
+
+## Tenant-safe invoice branding and store-credit branch isolation — 2026-12-28
+
+- PR #239: fixed a real invoice branding race. Invoice logo loading now clears immediately on business context change, listens for `businessContextChanged`, and ignores stale asynchronous responses after a newer tenant request or component cleanup. Added regression contract coverage.
+- PR #239 head `38fbf55a22411bb6723c0bcc21e8f3fdb8749922`: all 4/4 required checks passed — app Node suite + Vite build, trusted subscription Edge Function Deno check, disposable subscription/device/manual-shop PostgreSQL integration, and paid white-label Storage/RLS PostgreSQL + sanitizer Deno/contract tests.
+- PR #236: expanded Customer Store Credit PostgreSQL coverage to reject permissions attached to another business or an inactive branch, and corrected the workflow push trigger to the current feature branch. Dedicated store-credit PostgreSQL test passed; all 12/12 required PR checks are green.
+- PR #237 latest reviewed head `7c73396f8d7a2f93b97efae4a0224f15430db0a1`: all 3/3 client build/Node, Edge Function Deno, and disposable PostgreSQL subscription/device/manual-shop checks passed.
+- These remain draft, security/financial/entitlement-sensitive changes. No PR was merged and no production migrations, Auth configuration, Edge Functions, Storage policies/bucket, payment state, or business data were changed. Do not describe these features as live until approved and safely rolled out.
+- The default branch remains live through GitHub Pages. All new PostgreSQL validation used ephemeral GitHub Actions service containers; no paid Supabase branch or additional service was created.
