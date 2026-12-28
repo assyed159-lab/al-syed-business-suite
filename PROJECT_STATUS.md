@@ -4,7 +4,7 @@
 - Adds search for transfer ID, product, code, date and branch; incoming/outgoing filters relative to selected branch; newest-first order; visible/total count and a distinct no-match state.
 - Adds CSV export of currently visible rows with transfer date/ID, product/code, quantity and source/destination branches. Free-text transfer notes are excluded. Uses shared formula-injection-safe CSV helper; disabled until cloud data is ready or no rows match.
 - Read-only filtering/export of existing access-controlled cloud transfer rows. No stock movement, transfer creation, inventory, permissions, database or ledger behavior changed.
-- Exact-main build and Pages deployment for PR #230 and this status update pending verification.
+- Exact-main checkpoint `5b7d7d4f80b2775a1211def7dc7951f843618f5a`: Build run #2035 (`52249412698`) and Pages Deploy run #847 (`52249412602`) both completed successfully; Stock Transfer History improvements are live.
 
 ## Continuation checkpoint — 2026-12-28 (Customer directory export merged)
 
