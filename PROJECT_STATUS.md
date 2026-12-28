@@ -1,3 +1,13 @@
+## Global subscription payment-reference uniqueness — verified (2026-12-28)
+
+- PR #237 migration `202612270003_subscription_payment_requests.sql` creates a platform-wide unique index on `(payment_method, lower(trim(payment_reference)))`; the existing per-business constraint remains as an additional guard.
+- The trusted submission RPC trims references and converts duplicate-key conflicts into a clear rejection. The scope is intentionally per payment method: the same normalized reference is blocked across all shops for JazzCash, Easypaisa, or bank submissions, while identical text under a different payment method remains a separate namespace.
+- Disposable PostgreSQL regression test submits a JazzCash reference for one shop, then attempts to reuse it for another shop with different casing and surrounding whitespace; the second submission must be rejected.
+- Exact PR #237 head `e92e9c21d1e9e0c1fea5221a50082cc3a733e248`: all 3 dedicated workflows passed — subscription/payment PostgreSQL integration (#52281031608), complete Node suite + client build (#52281031565), and Deno Edge Function checks (#52281031720).
+- PR remains Draft and stacked on owner-onboarding PR #234. No production migration, payment record, subscription activation, Edge Function deployment, or paid resource was changed. Production rollout remains gated for ordered schema review, real Supabase staging and explicit owner approval.
+
+---
+
 ## Owner registration and 14-day trial — current-main PR #234 fully CI verified (2026-12-28)
 
 - PR #234: https://github.com/assyed159-lab/al-syed-business-suite/pull/234; current head `7ac11b05db075a945ba0d1f990fc912023eb6027`, based on current main with the eight implementation/test paths carried forward from the prior draft.
