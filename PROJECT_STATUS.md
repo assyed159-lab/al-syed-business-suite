@@ -1,3 +1,11 @@
+## Continuation checkpoint — 2026-12-28 (Customer directory sorting)
+
+- PR #225 merged as `77edc45da8c52f3d08af84360cf016110d613bf2` after **10/10 CI checks passed**.
+- Customer Directory adds sorting by name A–Z, highest sales, highest outstanding balance and most loyalty points. Existing search and membership filters continue to compose with sorting; visible/total counts and clearer no-match state added.
+- Read-only client-side presentation. No customer profile, payment, store credit, loyalty, sales or ledger records modified.
+- Exact-main checkpoint `9537bc83ce528e4fdf8fe39b773c9127d68444d6` (Voucher search/status filters) Build #2025 and Pages Deploy #837 succeeded. Customer sorting still awaits its own exact-main build/deploy.
+- No production DB/RLS migration, payment, subscription, credit or paid resource change.
+
 ## Deployment verification — 2026-12-28
 
 - PR #224 voucher search/status filters are **live**. Exact-main checkpoint `49871cb108a77ba91bbfde9e6e4cae86831bb773`: Build run #2024 (`52247207670`) and Pages Deploy #836 (`52247207599`) both succeeded.
