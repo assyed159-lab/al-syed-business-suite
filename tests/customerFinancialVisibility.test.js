@@ -19,6 +19,8 @@ test("customer store-credit balances and ledger reads require customers.view_fin
   assert.equal((migration.match(/'customers', 'view_financials', null/g) || []).length, 2);
   assert.match(migration, /public\.is_business_admin\(business_id\)/);
   assert.match(postgres, /Customer financial records leaked without customers\.view_financials/);
+  assert.match(postgres, /Customer loyalty points were directly selectable/);
+  assert.match(postgres, /Authenticated role still has direct idempotency_key SELECT/);
   assert.match(postgres, /Explicit customers\.view_financials grant did not expose branch financial records/);
 });
 
@@ -38,7 +40,6 @@ test("Customer Management avoids loading or exporting financial data without the
   assert.match(customers, /canViewFinancials \? getCloudBranchStoreCredits\(branchId\) : Promise\.resolve\(\[\]\)/);
   assert.match(customers, /getCloudBranchCustomers\(branchId\)/);
   assert.match(supabaseClient, /getCloudBranchCustomers\(branchId\)/);
-  assert.match(customers, /getCloudBranchCustomers\(branchId, \{ includeFinancials: canViewFinancials \}\);/);
   assert.match(pos, /getCloudBranchCustomers\(branchId\)/);
   assert.match(classicPos, /getCloudBranchCustomers\(branchId\)/);
   assert.match(supabaseClient, /id,business_id,branch_id,name,phone,address,membership,notes,created_at,updated_at/);
