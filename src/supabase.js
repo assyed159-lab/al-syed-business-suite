@@ -1315,7 +1315,7 @@ export async function commitCloudStockTransfer({
   return result;
 }
 
-export async function getCloudBranchCustomers(branchId, { includeFinancials = true } = {}) {
+export async function getCloudBranchCustomers(branchId, { includeFinancials = false } = {}) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId) {
     throw new Error("Online login aur branch select karna zaroori hai.");
