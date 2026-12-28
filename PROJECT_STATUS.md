@@ -1366,3 +1366,8 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Supabase security issues currently report leaked-password protection disabled and 35 authenticated-callable SECURITY DEFINER functions. The advisor list includes legacy `public.create_business(text)`; this matches the previously documented gated revocation migration. These functions need individual authorization review; do not blanket-revoke them because some transactional RPCs intentionally expose guarded authenticated entry points.
 - Additional current advisor findings include 5 multiple-permissive-policy warnings, 2 RLS-enabled tables with no policies, 46 unindexed foreign keys, and 22 unused indexes. Treat these as a review backlog, not automatic permission to change production.
 - This was read-only inspection only. No SQL, Auth settings, secrets, Storage policies, Edge Functions, production records, subscriptions, or paid resources were changed. Production rollout of PRs #234, #237 and #239 remains blocked on isolated staging and the required owner approvals.
+
+## Follow-up verification — 2026-12-28 (invitation retry safety)
+
+- Added an explicit regression assertion that the Supabase invitation URL fragment is retained until the Auth user is validated and the authorized business/device session has been established. This preserves a valid invitation callback if provisioning is still completing when the owner first opens the email link.
+- PR #237 latest head is now `6652cd4e4f2a8f536d8a8c8d8b8ceb7c8e85dba6`. All 3/3 dedicated workflows passed again: full Node suite + production build (run #52267181278), subscription/device/manual-shop PostgreSQL integration (run #52267181277), and trusted Edge Function Deno check (run #52267181275).
