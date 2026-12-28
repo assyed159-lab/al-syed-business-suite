@@ -388,20 +388,27 @@ async function completeSession(auth) {
   return activatedSession;
 }
 
-export async function consumeSupabaseAuthRedirect() {
-  const parsed = parseSupabaseAuthRedirect(window.location.hash);
-  if (!parsed) return null;
-  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
-  if (parsed.error) throw new Error(parsed.error);
-  const authUser = await request("/auth/v1/user", { method: "GET" }, parsed.accessToken);
-  const session = await completeSession({
-    access_token: parsed.accessToken,
-    refresh_token: parsed.refreshToken,
-    expires_in: parsed.expiresIn,
-    token_type: parsed.tokenType,
-    user: authUser
-  });
-  return { type: parsed.type, session };
+let authRedirectInFlight = null;
+
+export function consumeSupabaseAuthRedirect() {
+  if (!authRedirectInFlight) {
+    authRedirectInFlight = (async () => {
+      const parsed = parseSupabaseAuthRedirect(window.location.hash);
+      if (!parsed) return null;
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+      if (parsed.error) throw new Error(parsed.error);
+      const authUser = await request("/auth/v1/user", { method: "GET" }, parsed.accessToken);
+      const session = await completeSession({
+        access_token: parsed.accessToken,
+        refresh_token: parsed.refreshToken,
+        expires_in: parsed.expiresIn,
+        token_type: parsed.tokenType,
+        user: authUser
+      });
+      return { type: parsed.type, session };
+    })().finally(() => { authRedirectInFlight = null; });
+  }
+  return authRedirectInFlight;
 }
 
 export async function setCurrentUserPassword(password) {
