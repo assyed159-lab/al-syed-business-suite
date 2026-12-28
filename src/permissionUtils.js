@@ -1,6 +1,6 @@
-// Canonical permission catalogue for the planned module/action authorization model.
-// This utility is deliberately not wired to current RLS or staff assignment writes:
-// those still use the legacy flat view/create/edit/delete contract.
+// Canonical module/action catalogue shared by the staff assignment UI and tests.
+// Database enforcement is partial; see docs/STAFF_AUTHORIZATION_ROLLOUT_GAP_REVIEW.md
+// before treating any catalogue entry as a production authorization guarantee.
 export const PERMISSION_CATALOG = Object.freeze({
   dashboard: ["view"],
   sales: ["view", "create", "collect_payment", "discount", "create_return", "confirm_refund_payout", "create_exchange"],
