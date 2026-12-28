@@ -1375,3 +1375,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 ## Latest branch pointer — 2026-12-28
 
 - PR #237 is now at `6652cd4e4f2a8f536d8a8c8d8b8ceb7c8e85dba6`; the invitation callback retry-safety assertion and all three dedicated workflows are green on this head. Previous `20c4ef6` CI results remain valid for the underlying invitation implementation and production build.
+
+## Invitation session hardening — 2026-12-28
+
+- A further review found that the first invitation implementation persisted an authenticated app session before the owner set a password. A page refresh could therefore bypass the password-setup screen.
+- Hardened PR #237: invite/recovery callback tokens are validated with Auth but remain pending in memory and in the URL fragment; no app session is persisted at that stage. The owner must enter and confirm a password, the client updates the authenticated Auth user, and only then establishes the authorized business/device session. The callback fragment is cleared only after both steps succeed. Signup confirmation still establishes its session normally.
+- Added regression coverage proving invitation/recovery callbacks do not call `completeSession` or `saveSession` before password setup, and that password update precedes session establishment. Updated `supabase/README.md` to document the exact order.
+- Code verification commit: `31f3f4863ce8d012f8eaf571328534c278da29e4`; 3/3 workflows passed: client Node suite + production Vite build (run #52267681946), ordered subscription/device/manual-shop PostgreSQL integration (run #52267681871), and Edge Function Deno check (run #52267681939). Latest PR #237 branch head after documentation: `fdcf2e456826f94ec93f6aa32c48d9e085f182ed`.
+- PR remains Draft; actual email template, Auth invitation token and redirect behavior still require isolated Supabase staging. No production Auth/session setting, database, Edge Function, payment or paid resource was changed.
