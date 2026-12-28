@@ -1524,3 +1524,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added disposable PostgreSQL fixture and tests for unconfirmed signup denial, confirmed owner provisioning, idempotent confirmation, non-owner signup isolation, 14-day duration, device allowance, and subscription RLS.
 - Draft current-main port only. Fresh Node suite, Vite build, and PostgreSQL trigger/RLS tests must pass before integration. No live Auth trigger, migration, user, subscription, or business record changed.
 - Production migration/Auth trigger rollout requires explicit owner approval and isolated schema/trigger review. No paid resources used.
+
+
+## Owner self-registration + 14-day trial — verification checkpoint 2026-12-28
+
+- Current-main code head tested: `e37ae07196dcb256ab69f28e01ddd1639717f229`.
+- GitHub Actions: **11/11 check runs passed** on this exact code head, including the dedicated owner-registration PostgreSQL migration/trigger/RLS workflow, full Node regression suite + Vite build, and repository PostgreSQL/RLS/backup/stock/offline regression workflows.
+- Dedicated PostgreSQL job confirmed the disposable fixture, owner-registration migration, and provisioning/trial/RLS assertions all completed successfully before container teardown.
+- Tests cover unconfirmed signup denial, confirmed first-workspace provisioning, repeat-confirmation idempotency, non-owner signup isolation, 14-day trial duration, initial device allowance, and authenticated subscription read-only access.
+- PR #245 remains Draft. No production Auth trigger, migration, user, subscription, or business record changed. Production rollout still requires explicit owner approval and an ordered review with the dependent device/subscription/payment migrations. No paid resources used.
