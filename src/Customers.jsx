@@ -63,7 +63,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   const [cloudCustomersStatus, setCloudCustomersStatus] = useState("loading");
   const [savingCustomer, setSavingCustomer] = useState(false);
   const profileKeyRef = useRef(null);
-  const [sales, setSales] = useState(() => getBranchData(SALES_KEY, branchId, [], branchIsDefault));
+  const [sales, setSales] = useState(() => canViewFinancials ? getBranchData(SALES_KEY, branchId, [], branchIsDefault) : []);
   const [cloudSales, setCloudSales] = useState([]);
   const [cloudSalesStatus, setCloudSalesStatus] = useState("loading");
   const paymentKeysRef = useRef({});
@@ -71,7 +71,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   const [legacyLocalCredits, setLegacyLocalCredits] = useState([]);
   const [cloudCreditsStatus, setCloudCreditsStatus] = useState("loading");
   const creditKeysRef = useRef({});
-  const [exchanges, setExchanges] = useState(() => getBranchData("sales_exchanges", branchId, [], branchIsDefault));
+  const [exchanges, setExchanges] = useState(() => canViewFinancials ? getBranchData("sales_exchanges", branchId, [], branchIsDefault) : []);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
@@ -81,11 +81,11 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    setSales(getBranchData(SALES_KEY, branchId, [], branchIsDefault));
+    setSales(canViewFinancials ? getBranchData(SALES_KEY, branchId, [], branchIsDefault) : []);
     setCustomerCredits([]);
     setLegacyLocalCredits(canViewFinancials ? getBranchData("customer_credits", branchId, [], branchIsDefault) : []);
     setCloudCreditsStatus(canViewFinancials ? "loading" : "restricted");
-    setExchanges(getBranchData("sales_exchanges", branchId, [], branchIsDefault));
+    setExchanges(canViewFinancials ? getBranchData("sales_exchanges", branchId, [], branchIsDefault) : []);
     setSelectedCustomer(null);
     setEditingId(null);
     setForm(emptyForm);
