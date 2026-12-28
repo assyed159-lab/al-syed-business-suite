@@ -145,14 +145,17 @@ export default function Settings() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || brandingBusy) return;
+    const requestedBusinessId = getCloudSessionContext().businessId;
     setBrandingBusy(true);
     setBrandingMessage("");
     try {
       const updated = await uploadCloudBusinessLogo(file);
+      if (getCloudSessionContext().businessId !== requestedBusinessId) return;
       setBranding(updated);
       setBrandingMessage("Shop logo successfully save ho gaya.");
       window.dispatchEvent(new Event("businessBrandingUpdated"));
     } catch (error) {
+      if (getCloudSessionContext().businessId !== requestedBusinessId) return;
       setBrandingMessage(error?.message || "Logo upload nahi ho saka.");
     } finally {
       setBrandingBusy(false);
@@ -161,14 +164,17 @@ export default function Settings() {
 
   const handleLogoRemove = async () => {
     if (brandingBusy || !window.confirm("Kya aap shop ka custom logo remove karna chahte hain?")) return;
+    const requestedBusinessId = getCloudSessionContext().businessId;
     setBrandingBusy(true);
     setBrandingMessage("");
     try {
       const updated = await removeCloudBusinessLogo();
+      if (getCloudSessionContext().businessId !== requestedBusinessId) return;
       setBranding(updated);
       setBrandingMessage("Custom logo remove ho gaya. Default Al Syed branding use hogi.");
       window.dispatchEvent(new Event("businessBrandingUpdated"));
     } catch (error) {
+      if (getCloudSessionContext().businessId !== requestedBusinessId) return;
       setBrandingMessage(error?.message || "Logo remove nahi ho saka.");
     } finally {
       setBrandingBusy(false);
