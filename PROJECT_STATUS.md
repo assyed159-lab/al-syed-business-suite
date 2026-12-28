@@ -1,9 +1,10 @@
-## Continuation checkpoint — 2026-12-28 (Stock transfer history usability)
+## Continuation checkpoint — 2026-12-28 (Stock transfer history usability merged)
 
-- PR #230 opened on head `c4e9938b07700427b8b8625db24c05afa4c7363c`; CI pending.
+- PR #230 merged as `7075e692a0c243bfffe6ae9e23211f08d33d2282` after **10/10 CI checks passed** and clean mergeable state.
 - Adds search for transfer ID, product, code, date and branch; incoming/outgoing filters relative to selected branch; newest-first order; visible/total count and a distinct no-match state.
 - Adds CSV export of currently visible rows with transfer date/ID, product/code, quantity and source/destination branches. Free-text transfer notes are excluded. Uses shared formula-injection-safe CSV helper; disabled until cloud data is ready or no rows match.
 - Read-only filtering/export of existing access-controlled cloud transfer rows. No stock movement, transfer creation, inventory, permissions, database or ledger behavior changed.
+- Exact-main build and Pages deployment for PR #230 and this status update pending verification.
 
 ## Continuation checkpoint — 2026-12-28 (Customer directory export merged)
 
