@@ -101,7 +101,10 @@ create table public.customer_store_credit_transactions (
 );
 
 create or replace function public.has_branch_access(uuid, uuid, text)
-returns boolean language sql stable as $$ select true $$;
+returns boolean language sql stable as $ select true $;
+
+create or replace function public.has_branch_module_access(uuid, uuid, text, text, text)
+returns boolean language sql stable as $ select true $;
 
 \i supabase/tests/.generated_pos_tax_rpc_functions.sql
 \i supabase/migrations/202612200003_cloud_invoice_customer_contact.sql
