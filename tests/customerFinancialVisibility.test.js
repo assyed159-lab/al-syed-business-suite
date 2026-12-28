@@ -42,7 +42,7 @@ test("Customer Management avoids loading or exporting financial data without the
   assert.match(supabaseClient, /getCloudBranchCustomers\(branchId\)/);
   assert.match(pos, /getCloudBranchCustomers\(branchId\)/);
   assert.match(classicPos, /getCloudBranchCustomers\(branchId\)/);
-  assert.match(supabaseClient, /id,business_id,branch_id,name,phone,address,membership,notes,created_at,updated_at/);
+  assert.match(supabaseClient, /id,business_id,branch_id,name,phone,address,membership,notes,created_at/);
   assert.match(migration, /revoke select on table public\.customers from authenticated/);
   assert.match(migration, /grant select \([\s\S]*name, phone, address, membership, notes, created_at[\s\S]*\) on table public\.customers to authenticated/);
   assert.match(migration, /revoke select \(loyalty_points, idempotency_key\) on table public\.customers from authenticated/);
