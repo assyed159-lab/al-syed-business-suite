@@ -156,7 +156,8 @@ begin
     return jsonb_build_object('success', true, 'licensed', false, 'legacy', true);
   end if;
 
-  if v_subscription.status = 'trialing' and v_subscription.trial_ends_at <= now() then
+  if v_subscription.status = 'trialing'
+     and (v_subscription.trial_ends_at is null or v_subscription.trial_ends_at <= now()) then
     raise exception 'Free trial expired. A paid subscription is required.';
   end if;
   if v_subscription.status = 'active'
