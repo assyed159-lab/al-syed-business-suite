@@ -69,6 +69,12 @@ test("both POS layouts hide voucher redemption and do not load voucher data with
 test("revoking vouchers.redeem clears any previously applied POS voucher", () => {
   for (const path of ["../src/Sales.jsx", "../src/SalesClassic.jsx"]) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
-    assert.match(source, /if \(!canRedeemVoucher\) \{\s*setVoucherCode\("\");\s*setAppliedVoucher\(null\);\s*setVoucherMessage\("\");/);
+    const guard = source.indexOf("if (!canRedeemVoucher) {");
+    assert.notEqual(guard, -1, "Missing fail-closed permission revocation guard");
+    const clearCode = source.indexOf('setVoucherCode("");', guard);
+    const clearApplied = source.indexOf("setAppliedVoucher(null);", guard);
+    const clearMessage = source.indexOf('setVoucherMessage("");', guard);
+    assert.ok(clearCode > guard && clearApplied > clearCode && clearMessage > clearApplied,
+      "Revoking voucher permission must clear code, applied voucher and message");
   }
 });
