@@ -37,3 +37,12 @@ test("logo uploads cannot bypass the trusted image sanitizer through Storage RES
   assert.doesNotMatch(migration, /create policy "Paid business admins can upload business logos"/);
   assert.match(migration, /All uploads must pass through business-branding-logo/);
 });
+
+test("Settings refreshes paid branding on business switch and ignores stale requests", () => {
+  const settingsUi = readFileSync(new URL("../src/Settings.jsx", import.meta.url), "utf8");
+  assert.match(settingsUi, /window\.addEventListener\("businessContextChanged", loadBranding\)/);
+  assert.match(settingsUi, /window\.removeEventListener\("businessContextChanged", loadBranding\)/);
+  assert.match(settingsUi, /let requestVersion = 0/);
+  assert.match(settingsUi, /version !== requestVersion/);
+  assert.match(settingsUi, /setBranding\(null\)/);
+});
