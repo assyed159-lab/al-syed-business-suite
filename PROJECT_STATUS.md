@@ -1,3 +1,11 @@
+## Customer Store Credit permission isolation tests — PR #215 updated (2026-12-28)
+
+- Added two disposable PostgreSQL regression cases to PR #215: a staff grant in Business B cannot be used with a mismatched Business A identifier, and even an explicit issue grant cannot authorize an inactive branch.
+- Updated feature-branch head: `78155fc77b6440cdf3cc3e98bed5a175e0bee6d8`.
+- All 10 distinct GitHub Actions workflows for this head completed successfully, including Customer Store Credit PostgreSQL run #25 (`52251623894`), application Build #2068 (`52251623890`), offline reconciliation, inventory permissions, stock transfers, backup, branch-scoped financial RLS, support-ticket RLS, business settings RLS and voucher expiry migration checks.
+- PR #215 remains Draft and is not deployed. It is 48 commits behind current `main`; `src/Customers.jsx` also changed on main, so a current-main rebase/port and renewed regression checks are required before considering merge. Do not merge the stale branch as-is.
+- No production Supabase migration, Edge Function, customer credit, membership or financial record was changed. No paid staging branch or other paid resource was created.
+
 ## Deployment verification — 2026-12-28 (Customer contact on invoices live)
 
 - Exact-main Build #2066 (run `52251229537`) completed successfully and GitHub Pages Deploy #864 (run `52251229386`) completed successfully for checkpoint `b37f238491c3c4e38eb7bfba81dced9c4d37ef8c`.
