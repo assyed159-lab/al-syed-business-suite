@@ -100,7 +100,7 @@ Deno.serve(async (req: Request) => {
       if (!Array.isArray(assignments) || assignments.length !== 1) return json(403, { error: "active_branch_assignment_required" }, origin);
     }
 
-        const context = sanitizeBusinessAgentContext(body.context);
+        const context: Record<string, number | string> = sanitizeBusinessAgentContext(body.context);
     context.branchName = String(branches[0].name || "").slice(0, 80);
 
     // Never incur optional third-party AI usage merely because a secret exists.
