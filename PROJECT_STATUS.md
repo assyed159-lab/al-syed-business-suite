@@ -1371,3 +1371,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - Added an explicit regression assertion that the Supabase invitation URL fragment is retained until the Auth user is validated and the authorized business/device session has been established. This preserves a valid invitation callback if provisioning is still completing when the owner first opens the email link.
 - PR #237 latest head is now `6652cd4e4f2a8f536d8a8c8d8b8ceb7c8e85dba6`. All 3/3 dedicated workflows passed again: full Node suite + production build (run #52267181278), subscription/device/manual-shop PostgreSQL integration (run #52267181277), and trusted Edge Function Deno check (run #52267181275).
+
+## Latest branch pointer — 2026-12-28
+
+- PR #237 is now at `6652cd4e4f2a8f536d8a8c8d8b8ceb7c8e85dba6`; the invitation callback retry-safety assertion and all three dedicated workflows are green on this head. Previous `20c4ef6` CI results remain valid for the underlying invitation implementation and production build.
