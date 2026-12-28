@@ -1,3 +1,9 @@
+## Deployment verification — 2026-12-28
+
+- PR #226 Purchase History search and balance filters are **live**. Exact-main checkpoint `bb0dddf8105b256ab1b69b971b10cbd88b04377d`: Build run #2027 (`52247913257`) and Pages Deploy run #839 (`52247913268`) both succeeded.
+- PR #227 Supplier Payment History search and method filters opened on head `f4e4dd1aa8524fcc139e72db4a72bf127cba1f3a`; CI pending. Adds supplier/date/method search, Cash/JazzCash/Easypaisa/Bank filter, newest-first ordering and visible/total count. Read-only; payment posting and allocations unchanged.
+- No production DB, RLS, payment, supplier balance, ledger or paid resource changes.
+
 ## Continuation checkpoint — 2026-12-28 (Purchase history filters merged)
 
 - PR #226 merged as `efbfcc68b1b7184f8aa75dbaba515aca2d22f82c` after **10/10 CI checks passed**; PR reached clean mergeable state.
