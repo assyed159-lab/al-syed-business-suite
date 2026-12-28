@@ -12,7 +12,7 @@ test("platform payment review UI is shown only to immutable platform administrat
   assert.match(app, /Subscription Review/);
   assert.match(app, /page === "Subscription Review" && isPlatformAdmin/);
   assert.match(client, /session\.platform_admin !== true/);
-  assert.match(edge, /operator\?\.app_metadata\?\.platform_admin !== true/);
+  assert.match(edgeFunction, /operator\?\.app_metadata\?\.platform_admin !== true/);
 });
 
 test("platform review list and decisions use a server-side privileged Edge Function", () => {
@@ -39,20 +39,20 @@ test("approval requires the verified amount, subscription period, and device lim
 });
 
 
-test("cash customer manual registration is platform-admin only and owner sets their own password by invitation", () => {
-  const edge = readFileSync(new URL("../supabase/functions/review-subscription-payment/index.ts", import.meta.url), "utf8");
-  const migration = readFileSync(new URL("../supabase/migrations/202612270007_platform_manual_shop_registration.sql", import.meta.url), "utf8");
-  const screen = readFileSync(new URL("../src/PlatformManualShops.jsx", import.meta.url), "utf8");
+test("cash customer manual registration is platform-admin only and owner sets their own password by invitation", async () => {
+  const edgeFunction = await readFile(new URL("../supabase/functions/review-subscription-payment/index.ts", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../supabase/migrations/202612270007_platform_manual_shop_registration.sql", import.meta.url), "utf8");
+  const screen = await readFile(new URL("../src/PlatformManualShops.jsx", import.meta.url), "utf8");
   assert.match(app, /Manual Shop Registration/);
   assert.match(app, /page === "Manual Shop Registration" && isPlatformAdmin/);
   assert.match(client, /action: "create_manual_shop"/);
   assert.match(client, /action: "set_manual_shop_license"/);
-  assert.match(edge, /operator\?\.app_metadata\?\.platform_admin !== true/);
+  assert.match(edgeFunction, /operator\?\.app_metadata\?\.platform_admin !== true/);
   assert.match(edge, /auth\/v1\/invite/);
-  assert.match(edge, /onboarding_type: "platform_manual_shop_owner"/);
-  assert.match(edge, /provision_platform_manual_shop/);
-  assert.match(edge, /set_platform_manual_shop_license/);
-  assert.match(edge, /cash_received !== true/);
+  assert.match(edgeFunction, /onboarding_type: "platform_manual_shop_owner"/);
+  assert.match(edgeFunction, /provision_platform_manual_shop/);
+  assert.match(edgeFunction, /set_platform_manual_shop_license/);
+  assert.match(edgeFunction, /cash_received !== true/);
   assert.match(migration, /grant execute on function public\.provision_platform_manual_shop[\s\S]*to service_role/);
   assert.match(migration, /grant execute on function public\.set_platform_manual_shop_license[\s\S]*to service_role/);
   assert.match(screen, /Cash payment physically receive/);
