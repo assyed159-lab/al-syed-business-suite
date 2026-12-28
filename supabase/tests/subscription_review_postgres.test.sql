@@ -10,6 +10,10 @@ values
   '{"full_name":"Test Platform Reviewer"}'::jsonb,
   '{"platform_admin":true}'::jsonb);
 
+-- Simulate the Auth email-confirmation event that fires the owner provisioning trigger.
+update auth.users set email_confirmed_at=now()
+where id='40000000-0000-4000-8000-000000000001';
+
 do $onboarding$
 declare
   v_business_id uuid;
