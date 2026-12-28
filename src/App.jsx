@@ -439,7 +439,7 @@ export default function App() {
   }
 
   const isAdmin = user?.role === "admin";
-  const isGroupAdmin = ["owner", "manager"].includes(user?.group_role);
+  const isGroupAdmin = user?.group_role === "owner";
   const isPlatformAdmin = user?.platform_admin === true;
   const activationBlocked = user?.device_activation_status === "blocked";
   const subscriptionExpired = isBusinessSubscriptionExpired(businessSubscription);
