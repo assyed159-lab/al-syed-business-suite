@@ -159,7 +159,7 @@ begin
   '40000000-0000-4000-8000-000000000002',
   'staff',
   '{"view":true,"create":true,"edit":false,"delete":false,
-    "customers":{"issue_store_credit":true,"redeem_store_credit":false}}'::jsonb
+    "customers":{"view_financials":true,"issue_store_credit":true,"redeem_store_credit":false}}'::jsonb
  );
  if v_result->'permissions'->'customers'->>'view_financials'<>'true'
     or v_result->'permissions'->'customers'->>'issue_store_credit'<>'true'
