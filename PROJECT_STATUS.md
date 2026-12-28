@@ -1,3 +1,12 @@
+## Current-main feature checkpoints — 2026-12-28
+
+- PR #234 Owner self-registration / one-time 14-day first-shop trial: https://github.com/assyed159-lab/al-syed-business-suite/pull/234. Head `03564a97a5311d78fb1039813310e45613b6e0ee`; **10/10 workflows passed**, including Owner Registration PostgreSQL run #14 (`52252543330`) and application Build #2076 (`52252543103`). PR remains Draft: live Supabase Auth/email confirmation and production migration are not enabled.
+- PR #235 Hamdan Shah multi-business authorization and paid-AI safeguards: https://github.com/assyed159-lab/al-syed-business-suite/pull/235. Head `8ebc7ef5e16f1fef1ce3e64b8d5a928fdd1977a6`; **10/10 workflows passed**, including Business Agent Deno Check #9 (`52252924342`) and application Build #2077 (`52252924295`). PR remains Draft; no Edge Function deployed, paid secret configured or AI provider call made.
+- PR #236 Customer Store Credit separate issue/redeem permissions: https://github.com/assyed159-lab/al-syed-business-suite/pull/236. Ported from latest main `cc7ab8360e2fd52b9a72600c97fe706871e244d5`; **10/10 workflows passed** on head `672ee5f31f1df0ec6045241e26545df036402da0`, including dedicated PostgreSQL permission run #26 (`52253484176`) and app Build #2079 (`52253484101`). PR is mergeable but remains Draft pending isolated staging and explicit owner authorization for the financial permission migration.
+- Stale duplicates #198, #200, #214 and #215 were closed as superseded by current-main ports #236, #234, #235 and #236 respectively. No stale branch was merged or deployed.
+- Next dependency: port and verify device licensing / secure subscription payments on top of the owner-onboarding branch; preserve the dependency chain and do not activate live payments or production entitlement migrations.
+- No production migration, Auth setting, Edge Function, account, customer credit, payment, subscription or financial record changed. No paid Supabase branch, AI provider or other paid resource created.
+
 ## Current-main verification — Owner onboarding and Hamdan Shah (2026-12-28)
 
 - PR #234 Owner self-registration / 14-day trial was rebased onto latest main as `03564a97a5311d78fb1039813310e45613b6e0ee`. All **10/10 workflows passed** on that rebased head, including Owner Registration PostgreSQL run #14 (`52252543330`) and application Build #2076 (`52252543103`). The PR remains Draft pending real Supabase staging and email-delivery verification; production Auth/migration/signup activation remains untouched.
