@@ -744,9 +744,9 @@ begin
 end;
 $voucher_permission_provisioning$;
 
-select set_config('request.jwt.claim.role','authenticated',false);
-select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
-
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
 do $voucher_view_and_default_deny$
 declare v_count integer;
 begin
@@ -762,6 +762,7 @@ begin
   if v_count<>1 then raise exception 'Voucher view grant should expose only the assigned branch voucher'; end if;
 end;
 $voucher_view_and_default_deny$;
+commit;
 
 begin;
 set local role authenticated;
