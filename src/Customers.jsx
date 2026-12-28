@@ -102,7 +102,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
         if (!session.online) throw new Error("Customer records ke liye online Supabase login zaroori hai.");
         if (!branchId) throw new Error("Pehle active branch select karein.");
         const [rows, credits] = await Promise.all([
-          getCloudBranchCustomers(branchId, { includeFinancials: canViewFinancials }),
+          getCloudBranchCustomers(branchId),
           canViewFinancials ? getCloudBranchStoreCredits(branchId) : Promise.resolve([])
         ]);
         if (!active) return;
@@ -240,7 +240,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
       if (!result?.success || !result?.customer_id) {
         throw new Error("Database ne customer profile confirmation return nahi ki.");
       }
-      const rows = await getCloudBranchCustomers(branchId, { includeFinancials: canViewFinancials });
+      const rows = await getCloudBranchCustomers(branchId);
       setCustomers(rows);
       setCloudCustomersStatus("ready");
       profileKeyRef.current = null;
@@ -512,9 +512,6 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   // Starter loyalty rule: 1 point for every Rs. 100 of completed customer sales.
   // Points are calculated from saved invoices, so old sales are included automatically.
   const loyaltyPoints = (customer) => {
-    if (cloudCustomersStatus === "ready" && customer.loyalty_points != null) {
-      return Math.max(0, Number(customer.loyalty_points) || 0);
-    }
     return customerSales(customer).reduce((sum, sale) =>
       sum + Number(sale.loyaltyPointsEarned ?? calculateLoyaltyPoints(sale.total, sale.customerId ?? customer.id)), 0);
   };
