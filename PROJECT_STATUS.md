@@ -1002,3 +1002,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Live app: https://assyed159-lab.github.io/al-syed-business-suite/.
 - Camera scanner behavior was not changed: mobile POS and Inventory camera scanning remain preserved; laptop camera scanning remains intentionally removed per owner request.
 - Frontend-only change. No production Supabase schema, authentication, payments, subscriptions, inventory, sales, cash ledger or financial records were changed.
+
+
+## Development checkpoint — current-main review (2026-12-28)
+
+- Verified current `main` at `1421c3e93b316bc0c42bf0078323659561c19f34`. The latest POS manual-search Add-button fix remains merged and deployed; mobile POS and Inventory scanning remain preserved, while laptop camera scanning remains intentionally disabled per owner decision.
+- Rechecked all open pull requests against the current repository state. The active feature candidates remain drafts: #195 POS tax/split tender, #199 paid white-label branding, #200 owner registration/trial, #201 device licensing/payments, #202 additional-shop licensing, #214 Hamdan access/paid-AI safeguards, and #215 separate Store Credit permissions.
+- #215 has a green disposable PostgreSQL/CI validation history, but its migration changes SECURITY DEFINER authorization and trusted staff provisioning. It remains draft and is not approved for production rollout. The PR itself states that real isolated Supabase staging and explicit owner authorization are required.
+- #195 changes financial checkout/return RPCs and ledger behavior; #199 changes Storage and trusted entitlement handling; #200–#202 change Auth provisioning, subscription/device enforcement and payment approval; #214 changes Edge Function authorization and AI provider cost controls. CI/disposable fixtures alone do not verify real Supabase Auth, RLS, Storage, Edge Function secrets or live financial behavior.
+- No production Supabase migration, Edge Function, secret, Auth metadata, subscription, payment, customer credit, stock, sales or financial record was changed during this review. No paid Supabase branch or other paid resource was created.
+- Next safe gate: obtain an isolated, no-cost staging environment and verify the sensitive integrations there. Production rollout of financial/security/payment/auth changes still requires explicit owner authorization after review. Do not mark the app ready for live shop testing until these gates and end-to-end acceptance checks are complete.
