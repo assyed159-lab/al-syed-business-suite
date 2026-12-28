@@ -318,18 +318,6 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   const totalDue = (customer) =>
     customerSales(customer).reduce((sum, sale) => sum + Math.max(0, Number(sale.remaining || 0)), 0);
 
-  const sortedCustomers = useMemo(() => {
-    const rows = filteredCustomers.slice();
-    const compareText = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "en", { sensitivity: "base" });
-    rows.sort((a, b) => {
-      if (customerSort === "sales-desc") return totalSales(b) - totalSales(a) || compareText(a, b);
-      if (customerSort === "due-desc") return totalDue(b) - totalDue(a) || compareText(a, b);
-      if (customerSort === "points-desc") return loyaltyPoints(b) - loyaltyPoints(a) || compareText(a, b);
-      return compareText(a, b);
-    });
-    return rows;
-  }, [filteredCustomers, customerSort, cloudSales, cloudSalesStatus]);
-
   const collectCustomerPayment = async (sale) => {
     if (!canCreatePayment) return window.alert("Aapko customer payment record karne ki permission nahi di gayi.");
     const outstanding = Math.max(0, Number(sale.remaining || 0));
@@ -512,6 +500,18 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
     return customerSales(customer).reduce((sum, sale) =>
       sum + Number(sale.loyaltyPointsEarned ?? calculateLoyaltyPoints(sale.total, sale.customerId ?? customer.id)), 0);
   };
+
+  const sortedCustomers = useMemo(() => {
+    const rows = filteredCustomers.slice();
+    const compareText = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "en", { sensitivity: "base" });
+    rows.sort((a, b) => {
+      if (customerSort === "sales-desc") return totalSales(b) - totalSales(a) || compareText(a, b);
+      if (customerSort === "due-desc") return totalDue(b) - totalDue(a) || compareText(a, b);
+      if (customerSort === "points-desc") return loyaltyPoints(b) - loyaltyPoints(a) || compareText(a, b);
+      return compareText(a, b);
+    });
+    return rows;
+  }, [filteredCustomers, customerSort, cloudSales, cloudSalesStatus]);
 
   const outstandingCustomerDues = customers.reduce((sum, customer) => sum + totalDue(customer), 0);
   const creditSummary = summarizeCustomerCredits(customerCredits);
