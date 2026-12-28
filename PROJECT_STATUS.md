@@ -1388,3 +1388,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - PR #237 latest head after the invitation-session hardening documentation update: `fdcf2e456826f94ec93f6aa32c48d9e085f182ed`.
 - All 3/3 workflows passed on the code commit immediately before that documentation-only commit: Node suite + production build (run #52267681946), disposable PostgreSQL migrations/integration (run #52267681871), and Edge Function Deno check (run #52267681939). The latest documentation commit was also included in a fresh 3/3 run set: Node/build #52267814642, PostgreSQL #52267814541, Deno #52267814672; all succeeded.
+
+## Production entitlement bypass confirmed — 2026-12-28 (read-only, high priority)
+
+- A direct read-only production query confirms `public.business_subscriptions` and `public.business_subscription_entitlements` do not exist in the live project.
+- `authenticated` currently has EXECUTE on `public.create_business(text)`; `anon` does not. The live function is SECURITY DEFINER and its body only checks `auth.uid()` plus a non-empty name before inserting a business and admin membership. It does not require a paid subscription, trial entitlement, or platform-admin approval.
+- This means the legacy RPC remains a potential route for any signed-in user to create an unlicensed business while the new subscription entitlement chain is absent. The draft PR #237 migration `202612270006_additional_paid_shop_licensing.sql` explicitly revokes EXECUTE on this legacy function, and the later entitlement migration adds write enforcement, but neither is live.
+- Treat subscription activation and commercial shop onboarding as **not production-ready** until the ordered migrations and function revocation are reviewed and applied in a controlled, owner-approved rollout. Do not apply only the revoke or the entitlement chain ad hoc: confirm whether any legacy client still calls the RPC, run the complete staging migration suite, and verify existing shop access before rollout.
+- No production data, schema, function privileges, Auth settings, secrets, or paid resources were changed during this inspection.
