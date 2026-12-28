@@ -1,6 +1,9 @@
 name: Owner Registration and 14-Day Trial PostgreSQL Check
 
 on:
+  push:
+    branches:
+      - feature/owner-registration-trial-staff-voucher-stack-20261228
   pull_request:
     branches:
       - main
