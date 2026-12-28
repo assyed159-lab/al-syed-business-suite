@@ -1,6 +1,29 @@
 -- Disposable PostgreSQL fixture for Customer Store Credit permission migration.
 \ir inventory_permissions_postgres_fixture.sql
 
+-- Minimal read-side financial tables for branch-scoped visibility tests.
+create table public.customer_store_credits (
+ id uuid primary key default gen_random_uuid(),
+ business_id uuid not null,
+ branch_id uuid not null,
+ customer_id uuid not null,
+ remaining numeric(14,2) not null default 0
+);
+create table public.customer_store_credit_transactions (
+ id uuid primary key default gen_random_uuid(),
+ business_id uuid not null,
+ branch_id uuid not null,
+ credit_id uuid not null,
+ amount numeric(14,2) not null default 0
+);
+alter table public.customer_store_credits enable row level security;
+alter table public.customer_store_credit_transactions enable row level security;
+grant select on public.customer_store_credits, public.customer_store_credit_transactions to authenticated;
+create policy customer_store_credits_branch_select on public.customer_store_credits
+ for select to authenticated using (public.has_branch_access(business_id,branch_id,'view'));
+create policy customer_store_credit_transactions_branch_select on public.customer_store_credit_transactions
+ for select to authenticated using (public.has_branch_access(business_id,branch_id,'view'));
+
 -- Minimal transaction RPCs preserve the authorization anchors from production.
 create function public.issue_customer_store_credit(
  p_business_id uuid,p_idempotency_key uuid,p_payload jsonb
