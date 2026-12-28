@@ -66,3 +66,10 @@ test("Invoices clears tenant logo on business switch and ignores stale branding 
   assert.match(invoicesUi, /window\.removeEventListener\("businessContextChanged", loadBusinessBranding\)/);
   assert.match(invoicesUi, /setBranding\(null\)/);
 });
+
+
+test("Settings ignores stale logo upload and removal results after a business switch", () => {
+  const settingsUi = readFileSync(new URL("../src/Settings.jsx", import.meta.url), "utf8");
+  assert.equal((settingsUi.match(/const requestedBusinessId = getCloudSessionContext\(\)\.businessId/g) || []).length, 2);
+  assert.equal((settingsUi.match(/if \(getCloudSessionContext\(\)\.businessId !== requestedBusinessId\) return;/g) || []).length, 4);
+});
