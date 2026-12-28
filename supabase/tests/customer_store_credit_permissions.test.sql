@@ -37,6 +37,27 @@ begin
   'customers','issue_store_credit',null
  ) then raise exception 'Legacy branch create must not grant store credit issue'; end if;
 
+ -- An explicit permission on another business or an inactive branch must not
+ -- authorize an operation against the requested business/branch pair.
+ begin
+  perform public.issue_customer_store_credit(
+   '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000002')
+  );
+  raise exception 'Cross-business branch permission unexpectedly authorized store credit';
+ exception when others then
+  if sqlerrm<>'Customer store credit issue permission required' then raise; end if;
+ end;
+ begin
+  perform public.issue_customer_store_credit(
+   '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
+   jsonb_build_object('branch_id','20000000-0000-4000-8000-000000000003')
+  );
+  raise exception 'Inactive branch permission unexpectedly authorized store credit';
+ exception when others then
+  if sqlerrm<>'Customer store credit issue permission required' then raise; end if;
+ end;
+
  begin
   perform public.issue_customer_store_credit(
    '10000000-0000-4000-8000-000000000001',gen_random_uuid(),
