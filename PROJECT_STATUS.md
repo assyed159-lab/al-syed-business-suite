@@ -1,3 +1,10 @@
+## Customer financial visibility — stronger default-deny verified (2026-12-28)
+
+- Draft PR #241 adds a separate `customers.view_financials` permission. Customer balances and credit-ledger SELECT policies require this exact action or business-admin status; the Customers UI avoids fetching/exporting financial fields when the permission is absent.
+- Strengthened the PostgreSQL fixture: staff has a real legacy branch `view=true` grant, and the same user has `view_financials` only in a different business. The tests prove neither generic view nor cross-tenant permission exposes the target business's store-credit balance/ledger; an explicit grant in the correct branch permits access.
+- Exact head `11b5f3a8967d531d784a1ecc910ae95747343ad2`: all **3/3 workflows passed** — PostgreSQL migration/RLS integration (`52281668263`), staff-invitation Deno check (`52281668165`), and application build/PWA checks (`52281668310`).
+- PR #241 remains Draft and stacked on PR #236. No production RLS policy, customer financial row, or live business data changed. Apply only after ordered migration review and explicit owner approval.
+
 ## Current-main verification — Owner onboarding and Hamdan Shah (2026-12-28)
 
 - PR #234 Owner self-registration / 14-day trial was rebased onto latest main as `03564a97a5311d78fb1039813310e45613b6e0ee`. All **10/10 workflows passed** on that rebased head, including Owner Registration PostgreSQL run #14 (`52252543330`) and application Build #2076 (`52252543103`). The PR remains Draft pending real Supabase staging and email-delivery verification; production Auth/migration/signup activation remains untouched.

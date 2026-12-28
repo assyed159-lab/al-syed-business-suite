@@ -8,7 +8,14 @@ insert into public.business_members(business_id,user_id,role)
  values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002','staff');
 insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions)
  values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
- '40000000-0000-4000-8000-000000000002','staff','{"create":true}');
+ '40000000-0000-4000-8000-000000000002','staff','{"view":true,"create":true}');
+
+insert into public.customer_store_credits(id,business_id,branch_id,customer_id,remaining)
+ values ('60000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
+ '20000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001',125.00);
+insert into public.customer_store_credit_transactions(business_id,branch_id,credit_id,amount)
+ values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+ '60000000-0000-4000-8000-000000000001',125.00);
 
 -- Give the same staff user an explicit issue grant in a different business
 -- and in an inactive branch. The RPC must still bind the requested branch to
@@ -22,12 +29,28 @@ insert into public.branches(id,business_id,name,is_active)
 insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions)
  values
  ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002',
-  '40000000-0000-4000-8000-000000000002','staff','{"customers":{"issue_store_credit":true}}'),
+  '40000000-0000-4000-8000-000000000002','staff','{"view":true,"customers":{"view_financials":true,"issue_store_credit":true}}'),
  ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000003',
   '40000000-0000-4000-8000-000000000002','staff','{"customers":{"issue_store_credit":true}}');
 
 select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
 select set_config('request.jwt.claim.role','authenticated',false);
+
+-- A legacy branch view grant must not expose store-credit balances or ledger history.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $financial_visibility_default_deny$
+declare v_credits integer; v_transactions integer;
+begin
+ select count(*) into v_credits from public.customer_store_credits;
+ select count(*) into v_transactions from public.customer_store_credit_transactions;
+ if v_credits<>0 or v_transactions<>0 then
+  raise exception 'Customer financial records leaked without customers.view_financials';
+ end if;
+end;
+$financial_visibility_default_deny$;
+commit;
 
 do $permission_checks$
 declare v_result jsonb;
@@ -136,11 +159,12 @@ begin
   '40000000-0000-4000-8000-000000000002',
   'staff',
   '{"view":true,"create":true,"edit":false,"delete":false,
-    "customers":{"issue_store_credit":true,"redeem_store_credit":false}}'::jsonb
+    "customers":{"view_financials":true,"issue_store_credit":true,"redeem_store_credit":false}}'::jsonb
  );
- if v_result->'permissions'->'customers'->>'issue_store_credit'<>'true'
+ if v_result->'permissions'->'customers'->>'view_financials'<>'true'
+    or v_result->'permissions'->'customers'->>'issue_store_credit'<>'true'
     or v_result->'permissions'->'customers'->>'redeem_store_credit'<>'false' then
-  raise exception 'Staff provisioning did not preserve separate Customer Store Credit actions';
+  raise exception 'Staff provisioning did not preserve Customer financial visibility and separate Store Credit actions';
  end if;
  begin
   perform public.assign_branch_staff_membership(
@@ -156,5 +180,21 @@ begin
  end;
 end;
 $provisioning$;
+
+select set_config('request.jwt.claim.role','authenticated',false);
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $financial_visibility_granted$
+declare v_credits integer; v_transactions integer;
+begin
+ select count(*) into v_credits from public.customer_store_credits;
+ select count(*) into v_transactions from public.customer_store_credit_transactions;
+ if v_credits<>1 or v_transactions<>1 then
+  raise exception 'Explicit customers.view_financials grant did not expose branch financial records';
+ end if;
+end;
+$financial_visibility_granted$;
+commit;
 
 select 'Customer Store Credit PostgreSQL permission checks passed' as result;

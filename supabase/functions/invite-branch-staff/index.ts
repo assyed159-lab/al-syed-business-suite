@@ -100,7 +100,7 @@ Deno.serve(async (req: Request) => {
   }
   const cashRegisterActions = ["view", "request_cash_in", "request_cash_out", "approve", "reject"];
   const reportsActions = ["view", "export"];
-  const customerStoreCreditActions = ["issue_store_credit", "redeem_store_credit"];
+  const customerStoreCreditActions = ["view_financials", "issue_store_credit", "redeem_store_credit"];
   if (input.permissions?.sales && typeof input.permissions.sales === "object" && !Array.isArray(input.permissions.sales)) {
     const salesInput = input.permissions.sales as Record<string, unknown>;
     permissions.sales = Object.fromEntries(
