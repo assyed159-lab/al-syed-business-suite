@@ -9,6 +9,7 @@ import {
   getCloudSessionContext
 } from "./supabase.js";
 import { normalizeWhatsAppNumber, buildWhatsAppInvoiceMessage } from "./whatsappUtils.js";
+import { buildCsv } from "./csvExportUtils.js";
 import {
   Search, Printer, Eye, MessageCircle, Settings,
   RefreshCw, X, FileText, Receipt
@@ -313,6 +314,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   const [exchanges, setExchanges] = useState([]);
   const [storeCredits, setStoreCredits] = useState([]);
   const [search, setSearch] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState("all");
   const [selected, setSelected] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [cloudStatus, setCloudStatus] = useState("loading");
@@ -415,13 +417,52 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return sales;
-
-    return sales.filter(sale =>
-      String(sale.id || "").toLowerCase().includes(q) ||
-      String(sale.customer || "").toLowerCase().includes(q)
+    return sales.filter(sale => {
+      const remaining = sale.remaining !== undefined && sale.remaining !== null
+        ? Number(sale.remaining || 0)
+        : Math.max(0, Number(sale.total || 0) - Number(sale.received || 0));
+      const received = Number(sale.received || 0);
+      const matchesPayment = paymentFilter === "all" ||
+        (paymentFilter === "paid" && remaining <= 0) ||
+        (paymentFilter === "partial" && remaining > 0 && received > 0) ||
+        (paymentFilter === "unpaid" && remaining > 0 && received <= 0);
+      const matchesSearch = !q || [
+        sale.id, sale.customer, sale.date, sale.createdAt, sale.paymentMethod
+      ].some(value => String(value ?? "").toLowerCase().includes(q));
+      return matchesPayment && matchesSearch;
+    }).slice().sort((a, b) =>
+      new Date(b.date || b.createdAt || 0).getTime() - new Date(a.date || a.createdAt || 0).getTime()
     );
-  }, [sales, search]);
+  }, [sales, search, paymentFilter]);
+
+  const exportVisibleInvoices = () => {
+    if (cloudStatus !== "ready" || !filtered.length) return;
+    const rows = [
+      ["Invoice Number", "Invoice Date", "Customer", "Total (PKR)", "Received (PKR)", "Remaining (PKR)", "Payment Method", "Item Count"],
+      ...filtered.map(sale => [
+        invoiceNumber(sale),
+        sale.date || sale.createdAt || "",
+        sale.customer || "Walk-in Customer",
+        Number(sale.total || 0),
+        Number(sale.received || 0),
+        sale.remaining !== undefined && sale.remaining !== null
+          ? Number(sale.remaining || 0)
+          : Math.max(0, Number(sale.total || 0) - Number(sale.received || 0)),
+        sale.paymentMethod || "",
+        Array.isArray(sale.items) ? sale.items.length : 0
+      ])
+    ];
+    const blob = new Blob([buildCsv(rows)], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const dateLabel = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    link.download = "al-syed-invoices-" + (branchId || "branch") + "-" + dateLabel + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   const updateSetting = (key, value) => {
     const next = { ...settings, [key]: value };
@@ -534,6 +575,19 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
               style={ui.searchInput}
             />
           </div>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--text-secondary, #64748b)" }}>
+            Payment status
+            <select aria-label="Filter invoices by payment status" style={ui.control} value={paymentFilter} onChange={e => setPaymentFilter(e.target.value)}>
+              <option value="all">All invoices</option>
+              <option value="paid">Paid</option>
+              <option value="partial">Partially paid</option>
+              <option value="unpaid">Unpaid</option>
+            </select>
+          </label>
+          <span style={{ fontSize: 12, color: "var(--text-secondary, #64748b)" }}>{filtered.length} shown / {sales.length} total</span>
+          <button style={ui.settingsButton} onClick={exportVisibleInvoices} disabled={cloudStatus !== "ready" || !filtered.length} title="Export currently visible invoices to CSV">
+            <FileText size={17}/> Export Visible CSV
+          </button>
           <button style={ui.settingsButton} onClick={() => setShowSettings(!showSettings)}>
             <Settings size={17}/> Invoice Settings
           </button>
