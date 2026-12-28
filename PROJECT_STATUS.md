@@ -1,9 +1,10 @@
-## Continuation checkpoint — 2026-12-28 (Customer directory export)
+## Continuation checkpoint — 2026-12-28 (Customer directory export merged)
 
-- PR #229 opened on head `171835c042c2bc853f87ba72e23db84b9350d22e`; CI pending.
+- PR #229 merged as `39d17bfde89275e5b0134f558bd201235fe6fa72` after **10/10 CI checks passed** and clean mergeable state.
 - Adds Export Visible CSV to Customer Directory, respecting search, membership filter and sort order. Exports customer name, membership, purchase count, sales total, loyalty points and outstanding balance; excludes phone numbers, addresses and notes.
 - Uses shared CSV helper for UTF-8 BOM, quoting and spreadsheet formula-injection protection. Disabled until customer and sales cloud data are ready or no rows match.
 - Read-only branch-scoped summary export; no customer profiles, credit, loyalty balances, payments, sales or ledger records changed.
+- Exact-main build and Pages deployment for this merge and status update pending verification.
 
 ## Continuation checkpoint — 2026-12-28 (Purchase and supplier payment CSV exports)
 
