@@ -104,27 +104,41 @@ export default function Settings() {
 
   useEffect(() => {
     let active = true;
-    const session = getCloudSessionContext();
-    if (!session.online) {
-      setBrandingStatus("offline");
-      return () => { active = false; };
-    }
-    setBrandingStatus("loading");
-    getCloudBusinessBranding()
-      .then(result => {
-        if (!active) return;
-        setBranding(result);
-        setBrandingStatus("ready");
-      })
-      .catch(error => {
-        if (!active) return;
-        setBranding(null);
-        setBrandingStatus("unavailable");
-        setBrandingMessage(
-          error?.message || "White-label branding abhi configure nahi hui."
-        );
-      });
-    return () => { active = false; };
+    let requestVersion = 0;
+
+    const loadBranding = () => {
+      const version = ++requestVersion;
+      setBranding(null);
+      setBrandingMessage("");
+      const session = getCloudSessionContext();
+      if (!session.online) {
+        setBrandingStatus("offline");
+        return;
+      }
+
+      setBrandingStatus("loading");
+      getCloudBusinessBranding()
+        .then(result => {
+          if (!active || version !== requestVersion) return;
+          setBranding(result);
+          setBrandingStatus("ready");
+        })
+        .catch(error => {
+          if (!active || version !== requestVersion) return;
+          setBranding(null);
+          setBrandingStatus("unavailable");
+          setBrandingMessage(
+            error?.message || "White-label branding abhi configure nahi hui."
+          );
+        });
+    };
+
+    loadBranding();
+    window.addEventListener("businessContextChanged", loadBranding);
+    return () => {
+      active = false;
+      window.removeEventListener("businessContextChanged", loadBranding);
+    };
   }, [reloadKey]);
 
   const handleLogoUpload = async event => {
