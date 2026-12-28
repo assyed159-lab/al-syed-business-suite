@@ -162,13 +162,18 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    let requestVersion = 0;
     const loadBranding = async () => {
-      if (!user || user.offline) { setBusinessBranding(null); return; }
+      const version = ++requestVersion;
+      setBusinessBranding(null);
+      if (!user || user.offline) return;
       try {
         const result = await getCloudBusinessBranding();
-        if (active) setBusinessBranding(result?.enabled && result?.logoUrl ? result : null);
+        if (active && version === requestVersion) {
+          setBusinessBranding(result?.enabled && result?.logoUrl ? result : null);
+        }
       } catch {
-        if (active) setBusinessBranding(null);
+        if (active && version === requestVersion) setBusinessBranding(null);
       }
     };
     loadBranding();
@@ -176,6 +181,7 @@ export default function App() {
     window.addEventListener("businessContextChanged", loadBranding);
     return () => {
       active = false;
+      requestVersion += 1;
       window.removeEventListener("businessBrandingUpdated", loadBranding);
       window.removeEventListener("businessContextChanged", loadBranding);
     };
