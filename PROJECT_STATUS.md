@@ -1,3 +1,8 @@
+## Deployment verification — 2026-12-28
+
+- PR #223 expense history search/category filters and safe visible-row CSV export are now **live**. Exact-main checkpoint `518d5391dd5ea7433f7a99d71205d852032f8088`: Build run #2021 (`52246965084`) passed and Pages Deploy run #833 (`52246965098`) passed.
+- PR #224 voucher code search/status filters is open; CI is running. Read-only filtering only; voucher creation, redemption and deletion behavior unchanged.
+
 ## Continuation checkpoint — 2026-12-28 (Supplier and expense history exports deployed)
 
 - PR #222 supplier register filtered CSV export passed 10/10 checks; squash merge `11d9e0f4b595b16ef95dd688b3c60682c1782fd5`. Follow-up `PROJECT_STATUS.md` commit `b119c05b8a2bc535ceb996b23edf25841d52db41` Build #2019 and Pages Deploy #831 both completed successfully. Supplier export is live.
