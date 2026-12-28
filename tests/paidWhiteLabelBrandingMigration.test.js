@@ -55,3 +55,14 @@ test("App header branding clears on business switch and ignores stale tenant res
   assert.match(appUi, /window\.addEventListener\("businessContextChanged", loadBranding\)/);
   assert.match(appUi, /window\.removeEventListener\("businessContextChanged", loadBranding\)/);
 });
+
+
+test("Invoices clears tenant logo on business switch and ignores stale branding responses", () => {
+  const invoicesUi = readFileSync(new URL("../src/Invoices.jsx", import.meta.url), "utf8");
+  assert.match(invoicesUi, /let brandingRequestVersion = 0/);
+  assert.match(invoicesUi, /version === brandingRequestVersion/);
+  assert.match(invoicesUi, /brandingRequestVersion \+= 1/);
+  assert.match(invoicesUi, /window\.addEventListener\("businessContextChanged", loadBusinessBranding\)/);
+  assert.match(invoicesUi, /window\.removeEventListener\("businessContextChanged", loadBusinessBranding\)/);
+  assert.match(invoicesUi, /setBranding\(null\)/);
+});
