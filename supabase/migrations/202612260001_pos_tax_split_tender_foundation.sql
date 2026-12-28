@@ -70,6 +70,9 @@ declare
 $decl$;
   v_old_totals text := $old$
   v_discount := round(v_manual_discount + v_voucher_discount, 2);
+  if v_discount > 0 and not public.has_branch_module_access(p_business_id, v_branch_id, 'sales', 'discount', 'create') then
+    raise exception 'Sales discount permission required';
+  end if;
   v_total := round(v_subtotal - v_discount, 2);
   v_loyalty_points := case when v_customer_id is null then 0 else floor(v_total / 100)::integer end;
   v_applied := least(v_received, v_total);
@@ -79,129 +82,24 @@ $decl$;
 $old$;
   v_new_totals text := $new$
   v_discount := round(v_manual_discount + v_voucher_discount, 2);
+  if v_discount > 0 and not public.has_branch_module_access(p_business_id, v_branch_id, 'sales', 'discount', 'create') then
+    raise exception 'Sales discount permission required';
+  end if;
   v_discounted_amount := round(v_subtotal - v_discount, 2);
-
-  select coalesce(bs.pos_tax_enabled, false),
-         coalesce(bs.pos_tax_rate, 0),
-         coalesce(bs.pos_tax_label, 'Tax'),
-         coalesce(bs.pos_tax_mode, 'exclusive')
-    into v_tax_enabled, v_tax_rate, v_tax_label, v_tax_mode
-  from public.business_settings bs
-  where bs.business_id = p_business_id;
-
-  if not found then
-    v_tax_enabled := false;
-    v_tax_rate := 0;
-    v_tax_label := 'Tax';
-    v_tax_mode := 'exclusive';
-  end if;
-
-  if v_tax_rate < 0 or v_tax_rate > 100
-     or v_tax_mode not in ('exclusive','inclusive')
-     or pg_catalog.length(v_tax_label) > 40 then
-    raise exception 'Business POS tax settings are invalid';
-  end if;
-
-  v_taxable_base := case
-    when not v_tax_enabled or v_tax_rate = 0 then v_discounted_amount
-    when v_tax_mode = 'inclusive' then round(v_discounted_amount / (1 + v_tax_rate / 100), 2)
-    else v_discounted_amount
-  end;
-  v_tax_amount := case
-    when not v_tax_enabled or v_tax_rate = 0 then 0
-    when v_tax_mode = 'inclusive' then round(v_discounted_amount - v_taxable_base, 2)
-    else round(v_taxable_base * v_tax_rate / 100, 2)
-  end;
-  v_total := case
-    when v_tax_mode = 'inclusive' then v_discounted_amount
-    else round(v_discounted_amount + v_tax_amount, 2)
-  end;
-
-  v_payment_allocations := case
-    when pg_catalog.jsonb_typeof(p_payload->'payment_allocations') = 'array'
-      then p_payload->'payment_allocations'
-    when v_received > 0 then pg_catalog.jsonb_build_array(
-      pg_catalog.jsonb_build_object('method', v_payment_method, 'amount', least(v_received, v_total))
-    )
-    else '[]'::jsonb
-  end;
-
-  if pg_catalog.jsonb_array_length(v_payment_allocations) > 10 then
-    raise exception 'A sale can have at most 10 payment allocations';
-  end if;
-
-  v_cash_received := case
-    when pg_catalog.jsonb_typeof(p_payload->'payment_allocations') = 'array'
-      then coalesce(nullif(p_payload->>'cash_received','')::numeric, 0)
-    when v_payment_method = 'cash' then v_received
-    else 0
-  end;
-  if v_cash_received < 0 or v_cash_received > 999999999999 then
-    raise exception 'Physical cash received amount is invalid';
-  end if;
-
-  v_applied := 0;
-  v_cash_applied := 0;
-  v_payment_count := 0;
-  v_normalized_payment_allocations := '[]'::jsonb;
-  for v_payment_entry in
-    select value from pg_catalog.jsonb_array_elements(v_payment_allocations)
-  loop
-    v_payment_method_input := lower(pg_catalog.btrim(coalesce(v_payment_entry->>'method','')));
-    v_payment_amount := round(coalesce(nullif(v_payment_entry->>'amount','')::numeric,0),2);
-    if v_payment_method_input not in ('cash','jazzcash','easypaisa','bank','card','other')
-       or v_payment_amount <= 0 or v_payment_amount > 999999999999 then
-      raise exception 'Each payment needs a supported method and a positive amount';
-    end if;
-    v_payment_count := v_payment_count + 1;
-    v_applied := round(v_applied + v_payment_amount,2);
-    if v_payment_method_input = 'cash' then
-      v_cash_applied := round(v_cash_applied + v_payment_amount,2);
-    end if;
-    v_normalized_payment_allocations := v_normalized_payment_allocations ||
-      pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
-        'method',v_payment_method_input,'amount',v_payment_amount
-      ));
-  end loop;
-
-  if v_applied > v_total then
-    raise exception 'Payment allocations cannot exceed the invoice total';
-  end if;
-  if pg_catalog.jsonb_typeof(p_payload->'payment_allocations') = 'array'
-     and round(v_received,2) <> v_applied then
-    raise exception 'Received total must equal the sum of payment allocations';
-  end if;
-  if v_cash_received < v_cash_applied then
-    raise exception 'Cash received cannot be less than the cash allocation';
-  end if;
-  if v_cash_applied = 0 and v_cash_received > 0 then
-    raise exception 'Physical cash received requires a cash payment allocation';
-  end if;
-
-  if v_payment_count = 1 then
-    v_payment_method := v_normalized_payment_allocations->0->>'method';
-  elsif v_payment_count > 1 then
-    v_payment_method := 'other';
-  end if;
-
-  v_received := v_applied;
-  v_change := greatest(round(v_cash_received - v_cash_applied,2),0);
-  v_remaining := greatest(round(v_total - v_applied,2),0);
-  v_loyalty_points := case when v_customer_id is null then 0 else floor(v_taxable_base / 100)::integer end;
-  v_profit := round(v_taxable_base - v_cost,2);
 $new$;
   v_old_sales_insert text := $old$
   insert into public.sales (
     business_id, branch_id, customer_id, invoice_number, customer_name,
     subtotal, discount, total, received, remaining, change_amount,
     cost, profit, notes, manual_discount, voucher_discount, voucher_code,
-    loyalty_points_earned, payment_method
+    loyalty_points_earned, payment_method, customer_phone, customer_address
   ) values (
     p_business_id, v_branch_id, v_customer_id, v_invoice_number,
     coalesce(v_customer_name, (select c.name from public.customers c where c.id = v_customer_id and c.business_id = p_business_id)),
     v_subtotal, v_discount, v_total, v_applied, v_remaining, v_change,
     v_cost, v_profit, nullif(p_payload->>'notes', ''), v_manual_discount,
-    v_voucher_discount, v_voucher_code, v_loyalty_points, v_payment_method
+    v_voucher_discount, v_voucher_code, v_loyalty_points, v_payment_method,
+    v_customer_phone, v_customer_address
   ) returning id into v_sale_id;
 $old$;
   v_new_sales_insert text := $new$
@@ -209,14 +107,15 @@ $old$;
     business_id, branch_id, customer_id, invoice_number, customer_name,
     subtotal, discount, total, received, remaining, change_amount,
     cost, profit, notes, manual_discount, voucher_discount, voucher_code,
-    loyalty_points_earned, payment_method, taxable_base, tax_amount,
-    tax_rate, tax_label, tax_mode
+    loyalty_points_earned, payment_method, customer_phone, customer_address,
+    taxable_base, tax_amount, tax_rate, tax_label, tax_mode
   ) values (
     p_business_id, v_branch_id, v_customer_id, v_invoice_number,
     coalesce(v_customer_name, (select c.name from public.customers c where c.id = v_customer_id and c.business_id = p_business_id)),
     v_subtotal, v_discount, v_total, v_applied, v_remaining, v_change,
     v_cost, v_profit, nullif(p_payload->>'notes', ''), v_manual_discount,
     v_voucher_discount, v_voucher_code, v_loyalty_points, v_payment_method,
+    v_customer_phone, v_customer_address,
     v_taxable_base, v_tax_amount, case when v_tax_enabled then v_tax_rate else 0 end,
     v_tax_label, v_tax_mode
   ) returning id into v_sale_id;
