@@ -5,6 +5,10 @@ alter table public.business_subscriptions
   alter column trial_started_at drop not null,
   alter column trial_ends_at drop not null;
 
+-- Granted only by trusted server-side payment review after approval.
+alter table public.business_subscriptions
+  add column if not exists white_label_enabled boolean not null default false;
+
 alter table public.business_subscriptions
   drop constraint if exists business_subscriptions_status_check,
   drop constraint if exists business_subscriptions_trial_dates_check;
