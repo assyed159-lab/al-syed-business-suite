@@ -12,6 +12,8 @@ create table if not exists public.platform_manual_shop_registry (
   constraint platform_manual_shop_registry_name_check
     check (char_length(trim(owner_name)) between 2 and 120)
 );
+create unique index if not exists platform_manual_shop_registry_owner_email_uidx
+  on public.platform_manual_shop_registry(lower(owner_email));
 alter table public.platform_manual_shop_registry enable row level security;
 revoke all on public.platform_manual_shop_registry from public, anon, authenticated;
 
@@ -127,7 +129,7 @@ begin
   ) then
     raise exception 'Trusted platform administrator required';
   end if;
-  if p_status not in ('active','suspended') then
+  if p_status is null or p_status not in ('active','suspended') then
     raise exception 'Only active or suspended license states are supported';
   end if;
   if p_status='active' and (
