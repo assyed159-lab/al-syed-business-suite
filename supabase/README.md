@@ -104,3 +104,8 @@ The Edge Function revalidates the operator with Supabase Auth and requires immut
 
 ### Platform-admin cash shop registration (draft feature)
 Migration `202612270007_platform_manual_shop_registration.sql` adds a private registry and service-role-only provisioning/license RPCs. The trusted review Edge Function invites the customer by email, provisions a paid active shop only after the operator confirms cash receipt, and supports later suspend/reactivate with a new duration and device cap. The customer sets their own password through the Auth invitation; the app never collects or stores passwords. The operator must already have immutable `app_metadata.platform_admin=true`. Apply only in isolated Supabase staging after reviewing Auth invitation redirects and rollback behavior; never test against production.
+#### Invitation acceptance in the app
+
+The client recognizes Supabase Auth invitation/recovery callbacks (type=invite or type=recovery) from the URL fragment, validates the access token against Auth, restores the authorized shop/device session, and asks the customer to choose and confirm a new password. The password is sent directly to the authenticated Supabase Auth user endpoint; it is not stored in app tables or browser preferences. The callback fragment is removed only after the session is successfully established, and duplicate React Strict Mode effect execution shares one in-flight callback operation. CI covers token parsing, callback errors, password setup routing, and the authenticated password update contract.
+
+Live staging must still verify the actual email template, invite token format, redirect allowlist, customer password setup, and first authorized login before production rollout.
