@@ -1517,7 +1517,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 ## Customer Store Credit current-main port — 2026-12-28
 
 - Created isolated branch `feature/customer-store-credit-current-main-port-20261228` from current live `main` head `56000b755678f6d680dd6635227fcb446316f64c`, rather than trying to merge the older 64-commits-behind PR #236.
-- Ported the separately gated Issue Store Credit and Redeem Store Credit UI grants, default-deny staff controls, trusted staff-invitation parsing, PostgreSQL permission migration, disposable PostgreSQL fixture/tests, Node contract tests, and dedicated PostgreSQL workflow.
-- Confirmed the touched application and invitation source files had matching current-main baselines before applying the port. Updated the workflow push trigger to the new current-main branch.
-- This is a current-main integration branch only; the fresh full Node/build, PostgreSQL and Deno checks must pass before opening/marking a PR ready.
+- Ported three independent staff controls: View Customer Financials, Issue Store Credit, and Redeem Store Credit; all default-deny for staff. Customer Management now avoids loading or exporting customer sales totals, dues, loyalty, credit balances and transaction history without the financial-view grant.
+- Added the customer financial visibility RLS migration for both store-credit balance and transaction tables, plus disposable PostgreSQL tests for default denial with legacy branch-view access and explicit branch-scoped grant. Store-credit issue/redeem RPC actions remain independently enforced.
+- Extended trusted staff provisioning and invitation parsing to accept only the three allow-listed literal-boolean customer actions. Added Node contract tests and a dedicated Deno check.
+- Confirmed touched app/invitation source baselines matched current main before porting. Ordered PostgreSQL workflow now applies the financial-visibility migration after the prerequisite store-credit migration.
+- Current-main draft PR #243 is open. Fresh full Node/build, PostgreSQL and Deno checks are running; no merge or production rollout is authorized.
 - No production database/RLS, customer credit balance, invitation, payment, or business data changed. No paid resources used.
