@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const migration = readFileSync(new URL("../supabase/migrations/20261228110000_voucher_module_permission_enforcement.sql", import.meta.url), "utf8");
+const ui = readFileSync(new URL("../src/UserManagement.jsx", import.meta.url), "utf8");
+const invitation = readFileSync(new URL("../supabase/functions/invite-branch-staff/index.ts", import.meta.url), "utf8");
+const permissions = readFileSync(new URL("../src/permissionUtils.js", import.meta.url), "utf8");
+const postgres = readFileSync(new URL("../supabase/tests/inventory_permissions_postgres.test.sql", import.meta.url), "utf8");
+
+test("voucher table reads and writes require exact branch-scoped module actions", () => {
+  for (const action of ["view", "create", "edit", "delete"]) {
+    assert.ok(migration.includes(`'vouchers', '${action}'`) || migration.includes(`'vouchers', '${action}'`), `Missing vouchers.${action} policy`);
+  }
+  assert.match(migration, /Voucher module view permits scoped reads/);
+  assert.match(migration, /Voucher module create permits inserts/);
+  assert.match(migration, /Voucher module edit permits updates/);
+  assert.match(migration, /Voucher module delete permits deletes/);
+  assert.match(migration, /public\.is_business_admin\(business_id\)/);
+});
+
+test("POS voucher redemption requires vouchers.redeem independently of sales.create", () => {
+  assert.match(migration, /has_branch_module_access\(p_business_id, v_branch_id, ''vouchers'', ''redeem'', null\)/);
+  assert.match(migration, /Voucher redeem permission required/);
+  assert.match(postgres, /Unexpected voucher redemption without vouchers\.redeem/);
+  assert.match(postgres, /Explicit vouchers\.redeem grant was not honored/);
+});
+
+test("trusted staff provisioning validates and persists only known voucher actions", () => {
+  for (const action of ["view", "create", "edit", "delete", "redeem"]) assert.ok(migration.includes(`''${action}''`));
+  assert.match(migration, /Invalid Voucher permission/);
+  assert.match(migration, /'vouchers',v_vouchers/);
+  assert.match(postgres, /Unexpected acceptance of unknown voucher permission/);
+});
+
+test("staff invitation and permission editor expose voucher actions with default-deny controls", () => {
+  for (const action of ["view", "create", "edit", "delete", "redeem"]) {
+    assert.ok(invitation.includes(`"${action}"`));
+    assert.ok(ui.includes(`"${action}"`));
+  }
+  assert.match(ui, /vouchers: \{ view: false, create: false, edit: false, delete: false, redeem: false \}/);
+  assert.match(ui, /Voucher permissions/);
+  assert.match(permissions, /vouchers: \["view", "create", "edit", "delete", "redeem"\]/);
+});
