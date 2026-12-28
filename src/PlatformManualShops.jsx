@@ -25,7 +25,8 @@ export default function PlatformManualShops() {
 
   async function create(event) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     if (!window.confirm("Confirm karein: customer se cash payment receive aur verify ho chuki hai? Owner ko secure email invitation bheji jayegi.")) return;
     setBusy(true); setError(""); setMessage("");
     try {
