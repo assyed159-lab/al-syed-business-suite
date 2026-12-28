@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { selectBusinessMembershipForBranch } from "./access.js";
 import { resolvePaidAiProviderConfig } from "./aiProviderConfig.js";
+import { sanitizeBusinessAgentContext } from "./context.js";
 
 const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") || "https://assyed159-lab.github.io")
   .split(",")
@@ -22,18 +23,6 @@ function json(status: number, body: Record<string, unknown>, origin: string | nu
     status,
     headers: { ...corsHeaders(origin), "Content-Type": "application/json" }
   });
-}
-
-function cleanContext(input: unknown) {
-  const source = input && typeof input === "object" ? input as Record<string, unknown> : {};
-  const numericKeys = ["todaySales", "todayProfit", "todayExpenses", "productCount", "customerCount", "orderCount"];
-  const safe: Record<string, number | string> = { currency: "PKR" };
-  for (const key of numericKeys) {
-    const value = Number(source[key]);
-    safe[key] = Number.isFinite(value) && value >= 0 ? Math.min(value, 1e12) : 0;
-  }
-  safe.branchName = String(source.branchName || "").slice(0, 80);
-  return safe;
 }
 
 async function readJson(response: Response) {
@@ -111,7 +100,7 @@ Deno.serve(async (req: Request) => {
       if (!Array.isArray(assignments) || assignments.length !== 1) return json(403, { error: "active_branch_assignment_required" }, origin);
     }
 
-        const context = cleanContext(body.context);
+        const context = sanitizeBusinessAgentContext(body.context);
     context.branchName = String(branches[0].name || "").slice(0, 80);
 
     // Never incur optional third-party AI usage merely because a secret exists.
