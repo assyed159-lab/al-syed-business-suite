@@ -552,6 +552,36 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
     return true;
   });
 
+  function exportFilteredProducts() {
+    if (inventoryLoading || inventoryError || filtered.length === 0) return;
+    const rows = [
+      ["Product", "Item Code", "Barcode", "SKU", "Category", "Purchase Price", "Sale Price", "Current Stock", "Minimum Stock", "Total Purchase Cost", "Total Sale Value", "Expected Profit", "Stock Status"],
+      ...filtered.map(product => {
+        const quantity = Number(product.quantity || 0);
+        const purchase = Number(product.purchase || 0);
+        const sale = Number(product.sale || 0);
+        const minimum = minimumOf(product);
+        return [
+          product.name, getProductCode(product), getBarcode(product), getSku(product),
+          product.category, purchase, sale, quantity, minimum,
+          quantity * purchase, quantity * sale, quantity * (sale - purchase),
+          quantity <= 0 ? "Out of Stock" : quantity <= minimum ? "Low Stock" : "In Stock"
+        ];
+      })
+    ];
+    const csv = buildCsv(rows);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    link.download = "al-syed-inventory-" + (branchId || "branch") + "-" + date + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   const cardStyle = {
     background: "white",
     border: `1px solid ${colors.border}`,
@@ -992,6 +1022,12 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
           Showing {filtered.length} of {products.length} products
           {selectedCategory !== "all" ? ` in ${selectedCategory}` : ""}.
         </p>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+          <button type="button" onClick={exportFilteredProducts} disabled={inventoryLoading || Boolean(inventoryError) || filtered.length === 0}
+            style={{ ...buttonStyle("#0f766e"), opacity: !inventoryLoading && !inventoryError && filtered.length > 0 ? 1 : .55 }}>
+            Export Visible Products CSV ({filtered.length})
+          </button>
+        </div>
 
         <div className="as-inventory-mobile-cards" aria-label="Inventory products">
           {filtered.map(p => {
