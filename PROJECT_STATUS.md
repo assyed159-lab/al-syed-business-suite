@@ -1532,3 +1532,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - First full build exposed a real integration omission: the staff invitation Edge Function did not yet allow-list the five voucher actions, even though the permission editor submitted them. Added literal-boolean allow-list parsing for `vouchers.view/create/edit/delete/redeem`; no unknown keys are accepted.
 - Corrected code head `0303c563e2e63667a36fe9804dd71274197c3e20`: **10/10 distinct pull-request workflows passed**, including full Node/Vite build (386 tests; 386 passed after correction), voucher + inventory PostgreSQL integration, staff invitation Deno type-check, and business-settings, stock-transfer, backup, offline POS, branch financial-read, support-ticket and voucher-expiry regressions. Duplicate push-triggered integration checks also passed.
 - PR #246 is current-main based, Draft and mergeable. No production migration, RLS, Auth invitation, voucher, business data or payment setting changed.
+
+
+## Owner self-registration and 14-day trial — stacked PR #247 (2026-12-28)
+
+- Added owner registration to Login with owner/shop name, email, password confirmation, input validation, and Supabase email-confirmation flow. After confirmation, the database trigger atomically provisions Al Syed Group membership, first business, admin membership, Main Branch, PKR settings and one 14-day trial.
+- App reads the current business subscription and displays trial expiry status. Owner onboarding is stacked on PR #246 so shared App/Supabase changes preserve voucher permissions.
+- Draft PR #247: https://github.com/assyed159-lab/al-syed-business-suite/pull/247. Tested code head `107871496050ac40fc2fbe2d482af5dbcbfd2680`: full Node/Vite build and regression suite passed; disposable owner registration/trial PostgreSQL integration passed. PR is Draft and mergeable on top of PR #246.
+- No production Auth trigger, schema, trial record, subscription, payment, secret or customer data changed. Owner registration migration requires isolated staging and explicit owner approval before production rollout. No paid resources created.
