@@ -83,6 +83,8 @@ test("mobile phones and iPads retain the verified camera scanner path", () => {
 });
 
 test("browser mobile-class signal overrides conflicting user-agent text", () => {
+  assert.equal(isMobileScannerDevice("Mozilla/5.0 (Linux; Android 15; Pixel 9)"), true);
+  assert.equal(isMobileScannerDevice("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), false);
   assert.equal(isMobileScannerDevice({
     userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9)",
     userAgentData: { mobile: false }
