@@ -2667,7 +2667,7 @@ export async function createPlatformManualShop({
   ownerEmail, ownerName, groupName, businessName, planCode, periodDays, maxDevices, cashReceived
 }) {
   const email = String(ownerEmail || "").trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error("Valid owner email enter karein.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Valid owner email enter karein.");
   for (const [value, label] of [[ownerName,"Owner name"],[groupName,"Group name"],[businessName,"Shop name"]]) {
     if (String(value || "").trim().length < 2 || String(value || "").trim().length > 120) {
       throw new Error(label + " 2 se 120 characters ke darmiyan hona chahiye.");
