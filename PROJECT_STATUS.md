@@ -992,3 +992,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added regression tests asserting the selector object has exactly one key and HD constraints are separate.
 - Frontend-only. No Supabase, authentication, payment, finance, stock, sales, or production business data changes.
 - Pending PR CI/build verification, merge/deployment, and owner laptop retest. Do not mark laptop camera issue resolved until the owner confirms both POS and Inventory.
+
+
+## Mobile POS manual product search — merged and deployed (2026-12-27)
+
+- PR #216: https://github.com/assyed159-lab/al-syed-business-suite/pull/216; squash-merged to `main` as `34429bc759c085eb6d6e68f7babe921a9d073c8d`.
+- Added a visible **Add** submit button to the universal manual product-search form in both Modern and Classic POS layouts. Existing barcode/code/SKU/name matching and add-to-cart logic are unchanged; form submission also remains available from the keyboard.
+- All 9/9 PR checks passed. Main Build #1994 (run `52239430027`) and GitHub Pages Deploy #818 (run `52239429790`) both completed successfully for the merge commit.
+- Live app: https://assyed159-lab.github.io/al-syed-business-suite/.
+- Camera scanner behavior was not changed: mobile POS and Inventory camera scanning remain preserved; laptop camera scanning remains intentionally removed per owner request.
+- Frontend-only change. No production Supabase schema, authentication, payments, subscriptions, inventory, sales, cash ledger or financial records were changed.
