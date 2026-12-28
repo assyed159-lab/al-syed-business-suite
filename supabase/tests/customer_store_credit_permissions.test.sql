@@ -10,6 +10,11 @@ insert into public.branch_memberships(business_id,branch_id,user_id,role,permiss
  values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
  '40000000-0000-4000-8000-000000000002','staff','{"view":true,"create":true}');
 
+insert into public.customers(id,business_id,branch_id,name,phone,loyalty_points,idempotency_key)
+ values ('70000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
+ '20000000-0000-4000-8000-000000000001','Test Customer','03000000000',125,
+ '80000000-0000-4000-8000-000000000001');
+
 insert into public.customer_store_credits(id,business_id,branch_id,customer_id,remaining)
  values ('60000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
  '20000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001',125.00);
@@ -35,6 +40,36 @@ insert into public.branch_memberships(business_id,branch_id,user_id,role,permiss
 
 select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
 select set_config('request.jwt.claim.role','authenticated',false);
+
+
+-- Customer identity remains readable, but loyalty points and internal
+-- idempotency keys are not selectable directly by authenticated clients.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $customer_column_default_deny$
+declare v_profiles integer;
+begin
+ if has_column_privilege('authenticated','public.customers','loyalty_points','SELECT') then
+  raise exception 'Authenticated role still has direct loyalty_points SELECT';
+ end if;
+ if has_column_privilege('authenticated','public.customers','idempotency_key','SELECT') then
+  raise exception 'Authenticated role still has direct idempotency_key SELECT';
+ end if;
+ if not has_column_privilege('authenticated','public.customers','name','SELECT') then
+  raise exception 'Customer profile name SELECT was removed';
+ end if;
+ select count(*) into v_profiles from public.customers;
+ if v_profiles<>1 then raise exception 'Branch-scoped customer profile should remain readable'; end if;
+ begin
+  perform loyalty_points from public.customers;
+  raise exception 'Customer loyalty points were directly selectable';
+ exception when insufficient_privilege then
+  null;
+ end;
+end;
+$customer_column_default_deny$;
+commit;
 
 -- A legacy branch view grant must not expose store-credit balances or ledger history.
 begin;
