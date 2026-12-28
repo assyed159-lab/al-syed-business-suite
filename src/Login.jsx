@@ -47,7 +47,13 @@ export default function Login({ onLogin }) {
     setLoading(true);
 
     try {
-      if (isInvitation) {\n        if (password.length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");\n        if (password !== confirmPassword) throw new Error("Dono passwords match nahi karte.");\n        await setCurrentUserPassword(password);\n        setNotice("Password set ho gaya. Aapka shop account khul raha hai.");\n        onLogin(invitationSession);\n      } else if (isRegister) {
+      if (isInvitation) {
+        if (password.length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
+        if (password !== confirmPassword) throw new Error("Dono passwords match nahi karte.");
+        await setCurrentUserPassword(password);
+        setNotice("Password set ho gaya. Aapka shop account khul raha hai.");
+        onLogin(invitationSession);
+      } else if (isRegister) {
         if (password.length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
         if (password !== confirmPassword) throw new Error("Dono passwords match nahi karte.");
         const result = await signUpBusinessOwner({ name, businessName, email, password });
