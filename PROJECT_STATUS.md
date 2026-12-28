@@ -1304,3 +1304,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Exact tested commit: `3091929c8cc93b6b34e6030534362a94e313183c`. All 11/11 associated GitHub Actions workflows completed successfully, including the POS tax/split-tender unit and PostgreSQL migration/behavior suites, app build, cloud stock transfer, backup, branch-scoped financial RLS, business settings RLS, support-ticket RLS, inventory permissions, voucher expiry, and offline reconciliation regression checks.
 - PR #238 remains Draft. Passing CI does not replace full financial acceptance, isolated staging against the complete ordered schema, review of return/exchange ledger effects, and explicit owner approval. No production migration or financial/stock data was changed.
 - Laptop camera scanning remains disabled by owner decision; mobile POS and Inventory camera scanning remain preserved. No paid services or resources were created.
+
+## Continuation checkpoint — 2026-12-28 (paid branding business-switch state fix)
+
+- Continued implementation on PR #239 branch `feature/paid-branding-subscription-integration-20261228` instead of repeating prior green checks.
+- Fixed a real Settings-page tenant-context bug: when the active business changes, the page now clears the previously displayed shop branding and reloads the new business's entitlement/logo. A monotonically increasing request version prevents a slow response from the previous business overwriting the new business's state.
+- Added regression coverage in `tests/paidWhiteLabelBrandingMigration.test.js` for context-change listener registration/cleanup, stale-response suppression, and clearing stale branding. Updated `docs/paid-white-label-branding.md` to record the behavior.
+- Implementation commits: `6a637668a788996473b09f2ac6513c2fb8afe2b1` (Settings fix), `29284a5bb257ab90f68046e374c7c53e4277d9b7` (regression test), `4e2999f8b01206f6087e1eba8ebc947f89a63eb1` (feature documentation).
+- Dedicated Paid White-Label Branding PostgreSQL workflow run #69 was triggered and is still in progress at this checkpoint. Do not mark the change verified until it completes successfully.
+- PR #239 remains Draft and subscription/Storage/Edge Function production rollout remains gated on isolated Supabase staging and explicit owner approval. No production data, migration, secret, payment, or paid resource was changed.
