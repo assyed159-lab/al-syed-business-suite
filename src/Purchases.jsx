@@ -32,6 +32,8 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
   const purchaseKeyRef = useRef(null);
   const paymentKeyRef = useRef(null);
   const [selectedPurchaseSupplier, setSelectedPurchaseSupplier] = useState("");
+  const [purchaseHistorySearch, setPurchaseHistorySearch] = useState("");
+  const [purchaseHistoryFilter, setPurchaseHistoryFilter] = useState("all");
 
   useEffect(() => {
     let active = true;
@@ -593,12 +595,20 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
       </div>
 
       <div className="purchase-card">
-        <div className="purchase-history-heading"><h2>Purchase History</h2><span className="purchase-count">{purchases.length} Records</span></div>
+        <div className="purchase-history-heading"><h2>Purchase History</h2><span className="purchase-count">{visiblePurchases.length} shown / {purchases.length} records</span></div>
+        <div className="purchase-history-controls" style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "12px 0" }}>
+          <input aria-label="Search purchase history" value={purchaseHistorySearch} onChange={e => setPurchaseHistorySearch(e.target.value)} placeholder="Search supplier, invoice or date..." style={{ flex: "1 1 220px", minWidth: 0 }} disabled={cloudStatus !== "ready"} />
+          <select aria-label="Filter purchase history by balance" value={purchaseHistoryFilter} onChange={e => setPurchaseHistoryFilter(e.target.value)} disabled={cloudStatus !== "ready"}>
+            <option value="all">All purchases</option>
+            <option value="due">Outstanding only</option>
+            <option value="settled">Fully paid</option>
+          </select>
+        </div>
         <div className="purchase-table-wrap">
           <table className="purchase-table">
             <thead><tr><th>Date</th><th>Invoice</th><th>Supplier</th><th>Items</th><th>Total</th><th>Paid</th><th>Payment Detail</th><th>Remaining</th></tr></thead>
             <tbody>
-              {purchases.map(p => (
+              {visiblePurchases.map(p => (
                 <tr key={p.id}>
                   <td>{p.date}</td><td>{p.invoiceNo || "-"}</td><td><strong>{p.supplier}</strong></td>
                   <td>{p.items?.length || 0}</td><td>{money(p.total)}</td><td>{money(p.paid)}</td>
@@ -608,7 +618,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
                   <td>{money(p.remaining)}</td>
                 </tr>
               ))}
-              {!purchases.length && <tr><td colSpan="8" className="purchase-empty">No purchases recorded yet.</td></tr>}
+              {!purchases.length && <tr><td colSpan="8" className="purchase-empty">No purchases recorded yet.</td></tr>}{purchases.length > 0 && !visiblePurchases.length && <tr><td colSpan="8" className="purchase-empty">No purchases match the current search or balance filter.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -618,6 +628,16 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
 }
 
 function Field({ label, value, onChange, placeholder, type = "text", min, step }) {
+  const visiblePurchases = useMemo(() => {
+    const query = purchaseHistorySearch.trim().toLowerCase();
+    return purchases.filter(p => {
+      const matchesSearch = !query || [p.supplier, p.invoiceNo, p.date].some(value => String(value || "").toLowerCase().includes(query));
+      const outstanding = Number(p.remaining || 0) > 0.009;
+      const matchesBalance = purchaseHistoryFilter === "all" || (purchaseHistoryFilter === "due" ? outstanding : !outstanding);
+      return matchesSearch && matchesBalance;
+    }).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  }, [purchases, purchaseHistorySearch, purchaseHistoryFilter]);
+
   return (
     <div className="purchase-field">
       <label>{label}</label>
