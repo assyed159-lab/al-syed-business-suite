@@ -61,6 +61,7 @@ alter table public.vouchers enable row level security;
 alter table public.voucher_redemptions enable row level security;
 grant select, insert, update, delete on public.vouchers to authenticated;
 grant select on public.voucher_redemptions to authenticated;
+grant select on public.voucher_redemptions to authenticated;
 insert into public.vouchers(business_id,branch_id,code)
 values('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','STAFF10');
 insert into public.voucher_redemptions(business_id,branch_id,voucher_id,sale_id,code)
