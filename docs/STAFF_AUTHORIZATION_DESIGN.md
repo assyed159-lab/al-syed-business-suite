@@ -2,79 +2,48 @@
 
 ## Status
 
-Design only. This document does not change the live Supabase database, deploy an Edge Function, or enable staff invitations. Do not treat the existing browser PIN feature as secure authentication.
+The repository now contains a partial, server-enforced module/action permission system. This design describes the current source state and remaining rollout gates; it does not claim that every migration or Edge Function is deployed to production. Do not treat browser-only PIN records as secure staff authentication.
 
 ## Identity and membership contract
 
-The application login currently accepts a user only when exactly one `business_members` row and exactly one `business_group_members` row are found for the Auth user. A row in `branch_memberships` alone is not sufficient to complete login.
+Normal owners and business administrators resolve through their business and group memberships.
 
-The current `invite-branch-staff` Edge Function creates an Auth invitation and a `branch_memberships` row, but does not create or verify the two membership rows required by login. Therefore the invitation flow is not compatible with the current login contract. Do not expose or deploy this invitation flow until this mismatch is resolved against the actual schema and business ownership model.
+Branch staff intentionally use a separate resolver path when they have no group membership and all their business membership rows have role staff. The resolver requires:
+- A selected business membership with role staff.
+- A business record linked to a group.
+- An active branch membership for that user in an active branch.
 
-## Module permission keys
+The invite-branch-staff Edge Function validates the active branch and business/group link, sends a Supabase Auth invitation, then calls the service-role assign_branch_staff_membership RPC. That RPC creates the business_members staff row and branch assignment; staff are not made group owners or managers.
 
-The future permission document should use explicit module/action grants, rather than a single global set of `view/create/edit/delete` flags.
+On current main, an assignment failure after the invitation can leave an unassigned pending Auth identity. Draft PR #237 adds best-effort Auth identity deletion and a clear reconciliation error if deletion fails. Do not assume that draft Edge Function change is deployed.
 
-| Module key | Protected operations |
-| --- | --- |
-| dashboard | view |
-| sales | view, create, edit, refund, cancel, discount |
-| inventory | view, create, edit, delete, adjust_stock |
-| purchases | view, create, edit, delete |
-| customers | view, create, edit, delete, view_financials |
-| suppliers | view, create, edit, delete, record_payment |
-| expenses | view, create, edit, delete |
-| cash_register | view, request_cash_out, request_cash_in, approve, reject |
-| invoices | view, create, share |
-| reports | view, export |
-| vouchers | view, create, edit, deactivate, redeem |
-| stock_transfers | view, request, approve, dispatch, receive |
-| staff | view, invite, edit_permissions, deactivate |
-| branches | view, create, edit |
-| settings | view, edit |
+## Permission document
 
-Suggested JSON shape for a future branch membership is:
+The persisted branch permission object keeps legacy flat booleans alongside nested module/action objects. normalizeBranchPermissions accepts only known actions and literal true values; unknown keys and malformed values do not grant access. The SQL provisioning RPC validates its own allow-list and rejects malformed permission documents.
 
-```json
-{
-  "sales": {
-    "view": true,
-    "create": true,
-    "edit": false,
-    "refund": false,
-    "cancel": false,
-    "discount": false
-  },
-  "inventory": {
-    "view": true,
-    "create": true,
-    "edit": false,
-    "delete": false,
-    "adjust_stock": false
-  }
-}
-```
+The canonical application catalogue is maintained in src/permissionUtils.js. The database helper has_branch_module_access checks business, branch, active membership and the exact action grant. Business-admin bypass is explicit.
 
-Missing keys must deny access. A UI-only menu restriction is not authorization. Every write and sensitive read must be checked by Supabase RLS or a trusted server-side operation. Business owners/admins may retain an explicit documented bypass; branch staff must have an active assignment and the exact module/action grant.
+## Current server-enforced areas
 
-## Data and policy coverage required before activation
+The current migration/test suite covers:
+- Inventory module operations and stock adjustment.
+- Sales creation/discount and return, refund-payout and exchange actions.
+- Purchase creation, expense creation, supplier payment and customer payment.
+- Cash Register viewing, cash-in/cash-out requests, approval and rejection.
+- Reports viewing and export.
 
-1. Confirm the live definitions and RLS policies for `businesses`, `business_members`, `business_group_members`, `branches`, and `branch_memberships`.
-2. Define a single supported provisioning transaction that creates/links Auth identity, business membership, group membership, and branch assignment consistently. Handle existing email identities and duplicate invitations safely.
-3. Extend branch authorization to child tables and ledgers, including `sale_items`, `purchase_items`, and `supplier_payments`, with parent-branch checks. Do not assume parent table policies automatically secure child rows.
-4. Add server-side checks for sensitive workflows such as refunds, discounts, cash approvals, stock transfers, voucher redemption, and staff permission changes.
-5. Add audit records for actor, business, branch, module, action, target, timestamp, and approval details. Do not trust actor IDs supplied by the browser.
-6. Test with separate owner, branch admin, manager, staff, and unassigned accounts. Verify denied reads and writes directly through the API, not only through hidden UI controls.
+The application also mirrors selected grants in navigation and feature controls. That presentation layer is not authorization; direct REST/RPC calls must be denied by RLS or transactional RPC guards.
 
-## Current implementation gaps
+## Remaining coverage and release requirements
 
-- `src/UserManagement.jsx` still creates local browser PIN accounts in `localStorage`. These are not Supabase Auth users and do not provide server-side identity or permissions.
-- The cloud assignment panel accepts an existing Auth UUID and writes generic action flags. It does not invite a user.
-- `src/App.jsx` filters staff navigation using a fixed list. This is presentation only.
-- `src/supabase.js` login requires both business and group membership rows.
-- The Edge Function currently creates only Auth invitation plus branch assignment; it does not establish the required business/group membership contract.
-- Existing branch RLS migration covers selected parent operational tables. Child-table branch isolation and transactional POS/purchase writes remain separate work.
-- SQL migrations in this repository are not applied automatically by GitHub Pages.
+1. The permission catalogue contains more modules/actions than are currently enforced by the consolidated database migration. Complete and test module-specific enforcement before advertising all catalogue entries as secure staff permissions.
+2. Store-credit issue/redeem authorization is handled in Draft PR #236 and is not part of the current production permission baseline.
+3. Review voucher, stock-transfer, branch, staff, settings, backup and customer/supplier read permissions for explicit server-side checks.
+4. Verify child-table and ledger RLS independently, including parent-branch matching.
+5. Verify permission changes and privileged actions have an auditable server-derived actor and before/after record.
+6. Test owner, business admin, branch admin, manager, staff, inactive assignment, revoked assignment, unrelated business and unassigned user through direct API/RPC calls.
+7. Verify production migration history, deployed invitation Edge Function, allowed origins, redirect URL and real email delivery in an approved staging path before enabling production staff invitations.
 
 ## Activation rule
 
-Do not enable production staff invitations or remove the security warning until the identity contract, module-level database policies, child-table isolation, deployed function configuration, and direct API authorization tests are all complete.
+Do not remove the staff authorization warning or enable new production invitation/security behavior solely because client tests pass. Production activation requires exact deployed migration/function verification, direct API authorization tests, email delivery verification and explicit owner approval. SQL migrations in this repository are not applied automatically by GitHub Pages.
