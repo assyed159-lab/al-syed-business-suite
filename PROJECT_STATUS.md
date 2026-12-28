@@ -1481,3 +1481,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #239 latest head `4ed4d06fb50ec7326bf2e9349fa436d93a410edf`: all 4/4 required checks passed — full Node test suite + Vite build, subscription/device/manual-shop PostgreSQL integration, trusted subscription-review Edge Function Deno check, and paid white-label Storage/RLS PostgreSQL + image-sanitizer checks.
 - PR #239 is still stacked on PR #237 and remains Draft. No production migration, Storage bucket/policy, Edge Function, subscription, payment, Auth, or business data was changed. Do not merge it independently of its subscription base or claim paid branding is live.
 - PostgreSQL validation ran in disposable GitHub Actions service containers. No Supabase staging branch, paid compute, or new subscription was created.
+
+## POS split-tender input validation hardening — 2026-12-28
+
+- PR #238: hardened `calculateSplitTender` so invoice totals, each tender allocation, and physical cash received must be finite, non-negative/positive as appropriate, and within the supported PKR amount limit (Rs. 999,999,999,999). Invalid, infinite, negative, and oversized values now fail closed instead of being silently normalized by the generic money-rounding helper.
+- Added regression coverage for malformed and oversized invoice totals, payment allocations, and physical cash received.
+- PR #238 latest head `e789883f373bc23bb67bdf3a1860bbf155e03811`: all 11/11 workflow checks passed, including dedicated POS tax/split-tender tests, full Node regression suite + Vite build, PostgreSQL migration integration (real checkout/return/exchange RPC bodies in disposable PostgreSQL), business settings RLS, stock transfer, branch-scoped financial reads, backup export, inventory permissions, voucher expiry, offline POS reconciliation, and support-ticket RLS.
+- PR #238 remains Draft. It contains financial/checkout/return tax logic and database migration changes, so passing automated checks does not authorize production merge/deployment. No live Supabase schema, stock, sales, payment, or business data changed.
+- All database checks ran in ephemeral GitHub Actions PostgreSQL containers. No paid Supabase branch, paid compute, or additional service was created.
