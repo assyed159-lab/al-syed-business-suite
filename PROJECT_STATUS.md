@@ -1,3 +1,11 @@
+## Continuation checkpoint — 2026-12-28 (Sales return history)
+
+- PR #231 opened on head `f08ce64c1861d2908bdd209db47ecd537192cf75`; CI pending.
+- Adds a read-only, selected-branch Return History table with search by invoice, customer, date, refund method/status and return ID; filters All, Pending refund, Refund paid and No cash refund; newest-first ordering and visible/total counts.
+- Adds Export Visible CSV for currently filtered return records. Includes date, return ID, invoice, customer, returned/refund amounts, refund method/status and restocked indicator. Excludes customer contact details and free-text return reasons.
+- Uses shared CSV helper for UTF-8 BOM, quoting and spreadsheet formula-injection protection. Export disabled until cloud data is ready or no matching rows.
+- No return creation, refund confirmation, stock restoration, exchange, cash ledger, database or RLS behavior changed.
+
 ## Continuation checkpoint — 2026-12-28 (Stock transfer history usability merged)
 
 - PR #230 merged as `7075e692a0c243bfffe6ae9e23211f08d33d2282` after **10/10 CI checks passed** and clean mergeable state.
