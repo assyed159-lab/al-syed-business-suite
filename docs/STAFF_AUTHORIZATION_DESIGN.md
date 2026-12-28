@@ -37,7 +37,7 @@ The application also mirrors selected grants in navigation and feature controls.
 ## Remaining coverage and release requirements
 
 1. The permission catalogue contains more modules/actions than are currently enforced by the consolidated database migration. Complete and test module-specific enforcement before advertising all catalogue entries as secure staff permissions.
-2. Store-credit issue/redeem authorization is handled in Draft PR #236 and is not part of the current production permission baseline.
+2. Store-credit issue/redeem authorization is handled in Draft PR #236; customer financial read visibility is handled in dependent Draft PR #241. Both remain outside the current production permission baseline until approved and deployed.
 3. Voucher actions are implemented in Draft PR #240 with independent table RLS and POS redemption guard; they are not merged or production-deployed. Review stock-transfer, branch, staff, settings, backup and customer/supplier read permissions for explicit server-side checks.
 4. Verify child-table and ledger RLS independently, including parent-branch matching.
 5. Verify permission changes and privileged actions have an auditable server-derived actor and before/after record.
