@@ -1,3 +1,9 @@
+## Deployment verification — 2026-12-28
+
+- PR #224 voucher search/status filters are **live**. Exact-main checkpoint `49871cb108a77ba91bbfde9e6e4cae86831bb773`: Build run #2024 (`52247207670`) and Pages Deploy #836 (`52247207599`) both succeeded.
+- PR #225 customer directory sorting is open. Adds name A–Z, highest sales, highest outstanding and most loyalty points sorting while retaining existing search and membership filters. Read-only display changes; CI pending.
+- PR #224 passed 10/10 checks before merge. No voucher creation/redemption/deletion, payment, customer credit, ledger or production database behavior changed.
+
 ## Continuation checkpoint — 2026-12-28 (Voucher list usability)
 
 - PR #224 merged as `8a8c5c7fdcfb76a7d42bcbb1388a157393499567` after **10/10 CI checks passed**.
