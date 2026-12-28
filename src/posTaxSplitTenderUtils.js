@@ -133,7 +133,11 @@ export function calculateSplitTender({ total = 0, allocations = [], cashReceived
   const cashApplied = roundMoney(normalized
     .filter(entry => entry.method === "cash")
     .reduce((sum, entry) => sum + entry.amount, 0));
-  const physicalCashReceived = Math.max(0, roundMoney(cashReceived));
+  const rawCashReceived = Number(cashReceived ?? 0);
+  if (!Number.isFinite(rawCashReceived) || rawCashReceived < 0) {
+    throw new RangeError("Cash received must be a finite non-negative amount.");
+  }
+  const physicalCashReceived = roundMoney(rawCashReceived);
   if (physicalCashReceived < cashApplied) {
     throw new RangeError("Cash received cannot be less than the cash allocation.");
   }
