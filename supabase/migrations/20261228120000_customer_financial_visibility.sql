@@ -58,4 +58,14 @@ begin
 end;
 $customer_financial_visibility$;
 
+
+-- Customer loyalty points are financial data; idempotency keys are internal.
+-- RLS still scopes rows, while column grants prevent authenticated clients from
+-- selecting either sensitive field directly. Keep the profile columns available.
+revoke select on table public.customers from authenticated;
+revoke select (loyalty_points, idempotency_key) on table public.customers from authenticated;
+grant select (
+  id, business_id, branch_id, name, phone, address, membership, notes, created_at
+) on table public.customers to authenticated;
+
 commit;
