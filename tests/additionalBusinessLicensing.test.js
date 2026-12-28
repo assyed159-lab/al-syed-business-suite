@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { isBusinessSubscriptionExpired } from "../src/subscriptionAccessUtils.js";
+import { createSecureRequestId } from "../src/requestId.js";
 const migration = await readFile(new URL("../supabase/migrations/202612270006_additional_paid_shop_licensing.sql", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
@@ -51,4 +52,25 @@ test("additional shop creation is retry-safe and approval activates its own subs
 test("pending additional shops are treated as expired/inactive by workspace access checks", () => {
   assert.equal(isBusinessSubscriptionExpired({ status: "pending" }), true);
   assert.equal(isBusinessSubscriptionExpired({ status: "active", current_period_ends_at: new Date(Date.now() + 86400000).toISOString() }), false);
+});
+
+
+test("additional shop idempotency keys always use cryptographically secure randomness", () => {
+  assert.throws(
+    () => createSecureRequestId({}),
+    /secure request ID/i
+  );
+
+  let calls = 0;
+  const id = createSecureRequestId({
+    getRandomValues(bytes) {
+      calls += 1;
+      bytes.fill(0);
+      return bytes;
+    }
+  });
+  assert.equal(calls, 1);
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.match(id, /^00000000-0000-4000-8000-000000000000$/);
+  assert.doesNotMatch(screen, /Math\.random/);
 });
