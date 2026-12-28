@@ -33,14 +33,14 @@ test("staff provisioning and invitation accept only the two explicit store credi
   assert.match(invitation, /customerStoreCreditActions = \["view_financials", "issue_store_credit", "redeem_store_credit"\]/);
   assert.match(staffUi, /Issue Store Credit/);
   assert.match(staffUi, /Redeem Store Credit/);
-  assert.match(staffUi, /customers: \{ issue_store_credit: false, redeem_store_credit: false \}/);
+  assert.match(staffUi, /customers: \{ view_financials: false, issue_store_credit: false, redeem_store_credit: false \}/);
 });
 
 test("customer credit actions are separately hidden and guarded in the UI", () => {
   assert.match(app, /branchPermissions\.customers\?\.issue_store_credit === true/);
   assert.match(app, /branchPermissions\.customers\?\.redeem_store_credit === true/);
-  assert.match(customersUi, /if \(!canIssueStoreCredit\) return window\.alert/);
-  assert.match(customersUi, /if \(!canRedeemStoreCredit\) return window\.alert/);
+  assert.match(customersUi, /if \(!canViewFinancials \|\| !canIssueStoreCredit\) return window\.alert/);
+  assert.match(customersUi, /if \(!canViewFinancials \|\| !canRedeemStoreCredit\) return window\.alert/);
   assert.match(customersUi, /canIssueStoreCredit && <button/);
   assert.match(customersUi, /canRedeemStoreCredit && cloudSalesStatus/);
 });
