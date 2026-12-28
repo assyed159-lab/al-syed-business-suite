@@ -1523,3 +1523,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Confirmed touched app/invitation source baselines matched current main before porting. Ordered PostgreSQL workflow now applies the financial-visibility migration after the prerequisite store-credit migration.
 - Current-main draft PR #243 is open. Fresh full Node/build, PostgreSQL and Deno checks are running; no merge or production rollout is authorized.
 - No production database/RLS, customer credit balance, invitation, payment, or business data changed. No paid resources used.
+
+
+## Customer Store Credit + Customer Financial Visibility — verification checkpoint 2026-12-28
+
+- Current-main code head tested: `2e63f229ebfa932032f2eba1147c731fdab84c2b`.
+- GitHub Actions: **13/13 check runs passed** on this exact code head (11 distinct workflow types; duplicate runs from the two dedicated push triggers also passed).
+- Passed: full Node regression suite + Vite build; customer financial visibility Edge Function Deno type-check; dedicated Customer Store Credit PostgreSQL permission suite; inventory permissions; business settings RLS; branch-scoped financial reads; support-ticket RLS; cloud stock transfer; offline POS reconciliation; voucher expiry migration; and cloud backup export including supplier-payment backup PostgreSQL.
+- Security behavior covered: legacy branch-view/create grants do not grant financial visibility or Store Credit actions; explicit view/issue/redeem grants remain separate and branch-scoped; invitation/provisioning allow-lists reject unknown actions; restricted Customer Management avoids fetching financial data and exports profile-only CSV.
+- PR #243 remains Draft. Although its current-main branch is mergeable and all checks pass, it changes production RLS and financial authorization, so it remains gated for explicit owner approval and a production migration plan. No live Supabase schema, customer credit balance, invitation, payment, or business data changed.
+- All PostgreSQL checks used disposable GitHub Actions containers. No paid Supabase branch, paid compute, subscription, or other paid resource used.
