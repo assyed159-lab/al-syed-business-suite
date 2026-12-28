@@ -46,6 +46,7 @@ test("cash customer manual registration is platform-admin only and owner sets th
   assert.match(app, /Manual Shop Registration/);
   assert.match(app, /page === "Manual Shop Registration" && isPlatformAdmin/);
   assert.match(client, /action: "create_manual_shop"/);
+  assert.ok(client.includes(String.raw`/^[^\s@]+@[^\s@]+\.[^\s@]+$/`), "manual shop email validation must use a whitespace-aware email pattern");
   assert.match(client, /action: "set_manual_shop_license"/);
   assert.match(edgeFunction, /operator\?\.app_metadata\?\.platform_admin !== true/);
   assert.match(edge, /auth\/v1\/invite/);
