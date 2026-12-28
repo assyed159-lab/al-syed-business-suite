@@ -1,3 +1,11 @@
+## Continuation checkpoint — 2026-12-28 (Supplier CSV export merged; deployment verification pending)
+
+- PR #222 (Supplier register filtered CSV export) passed **10/10 checks** on head `317f3b50f888bb3d4095f4689eae248a6916c993` and was squash-merged to `main` as `11d9e0f4b595b16ef95dd688b3c60682c1782fd5`.
+- Supplier Register now exports only currently visible rows after search/balance filters. Export includes supplier name, company, purchase total/count, paid-on-purchases, outstanding and record source; it excludes phone, address and notes. Shared CSV helper provides UTF-8 BOM, escaping and spreadsheet formula-injection protection.
+- No supplier, purchase, payment, ledger, database or Supabase state was changed. Verify exact-main build and Pages deployment before calling this export live.
+- PR #223 (Expense history search/category filter and safe CSV export) is open, read-only, with 10 CI checks queued at creation. Export includes date/category/payment method/amount only and omits free-text descriptions. Existing expense commit/ledger flow is unchanged.
+- Laptop camera scanning remains disabled per owner request; mobile POS and Inventory scanning remain preserved. Offline checkout remains disabled. Sensitive auth, licensing, payment, credit and financial PRs remain staging/owner-approval gated.
+
 ## Continuation checkpoint — 2026-12-28 (Supplier register filters merged)
 
 - PR #221 (Supplier register balance filters and sorting) passed **10/10 checks** on head `9342ad57a647d653382a3871ef1e0ed45f2acea0` and was squash-merged to `main` as `c2b61c7f3ed7fb73f457aa66b89c7f88811d686b`.
