@@ -143,6 +143,27 @@ begin
   if not has_function_privilege('authenticated','public.commit_offline_pos_sale(uuid,uuid,jsonb)','EXECUTE') then
     raise exception 'authenticated must execute offline POS RPC';
   end if;
+
+  -- Jewelry and measurement-based stock must retain supported fractional quantities.
+  perform set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+  v_payload := jsonb_build_object(
+    'branch_id', v_branch,
+    'received', 30,
+    'payment_method', 'cash',
+    'items', jsonb_build_array(jsonb_build_object(
+      'product_id', v_product, 'quantity', 0.25, 'expected_unit_price', 120
+    ))
+  );
+  v_result := public.commit_offline_pos_sale(
+    v_business, 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', v_payload
+  );
+  if coalesce((v_result->>'success')::boolean,false) is not true then
+    raise exception 'Fractional-quantity offline replay did not succeed';
+  end if;
+  select quantity into v_quantity from public.products where id=v_product;
+  if v_quantity <> 7.75 then
+    raise exception 'Fractional offline sale should deduct 0.25 stock, got %',v_quantity;
+  end if;
 end;
 $tests$;
 
