@@ -1313,3 +1313,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Implementation commits: `6a637668a788996473b09f2ac6513c2fb8afe2b1` (Settings fix), `29284a5bb257ab90f68046e374c7c53e4277d9b7` (regression test), `4e2999f8b01206f6087e1eba8ebc947f89a63eb1` (feature documentation).
 - Dedicated Paid White-Label Branding PostgreSQL workflow run #69 completed successfully. The disposable PostgreSQL migration/tenant-isolation/expired-logo checks, Deno sanitizer type-check, and Node migration/sanitizer contract tests all passed for the branch's regression-test commit. This validates the automated fixture only; real Supabase staging is still required.
 - PR #239 remains Draft and subscription/Storage/Edge Function production rollout remains gated on isolated Supabase staging and explicit owner approval. No production data, migration, secret, payment, or paid resource was changed.
+
+## Continuation checkpoint — 2026-12-28 (secure additional-shop retry IDs)
+
+- Continued implementation on PR #237 branch `feature/device-subscriptions-current-owner-onboarding-20261228`.
+- Removed the `Math.random()` UUID fallback from `src/AddShop.jsx`. New `src/requestId.js` uses Web Crypto `randomUUID()` or `getRandomValues()` to produce a standards-shaped UUID v4. If cryptographic randomness is unavailable, shop creation now fails closed rather than issuing a weak idempotency key.
+- Added regression coverage in `tests/additionalBusinessLicensing.test.js` for the secure fallback, UUID version/variant bits, and absence of `Math.random()` in Add Shop.
+- Commits: `667ad857` (secure request ID helper), `20abdf5c` (Add Shop uses helper), `0c5acd9f` (regression test). The latest branch head is `0c5acd9f625f4eb069c81f1ce3324464fa535373`.
+- Client build/Node tests, Edge Function Deno check, and disposable PostgreSQL subscription/device/payment workflow were triggered for the latest head. Results are pending at this checkpoint; do not treat this change as verified until all complete.
+- PR #237 remains Draft and stacked on owner onboarding PR #234. No production migration, Auth account, payment, subscription, secret, or paid resource was changed.
