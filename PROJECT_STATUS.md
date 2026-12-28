@@ -1,3 +1,12 @@
+## Continuation checkpoint — 2026-12-28 (Accounts export deployed)
+
+- PR #220 (Accounts period summary and ledger CSV export) passed **10/10 checks** on head `018a51037c7eec0d034f6e462c2cfb40961a3c0b` and was squash-merged to `main` as `deecfb3b6546185752f83c6df3f26c23d4ef4542`.
+- Accounts now offers a read-only CSV export for Today, This Month and All Time. It includes the selected branch's summary metrics and all matching branch-scoped ledger entries (not just the 20 recent rows shown in the UI). It uses the shared UTF-8/CSV escaping/formula-injection-safe helper and excludes supplier/customer contact details and free-text notes. The export button is disabled until cloud data is ready. No financial records or ledgers are modified.
+- Main Build #2016 (run `52245507911`) was queued at this checkpoint; verify exact-main Build and Pages Deploy before describing Accounts export as live.
+- PR #219 Inventory export is now verified live: the subsequent `main` documentation checkpoint commit `342a2d80fab9829f616d986755386c6c552214ab` completed Build #2015 (run `52245044061`) and GitHub Pages Deploy #827 (run `52245044085`) successfully. PR #218 Cash Register export remains live.
+- No production Supabase schema, Edge Function, secrets, authentication, subscriptions, payments, stock, sales, cash ledger or other financial records were changed. No paid resources were created. Offline POS checkout remains disabled. Laptop camera scanning remains disabled per owner request; mobile POS and Inventory scanning remain preserved.
+- Sensitive draft PRs remain staging/owner-approval gated.
+
 ## Continuation checkpoint — 2026-12-28 (Cash Register and Inventory exports)
 
 - PR #218 (Cash Register request search, status filters and safe filtered CSV export) was squash-merged to `main` as `a137116444257b48474495f8b690d06c6c0c4136`. Its exact-main Build and GitHub Pages Deploy checks both completed successfully. This feature is deployed to the live Pages app.
