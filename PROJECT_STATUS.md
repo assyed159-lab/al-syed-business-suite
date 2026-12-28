@@ -1512,3 +1512,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #238 latest head `e789883f373bc23bb67bdf3a1860bbf155e03811`: all 12/12 GitHub check runs passed on this exact head, including dedicated POS tax/split-tender tests, full Node regression suite + Vite build, PostgreSQL migration integration (real checkout/return/exchange RPC bodies in disposable PostgreSQL), business settings RLS, stock transfer, branch-scoped financial reads, backup export, inventory permissions, voucher expiry, offline POS reconciliation, supplier-payment backup, and support-ticket RLS.
 - PR #238 remains Draft. It contains financial/checkout/return tax logic and database migration changes, so passing automated checks does not authorize production merge/deployment. No live Supabase schema, stock, sales, payment, or business data changed.
 - All database checks ran in ephemeral GitHub Actions PostgreSQL containers. No paid Supabase branch, paid compute, or additional service was created.
+
+
+## Customer Store Credit current-main port — 2026-12-28
+
+- Created isolated branch `feature/customer-store-credit-current-main-port-20261228` from current live `main` head `56000b755678f6d680dd6635227fcb446316f64c`, rather than trying to merge the older 64-commits-behind PR #236.
+- Ported the separately gated Issue Store Credit and Redeem Store Credit UI grants, default-deny staff controls, trusted staff-invitation parsing, PostgreSQL permission migration, disposable PostgreSQL fixture/tests, Node contract tests, and dedicated PostgreSQL workflow.
+- Confirmed the touched application and invitation source files had matching current-main baselines before applying the port. Updated the workflow push trigger to the new current-main branch.
+- This is a current-main integration branch only; the fresh full Node/build, PostgreSQL and Deno checks must pass before opening/marking a PR ready.
+- No production database/RLS, customer credit balance, invitation, payment, or business data changed. No paid resources used.
