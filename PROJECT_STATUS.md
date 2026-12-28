@@ -1,3 +1,10 @@
+## Continuation checkpoint — 2026-12-28 (Customer contact on invoices in review)
+
+- PR #233 opened on head `655f6ee5e03c7de5652f116e6154aa9ae20665fc`; CI pending.
+- Printed/PDF invoice output and in-app invoice preview now display saved customer phone and address when available.
+- Supports normalized camelCase and raw snake_case sale fields; print HTML escapes contact values.
+- Display-only use of existing selected-branch sale fields. No new data collection, customer profile changes, sales, payments, invoice numbering, database or RLS behavior changed.
+
 ## Continuation checkpoint — 2026-12-28 (Invoice history filters/export merged)
 
 - PR #232 merged as `41624ec46d87bf051d93d7d1272e8a0302d728f4` after **10/10 CI checks passed** and clean mergeable state.
@@ -5,7 +12,7 @@
 - Adds Export Visible CSV for current filtered invoice rows: invoice number/date, customer, total, received, remaining, payment method and item count. Customer phone/address and free-text notes are excluded.
 - Uses shared CSV helper for UTF-8 BOM, CSV quoting and spreadsheet formula-injection protection. Export disabled until selected-branch cloud data is ready or no rows match.
 - Read-only presentation/export only. No invoice creation, payment collection, refund, store credit, stock, ledger, database or RLS behavior changed.
-- Exact-main build and Pages deployment for merge commit and this status update pending verification.
+- Exact-main Build run #2039 (`52250693962`) and Pages Deploy run #851 (`52250694106`) both completed successfully for main checkpoint `13238a0eb74effcabab8be269ed6d882ae93c75a`; invoice history improvements are live.
 
 ## Continuation checkpoint — 2026-12-28 (Invoice history improvements in review)
 
