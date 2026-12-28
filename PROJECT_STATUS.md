@@ -1,9 +1,9 @@
 ## Laptop webcam scanner hard-disable — mobile scanning preserved (2026-12-28)
 
-- PR #242: https://github.com/assyed159-lab/al-syed-business-suite/pull/242 — strengthens device detection so laptop/desktop browsers do not expose the camera scanner, including touch-enabled Windows laptops and ordinary macOS/Linux desktops. The browser's explicit `userAgentData.mobile` signal takes precedence; iPadOS desktop-style identification remains supported when touch points confirm an iPad.
+- PR #242: https://github.com/assyed159-lab/al-syed-business-suite/pull/242 — **merged** as `6d8f8a6c0ac96f94c794d5b6c86506d0a5e63ae3`. Strengthens device detection so laptop/desktop browsers do not expose the camera scanner, including touch-enabled Windows laptops and ordinary macOS/Linux desktops. The browser's explicit `userAgentData.mobile` signal takes precedence; iPadOS desktop-style identification remains supported when touch points confirm an iPad.
 - Mobile Android/iPhone/iPad POS and Inventory camera scanning paths are unchanged. Laptop USB/Bluetooth barcode scanners and manual barcode entry remain available.
 - Exact tested code head `7d48c592cfd2ade7c0fd9bca852bd26c34b52737`: **9/9 GitHub Actions workflows passed**. Full Node suite: **380/380 passed**; Vite production build and both GitHub Pages/root-domain PWA builds passed.
-- PR remains Draft pending review and safe rollout. No production database, inventory, Auth, payment, Supabase setting or paid resource changed.
+- Main build passed on merge commit `6d8f8a6c0ac96f94c794d5b6c86506d0a5e63ae3`; GitHub Pages deployment run `52283154804` completed successfully. No production database, inventory, Auth, payment, Supabase setting or paid resource changed.
 
 ## Device licensing and subscription rollout — current-main stack (2026-12-28)
 
