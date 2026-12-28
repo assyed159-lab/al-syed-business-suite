@@ -240,7 +240,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
       if (!result?.success || !result?.customer_id) {
         throw new Error("Database ne customer profile confirmation return nahi ki.");
       }
-      const rows = await getCloudBranchCustomers(branchId);
+      const rows = await getCloudBranchCustomers(branchId, { includeFinancials: canViewFinancials });
       setCustomers(rows);
       setCloudCustomersStatus("ready");
       profileKeyRef.current = null;
