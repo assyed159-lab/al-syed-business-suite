@@ -1324,7 +1324,7 @@ export async function getCloudBranchCustomers(branchId) {
     throw new Error("Offline session mein cloud customers load nahi ho sakte.");
   }
 
-  const customerColumns = "id,business_id,branch_id,name,phone,address,membership,notes,created_at,updated_at";
+  const customerColumns = "id,business_id,branch_id,name,phone,address,membership,notes,created_at";
   const rows = await fetchAllPages(({ offset, limit }) => request(
     `/rest/v1/customers?select=${customerColumns}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
