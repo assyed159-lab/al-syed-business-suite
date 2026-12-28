@@ -2497,6 +2497,41 @@ export async function deactivateBusinessDevice(deviceId) {
   return result;
 }
 
+export async function createAdditionalBusiness({ groupId, businessName, planCode, requestId }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.user?.id || session.offline) {
+    throw new Error("Naya shop add karne ke liye online login zaroori hai.");
+  }
+  if (!groupId || groupId !== session.group_id || !["owner", "manager"].includes(session.group_role)) {
+    throw new Error("Sirf apne business group ka owner/manager naya shop add kar sakta hai.");
+  }
+  const name = String(businessName || "").trim();
+  if (name.length < 2 || name.length > 120) throw new Error("Shop name 2 se 120 characters ke darmiyan hona chahiye.");
+  if (!["basic", "pro"].includes(planCode)) throw new Error("Basic ya Pro paid shop plan select karein.");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(requestId || ""))) {
+    throw new Error("Shop creation request ID valid nahi.");
+  }
+  const result = await request("/rest/v1/rpc/create_additional_business", {
+    method: "POST",
+    body: JSON.stringify({
+      p_group_id: groupId,
+      p_business_name: name,
+      p_plan_code: planCode,
+      p_request_id: requestId
+    })
+  }, session.access_token);
+  if (!result?.success || !result?.business_id || !result?.status) {
+    throw new Error("Naya shop database se confirm nahi hua.");
+  }
+  if (result.business_name && result.business_name.toLowerCase() !== name.toLowerCase()) {
+    throw new Error(`Is retry request ID par pehle se "${result.business_name}" shop create hai. Duplicate se bachne ke liye wahi shop name enter karke retry karein.`);
+  }
+  if (result.plan_code && result.plan_code !== planCode) {
+    throw new Error("Is retry request ID ke saath pehle wala paid plan select karke dobara try karein.");
+  }
+  return result;
+}
+
 export async function getBusinessSubscriptionPayments() {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline) {
