@@ -1,3 +1,11 @@
+## POS tax, split tender, and tax-aware return/exchange verification (2026-12-28)
+
+- PR #238: https://github.com/assyed159-lab/al-syed-business-suite/pull/238 — Draft, current-main POS tax/split-tender port. Adds optional exclusive/inclusive tax, up to 10 tender allocations, physical-cash-only change, idempotent payment/ledger entries, tax-aware invoices/reports, and tax allocation on partial returns/exchanges.
+- Added a disposable PostgreSQL integration regression proving inclusive-tax partial returns refund the gross tax-inclusive amount once, separately disclose the included tax, and preserve the remaining invoice base, tax, balance and pre-tax profit.
+- Exact tested code head `8c44ba510e9e1c0cc72eefa1dcac8cf86dca983a`: **11/11 GitHub Actions workflows passed**, including POS tax/split-tender Node regression, full app build, PostgreSQL migration + real RPC checkout/return/exchange behavior, business-settings RLS, branch financial-read RLS, inventory permissions, offline reconciliation, cloud stock transfer, backup export, voucher expiry and support-ticket RLS.
+- The added inclusive-return test is intentionally isolated from the existing customer store-credit exchange fixture. An earlier fixture ID collision was caught by PostgreSQL CI and corrected before the passing head.
+- PR remains Draft: tax/split-tender changes affect live financial calculations, cash ledgers, stock, returns and exchanges. No production migration, transaction, setting, cash ledger or inventory record changed; no paid Supabase resource created. Production rollout remains gated for separate migration/security/accounting review and explicit owner approval.
+
 ## Device licensing and subscription rollout — current-main stack (2026-12-28)
 
 - PR #237: https://github.com/assyed159-lab/al-syed-business-suite/pull/237 — Draft, stacked on owner onboarding PR #234. Head `ed8f59ef822e87f0740d2bfc8052b929fad63555`; **3/3 dedicated workflows passed**: PostgreSQL integration (`52255618664`), client build + Node tests (`52255618659`), and Edge Function Deno check (`52255618614`).
