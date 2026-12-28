@@ -1410,3 +1410,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Inspected the two production public tables currently reported as RLS-enabled with no policies: `business_transaction_requests` and `supplier_payments`.
 - Both have RLS enabled and no SELECT/INSERT privileges for anon, authenticated, or service_role. Table comments identify `business_transaction_requests` as an internal idempotency registry for atomic POS/purchase RPCs, and `supplier_payments` as a legacy unallocated table whose client access is revoked; current supplier payments use `supplier_payment_events` and `supplier_payment_allocations` through secure RPCs.
 - These two advisor warnings are currently fail-closed/inaccessible through API roles, not evidence of an exposed table. Do not add broad RLS policies just to silence the advisor. Preserve the private idempotency registry and legacy payment table lockdown.
+
+## Latest paid-onboarding regression verification — 2026-12-28
+
+- PR #237 latest head: `095871302b55dcdc157583ed51fa1117b1f3646e`.
+- Added integration assertions that authenticated/anon cannot execute the legacy unmetered `create_business(text)` RPC and authenticated clients cannot bypass licensed onboarding through direct INSERT into `businesses`, `business_members`, or `business_groups`. Added Node contract checks that the client does not call the legacy RPC and that the PostgreSQL fixture contains those direct-insert guards.
+- All 3/3 workflows passed on the latest head: client Node suite + production Vite build (run #52268815770), ordered disposable PostgreSQL migrations 001–007 and owner/device/payment/manual-shop/additional-shop integration (run #52268815914), and trusted Edge Function Deno type-check (run #52268815841).
+- PR #237 remains Draft. Production migrations, Auth settings, Edge Function deployment and payment activation remain gated on isolated staging and owner approval. No production configuration or data was changed.
