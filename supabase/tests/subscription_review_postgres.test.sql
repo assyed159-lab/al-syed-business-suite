@@ -290,9 +290,9 @@ begin
       where business_id=v_shop_id and user_id='40000000-0000-4000-8000-000000000001' and role='admin') then
     raise exception 'Group owner was not made additional-shop admin';
   end if;
-  if not exists(select 1 from public.business_members
-      where business_id=v_shop_id and user_id='40000000-0000-4000-8000-000000000003' and role='admin') then
-    raise exception 'Existing group admin was not granted access to the additional shop';
+  if exists(select 1 from public.business_members
+      where business_id=v_shop_id and user_id='40000000-0000-4000-8000-000000000003') then
+    raise exception 'Group manager unexpectedly received additional-shop access';
   end if;
   if not exists(select 1 from public.branches
       where business_id=v_shop_id and code='MAIN' and is_default and is_active) then
@@ -316,7 +316,8 @@ begin
   end if;
 
   -- A platform administrator without membership in this group cannot create a shop for it.
-  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000003',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
   begin
     perform public.create_additional_business(
       v_group_id,'Unauthorized Shop','basic','70000000-0000-4000-8000-000000000002'
@@ -324,7 +325,7 @@ begin
     raise exception 'Non-member unexpectedly created an additional shop';
   exception when others then
     if sqlerrm='Non-member unexpectedly created an additional shop' then raise; end if;
-    if position('group owner/manager' in sqlerrm)=0 then raise; end if;
+    if position('business group owner' in sqlerrm)=0 then raise; end if;
   end;
 
   -- Pending additional shops cannot activate a device or write operational data.
