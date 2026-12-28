@@ -1,3 +1,16 @@
+## Owner registration and 14-day trial — current-main PR #234 fully CI verified (2026-12-28)
+
+- PR #234: https://github.com/assyed159-lab/al-syed-business-suite/pull/234; current head `7ac11b05db075a945ba0d1f990fc912023eb6027`, based on current main with the eight implementation/test paths carried forward from the prior draft.
+- All **10/10 GitHub Actions workflows passed** on the corrected current head. Dedicated Owner Registration and 14-Day Trial PostgreSQL run #13 (`52252263143`) passed, including migration application, confirmation-trigger provisioning, duplicate-confirmation idempotency, one 14-day trial, one-device allowance, and authenticated subscription INSERT/UPDATE/DELETE denial. Main application Build #2074 (`52252263041`) passed; all eight other regression workflows also passed.
+- An initial test attempt exposed malformed dollar-quote delimiters in the added SQL assertions; fixed on the branch and reran the complete suite successfully. The final tested head is the SHA above.
+- PR #234 remains Draft. No production Auth setting, migration, account, subscription, Edge Function or business data was changed. Real Supabase staging and email-delivery verification remain required before production signup activation. No paid resource was created.
+
+## Customer Store Credit permissions — PR #215 additional isolation coverage (2026-12-28)
+
+- Feature head `78155fc77b6440cdf3cc3e98bed5a175e0bee6d8` passed all **10/10 distinct GitHub Actions workflows**, including dedicated Customer Store Credit PostgreSQL run #25 (`52251623894`) and application Build #2068 (`52251623890`). Added cross-business branch mismatch and inactive-branch denial tests.
+- PR #215 remains Draft and must not be merged as-is: it is 48 commits behind current main and its Customers UI file overlaps mainline changes. Rebase/port to current main and rerun checks before any review for integration.
+- No production migration, customer credit, membership or financial record changed. No paid staging resource was created.
+
 ## Owner onboarding continuation — PR #234 current-main port (2026-12-28)
 
 - Ported the existing owner self-registration and one-time 14-day first-shop trial implementation onto latest main checkpoint `be367d48a4ca5b2db60e814443a2be1d75118cce` as Draft PR #234: https://github.com/assyed159-lab/al-syed-business-suite/pull/234.
