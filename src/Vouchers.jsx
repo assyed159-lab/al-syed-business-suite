@@ -13,6 +13,8 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
   const [form, setForm] = useState(blank);
   const [editingId, setEditingId] = useState("");
   const [message, setMessage] = useState("");
+  const [voucherSearch, setVoucherSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
   useEffect(() => {
     let active = true;
     setVouchers([]);
@@ -115,6 +117,13 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
     return "Active";
   };
 
+  const visibleVouchers = vouchers.filter(item => {
+    const query = voucherSearch.trim().toLowerCase();
+    const matchesSearch = !query || String(item.code || "").toLowerCase().includes(query);
+    const currentStatus = status(item);
+    return matchesSearch && (statusFilter === "All" || currentStatus === statusFilter);
+  }).slice().sort((a, b) => String(a.code || "").localeCompare(String(b.code || "")));
+
   return (
     <div style={{ padding: 20, color: "#1e293b", fontFamily: "Arial,sans-serif" }}>
       <h1 style={{ margin: "0 0 6px", fontSize: 25 }}>Vouchers & Coupons</h1>
@@ -139,12 +148,18 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
         {message && <p role="status" style={{ marginBottom: 0, color: "#0f766e", fontSize: 13 }}>{message}</p>}
       </section>
       <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
-        <h3 style={{ marginTop: 0 }}>Saved Vouchers ({vouchers.length})</h3>
+        <h3 style={{ marginTop: 0 }}>Saved Vouchers ({visibleVouchers.length} shown / {vouchers.length} total)</h3>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "10px 0 14px" }}>
+          <input aria-label="Search voucher codes" value={voucherSearch} onChange={e => setVoucherSearch(e.target.value)} placeholder="Search voucher code..." style={{ ...field, flex: "1 1 220px", minWidth: 0, marginTop: 0 }} disabled={cloudStatus !== "ready"} />
+          <select aria-label="Filter vouchers by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ ...field, flex: "0 1 190px", marginTop: 0 }} disabled={cloudStatus !== "ready"}>
+            {["All", "Active", "Inactive", "Expired", "Limit reached"].map(value => <option key={value}>{value}</option>)}
+          </select>
+        </div>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
             <thead><tr>{["Code", "Discount", "Minimum", "Uses", "Expiry", "Status", "Actions"].map(x => <th key={x} style={{ textAlign: "left", padding: 10, background: "#f8fafc", fontSize: 12, borderBottom: "1px solid #e2e8f0" }}>{x}</th>)}</tr></thead>
             <tbody>
-              {vouchers.map(item => <tr key={item.id}>
+              {visibleVouchers.map(item => <tr key={item.id}>
                 <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9", fontWeight: 800 }}>{item.code}</td>
                 <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9" }}>{item.type === "percent" ? item.value + "%" : money(item.value)}</td>
                 <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9" }}>{money(item.minPurchase)}</td>
@@ -153,7 +168,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
                 <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9" }}>{status(item)}</td>
                 <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9", whiteSpace: "nowrap" }}><button onClick={() => edit(item)} style={{ ...button, padding: "7px 9px" }}>Edit</button>{" "}<button onClick={() => remove(item)} style={{ ...button, padding: "7px 9px", background: "#fee2e2", color: "#991b1b" }}>Delete</button></td>
               </tr>)}
-              {!vouchers.length && <tr><td colSpan="7" style={{ padding: 16, color: "#64748b" }}>Abhi koi voucher create nahi hua.</td></tr>}
+              {!vouchers.length && <tr><td colSpan="7" style={{ padding: 16, color: "#64748b" }}>Abhi koi voucher create nahi hua.</td></tr>}{vouchers.length > 0 && !visibleVouchers.length && <tr><td colSpan="7" style={{ padding: 16, color: "#64748b" }}>Koi voucher current search ya status filter se match nahi karta.</td></tr>}
             </tbody>
           </table>
         </div>
