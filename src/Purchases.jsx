@@ -34,6 +34,8 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
   const [selectedPurchaseSupplier, setSelectedPurchaseSupplier] = useState("");
   const [purchaseHistorySearch, setPurchaseHistorySearch] = useState("");
   const [purchaseHistoryFilter, setPurchaseHistoryFilter] = useState("all");
+  const [paymentHistorySearch, setPaymentHistorySearch] = useState("");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState("all");
 
   useEffect(() => {
     let active = true;
@@ -571,12 +573,22 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
         </>}
 
         <div className="purchase-payment-history">
-          <div className="purchase-history-heading"><h2>Supplier Payment History</h2><span className="purchase-count">{payments.length} Payments</span></div>
+          <div className="purchase-history-heading"><h2>Supplier Payment History</h2><span className="purchase-count">{visiblePayments.length} shown / {payments.length} payments</span></div>
+          <div className="purchase-history-controls" style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "12px 0" }}>
+            <input aria-label="Search supplier payment history" value={paymentHistorySearch} onChange={e => setPaymentHistorySearch(e.target.value)} placeholder="Search supplier, date or method..." style={{ flex: "1 1 220px", minWidth: 0 }} disabled={cloudStatus !== "ready"} />
+            <select aria-label="Filter supplier payments by method" value={paymentMethodFilter} onChange={e => setPaymentMethodFilter(e.target.value)} disabled={cloudStatus !== "ready"}>
+              <option value="all">All methods</option>
+              <option value="cash">Cash</option>
+              <option value="jazzcash">JazzCash</option>
+              <option value="easypaisa">Easypaisa</option>
+              <option value="bank">Bank</option>
+            </select>
+          </div>
           <div className="purchase-table-wrap">
             <table className="purchase-table">
               <thead><tr><th>Date</th><th>Supplier</th><th>Phone</th><th>Amount</th><th>Method</th><th>Allocated Purchase Invoices</th><th>Note / Reference</th></tr></thead>
               <tbody>
-                {payments.map(p => <tr key={p.id}>
+                {visiblePayments.map(p => <tr key={p.id}>
                   <td>{p.date}</td><td><strong>{p.supplier}</strong></td><td>{p.phone || "-"}</td>
                   <td className="purchase-positive">{money(p.amount)}</td><td>{String(p.method || "cash").toUpperCase()}</td>
                   <td>
@@ -587,7 +599,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
                   </td>
                   <td>{p.note || p.reference || "-"}</td>
                 </tr>)}
-                {!payments.length && <tr><td colSpan="7" className="purchase-empty">No supplier payments recorded yet.</td></tr>}
+                {!payments.length && <tr><td colSpan="7" className="purchase-empty">No supplier payments recorded yet.</td></tr>}{payments.length > 0 && !visiblePayments.length && <tr><td colSpan="7" className="purchase-empty">No payments match the current search or method filter.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -637,6 +649,16 @@ function Field({ label, value, onChange, placeholder, type = "text", min, step }
       return matchesSearch && matchesBalance;
     }).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
   }, [purchases, purchaseHistorySearch, purchaseHistoryFilter]);
+
+  const visiblePayments = useMemo(() => {
+    const query = paymentHistorySearch.trim().toLowerCase();
+    return payments.filter(payment => {
+      const matchesSearch = !query || [payment.supplier, payment.date, payment.method].some(value => String(value || "").toLowerCase().includes(query));
+      const method = String(payment.method || "cash").toLowerCase();
+      const matchesMethod = paymentMethodFilter === "all" || method === paymentMethodFilter;
+      return matchesSearch && matchesMethod;
+    }).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  }, [payments, paymentHistorySearch, paymentMethodFilter]);
 
   return (
     <div className="purchase-field">
