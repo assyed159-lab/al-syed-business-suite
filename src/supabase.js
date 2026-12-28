@@ -1,3 +1,4 @@
+import { parseSupabaseAuthRedirect } from "./authRedirectUtils.js";
 import { normalizeBranchPermissions } from "./permissionUtils.js";
 import { validateCloudTransactionInput } from "./cloudTransactionUtils.js";
 import { resolveAuthorizedMembership } from "./membershipUtils.js";
@@ -385,6 +386,38 @@ async function completeSession(auth) {
   localStorage.removeItem("alsyed_suite_users");
 
   return activatedSession;
+}
+
+export async function consumeSupabaseAuthRedirect() {
+  const parsed = parseSupabaseAuthRedirect(window.location.hash);
+  if (!parsed) return null;
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+  if (parsed.error) throw new Error(parsed.error);
+  const authUser = await request("/auth/v1/user", { method: "GET" }, parsed.accessToken);
+  const session = await completeSession({
+    access_token: parsed.accessToken,
+    refresh_token: parsed.refreshToken,
+    expires_in: parsed.expiresIn,
+    token_type: parsed.tokenType,
+    user: authUser
+  });
+  return { type: parsed.type, session };
+}
+
+export async function setCurrentUserPassword(password) {
+  const cleanPassword = String(password || "");
+  if (cleanPassword.length < 8 || cleanPassword.length > 128) {
+    throw new Error("Password 8 se 128 characters ke darmiyan hona chahiye.");
+  }
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline) {
+    throw new Error("Invitation session expire ho gayi. Email invitation dobara open karein.");
+  }
+  await request("/auth/v1/user", {
+    method: "PUT",
+    body: JSON.stringify({ password: cleanPassword })
+  }, session.access_token);
+  return true;
 }
 
 export async function signUpBusinessOwner({ name, businessName, email, password }) {
