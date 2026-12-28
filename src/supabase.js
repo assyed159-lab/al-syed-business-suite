@@ -2604,6 +2604,49 @@ export async function reviewPlatformSubscriptionPayment({ paymentId, decision, a
   return callPlatformSubscriptionReview(payload);
 }
 
+export async function getPlatformManualShops() {
+  const result = await callPlatformSubscriptionReview({ action: "list_manual_shops" });
+  return Array.isArray(result) ? result : [];
+}
+
+export async function createPlatformManualShop({
+  ownerEmail, ownerName, groupName, businessName, planCode, periodDays, maxDevices, cashReceived
+}) {
+  const email = String(ownerEmail || "").trim().toLowerCase();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error("Valid owner email enter karein.");
+  for (const [value, label] of [[ownerName,"Owner name"],[groupName,"Group name"],[businessName,"Shop name"]]) {
+    if (String(value || "").trim().length < 2 || String(value || "").trim().length > 120) {
+      throw new Error(label + " 2 se 120 characters ke darmiyan hona chahiye.");
+    }
+  }
+  if (!["basic","pro"].includes(planCode)) throw new Error("Valid paid plan select karein.");
+  if (!Number.isInteger(Number(periodDays)) || Number(periodDays) < 1 || Number(periodDays) > 3660) throw new Error("Subscription duration 1 se 3660 din honi chahiye.");
+  if (!Number.isInteger(Number(maxDevices)) || Number(maxDevices) < 1 || Number(maxDevices) > 100) throw new Error("Device limit 1 se 100 honi chahiye.");
+  if (cashReceived !== true) throw new Error("Cash receipt independently verify karke confirm karein.");
+  return callPlatformSubscriptionReview({
+    action: "create_manual_shop", owner_email: email, owner_name: String(ownerName).trim(),
+    group_name: String(groupName).trim(), business_name: String(businessName).trim(),
+    plan_code: planCode, period_days: Number(periodDays), max_devices: Number(maxDevices),
+    cash_received: true
+  });
+}
+
+export async function setPlatformManualShopLicense({ businessId, status, periodDays, maxDevices }) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(businessId || ""))) {
+    throw new Error("Manual shop ID valid nahi.");
+  }
+  if (!["active","suspended"].includes(status)) throw new Error("License status invalid hai.");
+  if (status === "active" && (
+    !Number.isInteger(Number(periodDays)) || Number(periodDays) < 1 || Number(periodDays) > 3660 ||
+    !Number.isInteger(Number(maxDevices)) || Number(maxDevices) < 1 || Number(maxDevices) > 100
+  )) throw new Error("Activation ke liye valid days aur device limit zaroori hai.");
+  return callPlatformSubscriptionReview({
+    action: "set_manual_shop_license", business_id: businessId, status,
+    period_days: status === "active" ? Number(periodDays) : null,
+    max_devices: status === "active" ? Number(maxDevices) : null
+  });
+}
+
 export async function getBusinessSubscription() {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline) return null;
