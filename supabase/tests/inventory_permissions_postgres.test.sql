@@ -760,6 +760,8 @@ begin
   ) then raise exception 'vouchers.create must default deny'; end if;
   select count(*) into v_count from public.vouchers;
   if v_count<>1 then raise exception 'Voucher view grant should expose only the assigned branch voucher'; end if;
+  select count(*) into v_count from public.voucher_redemptions;
+  if v_count<>1 then raise exception 'Voucher view grant should expose branch redemption history'; end if;
 end;
 $voucher_view_and_default_deny$;
 commit;
@@ -800,11 +802,11 @@ where branch_id='20000000-0000-4000-8000-000000000001'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
-update public.vouchers set is_active=false
-where business_id='10000000-0000-4000-8000-000000000001' and code='CREATE1';
 do $voucher_edit_granted$
 declare v_count integer;
 begin
+  update public.vouchers set is_active=false
+  where business_id='10000000-0000-4000-8000-000000000001' and code='CREATE1';
   get diagnostics v_count = row_count;
   if v_count<>1 then raise exception 'Voucher edit grant did not authorize the update'; end if;
 end;
