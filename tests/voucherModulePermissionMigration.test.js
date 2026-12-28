@@ -31,7 +31,7 @@ test("POS voucher redemption requires vouchers.redeem independently of sales.cre
 test("trusted staff provisioning validates and persists only known voucher actions", () => {
   for (const action of ["view", "create", "edit", "delete", "redeem"]) assert.ok(migration.includes(`''${action}''`));
   assert.match(migration, /Invalid Voucher permission/);
-  assert.match(migration, /'vouchers',v_vouchers/);
+  assert.match(migration, /jsonb_build_object\\(''vouchers'',v_vouchers\\)/);
   assert.match(postgres, /Unexpected acceptance of unknown voucher permission/);
 });
 
