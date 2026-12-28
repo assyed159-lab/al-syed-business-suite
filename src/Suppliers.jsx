@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { buildCsv } from "./csvExportUtils.js";
 import {
   getCloudBranchSuppliers,
   getCloudBranchPurchases,
@@ -144,6 +145,32 @@ export default function Suppliers({ branchId = "", canCreatePayment = false }) {
       if (sortOrder === "purchases-desc") return b.purchases - a.purchases || a.name.localeCompare(b.name);
       return a.name.localeCompare(b.name);
     });
+
+  function exportVisibleSuppliers() {
+    if (cloudStatus !== "ready" || !visible.length) return;
+    const rows = [
+      ["Supplier", "Company", "Purchase Total (PKR)", "Purchase Records", "Paid on Purchases (PKR)", "Outstanding (PKR)", "Record Source"],
+      ...visible.map(s => [
+        s.name,
+        s.profile?.company || "",
+        s.purchases,
+        s.purchaseCount,
+        s.paid,
+        s.outstanding,
+        s.profile ? "Supplier Register" : "Purchase History"
+      ])
+    ];
+    const blob = new Blob([buildCsv(rows)], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    link.download = "al-syed-suppliers-" + (branchId || "branch") + "-" + date + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
 
   const updateField = (field, value) => setForm(old => ({ ...old, [field]: value }));
   const resetForm = () => { setForm(emptyForm); setEditingId(null); };
@@ -351,6 +378,7 @@ export default function Suppliers({ branchId = "", canCreatePayment = false }) {
           <h3>Supplier Register & Account Summary</h3>
           <div className="supplier-list-controls">
             <input className="supplier-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name, phone or company..."/>
+            <button className="supplier-btn supplier-secondary" type="button" disabled={cloudStatus!=="ready"||!visible.length} onClick={exportVisibleSuppliers}>Export Visible CSV</button>
             <select className="supplier-list-select" aria-label="Filter suppliers by balance" value={balanceFilter} onChange={e=>setBalanceFilter(e.target.value)}>
               <option value="all">All suppliers</option><option value="due">Outstanding only</option><option value="settled">Settled only</option>
             </select>
@@ -373,7 +401,7 @@ export default function Suppliers({ branchId = "", canCreatePayment = false }) {
                   {!s.profile&&<span style={{fontSize:10,color:"#8994a6"}}>From purchase history</span>}
                 </div></td>
               </tr>)}
-              {!visible.length&&<tr><td colSpan="8" className="supplier-empty">No suppliers found. Add your first supplier above.</td></tr>}
+              {!visible.length&&<tr><td colSpan="8" className="supplier-empty">{search.trim() || balanceFilter !== "all" ? "No suppliers match the current search or balance filter." : "No suppliers found. Add your first supplier above."}</td></tr>}
             </tbody>
           </table>
         </div>
