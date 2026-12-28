@@ -102,7 +102,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
         if (!session.online) throw new Error("Customer records ke liye online Supabase login zaroori hai.");
         if (!branchId) throw new Error("Pehle active branch select karein.");
         const [rows, credits] = await Promise.all([
-          getCloudBranchCustomers(branchId),
+          getCloudBranchCustomers(branchId, { includeFinancials: canViewFinancials }),
           canViewFinancials ? getCloudBranchStoreCredits(branchId) : Promise.resolve([])
         ]);
         if (!active) return;
