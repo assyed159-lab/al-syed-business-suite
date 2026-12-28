@@ -1439,3 +1439,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Supabase Auth leaked-password protection is disabled. Current Supabase documentation says this protection is available on Pro plan and above; it has not been enabled or plan-upgraded.
 - User explicitly requested live deployment, but no production schema/Auth/Edge Function changes have been made yet. PR #237 remains Draft pending an isolated staging run and an approved zero-cost route or explicit approval for the quoted staging charge. Do not apply migrations directly to the live database as a substitute for staging.
 - No new project/branch, paid service, production migration, Auth configuration, Edge Function, payment, or business data was changed in this review.
+
+## POS split-tender cash validation hardening — 2026-12-28
+
+- Updated PR #238 shared POS tender calculation to reject negative, NaN, and infinite physical cash-received values instead of silently normalizing invalid cash to zero.
+- Added direct utility regression coverage for all four invalid numeric cases.
+- PR #238 head `a0853337b7dd2ac717a4cfaf57d859c71195ad43`: all 12 required GitHub checks passed, including the production Vite build, POS tax/split-tender unit suite, disposable PostgreSQL tax/return/exchange integration, branch financial-read RLS, inventory permissions, stock transfers, offline POS reconciliation, supplier payment backup, cloud backup export, business settings, support tickets, and voucher expiry.
+- This is a financial/stock-sensitive change and remains in draft PR #238. The isolated PostgreSQL and automated suites pass, but no production database migration or financial checkout code has been deployed. Production rollout remains gated on explicit owner authorization after the user-facing acceptance review.
+- No paid resources or production Supabase objects were created or modified.
