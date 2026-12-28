@@ -35,7 +35,7 @@ test("Customer Management avoids loading or exporting financial data without the
   assert.match(customers, /if \(!canViewFinancials\) \{/);
   assert.match(customers, /canViewFinancials \? getCloudBranchStoreCredits\(branchId\) : Promise\.resolve\(\[\]\)/);
   assert.match(customers, /getCloudBranchCustomers\(branchId, \{ includeFinancials: canViewFinancials \}\)/);
-  assert.match(supabaseClient, /getCloudBranchCustomers\(branchId, \{ includeFinancials = true \} = \{\}\)/);
+  assert.match(supabaseClient, /getCloudBranchCustomers\(branchId, \{ includeFinancials = false \} = \{\}\)/);
   assert.match(supabaseClient, /id,business_id,branch_id,name,phone,address,membership,notes,created_at,updated_at/);
   assert.match(supabaseClient, /select=\$\{customerColumns\}/);
   assert.match(customers, /if \(!canViewFinancials\) return \[\]/);
