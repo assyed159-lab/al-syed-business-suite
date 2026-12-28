@@ -1,3 +1,10 @@
+## Deployment checkpoint — 2026-12-28 (Customer contact on invoices merged)
+
+- PR #233 merged to `main` as `d9df296fc4eb61f1fcbad71dbe92694173078b62` after all **9/9 reported GitHub Actions workflows completed successfully**; PR was mergeable.
+- Printed/PDF invoice and in-app invoice preview display the saved customer phone and address when present. Supports camelCase and snake_case sale fields; generated print HTML escapes contact values.
+- Display-only use of existing selected-branch sale data. No new data collection, customer profile, sales, payment, invoice numbering, database or RLS behavior changed.
+- Exact-main build and GitHub Pages deployment verification for this merge are pending; do not yet mark this change live.
+
 ## Continuation checkpoint — 2026-12-28 (Customer contact on invoices in review)
 
 - PR #233 opened on head `655f6ee5e03c7de5652f116e6154aa9ae20665fc`; CI pending.
