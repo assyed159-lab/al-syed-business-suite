@@ -1,0 +1,26 @@
+name: Customer Financial Visibility Edge Function Deno Check
+
+on:
+  push:
+    branches:
+      - feature/customer-store-credit-current-main-port-20261228
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staff-invitation-deno:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check staff invitation Edge Function
+        run: deno check supabase/functions/invite-branch-staff/index.ts
