@@ -1,3 +1,12 @@
+## Continuation checkpoint — 2026-12-28 (Voucher list usability)
+
+- PR #224 merged as `8a8c5c7fdcfb76a7d42bcbb1388a157393499567` after **10/10 CI checks passed**.
+- Voucher list now supports code search, status filtering (All / Active / Inactive / Expired / Limit reached), alphabetical code ordering, visible/total counts and a distinct no-match state.
+- This is client-side, read-only filtering of existing branch-scoped voucher rows. Voucher creation, editing, deletion, redemption and database behavior were not changed.
+- Await exact-main build and Pages deployment before marking live.
+- Previous exact-main checkpoint `518d5391dd5ea7433f7a99d71205d852032f8088`: expense history filters/export verified live; build #2021 and Pages Deploy #833 succeeded.
+- No production database, RLS, payment, ledger, account or paid resource changes.
+
 ## Deployment verification — 2026-12-28
 
 - PR #223 expense history search/category filters and safe visible-row CSV export are now **live**. Exact-main checkpoint `518d5391dd5ea7433f7a99d71205d852032f8088`: Build run #2021 (`52246965084`) passed and Pages Deploy run #833 (`52246965098`) passed.
