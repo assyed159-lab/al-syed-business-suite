@@ -402,3 +402,81 @@ end;
 $additional_shop$;
 
 select 'Owner onboarding, additional paid shops, subscription review and device licensing PostgreSQL checks passed' as result;
+
+
+do $platform_manual_shop$
+declare
+  v_owner uuid := '80000000-0000-4000-8000-000000000001';
+  v_operator uuid := '80000000-0000-4000-8000-000000000002';
+  v_business uuid;
+  v_result jsonb;
+begin
+  insert into auth.users(id,email,raw_user_meta_data,raw_app_meta_data,email_confirmed_at)
+  values
+    (v_owner,'cash-customer@example.test','{"full_name":"Cash Customer","onboarding_type":"platform_manual_shop_owner"}'::jsonb,'{}'::jsonb,now()),
+    (v_operator,'platform-admin@example.test','{}'::jsonb,'{"platform_admin":true}'::jsonb,now());
+
+  if has_function_privilege('authenticated',
+       'public.provision_platform_manual_shop(uuid,text,text,text,text,text,integer,integer,uuid)','EXECUTE') then
+    raise exception 'Authenticated role can provision platform manual shops';
+  end if;
+  if not has_function_privilege('service_role',
+       'public.provision_platform_manual_shop(uuid,text,text,text,text,text,integer,integer,uuid)','EXECUTE') then
+    raise exception 'Service role cannot provision platform manual shops';
+  end if;
+
+  perform set_config('request.jwt.claim.sub',v_operator::text,false);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+  v_result := public.provision_platform_manual_shop(
+    v_owner,'cash-customer@example.test','Cash Customer','Cash Customer Group',
+    'Cash Customer Shop','pro',45,3,v_operator
+  );
+  v_business := (v_result->>'business_id')::uuid;
+  if v_result->>'status'<>'active' or v_business is null then
+    raise exception 'Cash shop was not provisioned as active: %',v_result;
+  end if;
+  if not exists(select 1 from public.business_subscriptions
+      where business_id=v_business and status='active' and plan_code='pro'
+        and max_devices=3 and current_period_ends_at > now()+interval '44 days') then
+    raise exception 'Manual shop license duration or device cap is incorrect';
+  end if;
+  if not exists(select 1 from public.business_group_members
+      where user_id=v_owner and role='owner') or not exists(
+      select 1 from public.business_members where business_id=v_business and user_id=v_owner and role='admin') then
+    raise exception 'Invited customer was not provisioned as group and shop owner';
+  end if;
+  if not exists(select 1 from public.platform_manual_shop_registry
+      where business_id=v_business and owner_email='cash-customer@example.test' and created_by=v_operator) then
+    raise exception 'Private cash-sale registry row is missing';
+  end if;
+  if has_table_privilege('authenticated','public.platform_manual_shop_registry','select') then
+    raise exception 'Authenticated users can read private manual shop registry';
+  end if;
+
+  v_result := public.set_platform_manual_shop_license(v_business,'suspended',null,null,v_operator);
+  if v_result->>'status'<>'suspended' or
+     (select status from public.business_subscriptions where business_id=v_business)<>'suspended' then
+    raise exception 'Manual shop deactivation did not suspend its license';
+  end if;
+  v_result := public.set_platform_manual_shop_license(v_business,'active',90,5,v_operator);
+  if v_result->>'status'<>'active' or not exists(
+      select 1 from public.business_subscriptions
+      where business_id=v_business and status='active' and max_devices=5
+        and current_period_ends_at > now()+interval '89 days') then
+    raise exception 'Manual shop reactivation did not apply new duration and device limit';
+  end if;
+
+  perform set_config('request.jwt.claim.sub',v_owner::text,false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  begin
+    perform public.provision_platform_manual_shop(
+      v_owner,'cash-customer@example.test','Cash Customer','Another Group',
+      'Unauthorized Shop','basic',30,1,v_operator
+    );
+    raise exception 'Authenticated owner unexpectedly used platform provisioning';
+  exception when others then
+    if sqlerrm='Authenticated owner unexpectedly used platform provisioning' then raise; end if;
+    if position('Trusted server role required' in sqlerrm)=0 then raise; end if;
+  end;
+end;
+$platform_manual_shop$;
