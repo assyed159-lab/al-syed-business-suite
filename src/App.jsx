@@ -460,7 +460,7 @@ export default function App() {
       ? menu.filter(([, name]) => name !== "Add Shop" || isGroupAdmin)
       : menu.filter(([, name]) => staffPages.includes(name) || (name === "Reports" && canViewReports) || (name === "Add Shop" && isGroupAdmin)));
   const visibleMenu = isPlatformAdmin
-    ? [...allowedMenu, [ShieldCheck, "Subscription Review"], [Mail, "Support Inbox"]]
+    ? [...allowedMenu, [ShieldCheck, "Subscription Review"], [Store, "Manual Shop Registration"], [Mail, "Support Inbox"]]
     : allowedMenu;
   const navigationMenu = viewMode === "pos"
     ? visibleMenu.filter(([, name]) => name === "Sales & POS")
