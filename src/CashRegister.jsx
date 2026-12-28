@@ -131,6 +131,39 @@ export default function CashRegister({ user, branchId = "" }) {
     return () => { active = false; };
   }, []);
 
+  function exportTransactionsCsv() {
+    if (!canView || rows.length === 0) return;
+    const columns = [
+      ["Date", row => row.created_at ? new Date(row.created_at).toLocaleString("en-PK") : ""],
+      ["Branch", row => branches.find(branch => branch.id === row.branch_id)?.name || row.branch_id || ""],
+      ["Type", row => row.transaction_type === "cash_in" ? "Cash In" : "Cash Out"],
+      ["Amount (PKR)", row => Number(row.amount || 0).toFixed(2)],
+      ["Status", row => row.status || ""],
+      ["Reason", row => row.reason || ""],
+      ["Notes", row => row.notes || ""],
+      ["Review Note", row => row.review_note || ""],
+      ["Request ID", row => row.id || ""]
+    ];
+    const escapeCsv = value => {
+      const text = String(value ?? "");
+      return /[",\\r\\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    };
+    const csv = [
+      columns.map(([label]) => escapeCsv(label)).join(","),
+      ...rows.map(row => columns.map(([, getValue]) => escapeCsv(getValue(row))).join(","))
+    ].join("\\r\\n");
+    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    link.href = url;
+    link.download = "cash-register-" + date + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   const totals = useMemo(() => {
     const approved = rows.filter(row => row.status === "approved");
     return {
@@ -350,7 +383,10 @@ export default function CashRegister({ user, branchId = "" }) {
       {canView && (<>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
         <h3 style={{ margin: 0 }}>Transaction Requests</h3>
-        <button onClick={load} disabled={loading} style={{ ...buttonStyle, background: "#475569" }}>Refresh</button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" onClick={exportTransactionsCsv} disabled={rows.length === 0} style={{ ...buttonStyle, background: "#0f766e", opacity: rows.length === 0 ? .55 : 1 }}>Export CSV</button>
+          <button type="button" onClick={load} disabled={loading} style={{ ...buttonStyle, background: "#475569" }}>Refresh</button>
+        </div>
       </div>
 
       {loading ? <p>Loading cash register...</p> : rows.length === 0 ? <p style={{ color: "#64748b" }}>Abhi koi cash request nahi hai.</p> : (
