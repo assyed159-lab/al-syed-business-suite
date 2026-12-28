@@ -57,3 +57,9 @@
 - A regression contract test asserts that the final upsert uses caller headers. If the final authorization check fails, the newly uploaded object is removed best-effort and no customer-facing logo reference is committed.
 - This closes the authorization time-of-check/time-of-use gap for the database reference. It does not replace real Supabase staging verification of Storage rollback, WASM cold start, malformed/polyglot image handling, and metadata/profile stripping.
 - The current PR remains draft and must not be merged or deployed until all staging and owner-authorization gates above are complete.
+
+## Business-switch refresh regression
+
+- The Settings page now clears the previously selected shop's logo state and reloads paid-branding eligibility whenever the active business context changes.
+- Overlapping requests are version-guarded so a slow response from the previous business cannot overwrite the newly selected shop's branding.
+- A regression test covers the context-change listener, cleanup, stale-response guard, and immediate fallback while the new business branding is loading.
