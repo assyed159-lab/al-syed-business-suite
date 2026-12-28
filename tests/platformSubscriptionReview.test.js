@@ -12,7 +12,7 @@ test("platform payment review UI is shown only to immutable platform administrat
   assert.match(app, /Subscription Review/);
   assert.match(app, /page === "Subscription Review" && isPlatformAdmin/);
   assert.match(client, /session\.platform_admin !== true/);
-  assert.match(edgeFunction, /operator\?\.app_metadata\?\.platform_admin !== true/);
+  assert.match(edge, /operator\?\.app_metadata\?\.platform_admin !== true/);
 });
 
 test("platform review list and decisions use a server-side privileged Edge Function", () => {
