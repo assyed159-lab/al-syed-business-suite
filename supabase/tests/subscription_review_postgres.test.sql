@@ -65,6 +65,9 @@ declare
   v_business_id uuid;
 begin
   select id into v_business_id from public.businesses where name='Test Shop';
+  -- Simulate a legacy/corrupt row by temporarily bypassing the schema check in this disposable DB only.
+  alter table public.business_subscriptions
+    drop constraint business_subscriptions_trial_dates_check;
   update public.business_subscriptions
   set trial_ends_at = null
   where business_id = v_business_id;
@@ -82,6 +85,9 @@ begin
   update public.business_subscriptions
   set trial_ends_at = now() + interval '14 days'
   where business_id = v_business_id;
+  alter table public.business_subscriptions
+    add constraint business_subscriptions_trial_dates_check
+    check (trial_ends_at > trial_started_at);
 end;
 $null_trial_expiry$;
 
