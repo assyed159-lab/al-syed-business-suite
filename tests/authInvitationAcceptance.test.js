@@ -17,6 +17,6 @@ test("invited owners are routed to a password setup screen", () => {
 test("invitation tokens are consumed once and password changes use the authenticated user endpoint", () => {
   assert.match(auth, /authRedirectInFlight/);
   assert.match(auth, /history\.replaceState/);
-  assert.match(auth, /request\("\/auth\/v1\/user", \{ method: "PUT" \}/);
+  assert.match(auth, /request\("\/auth\/v1\/user", \{\s*method: "PUT"/);
   assert.match(auth, /cleanPassword\.length < 8/);
 });
