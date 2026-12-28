@@ -28,6 +28,9 @@ test("only business admins can submit payment requests through a validated RPC",
   assert.match(migration, /p_amount is null or p_amount <= 0/);
   assert.match(client, /maximum 2 decimal places allowed hain/);
   assert.match(migration, /unique \(business_id, payment_method, payment_reference\)/);
+  assert.match(migration, /business_subscription_payments_method_reference_global_uidx/);
+  assert.match(migration, /lower\(trim\(payment_reference\)\)/);
+  assert.match(migration, /already been submitted on the platform/);
   assert.match(migration, /revoke all on function public\.submit_business_subscription_payment[\s\S]*from public, anon/);
   assert.match(migration, /grant execute on function public\.submit_business_subscription_payment\(uuid,text,numeric,text,text,text\)\s+to authenticated/);
 });
