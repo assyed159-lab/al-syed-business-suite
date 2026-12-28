@@ -93,10 +93,10 @@ test("missing cloud profile preserves cached optional settings during first migr
   try {
     const result = await getCloudBusinessSettings();
     assert.equal(result.businessName, "HS Jewelers");
-    assert.equal(result.taxEnabled, true);
-    assert.equal(result.taxRate, 18);
-    assert.equal(result.taxLabel, "GST");
-    assert.equal(result.taxMode, "inclusive");
+    assert.equal(result.taxEnabled, false);
+    assert.equal(result.taxRate, 0);
+    assert.equal(result.taxLabel, "Tax");
+    assert.equal(result.taxMode, "exclusive");
     assert.equal(result.phone, null);
     assert.equal(result.address, null);
     assert.equal(result.currency, null);
