@@ -1523,3 +1523,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Paid AI remains disabled unless both `ENABLE_PAID_AI=true` and a server-side `OPENAI_API_KEY` are present. A configured key alone cannot trigger billable calls. Default basic mode remains free.
 - Updated Hamdan Shah UI/help copy to explain free basic mode and owner-controlled optional paid AI. Added Deno type-check workflow and Node tests.
 - Draft current-main port only. Fresh Node suite, Vite build and Deno checks must pass before considering integration. No Edge Function deployment, Supabase secret change, paid AI enablement, or paid resource used.
+
+
+## Hamdan Shah multi-business + paid-AI safeguards — verification checkpoint 2026-12-28
+
+- Current-main code head tested: `02dbfd9c64e1fec2fae60e165815ce3403c513c7`.
+- GitHub Actions: **11/11 check runs passed** on this exact code head, including full Node regression suite + Vite build, Business Agent Deno type-check, and the repository's PostgreSQL/RLS/backup/stock/offline regression workflows.
+- Business Agent Deno type-check confirms the branch-first membership resolver and the new server-side context/paid-AI helpers compile.
+- Focused Node tests cover membership selection for multiple businesses, cross-business denial, invalid/duplicate memberships, strict paid-AI opt-in, missing secrets, default model selection, and server context PII allow-list/clamping.
+- PR #244 remains Draft and based directly on current `main`. No Edge Function deployment, Supabase secret update, paid AI opt-in, external AI API call, or paid resource was used. No live data or database schema changed.
+- Documentation-only verification follow-up will not alter the tested code; production Edge Function rollout remains gated for owner approval.
