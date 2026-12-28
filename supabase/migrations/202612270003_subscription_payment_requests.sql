@@ -28,6 +28,11 @@ create table if not exists public.business_subscription_payments (
   unique (business_id, payment_method, payment_reference)
 );
 
+-- A payment receipt/reference must never activate more than one shop.
+-- Normalize whitespace/case so trivial formatting changes cannot bypass this guard.
+create unique index if not exists business_subscription_payments_method_reference_global_uidx
+  on public.business_subscription_payments (payment_method, lower(trim(payment_reference)));
+
 create index if not exists business_subscription_payments_business_created_idx
   on public.business_subscription_payments (business_id, created_at desc);
 
@@ -96,7 +101,7 @@ begin
   return jsonb_build_object('success', true, 'payment_id', v_payment_id, 'status', 'pending');
 exception
   when unique_violation then
-    raise exception 'This transaction reference has already been submitted for this business and payment method';
+    raise exception 'This transaction reference has already been submitted on the platform for this payment method';
 end;
 $function$;
 
