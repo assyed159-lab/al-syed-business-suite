@@ -24,7 +24,7 @@ Repository migrations and tests provide server-side enforcement for these operat
 - Cash Register view, cash-in/cash-out requests, approval and rejection.
 - Reports view and export.
 
-The canonical JavaScript catalogue is broader than the database-enforced module set. Do not assume every catalogue entry is already a production permission. Store-credit issue/redeem permissions are tracked separately in Draft PR #236. Other catalogue areas such as vouchers, stock transfers, branches, staff administration, settings, backup and some customer/supplier read actions still need a module-by-module database coverage review before they are represented as fully enforced staff grants.
+The canonical JavaScript catalogue is broader than the database-enforced module set. Do not assume every catalogue entry is already a production permission. Store-credit issue/redeem permissions are tracked separately in Draft PR #236. Voucher action enforcement has now been implemented in Draft PR #240 and verified in disposable PostgreSQL: separate view/create/edit/delete RLS and a vouchers.redeem guard in POS checkout. It is not merged or production-deployed, so current main remains admin-only for voucher management. Stock transfers, branches, staff administration, settings, backup and some customer/supplier read actions still need a module-by-module database coverage review before they are represented as fully enforced staff grants.
 
 ## UI versus security boundary
 
@@ -39,10 +39,11 @@ The canonical JavaScript catalogue is broader than the database-enforced module 
 1. Verify the exact production migration history and confirm the consolidated permission migration is present before relying on its policies.
 2. Verify the deployed invite-branch-staff Edge Function version, allowed application origins, invitation redirect URL and Auth email delivery.
 3. Port and validate the PR #237 invitation rollback fix before production function deployment.
-4. Add or confirm direct API negative tests for each remaining module, branch mismatch, inactive assignment, revoked assignment, manager/staff role boundaries and unauthorized financial reads.
-5. Review auditability of permission changes, invitation attempts, activation/deactivation and privileged actions; actor identity must come from the verified server session.
-6. Verify child-table and ledger branch isolation alongside their parent RPCs. Do not infer child-table security from parent-table RLS alone.
-7. Use isolated disposable PostgreSQL tests for migration logic. No paid Supabase branch is authorized; production rollout still requires owner approval and an approved staging strategy.
+4. PR #240 adds direct PostgreSQL RLS/RPC positive and negative tests for voucher view/create/edit/delete/redeem. Keep these checks in the migration workflow and verify them against the ordered production schema before rollout.
+5. Add or confirm direct API negative tests for each remaining module, branch mismatch, inactive assignment, revoked assignment, manager/staff role boundaries and unauthorized financial reads.
+6. Review auditability of permission changes, invitation attempts, activation/deactivation and privileged actions; actor identity must come from the verified server session.
+7. Verify child-table and ledger branch isolation alongside their parent RPCs. Do not infer child-table security from parent-table RLS alone.
+8. Use isolated disposable PostgreSQL tests for migration logic. No paid Supabase branch is authorized; production rollout still requires owner approval and an approved staging strategy.
 
 ## Explicitly not done
 
