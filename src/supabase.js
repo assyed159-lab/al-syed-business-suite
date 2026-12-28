@@ -376,8 +376,8 @@ async function completeSession(auth) {
       email: auth.user.email || null
     },
     email: auth.user.email || null,
-    platform_admin: auth.user.app_metadata?.platform_admin === true,
-    ...profile
+    ...profile,
+    platform_admin: auth.user.app_metadata?.platform_admin === true
   };
 
   const activatedSession = await establishBusinessDeviceSession(session);
