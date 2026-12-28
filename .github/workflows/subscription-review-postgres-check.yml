@@ -45,5 +45,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612270005_enforce_active_business_entitlements.sql
       - name: Apply additional paid shop licensing migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612270006_additional_paid_shop_licensing.sql
+      - name: Apply platform manual shop registration migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612270007_platform_manual_shop_registration.sql
       - name: Run subscription, device and additional shop integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/subscription_review_postgres.test.sql
