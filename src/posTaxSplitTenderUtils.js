@@ -111,15 +111,27 @@ const METHODS = new Set(["cash", "jazzcash", "easypaisa", "bank", "card", "other
  * physical cash handed over and is the only source of change.
  */
 export function calculateSplitTender({ total = 0, allocations = [], cashReceived = 0 } = {}) {
-  const invoiceTotal = Math.max(0, roundMoney(total));
+  const MAX_PAYMENT_AMOUNT = 999999999999;
+  const rawInvoiceTotal = Number(total ?? 0);
+  if (!Number.isFinite(rawInvoiceTotal) || rawInvoiceTotal < 0 || rawInvoiceTotal > MAX_PAYMENT_AMOUNT) {
+    throw new RangeError("Invoice total must be a finite non-negative amount within the supported limit.");
+  }
+  const invoiceTotal = roundMoney(rawInvoiceTotal);
+  if (!Number.isFinite(invoiceTotal) || invoiceTotal > MAX_PAYMENT_AMOUNT) {
+    throw new RangeError("Invoice total exceeds the supported payment limit.");
+  }
   if (!Array.isArray(allocations) || allocations.length > 10) {
     throw new TypeError("Payment allocations must be an array of at most 10 entries.");
   }
 
   const normalized = allocations.map((entry, index) => {
     const method = String(entry?.method || "").trim().toLowerCase();
-    const amount = roundMoney(entry?.amount);
-    if (!METHODS.has(method) || amount <= 0) {
+    const rawAmount = Number(entry?.amount ?? 0);
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0 || rawAmount > MAX_PAYMENT_AMOUNT) {
+      throw new TypeError("Each payment needs a supported method and a positive finite amount within the supported limit.");
+    }
+    const amount = roundMoney(rawAmount);
+    if (!METHODS.has(method) || amount <= 0 || !Number.isFinite(amount)) {
       throw new TypeError("Each payment needs a supported method and a positive amount.");
     }
     return { method, amount, allocationIndex: index };
@@ -134,10 +146,13 @@ export function calculateSplitTender({ total = 0, allocations = [], cashReceived
     .filter(entry => entry.method === "cash")
     .reduce((sum, entry) => sum + entry.amount, 0));
   const rawCashReceived = Number(cashReceived ?? 0);
-  if (!Number.isFinite(rawCashReceived) || rawCashReceived < 0) {
-    throw new RangeError("Cash received must be a finite non-negative amount.");
+  if (!Number.isFinite(rawCashReceived) || rawCashReceived < 0 || rawCashReceived > MAX_PAYMENT_AMOUNT) {
+    throw new RangeError("Cash received must be a finite non-negative amount within the supported limit.");
   }
   const physicalCashReceived = roundMoney(rawCashReceived);
+  if (!Number.isFinite(physicalCashReceived) || physicalCashReceived > MAX_PAYMENT_AMOUNT) {
+    throw new RangeError("Cash received exceeds the supported payment limit.");
+  }
   if (physicalCashReceived < cashApplied) {
     throw new RangeError("Cash received cannot be less than the cash allocation.");
   }
