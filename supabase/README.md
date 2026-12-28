@@ -54,3 +54,6 @@ Before applying these migrations to production:
 - Test payment allocations, idempotency retries, and ledger reconciliation before enabling cloud transaction writes.
 
 **Status note:** Committing SQL to GitHub does not mean it has been applied to Supabase. Until the live database migrations and authorization tests are confirmed, branch-level database isolation and cloud POS/purchase writes must be treated as pending.
+
+### Additional shop request IDs
+The Add Shop flow creates its idempotency request ID with the Web Crypto API (`crypto.randomUUID()` or `crypto.getRandomValues()` with UUID v4 bits). It fails closed if secure randomness is unavailable; it never falls back to `Math.random()` for a server-side idempotency key.
