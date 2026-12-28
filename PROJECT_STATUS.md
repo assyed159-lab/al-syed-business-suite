@@ -1,3 +1,10 @@
+## Continuation checkpoint — 2026-12-28 (Supplier and expense history exports deployed)
+
+- PR #222 supplier register filtered CSV export passed 10/10 checks; squash merge `11d9e0f4b595b16ef95dd688b3c60682c1782fd5`. Follow-up `PROJECT_STATUS.md` commit `b119c05b8a2bc535ceb996b23edf25841d52db41` Build #2019 and Pages Deploy #831 both completed successfully. Supplier export is live.
+- PR #223 expense history search/category filter/newest-first ordering/visible-row CSV export passed 10/10 checks; squash merge `c5a91e7e58dd462db80ab602dec3c08ffe15032b`. Export contains date, category, payment method and amount only; excludes free-text descriptions. Existing expense commit and ledger flow unchanged. Verify latest main build/deploy before calling this feature live.
+- PR #223 changes are read-only over existing branch-scoped cloud expense history; no financial records, ledger entries, DB schema, RLS, Supabase configuration or paid resources changed.
+- Laptop camera scanning remains disabled per owner request; mobile POS and Inventory scanning remain preserved. Offline checkout remains disabled. Sensitive auth, licensing, payment, credit and financial PRs remain staging/owner-approval gated.
+
 ## Continuation checkpoint — 2026-12-28 (Supplier CSV export merged; deployment verification pending)
 
 - PR #222 (Supplier register filtered CSV export) passed **10/10 checks** on head `317f3b50f888bb3d4095f4689eae248a6916c993` and was squash-merged to `main` as `11d9e0f4b595b16ef95dd688b3c60682c1782fd5`.
