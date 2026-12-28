@@ -99,3 +99,6 @@ The Edge Function revalidates the operator with Supabase Auth and requires immut
 - Confirm the production platform admin, official plan prices, and payment account instructions separately before any live activation.
 
 **Current status:** These files are in a draft PR only. No production migrations, Edge Function deployments, Auth metadata, subscriptions, device activations, payment records, or business data have been changed.
+
+### Platform-admin cash shop registration (draft feature)
+Migration `202612270007_platform_manual_shop_registration.sql` adds a private registry and service-role-only provisioning/license RPCs. The trusted review Edge Function invites the customer by email, provisions a paid active shop only after the operator confirms cash receipt, and supports later suspend/reactivate with a new duration and device cap. The customer sets their own password through the Auth invitation; the app never collects or stores passwords. The operator must already have immutable `app_metadata.platform_admin=true`. Apply only in isolated Supabase staging after reviewing Auth invitation redirects and rollback behavior; never test against production.
