@@ -1,3 +1,11 @@
+## Owner onboarding continuation — PR #234 current-main port (2026-12-28)
+
+- Ported the existing owner self-registration and one-time 14-day first-shop trial implementation onto latest main checkpoint `be367d48a4ca5b2db60e814443a2be1d75118cce` as Draft PR #234: https://github.com/assyed159-lab/al-syed-business-suite/pull/234.
+- Current PR head `560aa486a03bbfe1e6dabf1353a76a2093738713`. The eight implementation paths were compared against changes since the old base; none overlapped with mainline edits. No existing login, Contact Us or deployed shop workflow was intentionally removed.
+- Expanded disposable PostgreSQL coverage: replaying email confirmation must not create duplicate group/business/trial; authenticated clients must be denied subscription INSERT, UPDATE and DELETE; unconfirmed signup, first verified signup, owner/admin membership, Main Branch, PKR settings, 14-day window and one-device allowance remain covered.
+- PR #234 remains Draft; current-head CI is running (Owner Registration PostgreSQL run #11 and Build #2071 plus regression workflows). No Auth settings, production migration, account, subscription, Edge Function or business data changed.
+- Real Supabase staging/email-delivery verification remains a production gate. Do not create paid Supabase branches or activate public owner signup without explicit authorization.
+
 ## Customer Store Credit permission isolation tests — PR #215 updated (2026-12-28)
 
 - Added two disposable PostgreSQL regression cases to PR #215: a staff grant in Business B cannot be used with a mismatched Business A identifier, and even an explicit issue grant cannot authorize an inactive branch.
