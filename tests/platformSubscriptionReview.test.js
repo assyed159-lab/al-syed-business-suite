@@ -56,7 +56,7 @@ test("cash customer manual registration is platform-admin only and owner sets th
   assert.match(migration, /grant execute on function public\.provision_platform_manual_shop[\s\S]*to service_role/);
   assert.match(migration, /grant execute on function public\.set_platform_manual_shop_license[\s\S]*to service_role/);
   assert.match(screen, /Cash payment physically receive/);
-  assert.match(screen, /customer email link se apna password set karega/);
+  assert.match(screen, /password email invitation se khud set karna hoga/);
   assert.match(screen, /Activate \/ Renew/);
   assert.match(screen, /Deactivate/);
 });
