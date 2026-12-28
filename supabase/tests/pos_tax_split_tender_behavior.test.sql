@@ -426,3 +426,78 @@ end
 $$;
 
 select 'POS customer store-credit exchange behavior passed: tax-adjusted credit, loyalty reversal and idempotent replay' as result;
+
+
+-- Inclusive-tax returns must refund the already-tax-inclusive line total once,
+-- while separately reporting/reversing the included tax (never adding it twice).
+do $$
+declare
+  v_business uuid := '10000000-0000-0000-0000-000000000001';
+  v_branch uuid := '20000000-0000-0000-0000-000000000001';
+  v_product uuid := '30000000-0000-0000-0000-000000000003';
+  v_user uuid := '40000000-0000-0000-0000-000000000001';
+  v_sale_key uuid := '50000000-0000-0000-0000-000000000006';
+  v_return_key uuid := '60000000-0000-0000-0000-000000000003';
+  v_sale_id uuid;
+  v_item_id uuid;
+  v_result jsonb;
+  v_payload jsonb;
+  v_amount numeric(14,2);
+  v_tax numeric(14,2);
+  v_refund numeric(14,2);
+  v_total numeric(14,2);
+  v_base numeric(14,2);
+  v_remaining numeric(14,2);
+  v_profit numeric(14,2);
+begin
+  perform set_config('request.jwt.claim.sub',v_user::text,true);
+  update public.business_settings
+    set pos_tax_enabled=true,pos_tax_rate=10,pos_tax_label='GST',pos_tax_mode='inclusive'
+  where business_id=v_business;
+  insert into public.products(id,business_id,branch_id,name,code,sale_price,purchase_price,quantity)
+  values(v_product,v_business,v_branch,'Inclusive return test item','T-003',100,40,5);
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,
+    'items',jsonb_build_array(jsonb_build_object('product_id',v_product,'quantity',2)),
+    'received',200,
+    'payment_allocations',jsonb_build_array(jsonb_build_object('method','cash','amount',200)),
+    'cash_received',200
+  );
+  v_result:=public.commit_pos_sale(v_business,v_sale_key,v_payload);
+  v_sale_id:=(v_result->>'sale_id')::uuid;
+  if (v_result->>'total')::numeric<>200
+     or (v_result->>'taxable_base')::numeric<>181.82
+     or (v_result->>'tax_amount')::numeric<>18.18 then
+    raise exception 'Inclusive-tax source invoice totals are incorrect: %',v_result;
+  end if;
+  select id into v_item_id from public.sale_items where sale_id=v_sale_id;
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,'sale_id',v_sale_id,'restock',true,'refund_method','cash',
+    'items',jsonb_build_array(jsonb_build_object('sale_item_id',v_item_id,'quantity',1))
+  );
+  v_result:=public.commit_sales_return(v_business,v_return_key,v_payload);
+  if (v_result->>'amount')::numeric<>100
+     or (v_result->>'tax_amount')::numeric<>9.09
+     or (v_result->>'refund_amount')::numeric<>100 then
+    raise exception 'Inclusive-tax partial return refunded tax twice or reported incorrect included tax: %',v_result;
+  end if;
+
+  select amount,tax_amount,refund_amount
+    into v_amount,v_tax,v_refund
+  from public.sales_returns where id=(v_result->>'return_id')::uuid;
+  if v_amount<>100 or v_tax<>9.09 or v_refund<>100 then
+    raise exception 'Inclusive return row did not preserve gross amount and separately disclose included tax';
+  end if;
+  select total,taxable_base,tax_amount,remaining,profit
+    into v_total,v_base,v_tax,v_remaining,v_profit
+  from public.sales where id=v_sale_id;
+  if v_total<>100 or v_base<>90.91 or v_tax<>9.09
+     or v_remaining<>0 or v_profit<>50.91 then
+    raise exception 'Inclusive return did not preserve remaining invoice tax/base/profit correctly';
+  end if;
+end
+$$;
+
+select 'Inclusive-tax partial return behavior passed: gross refund, included tax disclosure and net profit' as result;
