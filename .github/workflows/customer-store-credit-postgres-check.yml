@@ -3,7 +3,7 @@ name: Customer Store Credit Permission PostgreSQL Check
 on:
   push:
     branches:
-      - fix/customer-store-credit-clean-mainline-20261227
+      - fix/customer-store-credit-current-main-20261228
   pull_request:
     branches:
       - main
