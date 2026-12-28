@@ -104,8 +104,10 @@ create or replace function public.has_branch_access(uuid, uuid, text)
 returns boolean language sql stable as $$ select true $$;
 
 \i supabase/tests/.generated_pos_tax_rpc_functions.sql
+\i supabase/migrations/202612200003_cloud_invoice_customer_contact.sql
 \i supabase/migrations/202612210007_pos_sale_ledger_payment_link.sql
 \i supabase/migrations/202612210023_pos_discount_rounding_allocation_guard.sql
 \i supabase/migrations/202612210026_pos_duplicate_cart_product_stock_guard.sql
 \i supabase/migrations/202612210027_pos_retry_ledger_evidence_guard.sql
 \i supabase/migrations/202612210029_pos_retry_branch_evidence_guard.sql
+\i supabase/tests/apply_current_pos_permissions_fixture.sql
