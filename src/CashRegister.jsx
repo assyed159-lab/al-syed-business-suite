@@ -54,6 +54,8 @@ export default function CashRegister({ user, branchId = "" }) {
   const [closingNote, setClosingNote] = useState("");
   const [closingResult, setClosingResult] = useState(null);
   const [reviewNotes, setReviewNotes] = useState({});
+  const [transactionSearch, setTransactionSearch] = useState("");
+  const [transactionStatus, setTransactionStatus] = useState("all");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -132,7 +134,7 @@ export default function CashRegister({ user, branchId = "" }) {
   }, []);
 
   function exportTransactionsCsv() {
-    if (!canView || rows.length === 0) return;
+    if (!canView || visibleRows.length === 0) return;
     const columns = [
       ["Date", row => row.created_at ? new Date(row.created_at).toLocaleString("en-PK") : ""],
       ["Branch", row => branches.find(branch => branch.id === row.branch_id)?.name || row.branch_id || ""],
@@ -152,7 +154,7 @@ export default function CashRegister({ user, branchId = "" }) {
     };
     const csv = [
       columns.map(([label]) => escapeCsv(label)).join(","),
-      ...rows.map(row => columns.map(([, getValue]) => escapeCsv(getValue(row))).join(","))
+      ...visibleRows.map(row => columns.map(([, getValue]) => escapeCsv(getValue(row))).join(","))
     ].join("\r\n");
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -165,6 +167,20 @@ export default function CashRegister({ user, branchId = "" }) {
     link.remove();
     URL.revokeObjectURL(url);
   }
+
+  const visibleRows = useMemo(() => {
+    const query = transactionSearch.trim().toLocaleLowerCase();
+    return rows.filter(row => {
+      if (transactionStatus !== "all" && row.status !== transactionStatus) return false;
+      if (!query) return true;
+      const branchName = branches.find(branch => branch.id === row.branch_id)?.name || "";
+      const searchable = [
+        row.transaction_type, row.status, row.amount, row.reason, row.notes,
+        row.review_note, row.id, branchName
+      ].join(" ").toLocaleLowerCase();
+      return searchable.includes(query);
+    });
+  }, [rows, branches, transactionSearch, transactionStatus]);
 
   const totals = useMemo(() => {
     const approved = rows.filter(row => row.status === "approved");
@@ -386,14 +402,20 @@ export default function CashRegister({ user, branchId = "" }) {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
         <h3 style={{ margin: 0 }}>Transaction Requests</h3>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" onClick={exportTransactionsCsv} disabled={rows.length === 0} style={{ ...buttonStyle, background: "#0f766e", opacity: rows.length === 0 ? .55 : 1 }}>Export CSV</button>
+          <button type="button" onClick={exportTransactionsCsv} disabled={visibleRows.length === 0} style={{ ...buttonStyle, background: "#0f766e", opacity: visibleRows.length === 0 ? .55 : 1 }}>Export CSV</button>
           <button type="button" onClick={load} disabled={loading} style={{ ...buttonStyle, background: "#475569" }}>Refresh</button>
         </div>
       </div>
 
-      {loading ? <p>Loading cash register...</p> : rows.length === 0 ? <p style={{ color: "#64748b" }}>Abhi koi cash request nahi hai.</p> : (
+      {canView && rows.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "minmax(220px,1fr) minmax(150px,220px)", gap: 10, marginBottom: 12 }}>
+        <input aria-label="Search cash register requests" value={transactionSearch} onChange={event => setTransactionSearch(event.target.value)} placeholder="Search reason, branch, amount, ID..." style={fieldStyle} />
+        <select aria-label="Filter requests by status" value={transactionStatus} onChange={event => setTransactionStatus(event.target.value)} style={fieldStyle}>
+          <option value="all">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
+        </select>
+      </div>}
+      {loading ? <p>Loading cash register...</p> : rows.length === 0 ? <p style={{ color: "#64748b" }}>Abhi koi cash request nahi hai.</p> : visibleRows.length === 0 ? <p style={{ color: "#64748b" }}>Search/filter ke mutabiq koi request nahi mili.</p> : (
         <div style={{ display: "grid", gap: 12 }}>
-          {rows.map(row => (
+          {visibleRows.map(row => (
             <article key={row.id} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                 <div><strong>{row.transaction_type === "cash_in" ? "Cash In" : "Cash Out"} · {money(row.amount)} · {branches.find(branch => branch.id === row.branch_id)?.name || "Branch"}</strong><p style={{ margin: "5px 0", color: "#475569" }}>{row.reason}</p>{row.notes && <p style={{ margin: "4px 0", color: "#64748b" }}>{row.notes}</p>}<small style={{ color: "#64748b" }}>{new Date(row.created_at).toLocaleString("en-PK")}</small></div>
