@@ -1383,3 +1383,8 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added regression coverage proving invitation/recovery callbacks do not call `completeSession` or `saveSession` before password setup, and that password update precedes session establishment. Updated `supabase/README.md` to document the exact order.
 - Code verification commit: `31f3f4863ce8d012f8eaf571328534c278da29e4`; 3/3 workflows passed: client Node suite + production Vite build (run #52267681946), ordered subscription/device/manual-shop PostgreSQL integration (run #52267681871), and Edge Function Deno check (run #52267681939). Latest PR #237 branch head after documentation: `fdcf2e456826f94ec93f6aa32c48d9e085f182ed`.
 - PR remains Draft; actual email template, Auth invitation token and redirect behavior still require isolated Supabase staging. No production Auth/session setting, database, Edge Function, payment or paid resource was changed.
+
+## Latest owner-onboarding branch verification pointer — 2026-12-28
+
+- PR #237 latest head after the invitation-session hardening documentation update: `fdcf2e456826f94ec93f6aa32c48d9e085f182ed`.
+- All 3/3 workflows passed on the code commit immediately before that documentation-only commit: Node suite + production build (run #52267681946), disposable PostgreSQL migrations/integration (run #52267681871), and Edge Function Deno check (run #52267681939). The latest documentation commit was also included in a fresh 3/3 run set: Node/build #52267814642, PostgreSQL #52267814541, Deno #52267814672; all succeeded.
