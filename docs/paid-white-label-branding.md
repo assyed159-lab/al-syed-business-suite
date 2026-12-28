@@ -60,6 +60,6 @@
 
 ## Business-switch refresh regression
 
-- The Settings page now clears the previously selected shop's logo state and reloads paid-branding eligibility whenever the active business context changes.
-- Overlapping requests are version-guarded so a slow response from the previous business cannot overwrite the newly selected shop's branding.
-- A regression test covers the context-change listener, cleanup, stale-response guard, and immediate fallback while the new business branding is loading.
+- The Settings page and App header now clear the previously selected shop's logo state and reload paid-branding eligibility whenever the active business context changes.
+- Both surfaces version-guard overlapping requests so a slow response from the previous business cannot overwrite the newly selected shop's branding.
+- Regression tests cover both context-change listeners, cleanup, stale-response guards, and immediate fallback while the new business branding is loading.
