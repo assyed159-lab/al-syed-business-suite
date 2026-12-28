@@ -3,7 +3,7 @@ export function isMobileScannerDevice(environment = typeof navigator !== "undefi
   // prevents desktop browsers with touch screens or unusual user-agent strings
   // from exposing the webcam scanner controls.
   const nav = environment && typeof environment === "object" ? environment : {};
-  const userAgent = String(nav.userAgent || "");
+  const userAgent = String(typeof environment === "string" ? environment : nav.userAgent || "");
   const userAgentDataMobile = nav.userAgentData?.mobile;
   if (typeof userAgentDataMobile === "boolean") return userAgentDataMobile;
 
