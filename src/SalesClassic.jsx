@@ -1318,8 +1318,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
               <ScanBarcode size={19} /> Universal Product Search
             </h3>
 
-            <form onSubmit={handleSearchSubmit}>
-              <div style={{ position: "relative" }}>
+            <form onSubmit={handleSearchSubmit} style={{ display: "flex", gap: 8, alignItems: "stretch" }}>
+              <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
                 <Search size={18} style={{
                   position: "absolute",
                   left: 12,
@@ -1335,6 +1335,12 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
                   style={{ ...inputStyle, paddingLeft: 40 }}
                 />
               </div>
+              <button
+                type="submit"
+                style={{ ...buttonStyle, flexShrink: 0, background: "#1d4ed8", color: "#fff", borderColor: "#1d4ed8", padding: "10px 12px" }}
+              >
+                Add
+              </button>
             </form>
 
             {cameraScanningSupported && (
