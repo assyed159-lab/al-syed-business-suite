@@ -1,10 +1,17 @@
+## Continuation checkpoint — 2026-12-28 (Stock transfer history usability)
+
+- PR #230 opened on head `c4e9938b07700427b8b8625db24c05afa4c7363c`; CI pending.
+- Adds search for transfer ID, product, code, date and branch; incoming/outgoing filters relative to selected branch; newest-first order; visible/total count and a distinct no-match state.
+- Adds CSV export of currently visible rows with transfer date/ID, product/code, quantity and source/destination branches. Free-text transfer notes are excluded. Uses shared formula-injection-safe CSV helper; disabled until cloud data is ready or no rows match.
+- Read-only filtering/export of existing access-controlled cloud transfer rows. No stock movement, transfer creation, inventory, permissions, database or ledger behavior changed.
+
 ## Continuation checkpoint — 2026-12-28 (Customer directory export merged)
 
 - PR #229 merged as `39d17bfde89275e5b0134f558bd201235fe6fa72` after **10/10 CI checks passed** and clean mergeable state.
 - Adds Export Visible CSV to Customer Directory, respecting search, membership filter and sort order. Exports customer name, membership, purchase count, sales total, loyalty points and outstanding balance; excludes phone numbers, addresses and notes.
 - Uses shared CSV helper for UTF-8 BOM, quoting and spreadsheet formula-injection protection. Disabled until customer and sales cloud data are ready or no rows match.
 - Read-only branch-scoped summary export; no customer profiles, credit, loyalty balances, payments, sales or ledger records changed.
-- Exact-main build and Pages deployment for this merge and status update pending verification.
+- Exact-main checkpoint `f3d3f317280736f8621257a5b2564cf46f86ed1d`: Build run #2032 (`52248825558`) and Pages Deploy run #844 (`52248825510`) both completed successfully. Customer export is live.
 
 ## Continuation checkpoint — 2026-12-28 (Purchase and supplier payment CSV exports)
 
