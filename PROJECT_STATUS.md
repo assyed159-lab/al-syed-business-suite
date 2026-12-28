@@ -1,3 +1,12 @@
+## Continuation checkpoint — 2026-12-28 (Purchase and supplier payment CSV exports)
+
+- PR #228 merged as `eebc8053b36244c48c4af7ff504d7a50e2969dea` after **10/10 CI checks passed** and clean mergeable state.
+- Purchase History and Supplier Payment History now each provide an Export Visible CSV action. Exports respect current search and filters, including outstanding/fully paid and Cash/JazzCash/Easypaisa/Bank.
+- Purchase export includes date, invoice, supplier, item count, total, paid, remaining and payment-detail status. Supplier-payment export includes date, supplier, amount, method and allocated invoice identifiers. Both omit supplier phone and free-text payment notes/references.
+- Uses shared `csvExportUtils.js` for UTF-8 BOM, CSV quoting and spreadsheet formula-injection protection. Export is disabled until cloud data is ready or no visible rows match.
+- Read-only exports of branch-scoped existing rows. No purchase/payment posting, allocation, stock, account, ledger, database or RLS logic changed.
+- Exact-main build and Pages deployment for this checkpoint pending verification.
+
 ## Deployment verification — 2026-12-28 (Purchase and supplier payment history)
 
 - PR #226 Purchase History search and balance filters are **live**. Exact-main checkpoint `bb0dddf8105b256ab1b69b971b10cbd88b04377d`: Build run #2027 (`52247913257`) and Pages Deploy run #839 (`52247913268`) both succeeded.
