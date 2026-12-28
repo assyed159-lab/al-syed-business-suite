@@ -518,6 +518,35 @@ begin
     if position('already been submitted on the platform' in sqlerrm)=0 then raise; end if;
   end;
 
+  -- The same platform-wide protection applies to Easypaisa and bank references.
+  begin
+    perform public.submit_business_subscription_payment(
+      v_business,'pro',5000,'easypaisa',' ep-test-002 ','Cross-shop Easypaisa duplicate test'
+    );
+    raise exception 'The same Easypaisa receipt was accepted for a second shop';
+  exception when others then
+    if sqlerrm='The same Easypaisa receipt was accepted for a second shop' then raise; end if;
+    if position('already been submitted on the platform' in sqlerrm)=0 then raise; end if;
+  end;
+
+  begin
+    perform public.submit_business_subscription_payment(
+      v_business,'basic',5000,'bank',' bank-expired-003 ','Cross-shop bank duplicate test'
+    );
+    raise exception 'The same bank receipt was accepted for a second shop';
+  exception when others then
+    if sqlerrm='The same bank receipt was accepted for a second shop' then raise; end if;
+    if position('already been submitted on the platform' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- Identical text under a different payment method is a separate namespace.
+  v_result := public.submit_business_subscription_payment(
+    v_business,'basic',2500,'bank','JC-TEST-001','Different method namespace test'
+  );
+  if v_result->>'status'<>'pending' then
+    raise exception 'Same reference text under a different payment method was unexpectedly blocked';
+  end if;
+
   begin
     perform public.provision_platform_manual_shop(
       v_owner,'cash-customer@example.test','Cash Customer','Another Group',
