@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/owner-registration-trial-staff-voucher-stack-20261228
   pull_request:
     branches:
       - main
