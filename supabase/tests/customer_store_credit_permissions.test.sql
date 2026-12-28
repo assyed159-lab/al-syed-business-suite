@@ -8,7 +8,7 @@ insert into public.business_members(business_id,user_id,role)
  values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002','staff');
 insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions)
  values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
- '40000000-0000-4000-8000-000000000002','staff','{"create":true}');
+ '40000000-0000-4000-8000-000000000002','staff','{"view":true,"create":true}');
 
 insert into public.customer_store_credits(id,business_id,branch_id,customer_id,remaining)
  values ('60000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
@@ -29,7 +29,7 @@ insert into public.branches(id,business_id,name,is_active)
 insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions)
  values
  ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002',
-  '40000000-0000-4000-8000-000000000002','staff','{"customers":{"issue_store_credit":true}}'),
+  '40000000-0000-4000-8000-000000000002','staff','{"view":true,"customers":{"view_financials":true,"issue_store_credit":true}}'),
  ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000003',
   '40000000-0000-4000-8000-000000000002','staff','{"customers":{"issue_store_credit":true}}');
 
