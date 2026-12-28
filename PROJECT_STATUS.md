@@ -1,3 +1,10 @@
+## Current-main verification — Owner onboarding and Hamdan Shah (2026-12-28)
+
+- PR #234 Owner self-registration / 14-day trial was rebased onto latest main as `03564a97a5311d78fb1039813310e45613b6e0ee`. All **10/10 workflows passed** on that rebased head, including Owner Registration PostgreSQL run #14 (`52252543330`) and application Build #2076 (`52252543103`). The PR remains Draft pending real Supabase staging and email-delivery verification; production Auth/migration/signup activation remains untouched.
+- PR #235 Hamdan Shah multi-business access and paid-AI safeguards opened on current main: https://github.com/assyed159-lab/al-syed-business-suite/pull/235; head `8ebc7ef5e16f1fef1ce3e64b8d5a928fdd1977a6`. Current-head CI is pending, including Deno type-check and paid-AI opt-in tests. No AI provider calls, paid secrets, Edge Function deployment or billing changes were made.
+- PR #215 Store Credit permission tests remain green on head `78155fc77b6440cdf3cc3e98bed5a175e0bee6d8` (10/10 workflows), but that older PR branch is 48 commits behind main and overlaps mainline Customers UI changes. It must be ported/rebased before integration; do not merge the stale branch.
+- No paid Supabase branch, paid service, production migration, Auth change, customer credit, payment, subscription, or financial record was changed.
+
 ## Owner registration and 14-day trial — current-main PR #234 fully CI verified (2026-12-28)
 
 - PR #234: https://github.com/assyed159-lab/al-syed-business-suite/pull/234; current head `7ac11b05db075a945ba0d1f990fc912023eb6027`, based on current main with the eight implementation/test paths carried forward from the prior draft.
