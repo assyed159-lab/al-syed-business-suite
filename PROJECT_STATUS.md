@@ -1533,3 +1533,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Security behavior covered: legacy branch-view/create grants do not grant financial visibility or Store Credit actions; explicit view/issue/redeem grants remain separate and branch-scoped; invitation/provisioning allow-lists reject unknown actions; restricted Customer Management avoids fetching financial data and exports profile-only CSV.
 - PR #243 remains Draft. Although its current-main branch is mergeable and all checks pass, it changes production RLS and financial authorization, so it remains gated for explicit owner approval and a production migration plan. No live Supabase schema, customer credit balance, invitation, payment, or business data changed.
 - All PostgreSQL checks used disposable GitHub Actions containers. No paid Supabase branch, paid compute, subscription, or other paid resource used.
+
+
+## Customer profile field minimization follow-up — 2026-12-28
+
+- A deeper review found that the restricted Customer Management screen was correctly skipping invoice and Store Credit queries, but the shared customer loader still requested `select=*`, which could include the stored `loyalty_points` field.
+- Updated `getCloudBranchCustomers` to accept an explicit `includeFinancials` option. Staff without `customers.view_financials` now request only profile columns (ID, business/branch, name, phone, address, membership, notes, created/updated timestamps); authorized users retain the existing full customer projection.
+- Customer Management passes the branch-scoped grant into the loader. Added Node regression assertions for the profile-only projection.
+- Important security boundary: this minimizes data fetched by the app UI; it is not a substitute for database-level column authorization on the customers table. That deeper table/column access model must be reviewed separately before claiming all direct PostgREST access to stored customer financial fields is blocked.
+- Fresh CI is running against the latest port. PR #243 remains Draft; no production rollout or live data changes.
