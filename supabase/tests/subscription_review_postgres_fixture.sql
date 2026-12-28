@@ -38,7 +38,7 @@ create table public.business_group_members (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references public.business_groups(id),
   user_id uuid not null references auth.users(id),
-  role text not null
+  role text not null check (role in ('owner','manager'))
 );
 create table public.business_members (
   id uuid primary key default gen_random_uuid(),
@@ -77,6 +77,12 @@ create table public.products (
   name text not null
 );
 
+create function public.create_business(business_name text)
+returns uuid language sql security definer set search_path=''
+as $function$
+  select null::uuid;
+$function$;
+
 create or replace function public.test_commit_sale(p_business_id uuid)
 returns void
 language plpgsql
@@ -111,7 +117,7 @@ as $function$
     or exists(
       select 1 from public.businesses b
       join public.business_group_members gm on gm.group_id=b.group_id
-      where b.id=p_business_id and gm.user_id=auth.uid() and gm.role in ('owner','admin')
+      where b.id=p_business_id and gm.user_id=auth.uid() and gm.role in ('owner','manager')
     )
   );
 $function$;
