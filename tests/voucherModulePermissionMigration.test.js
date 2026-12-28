@@ -7,6 +7,8 @@ const ui = readFileSync(new URL("../src/UserManagement.jsx", import.meta.url), "
 const invitation = readFileSync(new URL("../supabase/functions/invite-branch-staff/index.ts", import.meta.url), "utf8");
 const permissions = readFileSync(new URL("../src/permissionUtils.js", import.meta.url), "utf8");
 const postgres = readFileSync(new URL("../supabase/tests/inventory_permissions_postgres.test.sql", import.meta.url), "utf8");
+const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const voucherScreen = readFileSync(new URL("../src/Vouchers.jsx", import.meta.url), "utf8");
 
 test("voucher table reads and writes require exact branch-scoped module actions", () => {
   for (const action of ["view", "create", "edit", "delete"]) {
@@ -40,5 +42,12 @@ test("staff invitation and permission editor expose voucher actions with default
   }
   assert.match(ui, /vouchers: \{ view: false, create: false, edit: false, delete: false, redeem: false \}/);
   assert.match(ui, /Voucher permissions/);
+  assert.match(app, /canViewVouchers = isAdmin \|\| branchPermissions\.vouchers\?\.view === true/);
+  assert.match(app, /canCreateVouchers/);
+  assert.match(app, /canEditVouchers/);
+  assert.match(app, /canDeleteVouchers/);
+  assert.match(voucherScreen, /if \(editingId \? !canEdit : !canCreate\)/);
+  assert.match(voucherScreen, /\{canEdit && <button onClick=\{\(\) => edit\(item\)\}/);
+  assert.match(voucherScreen, /\{canDelete && <button onClick=\{\(\) => remove\(item\)\}/);
   assert.match(permissions, /vouchers: \["view", "create", "edit", "delete", "redeem"\]/);
 });
