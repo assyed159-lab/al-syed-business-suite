@@ -1,3 +1,17 @@
+## Latest pending-feature verification (2026-12-28)
+
+### POS tax, split tender, and tax-aware returns/exchanges — PR #238
+- PR: https://github.com/assyed159-lab/al-syed-business-suite/pull/238 — Draft; no production rollout.
+- Added an inclusive-tax partial-return PostgreSQL regression covering one-time gross refund, included-tax disclosure, remaining invoice base/tax/balance and net profit.
+- Exact tested code head `8c44ba510e9e1c0cc72eefa1dcac8cf86dca983a`: **11/11 workflows passed** (POS tax/split-tender unit tests, PostgreSQL migration + canonical RPC behavior, full build and existing security/stock/backup/offline regressions).
+- Latest branch head is docs-only commit `f9d386681992a7d61bc6f81e94ef13344450d8b0`. PR has diverged from latest main and needs a current-main conflict/rebase review; it remains Draft because it changes financial calculations, cash ledgers, inventory and return/exchange accounting. No production migration or transaction changed.
+
+### Paid white-label shop branding — PR #239
+- PR: https://github.com/assyed159-lab/al-syed-business-suite/pull/239 — Draft, stacked on PR #237.
+- Paid active subscription entitlement controls shop-logo access; free/trial/expired shops keep Al Syed branding. Uploads use a bounded raster decode/re-encode Edge Function, with direct authenticated Storage upload denied and business-folder cleanup scoped.
+- Exact tested code head `4ed4d06fb50ec7326bf2e9349fa436d93a410edf`: **4/4 GitHub Actions checks passed** (full client build/Node suite, subscription PostgreSQL/Deno checks and dedicated branding PostgreSQL/RLS/Storage check).
+- Documentation-only branch head `63cb70c38e2f9a21a55df55bb8e896207f1e3460`; PR remains Draft and dependent on subscription/licensing PR #237. No production migration, bucket, Edge Function, secret, payment approval or customer data changed.
+
 ## Laptop webcam scanner hard-disable — mobile scanning preserved (2026-12-28)
 
 - PR #242: https://github.com/assyed159-lab/al-syed-business-suite/pull/242 — **merged** as `6d8f8a6c0ac96f94c794d5b6c86506d0a5e63ae3`. Strengthens device detection so laptop/desktop browsers do not expose the camera scanner, including touch-enabled Windows laptops and ordinary macOS/Linux desktops. The browser's explicit `userAgentData.mobile` signal takes precedence; iPadOS desktop-style identification remains supported when touch points confirm an iPad.
