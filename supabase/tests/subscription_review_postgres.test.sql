@@ -315,14 +315,14 @@ begin
     raise exception 'Idempotent shop retry created a duplicate';
   end if;
 
-  -- A platform administrator without membership in this group cannot create a shop for it.
+  -- A group manager cannot create another shop; only the group owner may purchase a license.
   perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000003',false);
   perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
   begin
     perform public.create_additional_business(
       v_group_id,'Unauthorized Shop','basic','70000000-0000-4000-8000-000000000002'
     );
-    raise exception 'Non-member unexpectedly created an additional shop';
+    raise exception 'Group manager unexpectedly created an additional shop';
   exception when others then
     if sqlerrm='Non-member unexpectedly created an additional shop' then raise; end if;
     if position('business group owner' in sqlerrm)=0 then raise; end if;
