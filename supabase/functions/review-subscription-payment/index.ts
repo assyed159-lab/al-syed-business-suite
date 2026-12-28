@@ -94,7 +94,7 @@ Deno.serve(async (request) => {
     const planCode = body.plan_code;
     const periodDays = body.period_days;
     const maxDevices = body.max_devices;
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254 ||
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
         ownerName.length < 2 || ownerName.length > 120 ||
         groupName.length < 2 || groupName.length > 120 ||
         businessName.length < 2 || businessName.length > 120 ||
