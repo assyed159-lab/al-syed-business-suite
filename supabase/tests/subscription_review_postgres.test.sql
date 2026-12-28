@@ -59,6 +59,32 @@ begin
 end;
 $onboarding$;
 
+-- A malformed trial with no expiry timestamp must fail closed at the database boundary.
+do $null_trial_expiry$
+declare
+  v_business_id uuid;
+begin
+  select id into v_business_id from public.businesses where name='Test Shop';
+  update public.business_subscriptions
+  set trial_ends_at = null
+  where business_id = v_business_id;
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  begin
+    perform public.activate_business_device(
+      v_business_id,'50000000-0000-4000-8000-000000000099','Null-expiry trial'
+    );
+    raise exception 'Trial with a missing expiry date activated a device';
+  exception when others then
+    if sqlerrm='Trial with a missing expiry date activated a device' then raise; end if;
+    if position('Free trial expired' in sqlerrm)=0 then raise; end if;
+  end;
+  update public.business_subscriptions
+  set trial_ends_at = now() + interval '14 days'
+  where business_id = v_business_id;
+end;
+$null_trial_expiry$;
+
 do $subscription$
 declare
   v_business_id uuid;
