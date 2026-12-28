@@ -10,7 +10,7 @@ const payments = await readFile(new URL("../src/SubscriptionPayments.jsx", impor
 const workflow = await readFile(new URL("../.github/workflows/subscription-review-postgres-check.yml", import.meta.url), "utf8");
 
 test("additional shops are group-owner only and require a paid pending license without a second trial", () => {
-  assert.match(migration, /role in \('owner','manager'\)/);
+  assert.match(migration, /gm.role = 'owner'/);
   assert.match(migration, /status in \('trialing','pending','active','expired','suspended','cancelled'\)/);
   assert.match(migration, /trial_started_at drop not null/);
   assert.match(migration, /trial_ends_at drop not null/);
@@ -22,7 +22,7 @@ test("additional shops are group-owner only and require a paid pending license w
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(client, /create_additional_business/);
   assert.match(client, /session\.group_role/);
-  assert.match(app, /const isGroupAdmin = \["owner", "manager"\]/);
+  assert.match(app, /const isGroupAdmin = user\?\.group_role === "owner"/);
   assert.match(app, /page === "Add Shop" && isGroupAdmin/);
   assert.match(app, /handleAdditionalBusinessCreated/);
 });
