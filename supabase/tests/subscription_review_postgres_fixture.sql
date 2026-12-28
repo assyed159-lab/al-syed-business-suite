@@ -8,6 +8,7 @@ create role service_role nologin;
 create schema auth;
 create table auth.users (
   id uuid primary key,
+  email text unique,
   raw_user_meta_data jsonb not null default '{}'::jsonb,
   raw_app_meta_data jsonb not null default '{}'::jsonb,
   email_confirmed_at timestamptz
