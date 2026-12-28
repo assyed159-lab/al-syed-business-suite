@@ -114,6 +114,14 @@ Deno.serve(async (req: Request) => {
     );
   }
 
+  const voucherActions = ["view", "create", "edit", "delete", "redeem"];
+  if (input.permissions?.vouchers && typeof input.permissions.vouchers === "object" && !Array.isArray(input.permissions.vouchers)) {
+    const voucherInput = input.permissions.vouchers as Record<string, unknown>;
+    permissions.vouchers = Object.fromEntries(
+      voucherActions.map((key) => [key, voucherInput[key] === true]),
+    );
+  }
+
   if (input.permissions?.reports && typeof input.permissions.reports === "object" && !Array.isArray(input.permissions.reports)) {
     const reportsInput = input.permissions.reports as Record<string, unknown>;
     permissions.reports = Object.fromEntries(
