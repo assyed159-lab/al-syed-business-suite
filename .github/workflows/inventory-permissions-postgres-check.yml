@@ -6,6 +6,7 @@ on:
       - feature/inventory-server-permission-enforcement
       - feature/consolidated-staff-module-permissions
       - feature/staff-voucher-module-permissions-20261228
+      - feature/staff-voucher-module-permissions-current-main-port-20261228
   pull_request:
     branches:
       - main
