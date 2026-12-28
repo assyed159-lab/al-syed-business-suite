@@ -1,7 +1,8 @@
-## Deployment verification — 2026-12-28
+## Deployment verification — 2026-12-28 (Purchase and supplier payment history)
 
 - PR #226 Purchase History search and balance filters are **live**. Exact-main checkpoint `bb0dddf8105b256ab1b69b971b10cbd88b04377d`: Build run #2027 (`52247913257`) and Pages Deploy run #839 (`52247913268`) both succeeded.
-- PR #227 Supplier Payment History search and method filters opened on head `f4e4dd1aa8524fcc139e72db4a72bf127cba1f3a`; CI pending. Adds supplier/date/method search, Cash/JazzCash/Easypaisa/Bank filter, newest-first ordering and visible/total count. Read-only; payment posting and allocations unchanged.
+- PR #227 Supplier Payment History search and method filters merged as `db3601305924d30649c5ee1789814da3ac0f42c1` after **10/10 CI checks passed**. Exact-main Build run #2028 (`52248173500`) and Pages Deploy run #840 (`52248173513`) both succeeded. Adds supplier/date/method search, Cash/JazzCash/Easypaisa/Bank filters, newest-first ordering and visible/total count. Read-only; payment posting and allocations unchanged.
+- PR #228 filtered CSV exports for Purchase History and Supplier Payment History is open on head `b729a90ee6aa4377b547407c4e7186fc96531343`; CI pending. Exports only currently visible rows, omits phone and free-text payment notes/references, and uses the shared formula-injection-safe CSV helper.
 - No production DB, RLS, payment, supplier balance, ledger or paid resource changes.
 
 ## Continuation checkpoint — 2026-12-28 (Purchase history filters merged)
