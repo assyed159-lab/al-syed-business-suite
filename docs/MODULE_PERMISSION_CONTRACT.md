@@ -106,6 +106,15 @@ The production implementation must enforce the same catalogue using trusted SQL 
 - Concurrent permission edits preserve a consistent audit trail.
 - Existing business owner access remains functional after rollout.
 
-## Current implementation boundary
+## Current implementation boundary — 2026-12-28
 
-The pure JavaScript helper and Node tests validate normalization and template generation. They are not security enforcement. The current `saveBranchMembership` and invitation Edge Function still accept only the legacy flat four-key shape; `App.jsx` still uses fixed staff navigation; and operational records are not yet protected by this target module/action catalogue. Do not enable this format in production until the coordinated database and frontend migration is reviewed and deployed.
+The module/action format is partially implemented, not merely a future helper:
+
+- normalizeBranchPermissions preserves legacy flat booleans and the known nested module/action document.
+- Staff invitation and assignment writers carry the nested document; the consolidated SQL provisioning RPC validates the supported allow-list and literal booleans.
+- has_branch_module_access and transactional/RLS changes enforce the operational modules listed in the staff authorization rollout gap review: inventory, selected sales lifecycle actions, purchases, expenses, supplier/customer payments, Cash Register and Reports.
+- App.jsx and selected feature screens mirror grants for usability. UI gating is never the security boundary.
+
+The catalogue intentionally includes more modules than the database currently enforces. Do not advertise all catalogue entries as secure grants until their server policies/RPCs and direct API negative tests are implemented. Store-credit issue/redeem is separately tracked in Draft PR #236. The current main invitation Edge Function also still needs its assignment-failure Auth cleanup hardening; that fix is in Draft PR #237 and is not deployed.
+
+Before production rollout, verify deployed migrations and Edge Function version, branch/child-table isolation, audit records, direct API denials, Auth email delivery and owner approval.
