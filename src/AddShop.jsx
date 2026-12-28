@@ -1,13 +1,6 @@
 import React, { useState } from "react";
 import { createAdditionalBusiness } from "./supabase.js";
-
-function makeRequestId() {
-  if (window.crypto?.randomUUID) return window.crypto.randomUUID();
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
-    const random = Math.random() * 16 | 0;
-    return (char === "x" ? random : (random & 3 | 8)).toString(16);
-  });
-}
+import { createSecureRequestId } from "./requestId.js";
 
 const field = {
   width: "100%",
@@ -21,7 +14,7 @@ const field = {
 export default function AddShop({ groupId, onCreated }) {
   const [businessName, setBusinessName] = useState("");
   const [planCode, setPlanCode] = useState("basic");
-  const [requestId] = useState(makeRequestId);
+  const [requestId] = useState(createSecureRequestId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
