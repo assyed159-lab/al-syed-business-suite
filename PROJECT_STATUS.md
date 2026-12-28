@@ -1542,3 +1542,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Customer Management passes the branch-scoped grant into the loader. Added Node regression assertions for the profile-only projection.
 - Important security boundary: this minimizes data fetched by the app UI; it is not a substitute for database-level column authorization on the customers table. That deeper table/column access model must be reviewed separately before claiming all direct PostgREST access to stored customer financial fields is blocked.
 - Fresh CI is running against the latest port. PR #243 remains Draft; no production rollout or live data changes.
+
+
+## Permission-aware customer projection regression test correction — 2026-12-28
+
+- First fresh full build after the profile-only projection change reported 388/389 Node tests passing. The one failure was an existing pagination contract test that still expected the old literal `customers?select=*` query.
+- Updated that test to assert the new dynamic projection query and the exact profile-only column list. This is a test expectation update for the intended query change; no production behavior was weakened.
+- Correction commit: `83ef84df67ec0e86a45a00861666c64ba774b76e`. Fresh full suite/build and all permission workflows must pass on the corrected head before further readiness claims.
