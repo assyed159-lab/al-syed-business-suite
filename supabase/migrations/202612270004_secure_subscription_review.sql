@@ -94,6 +94,7 @@ begin
         current_period_starts_at = v_period_start,
         current_period_ends_at = v_period_end,
         max_devices = p_max_devices,
+        white_label_enabled = true,
         updated_at = now()
     where business_id = v_payment.business_id;
   end if;
