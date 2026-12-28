@@ -36,7 +36,7 @@ export default function PlatformManualShops() {
         maxDevices: Number(data.get("max_devices")), cashReceived: data.get("cash_received") === "on"
       });
       setMessage(`Shop registered. Secure owner invitation sent to ${result.owner_email}. Customer email link se apna password set karega.`);
-      event.currentTarget.reset();
+      form.reset();
       await load();
     } catch (err) { setError(err.message || "Manual shop registration failed."); }
     finally { setBusy(false); }
