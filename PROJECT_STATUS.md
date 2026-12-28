@@ -1274,3 +1274,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - Follow-up deployment verification: documentation checkpoint `161ee601a3c9656c2e87bea891debc898b6269e6` passed main Build run #52258631170 and GitHub Pages Deploy run #52258631271. This was a documentation-only update; it did not deploy feature PRs.
 - PR #195 (older POS tax/split tender branch) was closed unmerged as superseded by current-main PR #238. PR #238 is the only active POS tax/split-tender integration review target.
+
+
+## Continuation checkpoint — 2026-12-28 (paid branding subscription integration)
+
+- Main documentation checkpoint `da3b907cc7911a31db15106f5f8a01cc9d2961a7` Build and GitHub Pages Deploy both passed (runs #52258781454 and #52258781366).
+- PR #237 subscription/device licensing latest base `a85264ab03dcfb7f3247555ad9255a53574f1ce3`: 3/3 dedicated workflows passed, including subscription review PostgreSQL integration, client tests/build, and trusted Edge Function Deno check. The review RPC now grants `white_label_enabled` only after trusted payment approval; the flag is stored on `business_subscriptions`.
+- PR #239 paid white-label branding is stacked on PR #237 and remains Draft: `https://github.com/assyed159-lab/al-syed-business-suite/pull/239`. All 15/15 workflows passed on head `d934a0d29d4bc57c4444d10d71a6a8f86eafea45`, including full app build/Node tests, branding PostgreSQL RLS and Storage tests, sanitizer Deno check, subscription checks, and eight cross-feature regression workflows.
+- Branding now reads the authoritative `business_subscriptions` row in the app and trusted logo Edge Function. Follow-up migration replaces legacy entitlement policies and drops duplicate `business_subscription_entitlements`; free/trial and expired shops fall back to Al Syed branding. Expired business admins may clear the stored logo and clean up only their own logo folder.
+- PR #239 remains Draft and is based on PR #237; no merge, production migration, Storage bucket/policy update, Edge Function deployment, secret change, payment approval, or customer data mutation occurred. Real Supabase staging is still required; production must not be used as staging.
+- No paid service or Supabase branch was created. Next: complete staged review of the subscription/branding chain, then gated financial acceptance for POS tax/split tender and Store Credit, followed by full shop acceptance. Preserve mobile barcode scanning and disabled laptop camera scanning.
