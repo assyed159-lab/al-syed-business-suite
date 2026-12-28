@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/customer-store-credit-current-main-20261228
+      - feature/customer-financial-visibility-20261228
   pull_request:
     branches:
       - main
@@ -62,5 +63,8 @@ jobs:
       - name: Apply Customer Store Credit permission migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612260001_customer_store_credit_module_permissions.sql
 
-      - name: Run Customer Store Credit PostgreSQL permission tests
+      - name: Apply Customer financial visibility permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261228120000_customer_financial_visibility.sql
+
+      - name: Run Customer Store Credit and financial visibility PostgreSQL permission tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/customer_store_credit_permissions.test.sql
