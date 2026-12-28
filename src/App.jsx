@@ -762,7 +762,7 @@ export default function App() {
         ) : page === "Inventory" ? (
           <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Sales & POS" ? (
-          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canRedeemVoucher={isAdmin || branchPermissions.vouchers?.redeem === true} />
         ) : page === "Expenses" ? (
           <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreate={canCreateExpense} />
         ) : page === "Purchases" ? (
