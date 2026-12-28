@@ -213,3 +213,13 @@ test("inclusive line totals remain unchanged because their prices already includ
   assert.equal(lines[0].taxAmount, 180);
   assert.equal(lines[0].taxInclusiveTotal, 1180);
 });
+
+test("split tender rejects negative and non-finite physical cash values", () => {
+  const allocations = [{ method: "cash", amount: 50 }];
+  for (const cashReceived of [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    assert.throws(
+      () => calculateSplitTender({ total: 100, allocations, cashReceived }),
+      /finite non-negative amount/
+    );
+  }
+});
