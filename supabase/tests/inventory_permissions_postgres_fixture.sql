@@ -34,6 +34,36 @@ create policy "Inventory fixture permissive product read"
  on public.products as permissive for select to authenticated using (true);
 
 
+-- Minimal voucher tables exercise module-specific RLS without production data.
+create table public.vouchers (
+ id uuid primary key default gen_random_uuid(),
+ business_id uuid not null,
+ branch_id uuid not null,
+ code text not null,
+ discount_type text not null default 'fixed',
+ discount_value numeric(14,2) not null default 10,
+ min_purchase numeric(14,2) not null default 0,
+ max_uses integer,
+ used_count integer not null default 0,
+ expires_on date,
+ is_active boolean not null default true,
+ created_at timestamptz not null default now()
+);
+create table public.voucher_redemptions (
+ id uuid primary key default gen_random_uuid(),
+ business_id uuid not null,
+ branch_id uuid not null,
+ voucher_id uuid not null,
+ sale_id uuid not null,
+ code text not null
+);
+alter table public.vouchers enable row level security;
+alter table public.voucher_redemptions enable row level security;
+grant select, insert, update, delete on public.vouchers to authenticated;
+grant select on public.voucher_redemptions to authenticated;
+insert into public.vouchers(business_id,branch_id,code)
+values('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','STAFF10');
+
 -- Minimal POS function fixture lets the migration exercise safe, exact source rewrites.
 create function public.commit_pos_sale(
  p_business_id uuid,p_idempotency_key uuid,p_payload jsonb
@@ -43,6 +73,7 @@ declare
  v_manual_discount numeric:=0;
  v_voucher_discount numeric:=0;
  v_discount numeric:=0;
+ v_voucher_code text;
 begin
  v_branch_id:=nullif(p_payload->>'branch_id','')::uuid;
  if v_branch_id is null
@@ -50,6 +81,10 @@ begin
    raise exception 'Branch create permission required';
  end if;
  v_manual_discount:=coalesce(nullif(p_payload->>'manual_discount','')::numeric,0);
+ v_voucher_code:=nullif(p_payload->>'voucher_code','');
+ if v_voucher_code is not null then
+  null;
+ end if;
  v_discount := round(v_manual_discount + v_voucher_discount, 2);
  return jsonb_build_object('success',true,'discount',v_discount);
 end;
