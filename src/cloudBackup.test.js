@@ -88,6 +88,12 @@ test("cloud backup reads only the current business and group with the session to
     assert.ok(calls.every(call => call.authorization === "Bearer test-access-token"));
     assert.ok(calls.some(call => call.url.includes("/businesses?select=*&id=eq.business-123")));
     assert.ok(calls.some(call => call.url.includes("/sales?select=*&business_id=eq.business-123")));
+    const customersCall = calls.find(call => call.url.includes("/customers?select="));
+    assert.ok(customersCall, "customer profiles must remain in the cloud backup");
+    const customerSelect = new URL(customersCall.url).searchParams.get("select");
+    assert.equal(customerSelect, "id,business_id,branch_id,name,phone,address,membership,notes,created_at");
+    assert.equal(customerSelect.includes("loyalty_points"), false);
+    assert.equal(customerSelect.includes("idempotency_key"), false);
     const legacyPaymentsCall = calls.find(call =>
       call.url.endsWith("/rest/v1/rpc/export_legacy_supplier_payments_for_backup")
     );
