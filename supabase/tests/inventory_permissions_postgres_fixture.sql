@@ -63,6 +63,9 @@ grant select, insert, update, delete on public.vouchers to authenticated;
 grant select on public.voucher_redemptions to authenticated;
 insert into public.vouchers(business_id,branch_id,code)
 values('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','STAFF10');
+insert into public.voucher_redemptions(business_id,branch_id,voucher_id,sale_id,code)
+select '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',id,gen_random_uuid(),'STAFF10'
+from public.vouchers where code='STAFF10';
 
 -- Minimal POS function fixture lets the migration exercise safe, exact source rewrites.
 create function public.commit_pos_sale(
