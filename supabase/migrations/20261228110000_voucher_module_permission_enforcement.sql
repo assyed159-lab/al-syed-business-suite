@@ -41,6 +41,16 @@ create policy "Voucher module delete permits deletes"
     or public.has_branch_module_access(business_id, branch_id, 'vouchers', 'delete', null)
   );
 
+-- Redemption history is part of the Vouchers view capability, not generic branch view.
+drop policy if exists "Branch members can view voucher redemptions" on public.voucher_redemptions;
+drop policy if exists "Voucher module view permits redemption history reads" on public.voucher_redemptions;
+create policy "Voucher module view permits redemption history reads"
+  on public.voucher_redemptions for select to authenticated
+  using (
+    public.is_business_admin(business_id)
+    or public.has_branch_module_access(business_id, branch_id, 'vouchers', 'view', null)
+  );
+
 -- Redemption is a distinct privilege from making a sale. A staff member must
 -- have both sales.create and vouchers.redeem when the POS payload contains a code.
 do $voucher_redemption_guard$
