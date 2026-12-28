@@ -227,7 +227,7 @@ export default function Login({ onLogin }) {
 
         {!isInvitation && <button type="button" onClick={() => { setMode(isRegister ? "login" : "register"); setError(""); setNotice(""); }} style={{ width: "100%", marginTop: 12, padding: 12, border: "1px solid #cbd5e1", borderRadius: 9, background: "#fff", color: "#0f172a", fontWeight: 600, cursor: "pointer" }}>
           {isRegister ? <><LogIn size={15} style={{ verticalAlign: "middle" }} /> Already have an account? Login</> : <><UserPlus size={15} style={{ verticalAlign: "middle" }} /> New here? Create Business Account</>}
-        </button>
+        </button>}
 
         <button
           type="button"
