@@ -1,16 +1,22 @@
--- Run after the subscription fixture and migrations 045–048.
+-- Run after the disposable fixture and subscription migrations 202612270001–006.
 -- All rows and users are synthetic and confined to disposable PostgreSQL.
 
-insert into auth.users(id,raw_user_meta_data,raw_app_meta_data)
+insert into auth.users(id,raw_user_meta_data,raw_app_meta_data,email_confirmed_at)
 values
  ('40000000-0000-4000-8000-000000000001',
   '{"onboarding_type":"business_owner","full_name":"Test Owner","business_name":"Test Shop","group_name":"Al Syed Group"}'::jsonb,
-  '{}'::jsonb),
+  '{}'::jsonb, null),
  ('40000000-0000-4000-8000-000000000002',
   '{"full_name":"Test Platform Reviewer"}'::jsonb,
-  '{"platform_admin":true}'::jsonb);
+  '{"platform_admin":true}'::jsonb, now());
 
--- Simulate the Auth email-confirmation event that fires the owner provisioning trigger.
+do $unconfirmed$
+begin
+  if exists(select 1 from public.business_groups) then
+    raise exception 'Unconfirmed owner signup must not create a workspace';
+  end if;
+end;
+$unconfirmed$;
 update auth.users set email_confirmed_at=now()
 where id='40000000-0000-4000-8000-000000000001';
 
@@ -30,7 +36,7 @@ begin
     raise exception 'Owner group membership was not provisioned';
   end if;
   if not exists(select 1 from public.business_members
-      where business_id=v_business_id and user_id='40000000-0000-4000-8000-000000000001' and role='admin') then
+      where business_id=v_business_id and user_id='40000000-0000-4000-8000-000000000001' and role='manager') then
     raise exception 'Business admin membership was not provisioned';
   end if;
   if not exists(select 1 from public.branches
@@ -237,4 +243,129 @@ begin
 end;
 $subscription$;
 
-select 'Owner onboarding, subscription payment review and device licensing PostgreSQL checks passed' as result;
+do $additional_shop$
+declare
+  v_group_id uuid;
+  v_shop_id uuid;
+  v_request_id uuid := '70000000-0000-4000-8000-000000000001';
+  v_result jsonb;
+  v_payment_id uuid;
+begin
+  select group_id into v_group_id from public.businesses where name='Test Shop';
+  if v_group_id is null then raise exception 'Existing owner group not found for additional shop test'; end if;
+  if has_function_privilege('authenticated','public.create_business(text)','execute') then
+    raise exception 'Authenticated clients can still use the legacy unmetered business creation RPC';
+  end if;
+  if has_function_privilege('anon','public.create_business(text)','execute') then
+    raise exception 'Anonymous clients can use the legacy unmetered business creation RPC';
+  end if;
+  if has_table_privilege('authenticated','public.business_creation_requests','select') then
+    raise exception 'Authenticated clients can read private shop creation request keys';
+  end if;
+  if has_function_privilege('anon','public.create_additional_business(uuid,text,text,uuid)','execute') then
+    raise exception 'Anonymous clients can execute additional shop creation';
+  end if;
+  if not has_function_privilege('authenticated','public.create_additional_business(uuid,text,text,uuid)','execute') then
+    raise exception 'Authenticated group owners cannot execute additional shop creation';
+  end if;
+
+  insert into auth.users(id,raw_user_meta_data,raw_app_meta_data,email_confirmed_at)
+  values ('40000000-0000-4000-8000-000000000003','{"full_name":"Test Group Admin"}'::jsonb,'{}'::jsonb,now());
+  insert into public.business_group_members(group_id,user_id,role)
+  values (v_group_id,'40000000-0000-4000-8000-000000000003','admin');
+
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  v_result := public.create_additional_business(v_group_id,'Second Shop','pro',v_request_id);
+  v_shop_id := (v_result->>'business_id')::uuid;
+  if v_shop_id is null or v_result->>'status'<>'pending' or v_result->>'plan_code'<>'pro' then
+    raise exception 'Additional paid shop was not created in pending state: %',v_result;
+  end if;
+  if not exists(select 1 from public.business_subscriptions
+      where business_id=v_shop_id and status='pending' and plan_code='pro'
+        and trial_started_at is null and trial_ends_at is null and max_devices=1) then
+    raise exception 'Additional shop received a trial or incorrect initial license';
+  end if;
+  if not exists(select 1 from public.business_members
+      where business_id=v_shop_id and user_id='40000000-0000-4000-8000-000000000001' and role='manager') then
+    raise exception 'Group owner was not made additional-shop admin';
+  end if;
+  if not exists(select 1 from public.business_members
+      where business_id=v_shop_id and user_id='40000000-0000-4000-8000-000000000003' and role='manager') then
+    raise exception 'Existing group admin was not granted access to the additional shop';
+  end if;
+  if not exists(select 1 from public.branches
+      where business_id=v_shop_id and code='MAIN' and is_default and is_active) then
+    raise exception 'Additional shop default branch missing';
+  end if;
+  if not exists(select 1 from public.business_settings
+      where business_id=v_shop_id and currency='PKR' and date_format='DD/MM/YYYY') then
+    raise exception 'Additional shop PKR settings missing';
+  end if;
+
+  -- Same idempotency key must return the same shop even if a client retries with changed fields.
+  v_result := public.create_additional_business(v_group_id,'A Different Name','basic',v_request_id);
+  if (v_result->>'business_id')::uuid <> v_shop_id
+     or v_result->>'reused'<>'true'
+     or v_result->>'business_name'<>'Second Shop'
+     or v_result->>'plan_code'<>'pro' then
+    raise exception 'Additional shop retry changed or duplicated the original shop: %',v_result;
+  end if;
+  if (select count(*) from public.businesses where group_id=v_group_id and name='Second Shop')<>1 then
+    raise exception 'Idempotent shop retry created a duplicate';
+  end if;
+
+  -- A platform administrator without membership in this group cannot create a shop for it.
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  begin
+    perform public.create_additional_business(
+      v_group_id,'Unauthorized Shop','basic','70000000-0000-4000-8000-000000000002'
+    );
+    raise exception 'Non-member unexpectedly created an additional shop';
+  exception when others then
+    if sqlerrm='Non-member unexpectedly created an additional shop' then raise; end if;
+    if position('group owner/manager' in sqlerrm)=0 then raise; end if;
+  end;
+
+  -- Pending additional shops cannot activate a device or write operational data.
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  begin
+    perform public.activate_business_device(v_shop_id,'70000000-0000-4000-8000-000000000003','Pending shop device');
+    raise exception 'Pending additional shop activated a device';
+  exception when others then
+    if sqlerrm='Pending additional shop activated a device' then raise; end if;
+    if position('Business subscription is not active' in sqlerrm)=0 then raise; end if;
+  end;
+
+  v_result := public.submit_business_subscription_payment(
+    v_shop_id,'pro',5000,'jazzcash','JC-SECOND-SHOP-001','Additional paid shop activation'
+  );
+  v_payment_id := (v_result->>'payment_id')::uuid;
+  if v_result->>'status'<>'pending' then raise exception 'Additional shop payment was not pending'; end if;
+
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',false);
+  v_result := public.review_business_subscription_payment(
+    v_payment_id,'approved','40000000-0000-4000-8000-000000000002',
+    'Verified additional shop payment',5000,30,1
+  );
+  if v_result->>'status'<>'approved' then raise exception 'Additional shop payment approval failed: %',v_result; end if;
+  if not exists(select 1 from public.business_subscriptions
+      where business_id=v_shop_id and status='active' and plan_code='pro'
+        and trial_started_at is null and trial_ends_at is null
+        and current_period_ends_at > now()+interval '29 days') then
+    raise exception 'Additional shop paid license was not activated correctly';
+  end if;
+
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
+  perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+  perform public.activate_business_device(v_shop_id,'70000000-0000-4000-8000-000000000003','Paid additional shop device');
+  if not exists(select 1 from public.business_device_activations
+      where business_id=v_shop_id and device_id='70000000-0000-4000-8000-000000000003' and is_active) then
+    raise exception 'Paid additional shop did not activate its licensed device';
+  end if;
+end;
+$additional_shop$;
+
+select 'Owner onboarding, additional paid shops, subscription review and device licensing PostgreSQL checks passed' as result;
