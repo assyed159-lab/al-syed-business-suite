@@ -1,3 +1,10 @@
+## Paid white-label branding — subscription entitlement and upload hardening (2026-12-28)
+
+- PR #239: https://github.com/assyed159-lab/al-syed-business-suite/pull/239 — Draft, stacked on owner onboarding/subscription licensing PR #237. Paid business admins may use a shop logo only while the trusted active subscription grants `white_label_enabled`; free/trial/expired businesses retain Al Syed branding.
+- Uploads pass through the bounded-body raster decoder and re-encoder Edge Function. Direct authenticated Storage uploads are denied; Storage cleanup is scoped to the business's own logo folder and remains possible after expiry. UI branding refreshes on business switch and rejects stale tenant responses.
+- Exact code head `4ed4d06fb50ec7326bf2e9349fa436d93a410edf`: **4/4 GitHub Actions checks passed** — full client build/Node suite, subscription PostgreSQL and Deno checks, and dedicated paid-branding PostgreSQL/RLS/Storage migration check.
+- PR remains Draft and dependent on #237. No production migration, bucket, Edge Function, secret, payment approval or customer data changed. No paid service created.
+
 ## Owner registration and 14-day trial — current-main PR #234 fully CI verified (2026-12-28)
 
 - PR #234: https://github.com/assyed159-lab/al-syed-business-suite/pull/234; current head `7ac11b05db075a945ba0d1f990fc912023eb6027`, based on current main with the eight implementation/test paths carried forward from the prior draft.
