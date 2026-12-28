@@ -849,7 +849,9 @@ export default function App() {
           <SubscriptionPayments />
         ) : page === "Device Licensing" && isAdmin ? (
           <DeviceLicensing onActivated={setUser} />
-        ) : page === "Manual Shop Registration" && isPlatformAdmin ? (\n          <PlatformManualShops />\n        ) : page === "Subscription Review" && isPlatformAdmin ? (
+        ) : page === "Manual Shop Registration" && isPlatformAdmin ? (
+          <PlatformManualShops />
+        ) : page === "Subscription Review" && isPlatformAdmin ? (
           <PlatformSubscriptionReview />
         ) : page === "Add Shop" && isGroupAdmin ? (
           <AddShop groupId={user?.group_id} onCreated={handleAdditionalBusinessCreated} />
