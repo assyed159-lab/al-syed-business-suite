@@ -1315,7 +1315,7 @@ export async function commitCloudStockTransfer({
   return result;
 }
 
-export async function getCloudBranchCustomers(branchId) {
+export async function getCloudBranchCustomers(branchId, { includeFinancials = true } = {}) {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || !branchId) {
     throw new Error("Online login aur branch select karna zaroori hai.");
@@ -1324,8 +1324,11 @@ export async function getCloudBranchCustomers(branchId) {
     throw new Error("Offline session mein cloud customers load nahi ho sakte.");
   }
 
+  const customerColumns = includeFinancials
+    ? "*"
+    : "id,business_id,branch_id,name,phone,address,membership,notes,created_at,updated_at";
   const rows = await fetchAllPages(({ offset, limit }) => request(
-    `/rest/v1/customers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
+    `/rest/v1/customers?select=${customerColumns}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
   ));
