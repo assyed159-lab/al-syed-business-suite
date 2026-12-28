@@ -105,9 +105,15 @@ Deno.serve(async (request) => {
       return json({ error: "Valid owner, shop, plan, duration and device details are required. Confirm cash receipt before registration." }, 400, origin);
     }
 
+    const inviteRedirect = Deno.env.get("APP_AUTH_REDIRECT_URL") || `${origin}/al-syed-business-suite/`;
+    let inviteRedirectOrigin = "";
+    try { inviteRedirectOrigin = new URL(inviteRedirect).origin; } catch { /* rejected below */ }
+    if (!allowedOrigins.includes(inviteRedirectOrigin)) {
+      return json({ error: "Owner invitation redirect is not in the allowed application origins" }, 500, origin);
+    }
     let inviteResponse: Response;
     try {
-      inviteResponse = await fetch(`${supabaseUrl}/auth/v1/invite?redirect_to=${encodeURIComponent(origin)}`, {
+      inviteResponse = await fetch(`${supabaseUrl}/auth/v1/invite?redirect_to=${encodeURIComponent(inviteRedirect)}`, {
         method: "POST",
         headers: serviceHeaders,
         body: JSON.stringify({ email, data: { full_name: ownerName, onboarding_type: "platform_manual_shop_owner" } })
