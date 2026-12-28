@@ -61,3 +61,34 @@ test("concurrent scanner teardown calls share one stop-and-clear operation", asy
 
   assert.deepEqual(events, ["stop-start", "stop-end", "clear"]);
 });
+
+import { isMobileScannerDevice } from "../src/scannerDevice.js";
+
+test("desktop browsers never expose camera scanning, including touch-enabled laptops", () => {
+  for (const environment of [
+    { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/159.0", platform: "Win32", maxTouchPoints: 0 },
+    { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/159.0", platform: "Win32", maxTouchPoints: 10, userAgentData: { mobile: false } },
+    { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)", platform: "MacIntel", maxTouchPoints: 0 },
+    { userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/159.0", platform: "Linux x86_64", maxTouchPoints: 0 }
+  ]) assert.equal(isMobileScannerDevice(environment), false);
+});
+
+test("mobile phones and iPads retain the verified camera scanner path", () => {
+  for (const environment of [
+    { userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9)" },
+    { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" },
+    { userAgent: "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)" },
+    { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)", platform: "MacIntel", maxTouchPoints: 5 }
+  ]) assert.equal(isMobileScannerDevice(environment), true);
+});
+
+test("browser mobile-class signal overrides conflicting user-agent text", () => {
+  assert.equal(isMobileScannerDevice({
+    userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9)",
+    userAgentData: { mobile: false }
+  }), false);
+  assert.equal(isMobileScannerDevice({
+    userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+    userAgentData: { mobile: true }
+  }), true);
+});
