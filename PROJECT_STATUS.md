@@ -1496,3 +1496,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #238 latest head `e789883f373bc23bb67bdf3a1860bbf155e03811`: all 12/12 GitHub check runs passed on this exact head, including dedicated POS tax/split-tender tests, full Node regression suite + Vite build, PostgreSQL migration integration (real checkout/return/exchange RPC bodies in disposable PostgreSQL), business settings RLS, stock transfer, branch-scoped financial reads, backup export, inventory permissions, voucher expiry, offline POS reconciliation, supplier-payment backup, and support-ticket RLS.
 - PR #238 remains Draft. It contains financial/checkout/return tax logic and database migration changes, so passing automated checks does not authorize production merge/deployment. No live Supabase schema, stock, sales, payment, or business data changed.
 - All database checks ran in ephemeral GitHub Actions PostgreSQL containers. No paid Supabase branch, paid compute, or additional service was created.
+
+
+## PR #240 latest-main divergence review — 2026-12-28
+
+- Refreshed PR #240 after the branch's latest documentation checkpoint. Current head: `06293fd85e54c02b5c20b079e9bdc827c9043d19`; latest pull-request event completed **10/10 workflows successfully** on that exact head, including full app build, staff/voucher PostgreSQL integration, invitation Edge Function Deno check, and existing business-settings, voucher expiry, stock-transfer, offline POS, financial-read, support-ticket and backup regressions.
+- Current main: `56000b755678f6d680dd6635227fcb446316f64c`. PR #240 is **23 commits ahead / 18 behind**, compare status `diverged`, and GitHub reports `mergeable=false`. Therefore green checks do not establish merge compatibility.
+- Updated PR #240 description to remove stale 13/13 claims and accurately identify the current tested head/check set and divergence. PR remains Draft.
+- Safe next step: create a conflict-aware current-main port/rebase, preserving newer changes in overlapping `src/App.jsx`, staff UI, invitation function, permission migrations and shared PostgreSQL fixtures, then rerun the full checks. Do not merge or retarget this diverged security migration without that work and explicit owner approval.
+- No production Supabase schema/RLS, live voucher records, Auth invitations, secrets, or paid resources were changed.
