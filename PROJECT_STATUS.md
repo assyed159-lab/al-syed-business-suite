@@ -1,3 +1,9 @@
+## Deployment verification — 2026-12-28 (Customer contact on invoices live)
+
+- Exact-main Build #2066 (run `52251229537`) completed successfully and GitHub Pages Deploy #864 (run `52251229386`) completed successfully for checkpoint `b37f238491c3c4e38eb7bfba81dced9c4d37ef8c`.
+- PR #233 customer phone/address display in printed/PDF invoices and in-app preview is deployed to the live Pages app: https://assyed159-lab.github.io/al-syed-business-suite/.
+- All 9/9 PR workflows passed. This is display-only; no production database, RLS, financial or customer records changed.
+
 ## Deployment checkpoint — 2026-12-28 (Customer contact on invoices merged)
 
 - PR #233 merged to `main` as `d9df296fc4eb61f1fcbad71dbe92694173078b62` after all **9/9 reported GitHub Actions workflows completed successfully**; PR was mergeable.
