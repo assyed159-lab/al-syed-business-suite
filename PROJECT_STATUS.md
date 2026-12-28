@@ -1512,3 +1512,17 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #238 latest head `e789883f373bc23bb67bdf3a1860bbf155e03811`: all 12/12 GitHub check runs passed on this exact head, including dedicated POS tax/split-tender tests, full Node regression suite + Vite build, PostgreSQL migration integration (real checkout/return/exchange RPC bodies in disposable PostgreSQL), business settings RLS, stock transfer, branch-scoped financial reads, backup export, inventory permissions, voucher expiry, offline POS reconciliation, supplier-payment backup, and support-ticket RLS.
 - PR #238 remains Draft. It contains financial/checkout/return tax logic and database migration changes, so passing automated checks does not authorize production merge/deployment. No live Supabase schema, stock, sales, payment, or business data changed.
 - All database checks ran in ephemeral GitHub Actions PostgreSQL containers. No paid Supabase branch, paid compute, or additional service was created.
+
+
+## Staff voucher permissions — current-main port PR #246 (2026-12-28)
+
+- Ported the voucher module permission work from diverged PR #240 onto current main `56000b755678f6d680dd6635227fcb446316f64c`, preserving newer scanner and documentation changes. Draft PR #246: https://github.com/assyed159-lab/al-syed-business-suite/pull/246.
+- Includes explicit branch-scoped `vouchers.view/create/edit/delete/redeem` permissions, RLS/server enforcement, staff provisioning and invitation validation, Modern/Classic POS gating, and disposable PostgreSQL coverage for branch isolation and redemption denial/allowance.
+- Fresh current-main checks are running on head `45d6986d745e31c7b43d8b079bf078fb71175327`; older PR #240 checks are not counted as verification of this port. No production migration, live voucher data, Auth invitations, RLS, or paid resource changed.
+
+## Customer financial projection hardening — PR #243 (2026-12-28)
+
+- Current-main PR #243: https://github.com/assyed159-lab/al-syed-business-suite/pull/243. The latest code/test head `d13a0a715e0b6df6ffe0b39b5dd1b56b10266467` passed **11/11 workflows** (application build plus 10 database/security/Edge Function regression workflows). Documentation-only follow-up commits record the live schema review; PR remains Draft.
+- Customer profile reads now default to a profile-only projection across Customer Management, post-save refresh, POS Modern and POS Classic. The financial projection is explicitly requested only when the app has the verified `customers.view_financials` grant.
+- Read-only production inspection confirmed `public.customers` exposes SELECT on all 11 columns to `authenticated`; its only SELECT RLS policy checks branch view, not the financial module grant. Sensitive columns include `loyalty_points` and internal `idempotency_key`. Therefore the client-side projection is defense-in-depth only; a separate database-level authorization migration and full consumer audit remain necessary before this feature can be considered fully secured or deployed.
+- No live grants, RLS, schema, Auth, customer records, financial data or other production resources were changed. No paid resources created.
