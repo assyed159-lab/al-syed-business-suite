@@ -4,6 +4,12 @@ insert into public.business_admins(business_id,user_id)
  values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001');
 insert into public.branches(id,business_id,name,is_active) values
  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Main',true);
+insert into public.branches(id,business_id,name,is_active) values
+ ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','Unassigned Branch',true);
+insert into public.vouchers(business_id,branch_id,code) values
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','OTHERBRANCH');
+insert into public.voucher_redemptions(business_id,branch_id,voucher_id,sale_id,code)
+select business_id,branch_id,id,gen_random_uuid(),code from public.vouchers where code='OTHERBRANCH';
 insert into public.products(id,business_id,branch_id,name,code,quantity)
  values ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Test Product','INV-001',10);
 insert into public.business_members(business_id,user_id,role)
@@ -754,6 +760,10 @@ begin
     '10000000-0000-4000-8000-000000000001',
     '20000000-0000-4000-8000-000000000001','vouchers','view',null
   ) then raise exception 'Explicit vouchers.view grant was not honored'; end if;
+  if public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000002','vouchers','view',null
+  ) then raise exception 'A voucher grant must not cross into an unassigned branch'; end if;
   if public.has_branch_module_access(
     '10000000-0000-4000-8000-000000000001',
     '20000000-0000-4000-8000-000000000001','vouchers','create',null
