@@ -1423,3 +1423,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Investigated the four SELECT policies on `cash_register_transactions`. Production has two PERMISSIVE policies (general branch view and explicit Cash Register module view) and two RESTRICTIVE policies. The restrictive policies require `cash_register.view`; one additionally constrains to branch view or module view. Because restrictive policies are ANDed with the permissive OR set, the general branch-view permissive policy does **not** bypass the explicit Cash Register module permission.
 - The overlapping policy set is confusing and worth a future carefully tested consolidation, but this inspection did not establish an access-control bypass. Do not remove either restrictive policy or simplify the set without a disposable PostgreSQL test for admin, branch-view-only staff, module-view staff, and unrelated-branch users.
 - This corrects the preliminary concern noted during investigation: no production permission change was made.
+
+## Cash Register module-permission regression guard — 2026-12-28
+
+- Added `tests/cashRegisterModuleRls.test.js` to the default branch. It asserts the deployed policy migration retains the explicit RESTRICTIVE `cash_register.view` gate, the matching module-based permissive path, and the branch/module restrictive condition. A four-case truth table verifies branch-view-only staff cannot read cash-register records without the module permission.
+- The test is contract coverage for the verified production policy structure; it does not alter any RLS policy or grant.
+- Test commit `23ea00a095255ce62deea578ae10e7e45ccf5461`: main build run #52269340645 succeeded and GitHub Pages deployment run #52269340682 succeeded.
