@@ -50,7 +50,8 @@ const initialPermissions = () => ({
   supplier_payments: { create: false },
   customer_payments: { create: false },
   cash_register: { view: false, request_cash_in: false, request_cash_out: false, approve: false, reject: false },
-  reports: { view: false, export: false }
+  reports: { view: false, export: false },
+  vouchers: { view: false, create: false, edit: false, delete: false, redeem: false }
 });
 
 export default function UserManagement({ branches = [] }) {
@@ -153,7 +154,7 @@ export default function UserManagement({ branches = [] }) {
           Staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
         <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af", fontSize: 13, lineHeight: 1.55 }}>
-          <strong>Permission status:</strong> Inventory, POS Sales, Purchases, Expenses, Payments, Cash Register aur Reports ke module actions alag control hote hain. Purane staff records ke legacy branch grants ko separately review karna zaroori hai.
+          <strong>Permission status:</strong> Inventory, POS Sales, Purchases, Expenses, Payments, Cash Register, Reports aur Vouchers ke module actions alag control hote hain. Purane staff records ke legacy branch grants ko separately review karna zaroori hai.
         </div>
 
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
@@ -273,6 +274,31 @@ export default function UserManagement({ branches = [] }) {
             ))}
           </div>
 
+          <strong>Voucher permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Voucher dekhna, banana, edit/delete karna aur POS par redeem karna alag permissions hain. Har action default se band hai.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {[
+              ["view", "View Vouchers"],
+              ["create", "Create Vouchers"],
+              ["edit", "Edit Vouchers"],
+              ["delete", "Delete Vouchers"],
+              ["redeem", "Redeem at POS"]
+            ].map(([permission, label]) => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={cloudPermissions.vouchers?.[permission] === true}
+                  onChange={event => setCloudPermissions(current => ({
+                    ...current,
+                    vouchers: { ...(current.vouchers || {}), [permission]: event.target.checked }
+                  }))}
+                  aria-label={label}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+
           <strong>POS Sales permissions</strong>
           <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Sale banana, discount, return, refund payout aur exchange har aik ka alag ikhtiyar hai. Refund payout ko sirf bharosemand staff ko dein.</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
@@ -328,7 +354,7 @@ export default function UserManagement({ branches = [] }) {
                       ...Object.entries(item.permissions || {}).filter(([, allowed]) => allowed === true).map(([key]) => key),
                       ...Object.entries(item.permissions?.inventory || {}).filter(([, allowed]) => allowed === true).map(([key]) => `inventory.${key}`),
                       ...Object.entries(item.permissions?.sales || {}).filter(([, allowed]) => allowed === true).map(([key]) => `sales.${key}`),
-                      ...["purchases", "expenses", "supplier_payments", "customer_payments", "cash_register", "reports"].flatMap(module =>
+                      ...["purchases", "expenses", "supplier_payments", "customer_payments", "cash_register", "reports", "vouchers"].flatMap(module =>
                         Object.entries(item.permissions?.[module] || {}).filter(([, allowed]) => allowed === true).map(([key]) => `${module}.${key}`)
                       )
                     ].join(", ") || "No permissions"
