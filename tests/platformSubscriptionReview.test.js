@@ -60,4 +60,8 @@ test("cash customer manual registration is platform-admin only and owner sets th
   assert.match(screen, /password email invitation se khud set karna hoga/);
   assert.match(screen, /Activate \/ Renew/);
   assert.match(screen, /Deactivate/);
+  assert.match(screen, /Date\.parse\(subscription\.current_period_ends_at\)/);
+  assert.match(screen, /Number\.isFinite\(periodEnd\)/);
+  assert.match(screen, /Expired \/ missing expiry/);
+  assert.match(screen, /Registered:/);
 });
