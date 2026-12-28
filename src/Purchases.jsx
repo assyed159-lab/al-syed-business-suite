@@ -1,6 +1,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { parseInventoryQuantity } from "./inventoryQuantityUtils.js";
+import { buildCsv } from "./csvExportUtils.js";
 import {
   getCloudSessionContext,
   createCloudIdempotencyKey,
@@ -573,7 +574,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
         </>}
 
         <div className="purchase-payment-history">
-          <div className="purchase-history-heading"><h2>Supplier Payment History</h2><span className="purchase-count">{visiblePayments.length} shown / {payments.length} payments</span></div>
+          <div className="purchase-history-heading" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><h2>Supplier Payment History</h2><div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><span className="purchase-count">{visiblePayments.length} shown / {payments.length} payments</span><button type="button" className="purchase-btn purchase-btn-gold" onClick={exportVisiblePayments} disabled={cloudStatus !== "ready" || !visiblePayments.length}>Export Visible CSV</button></div></div>
           <div className="purchase-history-controls" style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "12px 0" }}>
             <input aria-label="Search supplier payment history" value={paymentHistorySearch} onChange={e => setPaymentHistorySearch(e.target.value)} placeholder="Search supplier, date or method..." style={{ flex: "1 1 220px", minWidth: 0 }} disabled={cloudStatus !== "ready"} />
             <select aria-label="Filter supplier payments by method" value={paymentMethodFilter} onChange={e => setPaymentMethodFilter(e.target.value)} disabled={cloudStatus !== "ready"}>
@@ -607,7 +608,7 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
       </div>
 
       <div className="purchase-card">
-        <div className="purchase-history-heading"><h2>Purchase History</h2><span className="purchase-count">{visiblePurchases.length} shown / {purchases.length} records</span></div>
+        <div className="purchase-history-heading" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><h2>Purchase History</h2><div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><span className="purchase-count">{visiblePurchases.length} shown / {purchases.length} records</span><button type="button" className="purchase-btn purchase-btn-gold" onClick={exportVisiblePurchases} disabled={cloudStatus !== "ready" || !visiblePurchases.length}>Export Visible CSV</button></div></div>
         <div className="purchase-history-controls" style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "12px 0" }}>
           <input aria-label="Search purchase history" value={purchaseHistorySearch} onChange={e => setPurchaseHistorySearch(e.target.value)} placeholder="Search supplier, invoice or date..." style={{ flex: "1 1 220px", minWidth: 0 }} disabled={cloudStatus !== "ready"} />
           <select aria-label="Filter purchase history by balance" value={purchaseHistoryFilter} onChange={e => setPurchaseHistoryFilter(e.target.value)} disabled={cloudStatus !== "ready"}>
@@ -649,6 +650,51 @@ function Field({ label, value, onChange, placeholder, type = "text", min, step }
       return matchesSearch && matchesBalance;
     }).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
   }, [purchases, purchaseHistorySearch, purchaseHistoryFilter]);
+
+  function downloadHistoryCsv(rows, prefix) {
+    if (cloudStatus !== "ready" || rows.length <= 1) return;
+    const blob = new Blob([buildCsv(rows)], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const dateLabel = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    link.download = "al-syed-" + prefix + "-" + (branchId || "branch") + "-" + dateLabel + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportVisiblePayments() {
+    const rows = [
+      ["Payment Date", "Supplier", "Amount (PKR)", "Payment Method", "Allocated Invoices"],
+      ...visiblePayments.map(payment => [
+        payment.date || "",
+        payment.supplier || "",
+        Number(payment.amount || 0),
+        String(payment.method || "cash").toUpperCase(),
+        (payment.allocations || []).map(allocation => allocation.invoiceNo).filter(Boolean).join("; ")
+      ])
+    ];
+    downloadHistoryCsv(rows, "supplier-payments");
+  }
+
+  function exportVisiblePurchases() {
+    const rows = [
+      ["Purchase Date", "Invoice", "Supplier", "Item Count", "Total (PKR)", "Paid (PKR)", "Remaining (PKR)", "Payment Detail Status"],
+      ...visiblePurchases.map(purchase => [
+        purchase.date || "",
+        purchase.invoiceNo || "",
+        purchase.supplier || "",
+        Number(purchase.items?.length || 0),
+        Number(purchase.total || 0),
+        Number(purchase.paid || 0),
+        Number(purchase.remaining || 0),
+        Number(purchase.paymentDetailGap || 0) > 0.01 ? "Earlier payment detail unavailable" : "Recorded"
+      ])
+    ];
+    downloadHistoryCsv(rows, "purchases");
+  }
 
   const visiblePayments = useMemo(() => {
     const query = paymentHistorySearch.trim().toLowerCase();
