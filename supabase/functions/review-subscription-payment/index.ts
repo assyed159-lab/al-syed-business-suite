@@ -71,6 +71,117 @@ Deno.serve(async (request) => {
   const body = parsedBody as Record<string, unknown>;
   const action = typeof body.action === "string" ? body.action : "review";
 
+  const serviceHeaders = {
+    apikey: serviceRoleKey,
+    Authorization: `Bearer ${serviceRoleKey}`,
+    "Content-Type": "application/json"
+  };
+  if (action === "list_manual_shops") {
+    const listUrl = new URL(`${supabaseUrl}/rest/v1/platform_manual_shop_registry`);
+    listUrl.searchParams.set("select", "business_id,owner_email,owner_name,created_at,businesses(name),business_subscriptions(status,plan_code,current_period_ends_at,max_devices)");
+    listUrl.searchParams.set("order", "created_at.desc");
+    listUrl.searchParams.set("limit", "200");
+    const response = await fetch(listUrl, { headers: serviceHeaders });
+    if (!response.ok) return json({ error: "Manual shop list could not be loaded" }, 502, origin);
+    return json(await response.json(), 200, origin);
+  }
+
+  if (action === "create_manual_shop") {
+    const email = typeof body.owner_email === "string" ? body.owner_email.trim().toLowerCase() : "";
+    const ownerName = typeof body.owner_name === "string" ? body.owner_name.trim() : "";
+    const groupName = typeof body.group_name === "string" ? body.group_name.trim() : "";
+    const businessName = typeof body.business_name === "string" ? body.business_name.trim() : "";
+    const planCode = body.plan_code;
+    const periodDays = body.period_days;
+    const maxDevices = body.max_devices;
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254 ||
+        ownerName.length < 2 || ownerName.length > 120 ||
+        groupName.length < 2 || groupName.length > 120 ||
+        businessName.length < 2 || businessName.length > 120 ||
+        !["basic", "pro"].includes(planCode) ||
+        typeof periodDays !== "number" || !Number.isInteger(periodDays) || periodDays < 1 || periodDays > 3660 ||
+        typeof maxDevices !== "number" || !Number.isInteger(maxDevices) || maxDevices < 1 || maxDevices > 100 ||
+        body.cash_received !== true) {
+      return json({ error: "Valid owner, shop, plan, duration and device details are required. Confirm cash receipt before registration." }, 400, origin);
+    }
+
+    let inviteResponse: Response;
+    try {
+      inviteResponse = await fetch(`${supabaseUrl}/auth/v1/invite?redirect_to=${encodeURIComponent(origin)}`, {
+        method: "POST",
+        headers: serviceHeaders,
+        body: JSON.stringify({ email, data: { full_name: ownerName, onboarding_type: "platform_manual_shop_owner" } })
+      });
+    } catch {
+      return json({ error: "Owner invitation service is unavailable" }, 502, origin);
+    }
+    const inviteText = await inviteResponse.text();
+    let invited: Record<string, unknown> = {};
+    try { invited = inviteText ? JSON.parse(inviteText) : {}; } catch { invited = {}; }
+    const ownerId = typeof invited.id === "string" ? invited.id : "";
+    if (!inviteResponse.ok || !ownerId) {
+      const reason = typeof invited.msg === "string" ? invited.msg : "Owner invitation could not be sent. Check whether this email already has an account.";
+      return json({ error: reason }, inviteResponse.status >= 400 && inviteResponse.status < 500 ? 400 : 502, origin);
+    }
+
+    let provisionResponse: Response;
+    try {
+      provisionResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/provision_platform_manual_shop`, {
+        method: "POST",
+        headers: serviceHeaders,
+        body: JSON.stringify({
+          p_owner_user_id: ownerId, p_owner_email: email, p_owner_name: ownerName,
+          p_group_name: groupName, p_business_name: businessName, p_plan_code: planCode,
+          p_period_days: periodDays, p_max_devices: maxDevices, p_operator_id: operator.id
+        })
+      });
+    } catch {
+      provisionResponse = new Response("{}", { status: 502 });
+    }
+    const provisionText = await provisionResponse.text();
+    let provisioned: unknown = null;
+    try { provisioned = provisionText ? JSON.parse(provisionText) : null; } catch { provisioned = null; }
+    if (!provisionResponse.ok || !(provisioned as { success?: boolean })?.success) {
+      // Best-effort rollback prevents an invited orphan account when DB provisioning fails.
+      try {
+        await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, {
+          method: "DELETE", headers: serviceHeaders
+        });
+      } catch { /* The error response below tells the operator provisioning did not finish. */ }
+      return json({ error: "Shop provisioning failed; the invitation was rolled back where possible. Refresh and verify before retrying." }, 502, origin);
+    }
+    return json({ ...(provisioned as Record<string, unknown>), owner_email: email, invitation_sent: true }, 200, origin);
+  }
+
+  if (action === "set_manual_shop_license") {
+    const businessId = typeof body.business_id === "string" ? body.business_id.trim() : "";
+    const status = body.status;
+    const periodDays = body.period_days;
+    const maxDevices = body.max_devices;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(businessId) ||
+        !["active", "suspended"].includes(status) ||
+        (status === "active" && (
+          typeof periodDays !== "number" || !Number.isInteger(periodDays) || periodDays < 1 || periodDays > 3660 ||
+          typeof maxDevices !== "number" || !Number.isInteger(maxDevices) || maxDevices < 1 || maxDevices > 100
+        ))) {
+      return json({ error: "Manual shop license details are invalid" }, 400, origin);
+    }
+    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/set_platform_manual_shop_license`, {
+      method: "POST", headers: serviceHeaders,
+      body: JSON.stringify({
+        p_business_id: businessId, p_status: status,
+        p_period_days: status === "active" ? periodDays : null,
+        p_max_devices: status === "active" ? maxDevices : null,
+        p_operator_id: operator.id
+      })
+    });
+    const text = await response.text();
+    let result: unknown = null;
+    try { result = text ? JSON.parse(text) : null; } catch { result = null; }
+    if (!response.ok) return json({ error: "Manual shop license update failed" }, 502, origin);
+    return json(result, 200, origin);
+  }
+
   if (action === "list_pending") {
     const pendingUrl = new URL(`${supabaseUrl}/rest/v1/business_subscription_payments`);
     pendingUrl.searchParams.set("select", "id,business_id,requested_plan,amount,currency,payment_method,payment_reference,payer_note,status,created_at");
