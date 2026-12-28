@@ -148,13 +148,27 @@ Deno.serve(async (request) => {
     let provisioned: unknown = null;
     try { provisioned = provisionText ? JSON.parse(provisionText) : null; } catch { provisioned = null; }
     if (!provisionResponse.ok || !(provisioned as { success?: boolean })?.success) {
-      // Best-effort rollback prevents an invited orphan account when DB provisioning fails.
+      // Confirm the Auth rollback before telling the operator it is safe to retry.
+      let invitationRevoked = false;
       try {
-        await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, {
+        const rollbackResponse = await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, {
           method: "DELETE", headers: serviceHeaders
         });
-      } catch { /* The error response below tells the operator provisioning did not finish. */ }
-      return json({ error: "Shop provisioning failed; the invitation was rolled back where possible. Refresh and verify before retrying." }, 502, origin);
+        invitationRevoked = rollbackResponse.ok;
+      } catch {
+        invitationRevoked = false;
+      }
+      return invitationRevoked
+        ? json({
+            error: "Shop provisioning failed. The newly created owner invitation was successfully revoked; verify the shop list before retrying.",
+            invitation_revoked: true,
+            retry_requires_shop_list_check: true
+          }, 502, origin)
+        : json({
+            error: "Shop provisioning failed and the owner invitation could not be confirmed as revoked. Do not retry this email yet; verify the pending Auth user and manual shop registry with the platform administrator.",
+            invitation_revoked: false,
+            manual_reconciliation_required: true
+          }, 502, origin);
     }
     return json({ ...(provisioned as Record<string, unknown>), owner_email: email, invitation_sent: true }, 200, origin);
   }
