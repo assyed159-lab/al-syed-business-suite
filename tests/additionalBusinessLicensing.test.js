@@ -9,7 +9,7 @@ const screen = await readFile(new URL("../src/AddShop.jsx", import.meta.url), "u
 const payments = await readFile(new URL("../src/SubscriptionPayments.jsx", import.meta.url), "utf8");
 const workflow = await readFile(new URL("../.github/workflows/subscription-review-postgres-check.yml", import.meta.url), "utf8");
 
-test("additional shops are group-owner/manager only and require a paid pending license without a second trial", () => {
+test("additional shops are group-owner only and require a paid pending license without a second trial", () => {
   assert.match(migration, /role in \('owner','manager'\)/);
   assert.match(migration, /status in \('trialing','pending','active','expired','suspended','cancelled'\)/);
   assert.match(migration, /trial_started_at drop not null/);
