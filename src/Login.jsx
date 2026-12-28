@@ -143,7 +143,8 @@ export default function Login({ onLogin }) {
           value={email}
           onChange={event => setEmail(event.target.value)}
           placeholder="Enter your email"
-          autoComplete="username"\n          readOnly={isInvitation}
+          autoComplete="username"
+          readOnly={isInvitation}
           required
           style={{
             width: "100%",
