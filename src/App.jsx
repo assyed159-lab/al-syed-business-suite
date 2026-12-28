@@ -32,6 +32,7 @@ import SettingsPage from "./Settings.jsx";
 import DeviceLicensing from "./DeviceLicensing.jsx";
 import SubscriptionPayments from "./SubscriptionPayments.jsx";
 import PlatformSubscriptionReview from "./PlatformSubscriptionReview.jsx";
+import PlatformManualShops from "./PlatformManualShops.jsx";
 import AddShop from "./AddShop.jsx";
 import { getBranchData } from "./storage.js";
 import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getBusinessSubscription, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness, getCurrentBranchPermissions } from "./supabase.js";
@@ -445,7 +446,7 @@ export default function App() {
   const subscriptionExpired = isBusinessSubscriptionExpired(businessSubscription);
   const accessRestricted = activationBlocked || subscriptionExpired;
   const activationPages = ["Subscription & Payments", "Device Licensing", "Backup & Restore"];
-  const platformAdminPages = ["Subscription Review", "Support Inbox"];
+  const platformAdminPages = ["Subscription Review", "Manual Shop Registration", "Support Inbox"];
   const canViewReports = isAdmin || branchPermissions.reports?.view === true;
   const canExportReports = isAdmin || branchPermissions.reports?.export === true;
   const canCreateExpense = isAdmin || branchPermissions.expenses?.create === true;
@@ -848,7 +849,7 @@ export default function App() {
           <SubscriptionPayments />
         ) : page === "Device Licensing" && isAdmin ? (
           <DeviceLicensing onActivated={setUser} />
-        ) : page === "Subscription Review" && isPlatformAdmin ? (
+        ) : page === "Manual Shop Registration" && isPlatformAdmin ? (\n          <PlatformManualShops />\n        ) : page === "Subscription Review" && isPlatformAdmin ? (
           <PlatformSubscriptionReview />
         ) : page === "Add Shop" && isGroupAdmin ? (
           <AddShop groupId={user?.group_id} onCreated={handleAdditionalBusinessCreated} />
