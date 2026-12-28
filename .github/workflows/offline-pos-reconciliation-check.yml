@@ -38,8 +38,8 @@ jobs:
       - name: Prepare disposable PostgreSQL fixture
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_reconciliation_fixture.sql
 
-      - name: Apply staged offline POS RPC patch to disposable database
-        run: psql -v ON_ERROR_STOP=1 -f supabase/patches/commit_offline_pos_sale.sql
+      - name: Apply offline POS reconciliation migration to disposable database
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261228120000_offline_pos_reconciliation_rpc.sql
 
       - name: Run offline POS reconciliation integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_reconciliation.test.sql
