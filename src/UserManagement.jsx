@@ -49,7 +49,7 @@ const initialPermissions = () => ({
   expenses: { create: false },
   supplier_payments: { create: false },
   customer_payments: { create: false },
-  customers: { issue_store_credit: false, redeem_store_credit: false },
+  customers: { view_financials: false, issue_store_credit: false, redeem_store_credit: false },
   cash_register: { view: false, request_cash_in: false, request_cash_out: false, approve: false, reject: false },
   reports: { view: false, export: false }
 });
@@ -227,10 +227,11 @@ export default function UserManagement({ branches = [] }) {
           </div>
 
 
-          <strong>Customer Store Credit permissions</strong>
-          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Store credit issue karna aur invoice par redeem karna alag permissions hain. Dono default se band rehti hain.</p>
+          <strong>Customer Financial & Store Credit permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Customer sales totals, outstanding dues aur store-credit balances dekhne ki permission alag hai. Issue aur redeem actions bhi independent hain; sab default se band hain.</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
             {[
+              ["view_financials", "View Customer Financials"],
               ["issue_store_credit", "Issue Store Credit"],
               ["redeem_store_credit", "Redeem Store Credit"]
             ].map(([permission, label]) => (
