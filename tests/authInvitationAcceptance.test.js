@@ -14,10 +14,20 @@ test("invited owners are routed to a password setup screen", () => {
   assert.match(login, /password !== confirmPassword/);
 });
 
-test("invitation tokens are consumed once and password changes use the authenticated user endpoint", () => {
-  assert.match(auth, /authRedirectInFlight/);\n  assert.match(auth, /parsed\.type === "invite" \|\| parsed\.type === "recovery"/);\n  assert.match(auth, /return \{ type: parsed\.type, auth \}/);\n  assert.match(auth, /const session = await completeSession\(auth\)/);\n  assert.match(auth, /clearSupabaseAuthRedirectHash\(\)/);
-  assert.match(auth, /history\.replaceState/);
-  assert.match(auth, /const session = await completeSession\([\s\S]*?\);\s*window\.history\.replaceState/);
-  assert.match(auth, /request\("\/auth\/v1\/user", \{\s*method: "PUT"/);
-  assert.match(auth, /cleanPassword\.length < 8/);
+test("invitation tokens are not persisted as a session before the owner sets a password", () => {
+  assert.match(auth, /authRedirectInFlight/);
+  const inviteBranch = auth.match(/if \(parsed\.type === "invite" \|\| parsed\.type === "recovery"\) \{([\s\S]*?)\n      \}/)?.[1] || "";
+  assert.match(inviteBranch, /return \{ type: parsed\.type, auth \}/);
+  assert.doesNotMatch(inviteBranch, /completeSession|saveSession/);
+});
+
+test("password setup updates the authenticated Auth user before establishing the shop session", () => {
+  const passwordSetup = auth.slice(
+    auth.indexOf("export async function setCurrentUserPassword"),
+    auth.indexOf("export async function signUpBusinessOwner")
+  );
+  assert.match(passwordSetup, /request\("\/auth\/v1\/user", \{\s*method: "PUT"/);
+  assert.match(passwordSetup, /const session = await completeSession\(auth\)/);
+  assert.match(passwordSetup, /clearSupabaseAuthRedirectHash\(\)/);
+  assert.match(passwordSetup, /cleanPassword\.length < 8/);
 });
