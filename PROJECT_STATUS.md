@@ -1,3 +1,11 @@
+## Continuation checkpoint — 2026-12-28 (Supplier register filters merged)
+
+- PR #221 (Supplier register balance filters and sorting) passed **10/10 checks** on head `9342ad57a647d653382a3871ef1e0ed45f2acea0` and was squash-merged to `main` as `c2b61c7f3ed7fb73f457aa66b89c7f88811d686b`.
+- Supplier register now supports All / Outstanding only / Settled only filters and sorting by highest outstanding, highest purchases, or supplier name. These are derived client-side views over existing branch-scoped summaries. Existing supplier payment, purchase, and ledger posting paths are unchanged.
+- This is a UI-only change; no database, financial records, payments, ledger, permissions, or Supabase resources were modified. Verify exact-main Build and Pages Deploy before calling it live.
+- Accounts CSV export is verified live after exact-main Build #2017 and Pages Deploy #829 succeeded. Cash Register and Inventory exports are also deployed and verified.
+- Laptop camera scanning remains disabled per owner request; mobile POS and Inventory scanning remain preserved. Offline checkout remains disabled. Sensitive auth, licensing, payment, credit, and financial PRs remain staging/owner-approval gated.
+
 ## Continuation checkpoint — 2026-12-28 (Accounts export deployed)
 
 - PR #220 (Accounts period summary and ledger CSV export) passed **10/10 checks** on head `018a51037c7eec0d034f6e462c2cfb40961a3c0b` and was squash-merged to `main` as `deecfb3b6546185752f83c6df3f26c23d4ef4542`.
