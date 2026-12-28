@@ -9,8 +9,8 @@ const screen = await readFile(new URL("../src/AddShop.jsx", import.meta.url), "u
 const payments = await readFile(new URL("../src/SubscriptionPayments.jsx", import.meta.url), "utf8");
 const workflow = await readFile(new URL("../.github/workflows/subscription-review-postgres-check.yml", import.meta.url), "utf8");
 
-test("additional shops are group-owner/admin only and require a paid pending license without a second trial", () => {
-  assert.match(migration, /role in \('owner','admin'\)/);
+test("additional shops are group-owner/manager only and require a paid pending license without a second trial", () => {
+  assert.match(migration, /role in \('owner','manager'\)/);
   assert.match(migration, /status in \('trialing','pending','active','expired','suspended','cancelled'\)/);
   assert.match(migration, /trial_started_at drop not null/);
   assert.match(migration, /trial_ends_at drop not null/);
@@ -22,7 +22,7 @@ test("additional shops are group-owner/admin only and require a paid pending lic
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(client, /create_additional_business/);
   assert.match(client, /session\.group_role/);
-  assert.match(app, /const isGroupAdmin = \["owner", "admin"\]/);
+  assert.match(app, /const isGroupAdmin = \["owner", "manager"\]/);
   assert.match(app, /page === "Add Shop" && isGroupAdmin/);
   assert.match(app, /handleAdditionalBusinessCreated/);
 });
@@ -43,6 +43,7 @@ test("additional shop creation is retry-safe and approval activates its own subs
   assert.match(migration, /'reused', true/);
   assert.match(migration, /create or replace function public\.create_additional_business/);
   assert.match(migration, /grant execute on function public\.create_additional_business/);
+  assert.match(migration, /revoke all on function public\.create_business\(text\)/);
   assert.match(client, /p_request_id: requestId/);
   assert.match(screen, /requestId/);
 });
