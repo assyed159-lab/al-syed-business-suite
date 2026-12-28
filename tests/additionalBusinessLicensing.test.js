@@ -9,6 +9,7 @@ const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const screen = await readFile(new URL("../src/AddShop.jsx", import.meta.url), "utf8");
 const payments = await readFile(new URL("../src/SubscriptionPayments.jsx", import.meta.url), "utf8");
 const workflow = await readFile(new URL("../.github/workflows/subscription-review-postgres-check.yml", import.meta.url), "utf8");
+const postgres = await readFile(new URL("../supabase/tests/subscription_review_postgres.test.sql", import.meta.url), "utf8");
 
 test("additional shops are group-owner only and require a paid pending license without a second trial", () => {
   assert.match(migration, /gm.role = 'owner'/);
@@ -45,6 +46,10 @@ test("additional shop creation is retry-safe and approval activates its own subs
   assert.match(migration, /create or replace function public\.create_additional_business/);
   assert.match(migration, /grant execute on function public\.create_additional_business/);
   assert.match(migration, /revoke all on function public\.create_business\(text\)/);
+  assert.doesNotMatch(client, /\/rpc\/create_business/);
+  assert.match(postgres, /has_table_privilege\('authenticated','public\.businesses','insert'\)/);
+  assert.match(postgres, /has_table_privilege\('authenticated','public\.business_members','insert'\)/);
+  assert.match(postgres, /has_table_privilege\('authenticated','public\.business_groups','insert'\)/);
   assert.match(client, /p_request_id: requestId/);
   assert.match(screen, /requestId/);
 });
