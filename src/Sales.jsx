@@ -198,6 +198,11 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canRedeemVouc
   useEffect(() => {
     let active = true;
     setCloudVouchers([]);
+    if (!canRedeemVoucher) {
+      setVoucherCode("");
+      setAppliedVoucher(null);
+      setVoucherMessage("");
+    }
     if (!canRedeemVoucher || !branchId) return () => { active = false; };
     getCloudBranchVouchers(branchId)
       .then(rows => { if (active) setCloudVouchers(Array.isArray(rows) ? rows : []); })
