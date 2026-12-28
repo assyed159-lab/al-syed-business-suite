@@ -1,3 +1,11 @@
+## Continuation checkpoint — 2026-12-28 (deployment verification and offline POS integration audit)
+
+- Current `main` is `d41236ec432306a6287002f9f461df85474132b0`. Build #1997 (run `52241200980`) and GitHub Pages Deploy #821 (run `52241200987`) both completed successfully for this exact commit. Live app: https://assyed159-lab.github.io/al-syed-business-suite/.
+- Rechecked offline POS integration in both Modern and Classic POS. Cloud-confirmed product/customer snapshots are already cached with business/branch/user scoping, and a fresh cached catalogue is available for read-only offline viewing. The UI explicitly blocks offline checkout.
+- The IndexedDB outbox, replay payload builder, and sequential idempotent replay runner exist with focused tests, but the replay runner is not connected to the POS because the required server-side idempotent reconciliation RPC is not yet deployed/validated. Do not wire a client-only replay or enable offline checkout: server-side stock/price validation, duplicate protection, transaction atomicity, invoice confirmation, and conflict handling are prerequisites.
+- Existing online POS checkout remains unchanged. No runtime code was changed in this continuation; no production Supabase schema, Edge Function, secrets, authentication, subscriptions, payments, stock, sales, cash ledger, or other financial records were changed. No paid resources were created.
+- Laptop camera scanning remains intentionally removed. Mobile POS and Inventory scanning remain preserved and owner-confirmed working.
+
 ## Continuation checkpoint — 2026-12-27
 
 - Current `main` is `0d790f6f21f265d4ac4e9717413dfc06d72af115`; Build #1983 and GitHub Pages Deploy #816 both completed successfully for this exact commit. This was a documentation-only checkpoint update; no runtime code changed.
