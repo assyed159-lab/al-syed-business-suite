@@ -99,13 +99,16 @@ export default function PlatformManualShops() {
             {rows.map(row => {
               const shop = Array.isArray(row.businesses) ? row.businesses[0] : row.businesses;
               const subscription = Array.isArray(row.business_subscriptions) ? row.business_subscriptions[0] : row.business_subscriptions;
-              const active = subscription?.status === "active" && new Date(subscription.current_period_ends_at) > new Date();
+              const periodEnd = subscription?.current_period_ends_at ? Date.parse(subscription.current_period_ends_at) : NaN;
+              const active = subscription?.status === "active" && Number.isFinite(periodEnd) && periodEnd > Date.now();
+              const licenseLabel = subscription?.status === "active" ? (active ? "Active" : "Expired / missing expiry") : (subscription?.status || "Unknown");
               return <article key={row.business_id} style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: 14 }}>
                 <strong>{shop?.name || row.business_id}</strong>
                 <p style={{ margin: "6px 0", fontSize: 13 }}>{row.owner_name} · {row.owner_email}</p>
                 <p style={{ margin: "6px 0", fontSize: 12, color: "#64748b" }}>
-                  {String(subscription?.plan_code || "").toUpperCase()} · {subscription?.status || "unknown"} · Expires: {date(subscription?.current_period_ends_at)} · Devices: {subscription?.max_devices || "—"}
+                  {String(subscription?.plan_code || "").toUpperCase()} · {licenseLabel} · Expires: {date(subscription?.current_period_ends_at)} · Devices: {subscription?.max_devices || "—"}
                 </p>
+                <p style={{ margin: "0 0 10px", fontSize: 11, color: "#94a3b8" }}>Registered: {date(row.created_at)}</p>
                 <form onSubmit={event => changeLicense(event, row, "active")} style={{ display: "flex", flexWrap: "wrap", alignItems: "end", gap: 8 }}>
                   <label style={{ display: "grid", gap: 4, fontSize: 11 }}>New duration (days)<input name="period_days" type="number" min="1" max="3660" defaultValue="30" required style={{ ...field, width: 120 }} /></label>
                   <label style={{ display: "grid", gap: 4, fontSize: 11 }}>Device limit<input name="max_devices" type="number" min="1" max="100" defaultValue={subscription?.max_devices || 1} required style={{ ...field, width: 100 }} /></label>
