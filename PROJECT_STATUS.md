@@ -1512,3 +1512,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #238 latest head `e789883f373bc23bb67bdf3a1860bbf155e03811`: all 12/12 GitHub check runs passed on this exact head, including dedicated POS tax/split-tender tests, full Node regression suite + Vite build, PostgreSQL migration integration (real checkout/return/exchange RPC bodies in disposable PostgreSQL), business settings RLS, stock transfer, branch-scoped financial reads, backup export, inventory permissions, voucher expiry, offline POS reconciliation, supplier-payment backup, and support-ticket RLS.
 - PR #238 remains Draft. It contains financial/checkout/return tax logic and database migration changes, so passing automated checks does not authorize production merge/deployment. No live Supabase schema, stock, sales, payment, or business data changed.
 - All database checks ran in ephemeral GitHub Actions PostgreSQL containers. No paid Supabase branch, paid compute, or additional service was created.
+
+
+## Hamdan Shah multi-business access + paid-AI safeguard current-main port — 2026-12-28
+
+- Created a clean integration branch from current `main` (`56000b755678f6d680dd6635227fcb446316f64c`) rather than using the earlier PR #235 base, which was 65 commits behind.
+- Ported branch-first membership resolution so an authenticated user with multiple business memberships is authorized only against the business that owns the selected active branch; staff still require an active assignment to that exact branch.
+- Added focused tests for correct business selection, cross-business denial, unsupported roles, duplicate memberships, and malformed data.
+- Extracted server-side numeric dashboard context sanitization into a tested allow-list; PII fields are not forwarded to the optional AI provider.
+- Paid AI remains disabled unless both `ENABLE_PAID_AI=true` and a server-side `OPENAI_API_KEY` are present. A configured key alone cannot trigger billable calls. Default basic mode remains free.
+- Updated Hamdan Shah UI/help copy to explain free basic mode and owner-controlled optional paid AI. Added Deno type-check workflow and Node tests.
+- Draft current-main port only. Fresh Node suite, Vite build and Deno checks must pass before considering integration. No Edge Function deployment, Supabase secret change, paid AI enablement, or paid resource used.
