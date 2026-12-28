@@ -1,3 +1,13 @@
+## Device licensing and subscription rollout — current-main stack (2026-12-28)
+
+- PR #237: https://github.com/assyed159-lab/al-syed-business-suite/pull/237 — Draft, stacked on owner onboarding PR #234. Head `ed8f59ef822e87f0740d2bfc8052b929fad63555`; **3/3 dedicated workflows passed**: PostgreSQL integration (`52255618664`), client build + Node tests (`52255618659`), and Edge Function Deno check (`52255618614`).
+- Includes device activation on login/session restore/business switch, owner device management, restricted subscription recovery, JazzCash/Easypaisa/bank payment requests, trusted platform-admin approval, paid period/device limits, owner-only additional shop creation without a second trial, retry-safe shop creation, and revocation of legacy unmetered `create_business(text)`.
+- Additional-shop authorization is deliberately limited to the existing group owner. The live `business_group_members` schema uses `owner/manager` roles, but managers are not currently business-level admins in the production RLS helpers; do not grant them new-shop authority until the group-manager access model is explicitly redesigned and tested.
+- Read-only Supabase inspection of project `aislofgcolnmkredddab` confirms the live migration history does **not** include subscription/device migrations `202612270001–006`; no production Auth setting, migration, Edge Function, payment, subscription or business record was changed. The live legacy `create_business(text)` RPC is still present until the gated migration is authorized.
+- Supabase Advisor currently flags leaked-password protection as disabled. Public owner signup must remain off until this Auth setting and actual email-confirmation delivery are verified in staging. Existing security-advisor warnings also require review before production rollout.
+- Old stacked PRs #201 and #202 were closed as superseded by #237. PR #237 remains Draft; no payment instructions/prices are configured and no funds should be transferred until official account details are published.
+- No paid Supabase branch, paid provider secret, third-party AI call, or paid resource created.
+
 ## Current-main feature checkpoints — 2026-12-28
 
 - PR #234 Owner self-registration / one-time 14-day first-shop trial: https://github.com/assyed159-lab/al-syed-business-suite/pull/234. Head `03564a97a5311d78fb1039813310e45613b6e0ee`; **10/10 workflows passed**, including Owner Registration PostgreSQL run #14 (`52252543330`) and application Build #2076 (`52252543103`). PR remains Draft: live Supabase Auth/email confirmation and production migration are not enabled.
