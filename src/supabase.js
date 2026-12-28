@@ -2502,8 +2502,8 @@ export async function createAdditionalBusiness({ groupId, businessName, planCode
   if (!session?.access_token || !session?.user?.id || session.offline) {
     throw new Error("Naya shop add karne ke liye online login zaroori hai.");
   }
-  if (!groupId || groupId !== session.group_id || !["owner", "manager"].includes(session.group_role)) {
-    throw new Error("Sirf apne business group ka owner/manager naya shop add kar sakta hai.");
+  if (!groupId || groupId !== session.group_id || session.group_role !== "owner") {
+    throw new Error("Sirf business group ka owner naya shop add kar sakta hai.");
   }
   const name = String(businessName || "").trim();
   if (name.length < 2 || name.length > 120) throw new Error("Shop name 2 se 120 characters ke darmiyan hona chahiye.");
