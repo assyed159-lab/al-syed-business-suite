@@ -14,6 +14,7 @@ import {
   createCloudIdempotencyKey
 } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
+import { buildCsv } from "./csvExportUtils.js";
 
 const MEMBERSHIPS = ["Basic", "Silver", "Gold", "Platinum"];
 const CUSTOMER_KEY = "customers";
@@ -513,6 +514,31 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
     return rows;
   }, [filteredCustomers, customerSort, cloudSales, cloudSalesStatus]);
 
+  const exportVisibleCustomers = () => {
+    if (cloudCustomersStatus !== "ready" || cloudSalesStatus !== "ready" || !sortedCustomers.length) return;
+    const rows = [
+      ["Customer", "Membership", "Purchase Count", "Sales Total (PKR)", "Loyalty Points", "Outstanding (PKR)"],
+      ...sortedCustomers.map(customer => [
+        customer.name || "",
+        customer.membership || "Basic",
+        customerSales(customer).length,
+        Number(totalSales(customer) || 0),
+        Number(loyaltyPoints(customer) || 0),
+        Number(totalDue(customer) || 0)
+      ])
+    ];
+    const blob = new Blob([buildCsv(rows)], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const dateLabel = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    link.download = "al-syed-customers-" + (branchId || "branch") + "-" + dateLabel + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const outstandingCustomerDues = customers.reduce((sum, customer) => sum + totalDue(customer), 0);
   const creditSummary = summarizeCustomerCredits(customerCredits);
   const totalCustomerCredits = [...creditSummary.values()].reduce((sum, value) => sum + value, 0);
@@ -611,7 +637,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
       </div>
 
       <div style={styles.panel}>
-        <h3 style={{ marginTop: 0 }}>Customer Directory ({sortedCustomers.length} shown / {customers.length} total)</h3>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:12}}><h3 style={{ margin: 0 }}>Customer Directory ({sortedCustomers.length} shown / {customers.length} total)</h3><button type="button" style={styles.button} onClick={exportVisibleCustomers} disabled={cloudCustomersStatus !== "ready" || cloudSalesStatus !== "ready" || !sortedCustomers.length}>Export Visible CSV</button></div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 10, marginBottom: 15 }}>
           <input style={styles.input} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone or address..." />
