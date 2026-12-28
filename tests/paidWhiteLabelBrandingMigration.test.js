@@ -46,3 +46,12 @@ test("Settings refreshes paid branding on business switch and ignores stale requ
   assert.match(settingsUi, /version !== requestVersion/);
   assert.match(settingsUi, /setBranding\(null\)/);
 });
+
+test("App header branding clears on business switch and ignores stale tenant responses", () => {
+  const appUi = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  assert.match(appUi, /let requestVersion = 0/);
+  assert.match(appUi, /setBusinessBranding\(null\)/);
+  assert.match(appUi, /version === requestVersion/);
+  assert.match(appUi, /window\.addEventListener\("businessContextChanged", loadBranding\)/);
+  assert.match(appUi, /window\.removeEventListener\("businessContextChanged", loadBranding\)/);
+});
