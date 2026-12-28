@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
+const screen = await readFile(new URL("../src/PlatformSubscriptionReview.jsx", import.meta.url), "utf8");
+const edge = await readFile(new URL("../supabase/functions/review-subscription-payment/index.ts", import.meta.url), "utf8");
+
+test("platform payment review UI is shown only to immutable platform administrators", () => {
+  assert.match(app, /user\?\.platform_admin === true/);
+  assert.match(app, /Subscription Review/);
+  assert.match(app, /page === "Subscription Review" && isPlatformAdmin/);
+  assert.match(client, /session\.platform_admin !== true/);
+  assert.match(edge, /operator\?\.app_metadata\?\.platform_admin !== true/);
+});
+
+test("platform review list and decisions use a server-side privileged Edge Function", () => {
+  assert.match(client, /functions\/v1\/review-subscription-payment/);
+  assert.match(client, /action: "list_pending"/);
+  assert.match(client, /reviewPlatformSubscriptionPayment/);
+  assert.match(edge, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(edge, /review_business_subscription_payment/);
+  assert.match(edge, /business_subscription_payments/);
+  assert.match(screen, /getPlatformPendingSubscriptionPayments/);
+  assert.match(screen, /Approve & Activate/);
+  assert.match(screen, /Reject/);
+  assert.match(screen, /independently verify/);
+  assert.match(screen, /window\.confirm/);
+});
+
+test("approval requires the verified amount, subscription period, and device limit", () => {
+  assert.match(screen, /name="verified_amount"/);
+  assert.match(screen, /name="period_days"/);
+  assert.match(screen, /name="max_devices"/);
+  assert.match(edge, /verified_amount/);
+  assert.match(edge, /period_days/);
+  assert.match(edge, /max_devices/);
+});
