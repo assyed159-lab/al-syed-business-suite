@@ -116,6 +116,28 @@ test("cumulative partial-return tax conserves every cent across many quantities"
   }
 });
 
+
+test("fractional partial returns conserve every original tax cent across uneven quantities", () => {
+  for (let soldQuantity = 0.25; soldQuantity <= 3; soldQuantity += 0.25) {
+    for (let taxCents = 1; taxCents <= 41; taxCents += 1) {
+      const pieces = [soldQuantity * 0.2, soldQuantity * 0.3, soldQuantity * 0.5];
+      let returned = 0;
+      let allocatedCents = 0;
+      for (const quantity of pieces) {
+        const allocation = allocatePosLineTaxForReturn({
+          lineTaxAmount: taxCents / 100,
+          soldQuantity,
+          alreadyReturnedQuantity: returned,
+          returnQuantity: quantity
+        });
+        allocatedCents += Math.round(allocation * 100);
+        returned += quantity;
+      }
+      assert.equal(allocatedCents, taxCents, `fractional tax cents ${taxCents}, sold quantity ${soldQuantity}`);
+    }
+  }
+});
+
 test("largest-remainder tax allocation conserves cents across varied line counts", () => {
   for (let lineCount = 1; lineCount <= 25; lineCount += 1) {
     for (let taxCents = 1; taxCents <= 53; taxCents += 1) {
