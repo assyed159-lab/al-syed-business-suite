@@ -46,7 +46,7 @@ select set_config('request.jwt.claim.role','authenticated',false);
 -- idempotency keys are not selectable directly by authenticated clients.
 begin;
 set local role authenticated;
-select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',true);
 do $customer_column_default_deny$
 declare v_profiles integer;
 begin
