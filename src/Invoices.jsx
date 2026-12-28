@@ -399,18 +399,24 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     }
   };
 
-  const loadBusinessBranding = async () => {
-    const session = getCloudSessionContext();
-    if (!session.online) { setBranding(null); return; }
-    try {
-      const result = await getCloudBusinessBranding();
-      setBranding(result?.enabled ? result : null);
-    } catch {
-      setBranding(null);
-    }
-  };
-
   useEffect(() => {
+    let active = true;
+    let brandingRequestVersion = 0;
+    const loadBusinessBranding = async () => {
+      const version = ++brandingRequestVersion;
+      setBranding(null);
+      const session = getCloudSessionContext();
+      if (!session.online) return;
+      try {
+        const result = await getCloudBusinessBranding();
+        if (active && version === brandingRequestVersion) {
+          setBranding(result?.enabled ? result : null);
+        }
+      } catch {
+        if (active && version === brandingRequestVersion) setBranding(null);
+      }
+    };
+
     loadSales();
     loadBusinessSettings();
     loadBusinessBranding();
@@ -422,12 +428,16 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     window.addEventListener("storage", refresh);
     window.addEventListener("businessSettingsUpdated", refreshSettings);
     window.addEventListener("businessBrandingUpdated", loadBusinessBranding);
+    window.addEventListener("businessContextChanged", loadBusinessBranding);
 
     return () => {
+      active = false;
+      brandingRequestVersion += 1;
       window.removeEventListener("salesUpdated", refresh);
       window.removeEventListener("storage", refresh);
       window.removeEventListener("businessSettingsUpdated", refreshSettings);
       window.removeEventListener("businessBrandingUpdated", loadBusinessBranding);
+      window.removeEventListener("businessContextChanged", loadBusinessBranding);
     };
   }, [branchId, branchIsDefault]);
 
