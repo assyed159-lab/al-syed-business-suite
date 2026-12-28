@@ -1526,3 +1526,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Customer profile reads now default to a profile-only projection across Customer Management, post-save refresh, POS Modern and POS Classic. The financial projection is explicitly requested only when the app has the verified `customers.view_financials` grant.
 - Read-only production inspection confirmed `public.customers` exposes SELECT on all 11 columns to `authenticated`; its only SELECT RLS policy checks branch view, not the financial module grant. Sensitive columns include `loyalty_points` and internal `idempotency_key`. Therefore the client-side projection is defense-in-depth only; a separate database-level authorization migration and full consumer audit remain necessary before this feature can be considered fully secured or deployed.
 - No live grants, RLS, schema, Auth, customer records, financial data or other production resources were changed. No paid resources created.
+
+
+### PR #246 current-main port — fresh CI verification (2026-12-28)
+- First full build exposed a real integration omission: the staff invitation Edge Function did not yet allow-list the five voucher actions, even though the permission editor submitted them. Added literal-boolean allow-list parsing for `vouchers.view/create/edit/delete/redeem`; no unknown keys are accepted.
+- Corrected code head `0303c563e2e63667a36fe9804dd71274197c3e20`: **10/10 distinct pull-request workflows passed**, including full Node/Vite build (386 tests; 386 passed after correction), voucher + inventory PostgreSQL integration, staff invitation Deno type-check, and business-settings, stock-transfer, backup, offline POS, branch financial-read, support-ticket and voucher-expiry regressions. Duplicate push-triggered integration checks also passed.
+- PR #246 is current-main based, Draft and mergeable. No production migration, RLS, Auth invitation, voucher, business data or payment setting changed.
