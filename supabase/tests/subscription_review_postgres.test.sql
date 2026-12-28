@@ -291,6 +291,15 @@ begin
   if has_function_privilege('anon','public.create_business(text)','execute') then
     raise exception 'Anonymous clients can use the legacy unmetered business creation RPC';
   end if;
+  if has_table_privilege('authenticated','public.businesses','insert') then
+    raise exception 'Authenticated clients can bypass licensed onboarding with direct business inserts';
+  end if;
+  if has_table_privilege('authenticated','public.business_members','insert') then
+    raise exception 'Authenticated clients can directly self-assign business memberships';
+  end if;
+  if has_table_privilege('authenticated','public.business_groups','insert') then
+    raise exception 'Authenticated clients can bypass owner onboarding with direct group inserts';
+  end if;
   if has_table_privilege('authenticated','public.business_creation_requests','select') then
     raise exception 'Authenticated clients can read private shop creation request keys';
   end if;
