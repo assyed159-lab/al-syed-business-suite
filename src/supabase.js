@@ -395,8 +395,10 @@ export function consumeSupabaseAuthRedirect() {
     authRedirectInFlight = (async () => {
       const parsed = parseSupabaseAuthRedirect(window.location.hash);
       if (!parsed) return null;
-      window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
-      if (parsed.error) throw new Error(parsed.error);
+      if (parsed.error) {
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+        throw new Error(parsed.error);
+      }
       const authUser = await request("/auth/v1/user", { method: "GET" }, parsed.accessToken);
       const session = await completeSession({
         access_token: parsed.accessToken,
@@ -405,6 +407,7 @@ export function consumeSupabaseAuthRedirect() {
         token_type: parsed.tokenType,
         user: authUser
       });
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
       return { type: parsed.type, session };
     })().finally(() => { authRedirectInFlight = null; });
   }
