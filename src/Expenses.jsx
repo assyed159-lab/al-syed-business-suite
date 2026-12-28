@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Wallet, Plus } from "lucide-react";
+import { buildCsv } from "./csvExportUtils.js";
 import {
   getCloudSessionContext,
   createCloudIdempotencyKey,
@@ -37,6 +38,8 @@ export default function Expenses({ branchId = "", canCreate = false }) {
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [cloudError, setCloudError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [historySearch, setHistorySearch] = useState("");
+  const [historyCategory, setHistoryCategory] = useState("All");
   const idempotencyKeyRef = useRef(null);
 
   async function refreshExpenses() {
@@ -73,6 +76,39 @@ export default function Expenses({ branchId = "", canCreate = false }) {
     (sum, item) => sum + Number(item.amount || 0),
     0
   );
+
+  const visibleExpenses = expenses
+    .filter(item => historyCategory === "All" || String(item.category || "") === historyCategory)
+    .filter(item => {
+      const query = historySearch.trim().toLowerCase();
+      return !query || [item.category, item.description, item.date, item.paymentMethod]
+        .some(value => String(value || "").toLowerCase().includes(query));
+    })
+    .slice()
+    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+
+  function exportVisibleExpenses() {
+    if (cloudStatus !== "ready" || !visibleExpenses.length) return;
+    const rows = [
+      ["Expense Date", "Category", "Payment Method", "Amount (PKR)"],
+      ...visibleExpenses.map(item => [
+        item.date || "",
+        item.category || "",
+        item.paymentMethod || item.payment_method || "",
+        Number(item.amount || 0)
+      ])
+    ];
+    const blob = new Blob([buildCsv(rows)], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const dateLabel = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    link.download = "al-syed-expenses-" + (branchId || "branch") + "-" + dateLabel + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
 
   async function addExpense() {
     if (!canCreate) return alert("Aapko expense create karne ki permission nahi di gayi.");
@@ -225,10 +261,22 @@ export default function Expenses({ branchId = "", canCreate = false }) {
 
       </>}
       <h3 style={{ marginTop: 30 }}>Cloud Expense History</h3>
-      {expenses.length === 0 ? (
-        <p>{cloudStatus === "ready" ? "No cloud expenses recorded yet." : "Expense history is unavailable until cloud connection is ready."}</p>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",margin:"12px 0"}}>
+        <input aria-label="Search expense history" value={historySearch} onChange={e=>setHistorySearch(e.target.value)} placeholder="Search category, description, date..." style={{flex:"1 1 220px",minWidth:0}} disabled={cloudStatus!=="ready"}/>
+        <select aria-label="Filter expenses by category" value={historyCategory} onChange={e=>setHistoryCategory(e.target.value)} disabled={cloudStatus!=="ready"}>
+          <option value="All">All categories</option>
+          {CATEGORIES.map(item=><option key={item} value={item}>{item}</option>)}
+        </select>
+        <button type="button" onClick={exportVisibleExpenses} disabled={cloudStatus!=="ready"||!visibleExpenses.length}>Export Visible CSV</button>
+      </div>
+      {cloudStatus !== "ready" ? (
+        <p>Expense history is unavailable until cloud connection is ready.</p>
+      ) : expenses.length === 0 ? (
+        <p>No cloud expenses recorded yet.</p>
+      ) : visibleExpenses.length === 0 ? (
+        <p>No expenses match the current search or category filter.</p>
       ) : (
-        expenses.map(item => (
+        visibleExpenses.map(item => (
           <div key={item.id} className="sale-item" style={{
             justifyContent: "space-between",
             gap: 12,
@@ -237,7 +285,7 @@ export default function Expenses({ branchId = "", canCreate = false }) {
             <div>
               <strong>{item.category}</strong>
               <p>{item.description}</p>
-              <small>{item.date}</small>
+              <small>{item.date} • {item.paymentMethod || item.payment_method || "Payment method unavailable"}</small>
             </div>
             <strong>{money(item.amount)}</strong>
           </div>
