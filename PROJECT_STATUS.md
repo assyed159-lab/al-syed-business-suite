@@ -1,3 +1,10 @@
+## Continuation checkpoint — 2026-12-28 (Customer directory export)
+
+- PR #229 opened on head `171835c042c2bc853f87ba72e23db84b9350d22e`; CI pending.
+- Adds Export Visible CSV to Customer Directory, respecting search, membership filter and sort order. Exports customer name, membership, purchase count, sales total, loyalty points and outstanding balance; excludes phone numbers, addresses and notes.
+- Uses shared CSV helper for UTF-8 BOM, quoting and spreadsheet formula-injection protection. Disabled until customer and sales cloud data are ready or no rows match.
+- Read-only branch-scoped summary export; no customer profiles, credit, loyalty balances, payments, sales or ledger records changed.
+
 ## Continuation checkpoint — 2026-12-28 (Purchase and supplier payment CSV exports)
 
 - PR #228 merged as `eebc8053b36244c48c4af7ff504d7a50e2969dea` after **10/10 CI checks passed** and clean mergeable state.
@@ -5,7 +12,7 @@
 - Purchase export includes date, invoice, supplier, item count, total, paid, remaining and payment-detail status. Supplier-payment export includes date, supplier, amount, method and allocated invoice identifiers. Both omit supplier phone and free-text payment notes/references.
 - Uses shared `csvExportUtils.js` for UTF-8 BOM, CSV quoting and spreadsheet formula-injection protection. Export is disabled until cloud data is ready or no visible rows match.
 - Read-only exports of branch-scoped existing rows. No purchase/payment posting, allocation, stock, account, ledger, database or RLS logic changed.
-- Exact-main build and Pages deployment for this checkpoint pending verification.
+- Exact-main checkpoint `062fc258168eb468bec28417706c8379ef6a338c`: Build run #2031 (`52248524728`) and Pages Deploy run #843 (`52248524664`) both succeeded; the exports are live.
 
 ## Deployment verification — 2026-12-28 (Purchase and supplier payment history)
 
