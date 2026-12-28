@@ -10,6 +10,22 @@ insert into public.branch_memberships(business_id,branch_id,user_id,role,permiss
  values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
  '40000000-0000-4000-8000-000000000002','staff','{"create":true}');
 
+-- Give the same staff user an explicit issue grant in a different business
+-- and in an inactive branch. The RPC must still bind the requested branch to
+-- the supplied business and reject inactive branches.
+insert into public.businesses(id)
+ values ('10000000-0000-4000-8000-000000000002');
+insert into public.branches(id,business_id,name,is_active)
+ values
+ ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','Other business',true),
+ ('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','Inactive branch',false);
+insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions)
+ values
+ ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002',
+  '40000000-0000-4000-8000-000000000002','staff','{"customers":{"issue_store_credit":true}}'),
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000003',
+  '40000000-0000-4000-8000-000000000002','staff','{"customers":{"issue_store_credit":true}}');
+
 select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
 select set_config('request.jwt.claim.role','authenticated',false);
 
