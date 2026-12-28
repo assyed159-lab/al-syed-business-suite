@@ -272,6 +272,8 @@ td small { display: block; color: #818a99; margin-top: 3px; }
     </div>
     <div>
       <div><strong>Invoice Date:</strong> ${escapeHtml(formatDate(sale.date || sale.createdAt, business.dateFormat))}</div>
+      ${sale.customerPhone || sale.customer_phone ? `<div><strong>Customer Phone:</strong> ${escapeHtml(sale.customerPhone || sale.customer_phone)}</div>` : ""}
+      ${sale.customerAddress || sale.customer_address ? `<div><strong>Customer Address:</strong> ${escapeHtml(sale.customerAddress || sale.customer_address)}</div>` : ""}
     </div>
   </section>
 
@@ -717,7 +719,11 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
                   <div><strong>Invoice No:</strong> {invoiceNumber(selected)}</div>
                   <div><strong>Customer:</strong> {selected.customer || "Walk-in Customer"}</div>
                 </div>
-                <div><strong>Date:</strong> {formatDate(selected.date || selected.createdAt, business.dateFormat)}</div>
+                <div>
+                  <div><strong>Date:</strong> {formatDate(selected.date || selected.createdAt, business.dateFormat)}</div>
+                  {(selected.customerPhone || selected.customer_phone) && <div><strong>Customer Phone:</strong> {selected.customerPhone || selected.customer_phone}</div>}
+                  {(selected.customerAddress || selected.customer_address) && <div><strong>Customer Address:</strong> {selected.customerAddress || selected.customer_address}</div>}
+                </div>
               </div>
 
               <div style={{ overflowX: "auto" }}>
