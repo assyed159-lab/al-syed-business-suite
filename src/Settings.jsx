@@ -436,7 +436,7 @@ export default function Settings() {
               </select>
             </div>
           </div>
-        </section
+        </section>
 
         <section style={cardStyle}>
           <h3 style={{
