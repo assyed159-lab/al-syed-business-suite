@@ -505,6 +505,19 @@ begin
 
   perform set_config('request.jwt.claim.sub',v_owner::text,false);
   perform set_config('request.jwt.claims','{"role":"authenticated"}',false);
+
+  -- Reusing the same JazzCash receipt for another shop is rejected globally,
+  -- even if the casing and surrounding whitespace differ.
+  begin
+    perform public.submit_business_subscription_payment(
+      v_business,'pro',2500,'jazzcash',' jc-test-001 ','Cross-shop duplicate receipt test'
+    );
+    raise exception 'The same payment receipt was accepted for a second shop';
+  exception when others then
+    if sqlerrm='The same payment receipt was accepted for a second shop' then raise; end if;
+    if position('already been submitted on the platform' in sqlerrm)=0 then raise; end if;
+  end;
+
   begin
     perform public.provision_platform_manual_shop(
       v_owner,'cash-customer@example.test','Cash Customer','Another Group',
