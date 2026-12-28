@@ -136,10 +136,9 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canRedeemVoucher
           throw new Error("POS checkout ke liye active internet aur Supabase login zaroori hai. Local checkout band hai taa-ke stock mismatch na ho.");
         }
         if (!branchId) throw new Error("Pehle active business branch select karein.");
-        const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
+        const [cloudProducts, cloudCustomers] = await Promise.all([
           getCloudBranchProducts(branchId),
-          getCloudBranchCustomers(branchId),
-          (canRedeemVoucher ? getCloudBranchVouchers(branchId) : Promise.resolve([]))
+          getCloudBranchCustomers(branchId)
         ]);
         if (!active) return;
         try {
@@ -158,7 +157,6 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canRedeemVoucher
         if (!active) return;
         setProducts(cloudProducts);
         setCustomers(cloudCustomers);
-        setCloudVouchers(vouchers);
         setCloudStatus("ready");
       } catch (error) {
         if (!active) return;
@@ -194,6 +192,16 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canRedeemVoucher
 
     return () => { active = false; };
   }, [branchId, branchIsDefault]);
+
+  useEffect(() => {
+    let active = true;
+    setCloudVouchers([]);
+    if (!canRedeemVoucher || !branchId) return () => { active = false; };
+    getCloudBranchVouchers(branchId)
+      .then(rows => { if (active) setCloudVouchers(Array.isArray(rows) ? rows : []); })
+      .catch(error => { if (active) console.warn("POS voucher catalogue unavailable:", error); });
+    return () => { active = false; };
+  }, [branchId, canRedeemVoucher]);
 
   useEffect(() => {
     let active = true;
@@ -785,7 +793,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canRedeemVoucher
         const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
           getCloudBranchProducts(submittedCheckout.payload.branch_id),
           getCloudBranchCustomers(submittedCheckout.payload.branch_id),
-          getCloudBranchVouchers(submittedCheckout.payload.branch_id)
+          canRedeemVoucher ? getCloudBranchVouchers(submittedCheckout.payload.branch_id) : Promise.resolve([])
         ]);
         setProducts(cloudProducts);
         setCustomers(cloudCustomers);
