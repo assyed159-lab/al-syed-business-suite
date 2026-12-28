@@ -1,3 +1,11 @@
+## Continuation checkpoint — 2026-12-28 (Purchase history filters merged)
+
+- PR #226 merged as `efbfcc68b1b7184f8aa75dbaba515aca2d22f82c` after **10/10 CI checks passed**; PR reached clean mergeable state.
+- Purchase History now supports search by supplier, invoice number and date; filters All / Outstanding only / Fully paid; newest-first ordering; visible/total counts and a distinct no-match state.
+- Read-only client-side filtering of existing branch-scoped purchase rows. Purchase posting, supplier payments, stock updates, accounts and ledger logic were not changed.
+- Exact-main build and Pages deployment are pending verification for the merge and this status update.
+- No production database/RLS, financial record, payment, subscription or paid resource changes.
+
 ## Continuation checkpoint — 2026-12-28 (Customer directory sorting)
 
 - PR #225 merged as `77edc45da8c52f3d08af84360cf016110d613bf2` after **10/10 CI checks passed**.
