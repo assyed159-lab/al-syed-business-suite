@@ -1464,3 +1464,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #237 latest reviewed head `7c73396f8d7a2f93b97efae4a0224f15430db0a1`: all 3/3 client build/Node, Edge Function Deno, and disposable PostgreSQL subscription/device/manual-shop checks passed.
 - These remain draft, security/financial/entitlement-sensitive changes. No PR was merged and no production migrations, Auth configuration, Edge Functions, Storage policies/bucket, payment state, or business data were changed. Do not describe these features as live until approved and safely rolled out.
 - The default branch remains live through GitHub Pages. All new PostgreSQL validation used ephemeral GitHub Actions service containers; no paid Supabase branch or additional service was created.
+
+## Hamdan Shah server-side AI context privacy hardening — 2026-12-28
+
+- PR #235 now isolates the Edge Function's dashboard-context sanitizer in `supabase/functions/business-agent/context.js`.
+- Added server-side tests proving that only six bounded numeric dashboard values, PKR currency, and a short branch label are retained; customer names, phone numbers, invoice lines, access tokens, and arbitrary fields are excluded. Invalid, negative, non-finite, and oversized values are normalized/clamped.
+- The first Deno run exposed a TypeScript inference issue after extraction; fixed the context variable's explicit record type and reran the workflow.
+- PR #235 head `25af91bd18d6a11c971c1ec4d7fd9fdbf1e9f1a4`: all 11/11 checks passed, including Business Agent Deno type-check, complete Node tests + Vite build, and eight existing regression workflows.
+- Hamdan Shah basic mode remains free. Paid AI still requires the exact server-side `ENABLE_PAID_AI=true` opt-in plus a configured provider key; neither was enabled. No AI provider calls, paid usage, secrets, or Edge Function deployment occurred.
+- PR #235 remains Draft pending owner approval and a safe production Edge Function rollout. No production database or business data changed.
