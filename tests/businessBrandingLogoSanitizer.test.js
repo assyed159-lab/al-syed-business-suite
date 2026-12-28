@@ -11,7 +11,7 @@ test("logo upload is server-side authorized and uses a pinned WASM raster decode
   assert.match(functionSource, /@imagemagick\/magick-wasm@0\.0\.47/);
   assert.match(functionSource, /auth\/v1\/user/);
   assert.match(functionSource, /rpc\/is_business_admin/);
-  assert.match(functionSource, /business_subscription_entitlements/);
+  assert.match(functionSource, /business_subscriptions/);
   assert.match(functionSource, /ImageMagick\.read/);
   assert.match(functionSource, /image\.write\(MagickFormat\.Png/);
   assert.match(functionSource, /SUPABASE_SECRET_KEYS/);
