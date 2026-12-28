@@ -65,3 +65,10 @@ test("both POS layouts hide voucher redemption and do not load voucher data with
     assert.match(source, /canRedeemVoucher \? getCloudBranchVouchers/);
   }
 });
+
+test("revoking vouchers.redeem clears any previously applied POS voucher", () => {
+  for (const path of ["../src/Sales.jsx", "../src/SalesClassic.jsx"]) {
+    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    assert.match(source, /if \(!canRedeemVoucher\) \{\s*setVoucherCode\("\");\s*setAppliedVoucher\(null\);\s*setVoucherMessage\("\");/);
+  }
+});
