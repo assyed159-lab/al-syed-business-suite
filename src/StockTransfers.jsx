@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { buildCsv } from "./csvExportUtils.js";
 import {
   getCloudBranchProducts,
   getCloudStockTransfers,
@@ -18,6 +19,8 @@ export default function StockTransfers({ branches = [], selectedBranchId = "" })
   const [quantity, setQuantity] = useState("1");
   const [note, setNote] = useState("");
   const [transfers, setTransfers] = useState([]);
+  const [transferSearch, setTransferSearch] = useState("");
+  const [transferDirection, setTransferDirection] = useState("all");
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [cloudError, setCloudError] = useState("");
   const [message, setMessage] = useState("");
@@ -29,6 +32,23 @@ export default function StockTransfers({ branches = [], selectedBranchId = "" })
   const sourceBranch = activeBranches.find(branch => branch.id === sourceId);
   const destinationBranch = activeBranches.find(branch => branch.id === destinationId);
   const selectedProduct = sourceProducts.find(product => String(product.id) === productId);
+
+  const branchName = id => branches.find(branch => branch.id === id)?.name || "Branch";
+  const visibleTransfers = useMemo(() => {
+    const term = transferSearch.trim().toLowerCase();
+    return transfers.filter(item => {
+      const sourceName = branchName(item.sourceBranchId);
+      const destinationName = branchName(item.destinationBranchId);
+      const matchesSearch = !term || [
+        item.id, item.productName, item.productCode, item.createdAt,
+        sourceName, destinationName, item.quantity
+      ].some(value => String(value ?? "").toLowerCase().includes(term));
+      const matchesDirection = transferDirection === "all" ||
+        (transferDirection === "outgoing" && item.sourceBranchId === sourceId) ||
+        (transferDirection === "incoming" && item.destinationBranchId === sourceId);
+      return matchesSearch && matchesDirection;
+    }).slice().sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  }, [transfers, transferSearch, transferDirection, sourceId, branches]);
 
   useEffect(() => {
     if (selectedBranchId && activeBranches.some(branch => branch.id === selectedBranchId)) {
@@ -153,7 +173,32 @@ export default function StockTransfers({ branches = [], selectedBranchId = "" })
     }
   }
 
-  const branchName = id => branches.find(branch => branch.id === id)?.name || "Branch";
+  function exportVisibleTransfers() {
+    if (cloudStatus !== "ready" || !visibleTransfers.length) return;
+    const rows = [
+      ["Transfer Date", "Transfer ID", "Product", "Product Code", "Quantity", "Source Branch", "Destination Branch"],
+      ...visibleTransfers.map(item => [
+        item.createdAt || "",
+        item.id || "",
+        item.productName || "",
+        item.productCode || "",
+        Number(item.quantity || 0),
+        branchName(item.sourceBranchId),
+        branchName(item.destinationBranchId)
+      ])
+    ];
+    const blob = new Blob([buildCsv(rows)], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const dateLabel = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    link.download = "al-syed-stock-transfers-" + (sourceId || "branch") + "-" + dateLabel + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   const statusText = cloudStatus === "ready"
     ? "Cloud connected • Stock transfers and history are saved in Supabase."
     : cloudStatus === "loading"
@@ -243,8 +288,17 @@ export default function StockTransfers({ branches = [], selectedBranchId = "" })
       <section style={panelStyle}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
           <h3 style={{ margin: 0 }}>Cloud Transfer History</h3>
-          <span style={{ color: "#64748b", fontSize: 12 }}>{transfers.length} records</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <span style={{ color: "#64748b", fontSize: 12 }}>{visibleTransfers.length} shown / {transfers.length} records</span>
+            <button type="button" onClick={exportVisibleTransfers} disabled={cloudStatus !== "ready" || !visibleTransfers.length} style={{ ...secondaryButton, opacity: cloudStatus === "ready" && visibleTransfers.length ? 1 : 0.55 }}>Export Visible CSV</button>
+          </div>
         </div>
+        {cloudStatus === "ready" && transfers.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "minmax(220px,1fr) minmax(150px,220px)", gap: 10, marginTop: 12 }}>
+          <input aria-label="Search stock transfer history" value={transferSearch} onChange={event => setTransferSearch(event.target.value)} placeholder="Search product, code, branch, date or ID..." style={fieldStyle} />
+          <select aria-label="Filter stock transfers by direction" value={transferDirection} onChange={event => setTransferDirection(event.target.value)} style={fieldStyle}>
+            <option value="all">All transfers</option><option value="outgoing">Outgoing from selected branch</option><option value="incoming">Incoming to selected branch</option>
+          </select>
+        </div>}
 
         {cloudStatus === "loading" ? (
           <p style={{ color: "#64748b" }}>Transfer history loading...</p>
@@ -252,6 +306,8 @@ export default function StockTransfers({ branches = [], selectedBranchId = "" })
           <p style={{ color: "#92400e" }}>Cloud history available nahi. Connection restore karke refresh karein.</p>
         ) : transfers.length === 0 ? (
           <p style={{ color: "#64748b" }}>Abhi koi cloud stock transfer record nahi.</p>
+        ) : visibleTransfers.length === 0 ? (
+          <p style={{ color: "#64748b" }}>Search/filter ke mutabiq koi transfer nahi mila.</p>
         ) : (
           <div style={{ overflowX: "auto", marginTop: 12 }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 720 }}>
@@ -259,7 +315,7 @@ export default function StockTransfers({ branches = [], selectedBranchId = "" })
                 <tr>{["Date", "Product", "Code", "Qty", "From", "To", "Note"].map(label => <th key={label} style={cellStyle}>{label}</th>)}</tr>
               </thead>
               <tbody>
-                {transfers.map(item => (
+                {visibleTransfers.map(item => (
                   <tr key={item.id}>
                     <td style={cellStyle}>{new Date(item.createdAt).toLocaleString()}</td>
                     <td style={cellStyle}>{item.productName}</td>
