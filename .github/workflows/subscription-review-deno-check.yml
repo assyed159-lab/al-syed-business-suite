@@ -17,3 +17,5 @@ jobs:
           deno-version: v2.x
       - name: Type-check trusted subscription review function
         run: deno check supabase/functions/review-subscription-payment/index.ts
+      - name: Type-check branch staff invitation and rollback function
+        run: deno check supabase/functions/invite-branch-staff/index.ts
