@@ -16,6 +16,9 @@ declare
   v_count integer;
   v_amount numeric(14,2);
   v_value numeric(14,2);
+  v_cash numeric(14,2);
+  v_jazzcash numeric(14,2);
+  v_easypaisa numeric(14,2);
 begin
   perform set_config('request.jwt.claim.sub',v_user::text,true);
   insert into public.business_settings(business_id,pos_tax_enabled,pos_tax_rate,pos_tax_label,pos_tax_mode)
@@ -58,6 +61,18 @@ begin
   from public.cash_ledger_entries where source_id=v_sale_id and source_table='sales';
   if v_count<>3 or v_amount<>220 or v_value<>10 then
     raise exception 'Split cash-ledger evidence or change metadata is incorrect';
+  end if;
+
+  -- Cash Register must keep physical cash separate from wallet/bank receipts.
+  select
+    coalesce(sum(amount) filter (where payment_method='cash'),0),
+    coalesce(sum(amount) filter (where payment_method='jazzcash'),0),
+    coalesce(sum(amount) filter (where payment_method='easypaisa'),0)
+  into v_cash,v_jazzcash,v_easypaisa
+  from public.cash_ledger_entries
+  where source_id=v_sale_id and source_table='sales' and direction='in';
+  if v_cash<>100 or v_jazzcash<>50 or v_easypaisa<>70 then
+    raise exception 'Cash Register payment-method balances are not separated correctly: cash %, JazzCash %, Easypaisa %',v_cash,v_jazzcash,v_easypaisa;
   end if;
 
   select quantity into v_value from public.products where id=v_product;
