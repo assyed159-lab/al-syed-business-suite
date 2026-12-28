@@ -51,3 +51,17 @@ test("staff invitation and permission editor expose voucher actions with default
   assert.match(voucherScreen, /\{canDelete && <button onClick=\{\(\) => remove\(item\)\}/);
   assert.match(permissions, /vouchers: \["view", "create", "edit", "delete", "redeem"\]/);
 });
+
+
+test("both POS layouts hide voucher redemption and do not load voucher data without vouchers.redeem", () => {
+  const modern = readFileSync(new URL("../src/Sales.jsx", import.meta.url), "utf8");
+  const classic = readFileSync(new URL("../src/SalesClassic.jsx", import.meta.url), "utf8");
+  assert.match(app, /canRedeemVoucher=\{isAdmin \|\| branchPermissions\.vouchers\?\.redeem === true\}/);
+  for (const source of [modern, classic]) {
+    assert.match(source, /canRedeemVoucher = false/);
+    assert.match(source, /if \(!canRedeemVoucher\).*voucher redeem karne ki permission nahi hai/s);
+    assert.match(source, /\{canRedeemVoucher && <>/);
+    assert.match(source, /\[branchId, canRedeemVoucher\]/);
+    assert.match(source, /canRedeemVoucher \? getCloudBranchVouchers/);
+  }
+});
