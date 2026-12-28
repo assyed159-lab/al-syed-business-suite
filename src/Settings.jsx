@@ -6,11 +6,7 @@ import {
   Mail, ShieldCheck, Image as ImageIcon, Upload, Trash2
 } from "lucide-react";
 
-import {
-  getCloudBusinessSettings, saveCloudBusinessSettings, getCloudSessionContext,
-  requestEmailChange, getCloudBusinessBranding, uploadCloudBusinessLogo,
-  removeCloudBusinessLogo
-} from "./supabase.js";
+import { getCloudBusinessSettings, saveCloudBusinessSettings, getCloudSessionContext, requestEmailChange, getCloudBusinessBranding, uploadCloudBusinessLogo, removeCloudBusinessLogo } from "./supabase.js";
 
 const STORAGE_KEY = "alsyed_suite_business_settings";
 const SESSION_KEY = "alsyed_suite_supabase_session";
@@ -686,6 +682,7 @@ export default function Settings() {
           Al Syed Group attribution About, footer aur legal information mein barqarar rahegi.
         </p>
       </section>
+
 
       <section style={cardStyle}>
         <h3 style={{
