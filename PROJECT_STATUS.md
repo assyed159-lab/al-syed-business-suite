@@ -1,3 +1,13 @@
+## Continuation checkpoint — 2026-12-28 (PR #217 fractional quantity coverage and CI verification)
+
+- PR #217 head is `f7fd5308bb5ade59b671e5287fe28b65307d4f4c` on branch `test/offline-pos-rpc-adapter`. Added a PostgreSQL integration case confirming a fractional jewellery/measurement quantity of 0.25 is accepted by the guarded offline replay and deducts exactly 0.25 from stock.
+- Rechecked all 10 GitHub Actions check-runs for this exact head: **10/10 completed successfully**, including application build, dedicated offline POS PostgreSQL reconciliation, inventory permissions, branch financial RLS, support tickets, voucher expiry, supplier-payment backup, cloud stock transfers, business settings, and cloud backup export.
+- PR #217 remains **open and Draft**. It is a candidate migration and test/adapter work only; it has not been merged or deployed. The disposable PostgreSQL fixture uses a modeled/test-double `commit_pos_sale`, not the complete production migration chain and real atomic RPC dependency graph. Green CI therefore does not establish full-schema compatibility.
+- Offline checkout remains disabled and the replay runner remains unwired in Modern and Classic POS. The current offline payload still lacks proven end-to-end support for tax, split tender, store-credit/customer-balance settlement, returns and voucher redemption. Preserve existing online checkout unchanged.
+- Next safe work: broaden the isolated disposable full-migration-chain compatibility harness and offline recovery/payload acceptance tests. Do not apply the candidate migration to production or enable offline checkout without complete real-schema validation and explicit owner approval.
+- Current deployed `main` remains `2f131d6f7809aa997feb7c15fb6ff71e9aa04b59`; Build #1999 and Pages Deploy #823 succeeded for that exact commit. PR #217's test commit is not part of `main`; live app is unchanged.
+- No production Supabase schema, Edge Function, secrets, authentication, subscriptions, payments, stock, sales, cash ledger or financial records changed. No paid resources were created. Laptop camera scanning remains disabled by owner request; mobile POS and Inventory scanning remain preserved.
+
 ## Continuation checkpoint — 2026-12-28 (deployment verification and offline POS integration audit)
 
 - Current `main` is `d41236ec432306a6287002f9f461df85474132b0`. Build #1997 (run `52241200980`) and GitHub Pages Deploy #821 (run `52241200987`) both completed successfully for this exact commit. Live app: https://assyed159-lab.github.io/al-syed-business-suite/.
