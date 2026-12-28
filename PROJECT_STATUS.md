@@ -1429,3 +1429,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added `tests/cashRegisterModuleRls.test.js` to the default branch. It asserts the deployed policy migration retains the explicit RESTRICTIVE `cash_register.view` gate, the matching module-based permissive path, and the branch/module restrictive condition. A four-case truth table verifies branch-view-only staff cannot read cash-register records without the module permission.
 - The test is contract coverage for the verified production policy structure; it does not alter any RLS policy or grant.
 - Test commit `23ea00a095255ce62deea578ae10e7e45ccf5461`: main build run #52269340645 succeeded and GitHub Pages deployment run #52269340682 succeeded.
+
+## Live rollout gate — Supabase staging cost and migration state — 2026-12-28
+
+- Rechecked the live Supabase project `aislofgcolnmkredddab`: status `ACTIVE_HEALTHY`, Postgres 17.12, region `ap-south-1`.
+- Supabase reports **no existing development branches**. A new branch quote is **US$0.01344/hour**. It was not created because the project requirement remains zero additional cost and no explicit approval was given for this charge.
+- The second project in the organization, `Abu Nawaz Electronics`, is `INACTIVE`; it was not restored or repurposed as staging because it may contain unrelated customer data and restoration may incur usage.
+- Live migration history currently ends at `20261224104622` (`consolidated_staff_module_permissions`). Owner self-registration/trial, device licensing, subscription payments, and manual shop registration migrations are not present in production.
+- Supabase Auth leaked-password protection is disabled. Current Supabase documentation says this protection is available on Pro plan and above; it has not been enabled or plan-upgraded.
+- User explicitly requested live deployment, but no production schema/Auth/Edge Function changes have been made yet. PR #237 remains Draft pending an isolated staging run and an approved zero-cost route or explicit approval for the quoted staging charge. Do not apply migrations directly to the live database as a substitute for staging.
+- No new project/branch, paid service, production migration, Auth configuration, Edge Function, payment, or business data was changed in this review.
