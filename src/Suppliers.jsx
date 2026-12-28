@@ -36,6 +36,8 @@ export default function Suppliers({ branchId = "", canCreatePayment = false }) {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
+  const [balanceFilter, setBalanceFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState("due-desc");
   const [paymentForm, setPaymentForm] = useState({
     supplierId: "", amount: "", payment_method: "cash",
     payment_date: localDate(), reference: "", note: ""
@@ -131,10 +133,17 @@ export default function Suppliers({ branchId = "", canCreatePayment = false }) {
   const totalPurchases = summaries.reduce((sum, s) => sum + s.purchases, 0);
   const totalPaid = summaries.reduce((sum, s) => sum + s.paid, 0);
   const totalDue = summaries.reduce((sum, s) => sum + s.outstanding, 0);
-  const visible = summaries.filter(s =>
-    `${s.name} ${s.phone} ${s.profile?.company || ""} ${s.profile?.address || ""}`
-      .toLowerCase().includes(search.toLowerCase().trim())
-  );
+  const visible = summaries
+    .filter(s => `${s.name} ${s.phone} ${s.profile?.company || ""} ${s.profile?.address || ""}`
+      .toLowerCase().includes(search.toLowerCase().trim()))
+    .filter(s => balanceFilter === "all"
+      || (balanceFilter === "due" && s.outstanding > 0.009)
+      || (balanceFilter === "settled" && s.outstanding <= 0.009))
+    .sort((a, b) => {
+      if (sortOrder === "due-desc") return b.outstanding - a.outstanding || a.name.localeCompare(b.name);
+      if (sortOrder === "purchases-desc") return b.purchases - a.purchases || a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name);
+    });
 
   const updateField = (field, value) => setForm(old => ({ ...old, [field]: value }));
   const resetForm = () => { setForm(emptyForm); setEditingId(null); };
@@ -261,8 +270,10 @@ export default function Suppliers({ branchId = "", canCreatePayment = false }) {
         .supplier-kpi{padding:16px;border:1px solid var(--border);border-radius:12px;background:linear-gradient(145deg,#fff,#f8f9fc);min-width:0}
         .supplier-kpi small{display:block;color:#77849a;font-size:10px;font-weight:700}.supplier-kpi strong{display:block;margin-top:8px;font-size:17px;color:#172943;overflow-wrap:anywhere}
         .supplier-kpi.due strong{color:#c17d27}.supplier-kpi.paid strong{color:#15966b}
-        .supplier-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+        .supplier-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
         .supplier-list-head h3{margin:0}.supplier-search{max-width:320px;height:42px}
+        .supplier-list-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+        .supplier-list-select{height:42px;min-width:145px;padding:0 11px;border:1px solid #dfe5ee;border-radius:10px;background:#fff;color:#43516a;font-size:11px;font-weight:700}
         .supplier-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--border);border-radius:11px}
         .supplier-table{width:100%;min-width:850px;border-collapse:collapse}
         .supplier-table th{background:#f5f7fa;color:#58677e;padding:13px 11px;font-size:10px;text-align:left;text-transform:uppercase;white-space:nowrap}
@@ -336,7 +347,18 @@ export default function Suppliers({ branchId = "", canCreatePayment = false }) {
         <div className="supplier-kpi due"><small>Total Outstanding</small><strong>{money(totalDue)}</strong></div>
       </section>
       <section className="supplier-card">
-        <div className="supplier-list-head"><h3>Supplier Register & Account Summary</h3><input className="supplier-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name, phone or company..."/></div>
+        <div className="supplier-list-head">
+          <h3>Supplier Register & Account Summary</h3>
+          <div className="supplier-list-controls">
+            <input className="supplier-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name, phone or company..."/>
+            <select className="supplier-list-select" aria-label="Filter suppliers by balance" value={balanceFilter} onChange={e=>setBalanceFilter(e.target.value)}>
+              <option value="all">All suppliers</option><option value="due">Outstanding only</option><option value="settled">Settled only</option>
+            </select>
+            <select className="supplier-list-select" aria-label="Sort suppliers" value={sortOrder} onChange={e=>setSortOrder(e.target.value)}>
+              <option value="due-desc">Highest outstanding</option><option value="purchases-desc">Highest purchases</option><option value="name-asc">Name A–Z</option>
+            </select>
+          </div>
+        </div>
         <div className="supplier-table-wrap">
           <table className="supplier-table">
             <thead><tr><th>Supplier</th><th>Phone</th><th>Company</th><th>Purchases</th><th>Purchase Records</th><th>Total Paid</th><th>Outstanding</th><th>Actions</th></tr></thead>
