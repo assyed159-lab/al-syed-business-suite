@@ -1,6 +1,26 @@
 -- Disposable PostgreSQL fixture for Customer Store Credit permission migration.
 \ir inventory_permissions_postgres_fixture.sql
 
+
+-- Minimal customer table for direct column-privilege regression coverage.
+create table public.customers (
+ id uuid primary key default gen_random_uuid(),
+ business_id uuid not null,
+ branch_id uuid not null,
+ name text not null,
+ phone text,
+ address text,
+ membership text default 'Basic',
+ notes text,
+ created_at timestamptz not null default now(),
+ loyalty_points integer not null default 0,
+ idempotency_key uuid
+);
+alter table public.customers enable row level security;
+grant select on public.customers to authenticated;
+create policy customers_branch_select on public.customers
+ for select to authenticated using (public.has_branch_access(business_id,branch_id,'view'));
+
 -- Minimal read-side financial tables for branch-scoped visibility tests.
 create table public.customer_store_credits (
  id uuid primary key default gen_random_uuid(),
