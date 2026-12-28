@@ -1,3 +1,12 @@
+## Continuation checkpoint — 2026-12-28 (Cash Register and Inventory exports)
+
+- PR #218 (Cash Register request search, status filters and safe filtered CSV export) was squash-merged to `main` as `a137116444257b48474495f8b690d06c6c0c4136`. Its exact-main Build and GitHub Pages Deploy checks both completed successfully. This feature is deployed to the live Pages app.
+- Cash Register export respects the currently visible branch-scoped request rows and includes date, branch, transaction type, amount, status, reason, notes, review note and request ID. Search covers branch, amount, reason, notes, review note, status, type and ID. CSV text fields are formula-injection guarded; export is read-only and does not approve requests or alter the cash ledger.
+- PR #219 (Inventory visible-products CSV export) passed all 10/10 checks on head `268b4370c2febc4f758287159174a11a2994b500`, then was squash-merged to `main` as `3bc3ae9871abad90c562b98863d7228166304b93`. It exports the current filtered set, respecting product search, category and stock-status tabs, and includes item identifiers, category, purchase/sale prices, stock/minimum quantities, stock valuation, expected profit and stock status. It uses the shared CSV helper for UTF-8 BOM, CSV escaping and spreadsheet formula-injection protection. Read-only; no stock records are changed.
+- At this checkpoint, PR #219's exact-main Build and GitHub Pages Deploy checks were queued; do not claim the Inventory export is live until both checks complete successfully. PR #218 remains verified deployed.
+- No production Supabase schema, Edge Function, secrets, authentication, subscriptions, payments, stock, sales, cash ledger or other financial records were changed. No paid resources were created. Laptop camera scanning remains disabled per owner request; mobile POS and Inventory scanning remain preserved.
+- Offline POS checkout remains disabled pending complete real-schema staging validation, payment/tax/discount coverage, idempotent reconciliation and recovery acceptance. Sensitive draft PRs remain staging/owner-approval gated.
+
 ## Continuation checkpoint — 2026-12-28 (PR #217 fractional quantity coverage and CI verification)
 
 - PR #217 head is `f7fd5308bb5ade59b671e5287fe28b65307d4f4c` on branch `test/offline-pos-rpc-adapter`. Added a PostgreSQL integration case confirming a fractional jewellery/measurement quantity of 0.25 is accepted by the guarded offline replay and deducts exactly 0.25 from stock.
