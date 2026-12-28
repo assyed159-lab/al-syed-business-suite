@@ -1,3 +1,10 @@
+## Staff voucher permissions — cross-branch security verification (2026-12-28)
+
+- PR #240: https://github.com/assyed159-lab/al-syed-business-suite/pull/240 — added branch-scoped voucher actions: view, create, edit, delete and redeem. POS voucher redemption is separately authorized server-side; existing business-admin access remains intact.
+- Added a second active branch with voucher and redemption-history records but no staff membership. Regression tests now prove that a staff member with `vouchers.view` on Main cannot read the other branch's voucher or redemption history and receives no voucher-module access on the unassigned branch.
+- Exact code/test head `951324aac0f1a0f261b431cd3bc85c570d261a37`: **10/10 GitHub Actions workflows passed**, including the disposable PostgreSQL voucher/RLS/POS integration test and application build.
+- PR remains Draft. No production migration, voucher rows, Auth invitation, live RLS policy or business data changed; migration remains gated for ordered schema review and explicit owner approval. No paid resources created.
+
 ## Device licensing and subscription rollout — current-main stack (2026-12-28)
 
 - PR #237: https://github.com/assyed159-lab/al-syed-business-suite/pull/237 — Draft, stacked on owner onboarding PR #234. Head `ba4596d57354cd7b482be3767a64474335628fa7`; **3/3 dedicated workflows passed on this exact head**: PostgreSQL integration (`52274359363`), client build + Node tests (`52274359341`), and Deno checks for both subscription review and staff invitation (`52274359350`). Fixed the over-escaped owner email validator for manual cash-shop registration with regression coverage. Hardened branch staff invitations so failed database provisioning triggers best-effort deletion of the newly invited Auth identity; if cleanup fails, the UI receives an explicit reconciliation warning. Full Node suite/build, both Deno type-checks, and disposable PostgreSQL migration + integration suite passed.
