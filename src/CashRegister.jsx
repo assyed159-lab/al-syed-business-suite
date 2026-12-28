@@ -145,8 +145,10 @@ export default function CashRegister({ user, branchId = "" }) {
       ["Request ID", row => row.id || ""]
     ];
     const escapeCsv = value => {
-      const text = String(value ?? "");
-      return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+      let text = String(value ?? "");
+      // Prevent spreadsheet formula execution from user-controlled CSV fields.
+      if (/^[\\s]*[=+@-]/.test(text)) text = "'" + text;
+      return /[",\\r\\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
     };
     const csv = [
       columns.map(([label]) => escapeCsv(label)).join(","),
