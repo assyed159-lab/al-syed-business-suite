@@ -78,6 +78,8 @@ Deploy `review-subscription-payment` only after the migrations are applied and a
 - `SUPABASE_SERVICE_ROLE_KEY` — server-side only; never expose this key to the browser.
 - `APP_ALLOWED_ORIGINS` — comma-separated exact application origins, including the production GitHub Pages origin and any approved staging origin.
 
+- `APP_AUTH_REDIRECT_URL` — exact application URL used after an owner accepts a manual-shop invitation. For the current GitHub Pages app use `https://assyed159-lab.github.io/al-syed-business-suite/`; add the exact URL to Supabase Auth redirect allowlist. The Edge Function rejects redirects whose origin is not in `APP_ALLOWED_ORIGINS`.
+
 The Edge Function revalidates the operator with Supabase Auth and requires immutable `app_metadata.platform_admin = true`. The database review RPC independently requires a service-role JWT and verifies that the reviewer ID belongs to a user with that immutable app metadata. Do not set this flag in `user_metadata`, do not expose an admin toggle in the client, and do not designate an operator without explicit owner authorization.
 
 ### Payment and pricing limitations
