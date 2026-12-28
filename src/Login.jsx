@@ -18,7 +18,7 @@ export default function Login({ onLogin }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showContact, setShowContact] = useState(false);
-  const [invitationSession, setInvitationSession] = useState(null);
+  const [invitationAuth, setInvitationAuth] = useState(null);
   const isRegister = mode === "register";
   const isInvitation = mode === "invitation";
 
@@ -27,8 +27,8 @@ export default function Login({ onLogin }) {
     consumeSupabaseAuthRedirect().then(result => {
       if (!active || !result) return;
       if (result.type === "invite" || result.type === "recovery") {
-        setInvitationSession(result.session);
-        setEmail(result.session?.email || result.session?.user?.email || "");
+        setInvitationAuth(result.auth);
+        setEmail(result.auth?.user?.email || "");
         setMode("invitation");
         setNotice("Email verify ho gaya. Apna naya password set karein.");
       } else {
@@ -50,9 +50,9 @@ export default function Login({ onLogin }) {
       if (isInvitation) {
         if (password.length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
         if (password !== confirmPassword) throw new Error("Dono passwords match nahi karte.");
-        await setCurrentUserPassword(password);
+        const session = await setCurrentUserPassword(password, invitationAuth);
         setNotice("Password set ho gaya. Aapka shop account khul raha hai.");
-        onLogin(invitationSession);
+        onLogin(session);
       } else if (isRegister) {
         if (password.length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
         if (password !== confirmPassword) throw new Error("Dono passwords match nahi karte.");
