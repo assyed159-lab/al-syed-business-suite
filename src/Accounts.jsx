@@ -11,6 +11,7 @@ import {
 } from "./supabase.js";
 import { calculateReceivedForPeriod, calculateSalesPaymentDetailGap, calculateExpenseLedgerDetailGap } from "./paymentReportUtils.js";
 import { publishAppMessage } from "./MessageCenter.jsx";
+import { buildCsv } from "./csvExportUtils.js";
 
 const money = value =>
   "Rs. " + Number(value || 0).toLocaleString("en-PK", {
@@ -263,6 +264,49 @@ export default function Accounts({ branchId = "", branchIsDefault = false, user 
     .sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0))
     .slice(0, 20);
 
+  function exportAccountReport() {
+    if (cloudStatus !== "ready") return;
+    const periodLabel = period === "today" ? "Today" : period === "all" ? "All Time" : "This Month";
+    const dateLabel = date => date ? new Intl.DateTimeFormat("en-PK", {
+      timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit"
+    }).format(date) : "";
+    const rows = [
+      ["Record Type", "Date", "Transaction Type", "Direction", "Payment Method", "Amount (PKR)", "Metric", "Value"],
+      ["Report", "", periodLabel, "", "", "", "Branch ID", branchId],
+      ["Summary", "", "", "", "", "", "Total Sales", totalSales],
+      ["Summary", "", "", "", "", "", "Sales Received", salesReceived],
+      ["Summary", "", "", "", "", "", "Customer Outstanding", customerDue],
+      ["Summary", "", "", "", "", "", "Gross Profit", grossProfit],
+      ["Summary", "", "", "", "", "", "Total Expenses", totalExpenses],
+      ["Summary", "", "", "", "", "", "Net Profit", netProfit],
+      ["Summary", "", "", "", "", "", "Supplier Purchases", purchaseTotal],
+      ["Summary", "", "", "", "", "", "Paid on Purchases", purchasePaid],
+      ["Summary", "", "", "", "", "", "Supplier Payments", supplierPaymentTotal],
+      ["Summary", "", "", "", "", "", "Supplier Outstanding", supplierDue],
+      ["Summary", "", "", "", "", "", "Cloud Ledger Net Movement", recordedCashMovement],
+      ...ledgerEntries.filter(item => isInRange(item, start, end)).map(item => [
+        "Ledger Entry",
+        dateLabel(getRecordDate(item)),
+        item.type || item.entry_type || "Ledger Entry",
+        item.direction || "",
+        item.paymentMethod || item.payment_method || "other",
+        Number(item.amount || 0),
+        "Entry ID",
+        item.id || ""
+      ])
+    ];
+    const blob = new Blob([buildCsv(rows)], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    link.download = "al-syed-accounts-" + (branchId || "branch") + "-" + period + "-" + date + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div style={{ display: "grid", gap: 20 }}>
       <div
@@ -281,21 +325,33 @@ export default function Accounts({ branchId = "", branchIsDefault = false, user 
           </p>
         </div>
 
-        <select
-          value={period}
-          onChange={event => setPeriod(event.target.value)}
-          style={{
-            padding: "10px 14px",
-            borderRadius: 8,
-            border: "1px solid var(--border-color, #d1d5db)",
-            background: "var(--card-bg, #fff)",
-            color: "inherit"
-          }}
-        >
-          <option value="today">Today</option>
-          <option value="month">This Month</option>
-          <option value="all">All Time</option>
-        </select>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <select
+            value={period}
+            onChange={event => setPeriod(event.target.value)}
+            style={{
+              padding: "10px 14px",
+              borderRadius: 8,
+              border: "1px solid var(--border-color, #d1d5db)",
+              background: "var(--card-bg, #fff)",
+              color: "inherit"
+            }}
+          >
+            <option value="today">Today</option>
+            <option value="month">This Month</option>
+            <option value="all">All Time</option>
+          </select>
+          <button
+            type="button"
+            onClick={exportAccountReport}
+            disabled={cloudStatus !== "ready"}
+            style={{
+              padding: "10px 14px", borderRadius: 8, border: "1px solid #0f766e",
+              background: cloudStatus === "ready" ? "#0f766e" : "#94a3b8",
+              color: "#fff", fontWeight: 700, cursor: cloudStatus === "ready" ? "pointer" : "not-allowed"
+            }}
+          >Export Accounts CSV</button>
+        </div>
       </div>
 
       {cloudStatus === "loading" && <p role="status">Cloud accounts data loading...</p>}
