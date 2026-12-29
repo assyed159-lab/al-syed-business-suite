@@ -1732,3 +1732,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The existing page-level boundary remains in place; the new root guard complements it rather than replacing module-level recovery.
 - Added regression coverage for the root wrapper and safe fallback. No runtime global error interception, telemetry upload, or business-data handling was added.
 - Branch: `feat/root-render-recovery-boundary-20261229`. Awaiting exact-head CI and build verification. UI resilience only; no POS, stock, cash, payment, ledger, database, Auth/RLS, or subscription logic changed. No paid resources/services used.
+
+
+## POS tax and customer financial-permission integration audit — 2026-12-29
+
+- Rechecked the current-main integration branches for PR #255 (Customer Financial Visibility / Store Credit permissions) and PR #256 (POS tax, split tender, tax-aware returns/exchanges).
+- Disposable CI on their branch tips is green: PR #255 **11/11** workflows passed, including customer Store Credit PostgreSQL permission tests and Deno type-check; PR #256 **11/11** workflows passed, including POS tax/return/exchange PostgreSQL migration and behavior tests.
+- Read-only production Supabase inspection confirms the production database is still on migration `20261224104622`; the proposed customer permission and POS tax migrations are not applied. The production POS/return/exchange tables do not yet have the new tax columns.
+- Production currently grants customer Store Credit SELECT through generic branch `view` policies. PR #255 replaces that with the separate `customers.view_financials` authorization, so deploying its UI without its migration would be unsafe.
+- Therefore neither financial integration PR was merged or deployed. This is an intentional production safety hold, not a failed test. No production writes, migrations, RPC calls, RLS changes, stock, sales, cash, ledger, customer balances, or payment data were changed.
+- Both feature branches still show six commits behind current main after the latest UI resilience deployment; reconcile that delta and rerun exact-head checks before any future merge.
+- No paid Supabase resources or services used.
