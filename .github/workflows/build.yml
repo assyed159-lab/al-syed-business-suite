@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/customer-store-credit-permissions-latest-main-20261229
   pull_request:
     branches:
       - main
