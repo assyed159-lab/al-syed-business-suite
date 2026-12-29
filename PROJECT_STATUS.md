@@ -1621,3 +1621,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Trusted staff invitation sanitizes the three customer permission booleans, and the service-role provisioning RPC validates and persists them. Existing staff invitation cleanup on assignment failure is preserved.
 - Renamed the store-credit permission migration to 202612260003 to avoid a duplicate migration version with POS tax foundation/return migrations 202612260001 and 202612260002.
 - Added disposable PostgreSQL permission tests for legacy create denial, cross-business/inactive branch denial, view prerequisite, independent issue/redeem actions, and customer column/ledger default denial. CI checks pending on combined exact head. No production database, RLS, Auth or payment data changed.
+
+
+## Subscription, branding, POS and customer financial permissions — verified integration checkpoint (2026-12-29)
+
+- Tested code commit: 2651149dc1d6e1d10c6912ac8dd9e88a0613bf05 on Draft PR #248.
+- Full Node suite: **502/502 passed**. Vite production build: **passed**.
+- Disposable PostgreSQL checks passed for POS tax/split tender/returns/exchanges; subscription/device licensing/payment review/manual shop registration; paid white-label Storage/RLS and manual-shop entitlement lifecycle; and customer store-credit permissions/customer financial column visibility.
+- Deno checks passed for subscription payment review, paid logo image sanitizer, and trusted staff invitation/customer permission sanitization.
+- POS now blocks new sales until tax settings are verified; failed settings reads cannot silently show a tax-free total while the server applies tax. Idempotent retries of an existing checkout snapshot remain allowed. Entered invalid split-tender amounts are rejected instead of silently discarded.
+- Customer store-credit issue/redeem now require View Customer Financials plus their own action grant, enforced in server RPCs and UI. Customer profile SELECT is column-limited; loyalty_points and internal idempotency_key are not exposed to authenticated staff. The store-credit migration version is unique after the two POS migrations.
+- PR #248 remains Draft. These checks use disposable CI PostgreSQL fixtures only. No production migration, RLS, Storage bucket, Edge Function, Auth configuration, payment approval, subscription/customer data or paid resource was changed. Live rollout and real-shop acceptance remain pending owner approval and separate review.
