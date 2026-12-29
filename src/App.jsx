@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from "react";
+import PageErrorBoundary from "./PageErrorBoundary.jsx";
 import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, ReceiptText, Wallet,
@@ -749,6 +750,7 @@ export default function App() {
           </div>
         )}
 
+        <PageErrorBoundary key={page} pageName={page}>
         {page === "Messages" ? (
           <MessageCenter user={user} businessId={user?.business_id} online={networkOnline && !user?.offline} />
         ) : page === "Branches" && isAdmin ? (
@@ -970,6 +972,7 @@ export default function App() {
             <p>You do not have permission to open this module.</p>
           </section>
         )}
+        </PageErrorBoundary>
 
         <footer>
           © {new Date().getFullYear()} Al Syed Group. All rights reserved.
