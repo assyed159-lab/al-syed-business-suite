@@ -1687,3 +1687,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Treat this as a production licensing/security blocker before public shop registration is opened more widely. No live database, Auth setting, user, subscription, or data was changed during this audit. Applying the migration requires isolated rollout review and explicit owner approval.
 
 - The offline/tax child branch is synchronized with the latest owner/subscription base, including the read-only finding that the production legacy `create_business(text)` RPC remains unmetered until PR #248 migration 006 is explicitly approved and applied. No live change was made.
+
+
+- Additional live store-credit permission gap: current production `issue_customer_store_credit` and `redeem_customer_store_credit` are SECURITY DEFINER RPCs that check broad branch `create` access but do not enforce the separate customer-module `issue_store_credit` / `redeem_store_credit` permissions. PR #248's migration `202612260003_customer_store_credit_module_permissions.sql` adds those module-specific checks and PostgreSQL tests; it is not applied to production. Do not enable staff store-credit actions for untrusted roles until that migration is owner-approved and deployed with the matching app permission UI.
