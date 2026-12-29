@@ -1701,3 +1701,5 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - **NOT DEPLOYED (6):** subscription entitlements, device activations, subscription payment requests, paid additional-shop RPC, private manual-shop registry, and POS tax columns. These are expected to remain absent until the owner-approved migration rollout.
 - **PASS (8):** baseline group/business membership tables, businesses.group_id, branch/module permission helper, transaction idempotency table, branches/memberships, payment-to-cash-ledger evidence, and branch data integrity checks.
 - No production DDL, migration, Auth setting, Edge Function, data write or paid resource was used. This diagnostic is intended as a repeatable preflight before any future production migration window.
+
+- Synced the child offline/tax branch with the executed production rollout preflight: two concrete licensing/store-credit permission blockers remain, while baseline branch and ledger integrity checks passed. All database findings were read-only; no production changes were made.
