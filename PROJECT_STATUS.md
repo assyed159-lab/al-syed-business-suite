@@ -1,3 +1,12 @@
+## Continuation checkpoint — subscription/payment security and branch alignment (2026-12-29)
+
+- Verified current `main` at `56000b755678f6d680dd6635227fcb446316f64c`; the main-branch application build (`52285154670`) and GitHub Pages deploy (`52285154756`) both completed successfully.
+- PR #234 (owner self-registration / first 14-day trial) remains Draft at head `03564a97a5311d78fb1039813310e45613b6e0ee`; its 10/10 checks passed on that exact head. It is 65 commits behind current main and must be reviewed/rebased against the current application before integration.
+- PR #237 (device licensing, subscription payments, additional paid shops and trusted manual-shop administration) remains Draft at head `1b29014d117cc9ee85a984a6a678987f3285fa92`, stacked on PR #234. Its exact-head PostgreSQL integration, client build/Node tests (420/420), and Deno checks all passed (3/3). Comparison against current main reports 119 commits ahead and 65 behind; do not merge the stale stack directly. Rebase/port the owner-onboarding base first, then re-run all integration workflows on the resulting exact head.
+- Rechecked the payment review boundary: authenticated clients can submit payment requests but cannot execute the privileged review RPC; the service-role Edge Function verifies the caller's immutable `platform_admin` app metadata, and the database RPC independently checks service-role authorization plus the trusted platform-admin identity. Approval requires the independently verified amount, bounded duration and device limit; duplicate approval is rejected by row locking and pending-state validation.
+- Platform-wide payment-reference uniqueness is enforced per payment method using normalized `lower(trim(payment_reference))`; disposable PostgreSQL tests cover cross-shop JazzCash, Easypaisa and bank duplicate rejection, including case/whitespace variants. Same text under a different payment method remains a separate namespace.
+- No production Supabase migration, Auth setting, Edge Function, payment approval, subscription, financial record or business data was changed. No paid service, compute branch or provider secret was created. Public signup/payment activation remains gated on real staging, email delivery and security configuration verification plus owner approval.
+
 ## Latest pending-feature verification (2026-12-28)
 
 ### POS tax, split tender, and tax-aware returns/exchanges — PR #238
