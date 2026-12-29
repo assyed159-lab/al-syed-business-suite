@@ -39,9 +39,9 @@ test("staff provisioning and invitation accept only the two explicit store credi
 test("customer credit actions are separately hidden and guarded in the UI", () => {
   assert.match(app, /branchPermissions\.customers\?\.issue_store_credit === true/);
   assert.match(app, /branchPermissions\.customers\?\.redeem_store_credit === true/);
-  assert.match(customersUi, /if \(!canViewFinancials \|\| !canIssueStoreCredit\) return window\.alert/);
+  assert.match(customersUi, /if \(!canIssueStoreCredit\) return window\.alert/);
   assert.match(customersUi, /if \(!canViewFinancials \|\| !canRedeemStoreCredit\) return window\.alert/);
-  assert.match(customersUi, /canIssueStoreCredit && <button/);
+  assert.match(customersUi, /canIssueStoreCredit && <div/);
   assert.match(customersUi, /canRedeemStoreCredit && cloudSalesStatus/);
 });
 
