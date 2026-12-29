@@ -1569,3 +1569,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - CI trigger checkpoint: integration branch created; exact-head workflows requested for validation.
 
 - CI failure repair: restored complete existing test files before applying their subscription hunks, applied the complete PostgreSQL test diff (including the original INSERT VALUES context), and moved trial provisioning ahead of membership/branch/settings rows so future owner signups satisfy the entitlement triggers. Rechecking all exact-head workflows.
+
+
+## Subscription integration CI repair — 2026-12-29
+
+- Repaired three issues found by the first exact-head CI run: preserved complete existing Node regression files when applying subscription diffs; restored the full SQL integration test including its `VALUES` clause; and reordered first-owner provisioning so the 14-day trial row is created immediately after the business row, before the entitlement-triggered membership, branch and settings inserts.
+- This ordering is required because migration 005 installs entitlement triggers on operational tables; without an existing subscription row, new owner signups would be blocked after the migration is applied. Regression test `ownerRegistrationEntitlements.test.js` checks this ordering.
+- All fixes are on the draft integration branch only. No production migration, Auth, Edge Function, payment, business data or paid resource changed. Fresh exact-head CI is required before any further rollout decision.
