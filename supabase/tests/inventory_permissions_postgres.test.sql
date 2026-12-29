@@ -4,6 +4,12 @@ insert into public.business_admins(business_id,user_id)
  values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001');
 insert into public.branches(id,business_id,name,is_active) values
  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Main',true);
+insert into public.branches(id,business_id,name,is_active) values
+ ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','Unassigned Branch',true);
+insert into public.vouchers(business_id,branch_id,code) values
+ ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','OTHERBRANCH');
+insert into public.voucher_redemptions(business_id,branch_id,voucher_id,sale_id,code)
+select business_id,branch_id,id,gen_random_uuid(),code from public.vouchers where code='OTHERBRANCH';
 insert into public.products(id,business_id,branch_id,name,code,quantity)
  values ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Test Product','INV-001',10);
 insert into public.business_members(business_id,user_id,role)
@@ -706,3 +712,171 @@ $cash_view_granted$;
 commit;
 
 select 'Cash Register view RLS checks passed' as result;
+
+
+-- Voucher permissions are independently persisted and enforced by RLS and POS RPCs.
+do $voucher_permission_provisioning$
+declare v_result jsonb;
+begin
+  perform set_config('request.jwt.claim.role','service_role',false);
+  begin
+    perform public.assign_branch_staff_membership(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '40000000-0000-4000-8000-000000000002',
+      'staff',
+      '{"view":true,"create":true,"edit":false,"delete":false,
+        "vouchers":{"view":true,"create":false,"edit":false,"delete":false,"redeem":false,"purge":true}}'::jsonb
+    );
+    raise exception 'Unexpected acceptance of unknown voucher permission';
+  exception when others then
+    if sqlerrm <> 'Invalid Voucher permission' then raise; end if;
+  end;
+
+  v_result:=public.assign_branch_staff_membership(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000002',
+    'staff',
+    '{"view":true,"create":true,"edit":false,"delete":false,
+      "sales":{"create":true,"discount":false,"create_return":false,"confirm_refund_payout":false,"create_exchange":false},
+      "vouchers":{"view":true,"create":false,"edit":false,"delete":false,"redeem":false}}'::jsonb
+  );
+  if v_result->'permissions'->'vouchers'->>'view'<>'true'
+     or v_result->'permissions'->'vouchers'->>'create'<>'false'
+     or v_result->'permissions'->'vouchers'->>'redeem'<>'false' then
+    raise exception 'Voucher permissions were not independently persisted';
+  end if;
+end;
+$voucher_permission_provisioning$;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $voucher_view_and_default_deny$
+declare v_count integer;
+begin
+  if not public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001','vouchers','view',null
+  ) then raise exception 'Explicit vouchers.view grant was not honored'; end if;
+  if public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000002','vouchers','view',null
+  ) then raise exception 'A voucher grant must not cross into an unassigned branch'; end if;
+  if public.has_branch_module_access(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001','vouchers','create',null
+  ) then raise exception 'vouchers.create must default deny'; end if;
+  select count(*) into v_count from public.vouchers;
+  if v_count<>1 then raise exception 'Voucher view grant should expose only the assigned branch voucher'; end if;
+  select count(*) into v_count from public.voucher_redemptions;
+  if v_count<>1 then raise exception 'Voucher view grant should expose branch redemption history'; end if;
+end;
+$voucher_view_and_default_deny$;
+commit;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $voucher_create_denied$
+begin
+  begin
+    insert into public.vouchers(business_id,branch_id,code)
+    values('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','DENIED1');
+    raise exception 'Unexpected voucher insert without vouchers.create';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$voucher_create_denied$;
+commit;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{vouchers,create}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+insert into public.vouchers(business_id,branch_id,code)
+values('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','CREATE1');
+commit;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{vouchers,edit}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+do $voucher_edit_granted$
+declare v_count integer;
+begin
+  update public.vouchers set is_active=false
+  where business_id='10000000-0000-4000-8000-000000000001' and code='CREATE1';
+  get diagnostics v_count = row_count;
+  if v_count<>1 then raise exception 'Voucher edit grant did not authorize the update'; end if;
+end;
+$voucher_edit_granted$;
+do $voucher_delete_denied$
+declare v_count integer;
+begin
+  delete from public.vouchers where code='CREATE1';
+  get diagnostics v_count = row_count;
+  if v_count<>0 then raise exception 'Voucher delete succeeded without vouchers.delete'; end if;
+end;
+$voucher_delete_denied$;
+commit;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{vouchers,redeem}','false'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+do $voucher_redemption_denied$
+begin
+  begin
+    perform public.commit_pos_sale(
+      '10000000-0000-4000-8000-000000000001',
+      '50000000-0000-4000-8000-000000000001',
+      '{"branch_id":"20000000-0000-4000-8000-000000000001","voucher_code":"STAFF10"}'::jsonb
+    );
+    raise exception 'Unexpected voucher redemption without vouchers.redeem';
+  exception when others then
+    if sqlerrm <> 'Voucher redeem permission required' then raise; end if;
+  end;
+end;
+$voucher_redemption_denied$;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{vouchers,redeem}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+do $voucher_redemption_granted$
+declare v_result jsonb;
+begin
+  v_result:=public.commit_pos_sale(
+    '10000000-0000-4000-8000-000000000001',
+    '50000000-0000-4000-8000-000000000002',
+    '{"branch_id":"20000000-0000-4000-8000-000000000001","voucher_code":"STAFF10"}'::jsonb
+  );
+  if v_result->>'success'<>'true' then raise exception 'Explicit vouchers.redeem grant was not honored'; end if;
+end;
+$voucher_redemption_granted$;
+
+update public.branch_memberships
+set permissions=jsonb_set(permissions,'{vouchers,delete}','true'::jsonb,true)
+where branch_id='20000000-0000-4000-8000-000000000001'
+  and user_id='40000000-0000-4000-8000-000000000002';
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',true);
+delete from public.vouchers where code='CREATE1';
+commit;
+
+select 'Voucher module permission PostgreSQL integration checks passed' as result;

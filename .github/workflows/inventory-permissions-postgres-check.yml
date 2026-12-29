@@ -5,6 +5,8 @@ on:
     branches:
       - feature/inventory-server-permission-enforcement
       - feature/consolidated-staff-module-permissions
+      - feature/staff-voucher-module-permissions-20261228
+      - feature/staff-voucher-module-permissions-current-main-port-20261228
   pull_request:
     branches:
       - main
@@ -60,10 +62,13 @@ jobs:
       - name: Apply consolidated staff module permission migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223110000_consolidated_staff_module_permissions.sql
 
-      - name: Run inventory, Sales and staff module permission integration tests
+      - name: Apply voucher module permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261228110000_voucher_module_permission_enforcement.sql
+
+      - name: Run inventory, Sales, staff and voucher module permission integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/inventory_permissions_postgres.test.sql
 
       - name: Run inventory migration regression tests
         run: |
           npm install --no-audit --no-fund
-          node --test tests/inventoryPermissionMigration.test.js tests/inventoryPermissionInvitation.test.js tests/activeBranchModulePermissions.test.js tests/salesModulePermissionMigration.test.js tests/consolidatedStaffModulePermissions.test.js tests/cashRegisterReviewUiPermissions.test.js
+          node --test tests/inventoryPermissionMigration.test.js tests/inventoryPermissionInvitation.test.js tests/activeBranchModulePermissions.test.js tests/salesModulePermissionMigration.test.js tests/consolidatedStaffModulePermissions.test.js tests/cashRegisterReviewUiPermissions.test.js tests/voucherModulePermissionMigration.test.js
