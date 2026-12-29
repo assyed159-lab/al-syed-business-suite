@@ -1716,3 +1716,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a regression test for the wrapper and fallback behavior.
 - The first draft PR #261 was based on the prior main and has been superseded to avoid a stale PROJECT_STATUS merge conflict.
 - Branch: `feat/page-error-boundary-recovery-after-bank-export-20261229`. Awaiting exact-head CI. UI-only; no business data, POS, stock, payment, ledger, database, Auth/RLS, or subscription logic changed. No paid resources used.
+
+
+## Offline recovery bank-payment parity and page-error recovery deployed — 2026-12-29
+
+- PR #260 merged as `c0033fd9710238b70322ece4939b86591a7e226a`. Added `bank` to supported offline recovery export methods and normalized `Bank Transfer` (case/whitespace tolerant) to canonical `bank`. All 9 exact-head workflows passed. GitHub Pages Deploy run `52516825488` completed successfully.
+- PR #262 merged as `1ad9b5b43fd1942dbe17aad4b23422a8b386d221`. Added a page-level React error boundary so a render crash in one module displays a recoverable fallback while keeping app navigation/top bar/footer available. All 9 exact-head workflows passed. Build run `52517134738` and Pages Deploy run `52517134808` completed successfully.
+- Superseded PR #258 and PR #261 were closed after recreating their respective changes on the latest main to avoid merge conflicts.
+- Offline checkout remains disabled. No production database, stock, sales, payments, supplier balances, cash ledger, Auth/RLS, subscription or customer data was changed. No paid resources/services were used.
