@@ -7,7 +7,7 @@ const money = value => "Rs. " + Number(value || 0).toLocaleString("en-PK", { max
 const field = { width: "100%", boxSizing: "border-box", padding: "10px 11px", border: "1px solid #cbd5e1", borderRadius: 8, marginTop: 5, background: "#fff" };
 const button = { border: 0, borderRadius: 8, padding: "9px 13px", background: "#0f766e", color: "#fff", fontWeight: 700, cursor: "pointer" };
 
-export default function Vouchers({ branchId = "", branchIsDefault = false }) {
+export default function Vouchers({ branchId = "", branchIsDefault = false, canView = false, canCreate = false, canEdit = false, canDelete = false }) {
   const [vouchers, setVouchers] = useState([]);
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [form, setForm] = useState(blank);
@@ -20,6 +20,11 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
     setVouchers([]);
     setForm(blank);
     setEditingId("");
+    if (!canView) {
+      setCloudStatus("denied");
+      setMessage("Is branch par Vouchers view permission nahi hai.");
+      return () => { active = false; };
+    }
     setCloudStatus("loading");
     (async () => {
       try {
@@ -34,13 +39,17 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
       }
     })();
     return () => { active = false; };
-  }, [branchId, branchIsDefault]);
+  }, [branchId, branchIsDefault, canView]);
 
   const update = (key, value) => setForm(old => ({ ...old, [key]: value }));
   const reset = () => { setForm(blank); setEditingId(""); };
 
   const save = async event => {
     event.preventDefault();
+    if (editingId ? !canEdit : !canCreate) {
+      setMessage(editingId ? "Voucher edit permission nahi hai." : "Voucher create permission nahi hai.");
+      return;
+    }
     const code = form.code.trim().toUpperCase().replace(/\s+/g, "");
     const value = Number(form.value);
     const minPurchase = Number(form.minPurchase || 0);
@@ -89,6 +98,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
   };
 
   const edit = item => {
+    if (!canEdit) return;
     setForm({
       code: item.code || "", type: item.type || "percent", value: String(item.value ?? ""),
       minPurchase: String(item.minPurchase ?? 0), maxUses: item.maxUses == null ? "" : String(item.maxUses),
@@ -99,6 +109,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
   };
 
   const remove = async item => {
+    if (!canDelete) return;
     if (!window.confirm("Voucher " + item.code + " delete karna hai?")) return;
     try {
       await deleteCloudVoucher({ branchId, id: item.id });
@@ -129,9 +140,9 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
       <h1 style={{ margin: "0 0 6px", fontSize: 25 }}>Vouchers & Coupons</h1>
       <p style={{ color: "#64748b", marginTop: 0, fontSize: 13 }}>Branch-wise voucher codes create aur manage karein. POS par eligible voucher checkout ke waqt redeem ho sakta hai.</p>
       <div role="status" style={{ padding: 10, borderRadius: 8, background: cloudStatus === "ready" ? "#ecfdf5" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : "#9a3412", fontSize: 13 }}>
-        {cloudStatus === "ready" ? "Cloud voucher management connected • POS redemptions are server-validated." : cloudStatus === "loading" ? "Cloud vouchers loading..." : "Cloud voucher connection unavailable. Local voucher saving is disabled."}
+        {cloudStatus === "ready" ? "Cloud voucher access connected • POS redemptions are server-validated." : cloudStatus === "loading" ? "Cloud vouchers loading..." : cloudStatus === "denied" ? "Voucher view permission is required for this branch." : "Cloud voucher connection unavailable. Local voucher saving is disabled."}
       </div>
-      <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16, margin: "18px 0" }}>
+      {(canCreate || (editingId && canEdit)) && <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16, margin: "18px 0" }}>
         <h3 style={{ marginTop: 0 }}>{editingId ? "Edit Voucher" : "Create New Voucher"}</h3>
         <form onSubmit={save}>
           <div className="voucher-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
@@ -143,10 +154,10 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
             <label style={{ fontSize: 13, fontWeight: 700 }}>Expiry Date<input type="date" value={form.expiresOn} onChange={e => update("expiresOn", e.target.value)} style={field} /></label>
           </div>
           <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "14px 0", fontSize: 13 }}><input type="checkbox" checked={form.active} onChange={e => update("active", e.target.checked)} /> Voucher active</label>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="submit" disabled={cloudStatus !== "ready"} style={{ ...button, opacity: cloudStatus === "ready" ? 1 : .5 }}>{editingId ? "Save Changes" : "Create Voucher"}</button>{editingId && <button type="button" onClick={reset} style={{ ...button, background: "#e2e8f0", color: "#1e293b" }}>Cancel</button>}</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="submit" disabled={cloudStatus !== "ready" || (editingId ? !canEdit : !canCreate)} style={{ ...button, opacity: cloudStatus === "ready" ? 1 : .5 }}>{editingId ? "Save Changes" : "Create Voucher"}</button>{editingId && <button type="button" onClick={reset} style={{ ...button, background: "#e2e8f0", color: "#1e293b" }}>Cancel</button>}</div>
         </form>
         {message && <p role="status" style={{ marginBottom: 0, color: "#0f766e", fontSize: 13 }}>{message}</p>}
-      </section>
+      </section>}
       <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
         <h3 style={{ marginTop: 0 }}>Saved Vouchers ({visibleVouchers.length} shown / {vouchers.length} total)</h3>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "10px 0 14px" }}>
@@ -166,7 +177,7 @@ export default function Vouchers({ branchId = "", branchIsDefault = false }) {
                 <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9" }}>{Number(item.usedCount || 0)} / {item.maxUses == null ? "∞" : item.maxUses}</td>
                 <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9" }}>{item.expiresOn || "No expiry"}</td>
                 <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9" }}>{status(item)}</td>
-                <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9", whiteSpace: "nowrap" }}><button onClick={() => edit(item)} style={{ ...button, padding: "7px 9px" }}>Edit</button>{" "}<button onClick={() => remove(item)} style={{ ...button, padding: "7px 9px", background: "#fee2e2", color: "#991b1b" }}>Delete</button></td>
+                <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9", whiteSpace: "nowrap" }}>{canEdit && <button onClick={() => edit(item)} style={{ ...button, padding: "7px 9px" }}>Edit</button>}{canEdit && canDelete ? " " : null}{canDelete && <button onClick={() => remove(item)} style={{ ...button, padding: "7px 9px", background: "#fee2e2", color: "#991b1b" }}>Delete</button>}</td>
               </tr>)}
               {!vouchers.length && <tr><td colSpan="7" style={{ padding: 16, color: "#64748b" }}>Abhi koi voucher create nahi hua.</td></tr>}{vouchers.length > 0 && !visibleVouchers.length && <tr><td colSpan="7" style={{ padding: 16, color: "#64748b" }}>Koi voucher current search ya status filter se match nahi karta.</td></tr>}
             </tbody>
