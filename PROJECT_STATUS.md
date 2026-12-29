@@ -1706,3 +1706,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Previous PR #258 could not merge because its base advanced with the Purchases fix; this current-main branch replaces it to avoid merge conflicts.
 - Branch: `fix/offline-recovery-bank-payment-after-purchases-20261229`. No checkout/payment processing, stock, ledger, database, Auth/RLS, or production configuration changes. Offline checkout remains disabled pending server-side replay/idempotency and identity-safety verification.
 - Awaiting exact-head CI. No production financial or inventory data changed; no paid services/resources created.
+
+
+## Page-level render recovery guard — rebased after bank recovery export deployment (2026-12-29)
+
+- Recreated the page-level React error boundary on the latest main commit `c0033fd9710238b70322ece4939b86591a7e226a`, after the offline recovery bank-payment fix merged.
+- The active workspace page is isolated while navigation, top bar and footer remain outside the boundary. A render crash now shows a concise retry fallback rather than blanking the entire app; changing tabs resets the boundary.
+- Error diagnostics remain in the local developer console only; internal stack traces are not shown in the UI.
+- Added a regression test for the wrapper and fallback behavior.
+- The first draft PR #261 was based on the prior main and has been superseded to avoid a stale PROJECT_STATUS merge conflict.
+- Branch: `feat/page-error-boundary-recovery-after-bank-export-20261229`. Awaiting exact-head CI. UI-only; no business data, POS, stock, payment, ledger, database, Auth/RLS, or subscription logic changed. No paid resources used.
