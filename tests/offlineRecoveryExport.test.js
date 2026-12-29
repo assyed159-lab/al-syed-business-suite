@@ -103,6 +103,16 @@ test("rejects empty carts, invalid timestamps, metadata, and unsupported payment
   }
 });
 
+test("recovery export preserves bank and normalizes Bank Transfer payment methods", () => {
+  for (const paymentMethod of ["bank", "Bank Transfer"]) {
+    const json = createOfflineRecoveryExport({
+      ...scope,
+      sales: [{ ...sale, sale: { ...sale.sale, paymentMethod } }]
+    });
+    assert.equal(JSON.parse(json).sales[0].sale.paymentMethod, "bank");
+  }
+});
+
 test("accepts supported payment methods and fractional jewelry quantities", () => {
   const json = createOfflineRecoveryExport({
     ...scope,
