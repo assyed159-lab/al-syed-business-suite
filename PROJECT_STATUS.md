@@ -1671,3 +1671,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All 10 distinct PR workflows passed on the exact PR #253 head, including full application build #2275, the dedicated PostgreSQL ACL migration/privilege test, business-settings RLS, branch-scoped financial-read RLS, inventory permission PostgreSQL integration, cloud stock transfer, offline POS reconciliation, support-ticket RLS, cloud backup export and Pakistan voucher-expiry migration. The dedicated push ACL workflow #21 also passed.
 - The proposed migration restricts `public.create_business(text)` and `public.create_business_group(text)` to `service_role`, removing EXECUTE from PUBLIC/anon/authenticated. This is test-verified only in disposable PostgreSQL. No production ACL/migration was applied. Confirm external legacy-client dependencies, reconcile/stage against exact live schema, and obtain explicit owner approval before any production rollout.
 - No production database, Auth, RLS, stock, sales, cash, payment, subscription, customer or business data was changed. No paid resource was created.
+
+
+## Offline recovery bank-payment parity fix — 2026-12-29
+
+- Opened current-main Draft PR #257: https://github.com/assyed159-lab/al-syed-business-suite/pull/257, branch `fix/offline-recovery-bank-payment-parity-20261229`.
+- Fixed a real recovery inconsistency: offline sale envelopes accept `bank` and normalize `Bank Transfer` to `bank`, but the recovery-export allow-list previously rejected `bank`. Recovery export now accepts `bank` and normalizes both labels to the canonical value; regression tests cover both inputs.
+- Scope is limited to `src/offlineRecoveryExport.js` and `tests/offlineRecoveryExport.test.js`. No POS checkout, payment processing, stock, cash ledger, production database, scanner, or deployment behavior changed.
+- Draft pending exact-head CI verification. No production migration or deployment; no paid resource used.
