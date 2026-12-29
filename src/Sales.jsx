@@ -90,6 +90,9 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canRedeemVouc
   const [received, setReceived] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [businessTaxSettings, setBusinessTaxSettings] = useState({ taxEnabled: false, taxRate: 0, taxLabel: "Tax", taxMode: "exclusive" });
+  const [taxSettingsLoaded, setTaxSettingsLoaded] = useState(false);
+  const [taxSettingsError, setTaxSettingsError] = useState("");
+  const [taxSettingsReloadToken, setTaxSettingsReloadToken] = useState(0);
   const [splitTenderEnabled, setSplitTenderEnabled] = useState(false);
   const [splitPayments, setSplitPayments] = useState([{ id: "split-1", method: "cash", amount: "" }, { id: "split-2", method: "jazzcash", amount: "" }]);
   const [splitCashReceived, setSplitCashReceived] = useState("");
@@ -101,10 +104,14 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canRedeemVouc
   useEffect(() => { onCartStateChange(items.length); }, [items.length, onCartStateChange]);
   useEffect(() => {
     let active = true;
+    let requestId = 0;
     const loadTaxSettings = () => {
+      const currentRequest = ++requestId;
+      setTaxSettingsLoaded(false);
+      setTaxSettingsError("");
       getCloudBusinessSettings()
         .then(settings => {
-          if (!active) return;
+          if (!active || currentRequest !== requestId) return;
           setBusinessTaxSettings({
             taxEnabled: settings?.taxEnabled === true,
             taxRate: Number(settings?.taxRate || 0),
@@ -113,9 +120,12 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canRedeemVouc
           });
         })
         .catch(error => {
-          if (!active) return;
-          console.warn("POS tax settings could not be loaded; tax remains disabled:", error);
-          setBusinessTaxSettings({ taxEnabled: false, taxRate: 0, taxLabel: "Tax", taxMode: "exclusive" });
+          if (!active || currentRequest !== requestId) return;
+          console.warn("POS tax settings could not be verified; new checkout is blocked:", error);
+          setTaxSettingsError("Business tax settings could not be verified. Retry before saving a new sale.");
+        })
+        .finally(() => {
+          if (active && currentRequest === requestId) setTaxSettingsLoaded(true);
         });
     };
     loadTaxSettings();
@@ -124,7 +134,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canRedeemVouc
       active = false;
       window.removeEventListener("businessSettingsUpdated", loadTaxSettings);
     };
-  }, [branchId, branchIsDefault]);
+  }, [branchId, branchIsDefault, taxSettingsReloadToken]);
 
 
   const [cartQuantityDrafts, setCartQuantityDrafts] = useState({});
@@ -758,6 +768,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canRedeemVouc
   async function saveSale() {
     if (savingSale) return;
     const retrySnapshot = pendingCheckoutRef.current;
+    if (!retrySnapshot && (!taxSettingsLoaded || taxSettingsError)) {
+      alert(taxSettingsError || "Business tax settings are still loading. Please wait before saving a new sale.");
+      return;
+    }
     if (!retrySnapshot && cloudStatus === "offline-ready") {
       alert("Cached inventory sirf offline viewing aur cart preparation ke liye hai. Offline checkout abhi activate nahi; sale save nahi hui. Internet reconnect karein.");
       return;
@@ -1937,6 +1951,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canRedeemVouc
             </>}
 
 
+            {!taxSettingsLoaded && <p role="status" style={{ margin: "10px 0", color: "#64748b", fontSize: 12 }}>Business tax settings are being verified...</p>}
+            {taxSettingsError && <div role="alert" style={{ margin: "10px 0", color: "#b91c1c", fontSize: 12 }}>
+              {taxSettingsError} <button type="button" onClick={() => setTaxSettingsReloadToken(value => value + 1)} style={{ marginLeft: 6 }}>Retry</button>
+            </div>}
             <div style={{ display: "grid", gap: 5, marginTop: 14, color: "#475569", fontSize: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between" }}><span>Subtotal</span><strong>Rs. {money(subtotal)}</strong></div>
               <div style={{ display: "flex", justifyContent: "space-between" }}><span>Discount</span><strong>Rs. {money(discountAmount)}</strong></div>
@@ -2048,7 +2066,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canRedeemVouc
               type="button"
               className="pos-desktop-save"
               onClick={saveSale}
-              disabled={!items.length || cloudStatus !== "ready" || savingSale}
+              disabled={!items.length || cloudStatus !== "ready" || savingSale || (!checkoutRetryPending && (!taxSettingsLoaded || Boolean(taxSettingsError)))}
               style={{
                 width: "100%",
                 marginTop: 16,
@@ -2110,7 +2128,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canRedeemVouc
             type="button"
             className="pos-mobile-save"
             onClick={saveSale}
-            disabled={!items.length || cloudStatus !== "ready" || savingSale}
+            disabled={!items.length || cloudStatus !== "ready" || savingSale || (!checkoutRetryPending && (!taxSettingsLoaded || Boolean(taxSettingsError)))}
           >
             <Receipt size={18} /> {savingSale ? "Saving..." : "Save Cloud Sale"}
           </button>

@@ -1610,3 +1610,5 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Not shop-ready until combined Node/build, PostgreSQL migration and transaction behavior checks pass, then POS/returns/cash-register acceptance is completed in the actual shop. No production financial logic or database was changed.
 
 - POS CI repair: restored three pre-existing receipt/WhatsApp utility files from the current stack before applying POS tax diffs; the first partial-file port had dropped unchanged exports/imports. Dedicated POS utility tests had passed; full Node suite is being rerun after restoring complete files.
+
+- POS financial UI safety follow-up: new sales are now blocked until authoritative business tax settings finish loading. If the settings request fails, checkout stays blocked and the operator gets a retry action; existing immutable idempotent checkout retries remain available. This prevents the POS display from silently treating a failed tax-settings read as tax-disabled while the database applies tax.
