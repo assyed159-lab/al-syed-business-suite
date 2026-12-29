@@ -165,3 +165,36 @@ test("offline outbox replay stops before reading another user's queue", async ()
   assert.equal(listed, false);
   assert.equal(result.stopped, "offline-or-identity-changed");
 });
+
+
+test("offline outbox replay pauses before network submission if identity changes during the syncing write", async () => {
+  const { syncOfflinePosOutbox } = await import("../src/offlinePosSync.js");
+  const envelope = createOfflineSaleEnvelope(validSale, { id: uuid });
+  const expected = { businessId: "business-1", branchId: "branch-1", userId: "user-1", online: true };
+  let contextReads = 0;
+  let commitCalls = 0;
+  const statusUpdates = [];
+  const result = await syncOfflinePosOutbox({
+    expectedContext: expected,
+    getCurrentContext: () => {
+      contextReads += 1;
+      return contextReads < 3
+        ? expected
+        : { ...expected, businessId: "business-2" };
+    },
+    isOnline: true,
+    listSales: async () => [envelope],
+    updateSaleStatus: async (_scope, update) => statusUpdates.push(update),
+    commitSale: async () => {
+      commitCalls += 1;
+      return { success: true, sale_id: "must-not-run", invoice_number: "MUST-NOT-RUN" };
+    }
+  });
+
+  assert.equal(commitCalls, 0);
+  assert.deepEqual(statusUpdates.map(update => update.status), ["syncing", "pending"]);
+  assert.match(statusUpdates[1].lastError, /active business, branch, or user changed/i);
+  assert.deepEqual(result, {
+    synced: 0, conflicts: 0, retryable: 0, stopped: "identity-changed"
+  });
+});
