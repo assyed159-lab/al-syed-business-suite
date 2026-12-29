@@ -1572,3 +1572,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Current production function ACLs were inspected read-only; no production changes were made. The prior unmetered business-creation and store-credit permission findings are therefore confirmed, not hypothetical.
 - Next safe step: construct a disposable baseline from the actual existing schema (not a blank Supabase bootstrap), reconcile each migration's intended effect against live catalog state and migration history, then run the complete ordered chain in ephemeral PostgreSQL. Until that exists, no production migration replay or security-sensitive PR merge.
 - No paid Supabase branch, compute, subscription, or other paid resource was created.
+
+## Live branch-data preflight and owner-registration migration review — 2026-12-29
+
+- Ran the repository's branch-coverage preflight as read-only aggregate SQL against the connected Supabase project. Products (3), sales (12), purchases (3), customers (2), expenses (3), suppliers (4), and cash-register transactions (0) all had zero missing branch IDs and zero invalid branch/business ownership pairs.
+- Live branch_memberships currently contains zero rows. No staff branch assignment data exists in this project yet; staff permission behavior still needs staged end-to-end verification before inviting shop staff.
+- Reviewed PR #245's owner-registration migration directly. It provisions a confirmed signup's group, first business, memberships, default branch, PKR settings, and 14-day trial, but it does not replace or revoke the legacy SECURITY DEFINER public.create_business(text) RPC. Therefore PR #245's current migration alone does not close the separately confirmed legacy business-creation entitlement gap.
+- PR #243's customer action migration remains the planned path for issue/redeem permission enforcement, but production functions still use generic branch create permission until that migration is safely staged and explicitly approved.
+- The read-only preflight confirms current branch data is internally consistent for the seven checked parent tables; this is necessary but not sufficient for a migration rollout. No production changes were made.
+- Main documentation checkpoint commit c1a2535dc6da89db18f65441fbe96b7c32270fb1 passed Build #2240 and Pages Deploy #940. The live app remains deployed from main.
