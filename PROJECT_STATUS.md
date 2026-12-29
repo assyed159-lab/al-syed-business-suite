@@ -1581,3 +1581,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #243's customer action migration remains the planned path for issue/redeem permission enforcement, but production functions still use generic branch create permission until that migration is safely staged and explicitly approved.
 - The read-only preflight confirms current branch data is internally consistent for the seven checked parent tables; this is necessary but not sufficient for a migration rollout. No production changes were made.
 - Main documentation checkpoint commit c1a2535dc6da89db18f65441fbe96b7c32270fb1 passed Build #2240 and Pages Deploy #940. The live app remains deployed from main.
+
+## Legacy business-creation RPC security proposal — 2026-12-29
+
+- Opened Draft PR #252: https://github.com/assyed159-lab/al-syed-business-suite/pull/252 on branch security/revoke-unmetered-business-create-rpc-20261229.
+- Proposed migration revokes EXECUTE on public.create_business(text) from PUBLIC, anon, and authenticated, retaining service_role access only. Current frontend source inspection found no call to this legacy RPC; confirmed-email owner registration is the intended first-business flow.
+- Added isolated PostgreSQL fixture/integration test to prove anon/authenticated denial, service_role retention, and no unauthorized business creation; added Node regression test and a dedicated GitHub Actions workflow.
+- PR #252 is mergeable but remains Draft. At this checkpoint the dedicated PostgreSQL workflow and full build/regression workflows were still running; do not treat them as passed until exact-head conclusions are confirmed.
+- No production ACL, RPC, database, Auth, subscription, business, stock, customer, or payment changes were made. Before rollout, confirm no external legacy client depends on the RPC, complete staged schema verification, and obtain explicit owner approval.
+- Main documentation update follows; all changes remain zero-cost and use existing GitHub/Supabase resources only.
