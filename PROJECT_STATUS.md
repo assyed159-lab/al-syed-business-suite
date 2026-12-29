@@ -1558,3 +1558,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - App reads the current business subscription and displays trial expiry status. Owner onboarding is stacked on PR #246 so shared App/Supabase changes preserve voucher permissions.
 - Draft PR #247: https://github.com/assyed159-lab/al-syed-business-suite/pull/247. Tested code head `107871496050ac40fc2fbe2d482af5dbcbfd2680`: full Node/Vite build and regression suite passed; disposable owner registration/trial PostgreSQL integration passed. PR is Draft and mergeable on top of PR #246.
 - No production Auth trigger, schema, trial record, subscription, payment, secret or customer data changed. Owner registration migration requires isolated staging and explicit owner approval before production rollout. No paid resources created.
+
+
+## Offline POS replay identity-switch guard — 2026-12-29
+
+- Started a current-main isolated fix for a race in the dormant offline outbox replay runner. Previously it checked the active business/branch/user before changing a row to `syncing`, but did not recheck after the asynchronous IndexedDB status write and immediately before network submission.
+- Added a second identity/online-context validation immediately before `commitSale`. If the operator switches business, branch, or user during the local status update, the runner restores that original scoped row to `pending`, records a pause reason, stops the batch, and does not submit the sale.
+- Added a regression test simulating a business switch during the `syncing` write; it asserts zero network submissions and a safe return to pending.
+- Branch: `fix/offline-pos-identity-switch-before-replay-20261229`; changes are isolated from the subscription/owner PR stack. CI must pass on the exact PR head before considering this fix complete.
+- This is a client-side safety fix only. The runner remains unwired; offline checkout stays disabled pending full-schema reconciliation validation and owner approval. No production database, stock, sales, payment, Auth, or paid resource changed.
