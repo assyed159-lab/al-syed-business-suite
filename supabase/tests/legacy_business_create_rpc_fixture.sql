@@ -23,3 +23,21 @@ begin
   return new_business_id;
 end;
 $function$;
+
+create table public.business_groups(id uuid primary key default gen_random_uuid(), name text not null);
+create table public.business_group_members(group_id uuid not null references public.business_groups(id), user_id uuid not null, role text not null);
+create function public.create_business_group(group_name text)
+returns uuid language plpgsql security definer set search_path=''
+as $function$
+declare
+  new_group_id uuid;
+  current_user_id uuid;
+begin
+  current_user_id := auth.uid();
+  if current_user_id is null then raise exception 'You must be logged in to create a group.'; end if;
+  if group_name is null or length(trim(group_name))=0 then raise exception 'Group name is required.'; end if;
+  insert into public.business_groups(name) values(trim(group_name)) returning id into new_group_id;
+  insert into public.business_group_members(group_id,user_id,role) values(new_group_id,current_user_id,'owner');
+  return new_group_id;
+end;
+$function$;
