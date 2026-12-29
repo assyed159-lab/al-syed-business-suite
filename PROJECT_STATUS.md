@@ -1692,3 +1692,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Additional live store-credit permission gap: current production `issue_customer_store_credit` and `redeem_customer_store_credit` are SECURITY DEFINER RPCs that check broad branch `create` access but do not enforce the separate customer-module `issue_store_credit` / `redeem_store_credit` permissions. PR #248's migration `202612260003_customer_store_credit_module_permissions.sql` adds those module-specific checks and PostgreSQL tests; it is not applied to production. Do not enable staff store-credit actions for untrusted roles until that migration is owner-approved and deployed with the matching app permission UI.
 
 - Synchronized this offline/tax child branch with the latest subscription base, including the read-only finding that production store-credit issue/redeem RPCs still use broad branch create access until PR #248 migration 003 is approved and applied. No production change was made.
+
+
+## Executed owner/subscription rollout preflight — 2026-12-29 (read-only)
+
+- Added `supabase/diagnostics/owner_subscription_rollout_preflight.sql` and executed it against the live Supabase project using SELECT-only SQL.
+- **BLOCKER (2):** legacy authenticated `create_business(text)` remains unmetered; store-credit issue/redeem RPCs do not yet enforce their separate module permissions.
+- **NOT DEPLOYED (6):** subscription entitlements, device activations, subscription payment requests, paid additional-shop RPC, private manual-shop registry, and POS tax columns. These are expected to remain absent until the owner-approved migration rollout.
+- **PASS (8):** baseline group/business membership tables, businesses.group_id, branch/module permission helper, transaction idempotency table, branches/memberships, payment-to-cash-ledger evidence, and branch data integrity checks.
+- No production DDL, migration, Auth setting, Edge Function, data write or paid resource was used. This diagnostic is intended as a repeatable preflight before any future production migration window.
