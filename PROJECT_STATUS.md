@@ -1656,3 +1656,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a regression test simulating a business switch during the `syncing` write; it asserts zero network submissions and a safe return to pending.
 - Branch: `fix/offline-pos-identity-switch-before-replay-20261229`; changes are isolated from the subscription/owner PR stack. CI must pass on the exact PR head before considering this fix complete.
 - This is a client-side safety fix only. The runner remains unwired; offline checkout stays disabled pending full-schema reconciliation validation and owner approval. No production database, stock, sales, payment, Auth, or paid resource changed.
+
+
+## Offline POS + tax-enabled canonical RPC integration — 2026-12-29
+
+- Added a combined integration path on the current owner/voucher/subscription stack, after its POS tax/split-tender migrations. The workflow generates canonical current-main POS/return/exchange RPC bodies, applies the current hardening and permission fixture, then applies tax foundation, tax-aware return/exchange accounting, and finally the candidate offline replay guard in that order.
+- The offline replay regression now runs with GST enabled (10% exclusive) and verifies the server's taxable base, tax amount and total, plus the real sale, sale-item, payment, cash-ledger and stock records. It also retains idempotent retry, stale-price, aggregate stock, fractional quantity, voucher rejection, cross-branch and unauthorized replay checks.
+- This is disposable PostgreSQL validation only. Offline checkout remains unwired and disabled; no production migrations, sales, stock, ledger, Auth, Edge Functions, settings or payment records were changed. Full Supabase baseline/staging verification and explicit owner approval are still required.
