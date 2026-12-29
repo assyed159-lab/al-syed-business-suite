@@ -1560,3 +1560,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a regression test simulating a business switch during the `syncing` write; it asserts zero network submissions and a safe return to pending.
 - Branch: `fix/offline-pos-identity-switch-before-replay-20261229`; changes are isolated from the subscription/owner PR stack. CI must pass on the exact PR head before considering this fix complete.
 - This is a client-side safety fix only. The runner remains unwired; offline checkout stays disabled pending full-schema reconciliation validation and owner approval. No production database, stock, sales, payment, Auth, or paid resource changed.
+
+
+## Staff voucher permissions current-main port — verification refresh — 2026-12-29
+
+- Re-reviewed PR #246 at exact head `4ad5272b5245208b70b5d8a6451e306b1b086b8e`. All 10/10 pull-request workflows completed successfully on that exact head: voucher expiry PostgreSQL, application build, inventory permission PostgreSQL, cloud backup export, staff invitation Edge Function Deno, branch-scoped financial-read RLS, offline POS reconciliation PostgreSQL, business settings RLS, support-ticket RLS, and cloud stock transfer.
+- Reviewed the changed permission path across App navigation, both POS layouts, Vouchers UI, Staff Management, staff invitation Edge Function, and migration `20261228110000_voucher_module_permission_enforcement.sql`. Voucher view/create/edit/delete/redeem are independently gated; POS voucher redemption is also checked server-side by the canonical sale RPC. Business-admin bypass remains explicit; staff permissions default false.
+- The UI hides voucher catalog loading and redemption controls when the staff member lacks the relevant permission; server RLS/RPC checks remain authoritative and are not replaced by client checks.
+- PR #246 remains Draft and must stay isolated pending ordered full-schema/staging validation and owner authorization for production RLS/RPC changes. No production migration, invitation, voucher record, Auth setting, payment, stock, sale, ledger, or customer data was changed. No paid resources used.
+- Next integration step: validate the migration against the complete ordered schema and exercise an actual staff invitation/permission assignment in an approved zero-cost isolated environment; do not treat disposable tests as live rollout evidence.
