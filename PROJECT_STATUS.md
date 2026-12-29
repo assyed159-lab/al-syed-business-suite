@@ -1593,3 +1593,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a trigger to synchronize white_label_enabled for cash/manual shops when their trusted registry row is created and when a license is suspended/reactivated.
 - Added disposable PostgreSQL coverage for manual-shop entitlement lifecycle and static regression tests for RPC arguments and expiry handling. Dedicated branding workflow is enabled for this branch and its stacked PR base.
 - Changes remain Draft pending combined PostgreSQL, Deno, Node and application build checks. No production Storage bucket, migration, Edge Function, customer data, payment, subscription or paid resource changed.
+
+
+## Subscription + paid white-label integration — verified checkpoint (2026-12-29)
+
+- Tested code commit: 293feda230821234aa9b37065bf9caec22f0ecc5. Draft PR #248 contains subscription/device/payment/manual cash-shop licensing plus paid white-label branding on the current owner-registration + staff-voucher stack.
+- Exact tested-head checks: **Node suite 465/465 passed**, **Vite production build passed**, **subscription review Edge Function Deno check passed**, **subscription/device/payment/manual-shop disposable PostgreSQL migration + integration tests passed**, **paid branding/storage RLS disposable PostgreSQL tests passed**, and **branding image-sanitizer Deno type-check passed**.
+- Paid branding now uses the authoritative business_subscriptions.white_label_enabled entitlement; trial, unpaid, expired and suspended shops fall back to Al Syed branding. Manual cash shops are granted white-label only while the trusted manual license is active; suspension removes the entitlement and reactivation restores it.
+- The branding Edge Function checks the authenticated user and business-admin RPC (using p_business_id), requires a valid future current_period_ends_at, validates the actual raster image and bounded request, re-encodes PNG, uploads with server-only secret credentials, and saves the branding reference with the caller JWT for database RLS re-authorization.
+- PR #248 remains Draft and is not merged. All verification ran on disposable CI PostgreSQL fixtures. No production migration, Storage bucket, Auth setting, Edge Function deployment, payment approval, subscription/customer data, or paid resource was changed. Production rollout remains gated on production-schema review and explicit owner approval.
