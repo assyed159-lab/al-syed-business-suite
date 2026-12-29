@@ -1658,6 +1658,27 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - This is a client-side safety fix only. The runner remains unwired; offline checkout stays disabled pending full-schema reconciliation validation and owner approval. No production database, stock, sales, payment, Auth, or paid resource changed.
 
 
+## Offline POS + tax-enabled canonical RPC integration — 2026-12-29
+
+- Added a combined integration path on the current owner/voucher/subscription stack, after its POS tax/split-tender migrations. The workflow generates canonical current-main POS/return/exchange RPC bodies, applies the current hardening and permission fixture, then applies tax foundation, tax-aware return/exchange accounting, and finally the candidate offline replay guard in that order.
+- The offline replay regression now runs with GST enabled (10% exclusive) and verifies the server's taxable base, tax amount and total, plus the real sale, sale-item, payment, cash-ledger and stock records. It also retains idempotent retry, stale-price, aggregate stock, fractional quantity, voucher rejection, cross-branch and unauthorized replay checks.
+- This is disposable PostgreSQL validation only. Offline checkout remains unwired and disabled; no production migrations, sales, stock, ledger, Auth, Edge Functions, settings or payment records were changed. Full Supabase baseline/staging verification and explicit owner approval are still required.
+
+- The dedicated tax-enabled offline integration workflow is also installed on the stacked base branch so GitHub can load it for the child PR. It is gated to pull requests targeting this subscription stack and runs the full Node suite, application build, tax migrations, offline guard migration and canonical RPC acceptance SQL in disposable PostgreSQL.
+
+- First combined tax/offline workflow attempt passed the complete Node regression suite and application build, then exposed a fixture filename mismatch in the PR-local workflow. The branch now points to the tax-enabled fixture file, matching the gated workflow on the stacked base; the earlier failure is not counted as a passing SQL run.
+
+
+## Read-only production Supabase readiness preflight — 2026-12-29
+
+- Production project `aislofgcolnmkredddab` is active/healthy. No write query, migration, Auth change, Edge Function deployment, or data mutation was performed.
+- Branch integrity aggregates: products, sales, purchases, customers, expenses, suppliers and cash-register transactions have **0 missing branch IDs and 0 invalid business/branch pairs**. There are **0 businesses without an active default branch** and **0 duplicate active branch/user pairs**. One active branch currently has no active staff assignment; business-admin cross-branch access may still apply, so verify intended staff assignment before that branch is used operationally.
+- Production already has the atomic POS RPC, business transaction idempotency table and cash-ledger payment linkage. Its live POS RPC includes current branch sales-create/discount permission checks, customer contact fields and receipt-ledger evidence checks.
+- POS tax columns and subscription/device/payment tables are **not present in production**; this matches the fact that tax/subscription migrations remain draft-only and were not applied.
+- Supabase records 51 applied migrations while the repository mainline contains 76 migration files. 29 local filenames do not have exact migration-name matches in the applied ledger, although many corresponding core tables/RPCs are already present. Treat this as a migration-baseline/name reconciliation task—not proof that every unmatched migration is unapplied. Do not run a blanket `db push` or apply migrations until each file is mapped to the live schema and migration history.
+- This preflight does not change the Draft/approval boundary for billing, tax, stock, financial or offline replay migrations.
+
+
 ## Production subscription/licensing security finding — 2026-12-29 (read-only)
 
 - Supabase Security Advisor reports 35 authenticated-callable `SECURITY DEFINER` functions plus leaked-password protection disabled. Most listed transaction RPCs are intentional authenticated entry points with explicit `auth.uid()`, business/branch permission and idempotency checks; do **not** bulk-revoke all 35 or the live POS/inventory flows may break. Password-protection configuration also remains a separate owner-controlled Auth setting.
@@ -1665,7 +1686,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #248 migration `202612270006_additional_paid_shop_licensing.sql` closes this legacy unmetered RPC and installs group-owner/idempotent paid additional-shop creation; its PostgreSQL acceptance test explicitly verifies authenticated/anon cannot execute legacy `create_business(text)` and cannot directly insert businesses. This migration remains draft-only and is **not applied**.
 - Treat this as a production licensing/security blocker before public shop registration is opened more widely. No live database, Auth setting, user, subscription, or data was changed during this audit. Applying the migration requires isolated rollout review and explicit owner approval.
 
+- The offline/tax child branch is synchronized with the latest owner/subscription base, including the read-only finding that the production legacy `create_business(text)` RPC remains unmetered until PR #248 migration 006 is explicitly approved and applied. No live change was made.
+
+
 - Additional live store-credit permission gap: current production `issue_customer_store_credit` and `redeem_customer_store_credit` are SECURITY DEFINER RPCs that check broad branch `create` access but do not enforce the separate customer-module `issue_store_credit` / `redeem_store_credit` permissions. PR #248's migration `202612260003_customer_store_credit_module_permissions.sql` adds those module-specific checks and PostgreSQL tests; it is not applied to production. Do not enable staff store-credit actions for untrusted roles until that migration is owner-approved and deployed with the matching app permission UI.
+
+- Synchronized this offline/tax child branch with the latest subscription base, including the read-only finding that production store-credit issue/redeem RPCs still use broad branch create access until PR #248 migration 003 is approved and applied. No production change was made.
 
 
 ## Executed owner/subscription rollout preflight — 2026-12-29 (read-only)
@@ -1676,9 +1702,18 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - **PASS (8):** baseline group/business membership tables, businesses.group_id, branch/module permission helper, transaction idempotency table, branches/memberships, payment-to-cash-ledger evidence, and branch data integrity checks.
 - No production DDL, migration, Auth setting, Edge Function, data write or paid resource was used. This diagnostic is intended as a repeatable preflight before any future production migration window.
 
+- Synced the child offline/tax branch with the executed production rollout preflight: two concrete licensing/store-credit permission blockers remain, while baseline branch and ledger integrity checks passed. All database findings were read-only; no production changes were made.
+
 
 ### Latest subscription stack CI checkpoint — 2026-12-29
 
 - Exact branch head: `e25b5e686ee357ed93bfbbf3b3c3aa7febb8eba9`.
 - **9/9 workflows PASS:** subscription client Node suite + build; subscription/payment/device PostgreSQL integration; subscription review Deno; POS tax/split tender Node + PostgreSQL; customer store-credit PostgreSQL; paid white-label PostgreSQL; customer financial visibility Deno; Business Agent Deno.
 - The executed production rollout preflight remains read-only: 2 security blockers, 6 expected not-deployed features, 8 baseline/data-integrity checks passed. No live changes or paid resources.
+
+
+### Latest offline POS + tax stack CI checkpoint — 2026-12-29
+
+- Previous exact head `bb4fae3f02521858bd15ad380e178757d04af23f`: **4/4 workflows PASS** — full Node regression suite, Vite build, subscription PostgreSQL + Deno, and tax-enabled canonical offline POS PostgreSQL integration.
+- The test executed the canonical current POS/return/exchange RPCs with current hardening, applied tax foundation + tax-aware returns/exchanges + offline replay guard in order, and verified GST 10% exclusive totals and persisted sale/payment/cash-ledger/stock evidence.
+- Current child branch is synchronized to subscription base head `3f97ad7b69ba0c4aaccbb66a475bc20efdd697f6`; rerun all child checks on the new exact head before considering the checkpoint current.
