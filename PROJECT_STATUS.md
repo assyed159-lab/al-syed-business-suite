@@ -1539,3 +1539,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a regression test simulating a business switch during the `syncing` write; it asserts zero network submissions and a safe return to pending.
 - Branch: `fix/offline-pos-identity-switch-before-replay-20261229`; changes are isolated from the subscription/owner PR stack. CI must pass on the exact PR head before considering this fix complete.
 - This is a client-side safety fix only. The runner remains unwired; offline checkout stays disabled pending full-schema reconciliation validation and owner approval. No production database, stock, sales, payment, Auth, or paid resource changed.
+
+
+## Offline POS canonical atomic-RPC integration test — 2026-12-29
+
+- Added a stronger disposable PostgreSQL integration path for the dormant offline replay candidate. Unlike the existing minimal fixture, this path extracts the canonical current-main `commit_pos_sale`, return and exchange RPC definitions from their migration sources, applies current POS hardening/permission transformations, then applies the candidate `commit_offline_pos_sale` migration.
+- The new fixture uses business/branch/admin records and a scoped branch permission helper rather than the prior always-true helper and mocked sale RPC. The integration test now verifies actual canonical sale, sale-item, payment and cash-ledger rows, authoritative invoice/sale IDs, stock deduction, idempotent retry after later price change, stale-price rejection before registry writes, fractional jewelry quantity, voucher rejection, cross-branch product rejection and unauthorized replay denial.
+- Workflow: `.github/workflows/offline-pos-full-rpc-check.yml`; migration remains a candidate only and runs solely in an ephemeral GitHub Actions PostgreSQL service.
+- This is test-harness work only. It does not connect the client replay runner, enable offline checkout, apply any production migration, or modify live sales/stock/ledger data. Full-schema staging and owner approval remain mandatory before any live rollout.
