@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - main
+      - feature/owner-registration-trial-staff-voucher-stack-20261228
   pull_request:
     branches:
       - main
+      - feature/staff-voucher-module-permissions-current-main-port-20261228
   workflow_dispatch:
 
 permissions:
