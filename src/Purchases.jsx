@@ -365,6 +365,71 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
     }
   };
 
+  const visiblePurchases = useMemo(() => {
+    const query = purchaseHistorySearch.trim().toLowerCase();
+    return purchases.filter(p => {
+      const matchesSearch = !query || [p.supplier, p.invoiceNo, p.date].some(value => String(value || "").toLowerCase().includes(query));
+      const outstanding = Number(p.remaining || 0) > 0.009;
+      const matchesBalance = purchaseHistoryFilter === "all" || (purchaseHistoryFilter === "due" ? outstanding : !outstanding);
+      return matchesSearch && matchesBalance;
+    }).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  }, [purchases, purchaseHistorySearch, purchaseHistoryFilter]);
+
+  const visiblePayments = useMemo(() => {
+    const query = paymentHistorySearch.trim().toLowerCase();
+    return payments.filter(payment => {
+      const matchesSearch = !query || [payment.supplier, payment.date, payment.method].some(value => String(value || "").toLowerCase().includes(query));
+      const method = String(payment.method || "cash").toLowerCase();
+      const matchesMethod = paymentMethodFilter === "all" || method === paymentMethodFilter;
+      return matchesSearch && matchesMethod;
+    }).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  }, [payments, paymentHistorySearch, paymentMethodFilter]);
+
+  function downloadHistoryCsv(rows, prefix) {
+    if (cloudStatus !== "ready" || rows.length <= 1) return;
+    const blob = new Blob([buildCsv(rows)], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const dateLabel = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    link.download = "al-syed-" + prefix + "-" + (branchId || "branch") + "-" + dateLabel + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportVisiblePayments() {
+    const rows = [
+      ["Payment Date", "Supplier", "Amount (PKR)", "Payment Method", "Allocated Invoices"],
+      ...visiblePayments.map(payment => [
+        payment.date || "",
+        payment.supplier || "",
+        Number(payment.amount || 0),
+        String(payment.method || "cash").toUpperCase(),
+        (payment.allocations || []).map(allocation => allocation.invoiceNo).filter(Boolean).join("; ")
+      ])
+    ];
+    downloadHistoryCsv(rows, "supplier-payments");
+  }
+
+  function exportVisiblePurchases() {
+    const rows = [
+      ["Purchase Date", "Invoice", "Supplier", "Item Count", "Total (PKR)", "Paid (PKR)", "Remaining (PKR)", "Payment Detail Status"],
+      ...visiblePurchases.map(purchase => [
+        purchase.date || "",
+        purchase.invoiceNo || "",
+        purchase.supplier || "",
+        Number(purchase.items?.length || 0),
+        Number(purchase.total || 0),
+        Number(purchase.paid || 0),
+        Number(purchase.remaining || 0),
+        Number(purchase.paymentDetailGap || 0) > 0.01 ? "Earlier payment detail unavailable" : "Recorded"
+      ])
+    ];
+    downloadHistoryCsv(rows, "purchases");
+  }
+
   return (
     <div className="purchase-page">
       <style>{`
@@ -641,71 +706,6 @@ export default function Purchases({ branchId = "", branchIsDefault = false, canC
 }
 
 function Field({ label, value, onChange, placeholder, type = "text", min, step }) {
-  const visiblePurchases = useMemo(() => {
-    const query = purchaseHistorySearch.trim().toLowerCase();
-    return purchases.filter(p => {
-      const matchesSearch = !query || [p.supplier, p.invoiceNo, p.date].some(value => String(value || "").toLowerCase().includes(query));
-      const outstanding = Number(p.remaining || 0) > 0.009;
-      const matchesBalance = purchaseHistoryFilter === "all" || (purchaseHistoryFilter === "due" ? outstanding : !outstanding);
-      return matchesSearch && matchesBalance;
-    }).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-  }, [purchases, purchaseHistorySearch, purchaseHistoryFilter]);
-
-  function downloadHistoryCsv(rows, prefix) {
-    if (cloudStatus !== "ready" || rows.length <= 1) return;
-    const blob = new Blob([buildCsv(rows)], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    const dateLabel = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
-    link.download = "al-syed-" + prefix + "-" + (branchId || "branch") + "-" + dateLabel + ".csv";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  }
-
-  function exportVisiblePayments() {
-    const rows = [
-      ["Payment Date", "Supplier", "Amount (PKR)", "Payment Method", "Allocated Invoices"],
-      ...visiblePayments.map(payment => [
-        payment.date || "",
-        payment.supplier || "",
-        Number(payment.amount || 0),
-        String(payment.method || "cash").toUpperCase(),
-        (payment.allocations || []).map(allocation => allocation.invoiceNo).filter(Boolean).join("; ")
-      ])
-    ];
-    downloadHistoryCsv(rows, "supplier-payments");
-  }
-
-  function exportVisiblePurchases() {
-    const rows = [
-      ["Purchase Date", "Invoice", "Supplier", "Item Count", "Total (PKR)", "Paid (PKR)", "Remaining (PKR)", "Payment Detail Status"],
-      ...visiblePurchases.map(purchase => [
-        purchase.date || "",
-        purchase.invoiceNo || "",
-        purchase.supplier || "",
-        Number(purchase.items?.length || 0),
-        Number(purchase.total || 0),
-        Number(purchase.paid || 0),
-        Number(purchase.remaining || 0),
-        Number(purchase.paymentDetailGap || 0) > 0.01 ? "Earlier payment detail unavailable" : "Recorded"
-      ])
-    ];
-    downloadHistoryCsv(rows, "purchases");
-  }
-
-  const visiblePayments = useMemo(() => {
-    const query = paymentHistorySearch.trim().toLowerCase();
-    return payments.filter(payment => {
-      const matchesSearch = !query || [payment.supplier, payment.date, payment.method].some(value => String(value || "").toLowerCase().includes(query));
-      const method = String(payment.method || "cash").toLowerCase();
-      const matchesMethod = paymentMethodFilter === "all" || method === paymentMethodFilter;
-      return matchesSearch && matchesMethod;
-    }).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-  }, [payments, paymentHistorySearch, paymentMethodFilter]);
-
   return (
     <div className="purchase-field">
       <label>{label}</label>

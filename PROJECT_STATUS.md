@@ -1687,3 +1687,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Fresh read-only production catalog query: migration history contains **51 applied migrations**, latest version `20261224104622`; required baseline tables `branches`, `business_members`, `cash_register_transactions`, `sales`, `sale_items`, and `sale_payments` are present; public RPC `commit_offline_pos_sale` is **not present**. The canonical online `commit_pos_sale(uuid, uuid, jsonb)` exists and is SECURITY DEFINER.
 - This confirms offline checkout cannot safely be enabled or wired to production yet: the candidate offline replay RPC is not deployed, and the full ordered migration baseline must be reconciled against the 51 live entries before any migration rollout. Do not use production to test/apply the migration chain. Continue disposable PostgreSQL validation and payload/recovery acceptance tests first.
 - No production writes, migrations, RPC deployments, RLS/Auth changes, sales, stock, ledger, customer balances, payments, or subscription changes were made. No paid resource created. Laptop camera scanner remains disabled; mobile POS and Inventory scanning remain preserved.
+
+
+## Purchases tab white-screen root-cause fix — 2026-12-29
+
+- Reproduced the source-level render failure in `src/Purchases.jsx`: purchase/payment history selectors and CSV export handlers were mistakenly declared inside the shared `Field` input component while the Purchases screen referenced them from its parent scope. This left the parent render with unresolved identifiers and caused the Purchases tab to fail during rendering.
+- Moved the purchase/payment history memoized selectors and CSV export handlers into the `Purchases` component scope. Restored `Field` to a small, state-independent input component. Purchase/stock/payment persistence logic and Supabase operations were not changed.
+- Added `tests/purchases-tab-scope.test.js` to guard the component scope and prevent the regression.
+- Branch: `fix/purchases-tab-white-screen-20261229`. Awaiting exact-head CI and build verification; no merge or live deployment yet.
+- No production database, stock, sales, supplier balances, cash ledger, payments, Auth/RLS, or subscription data was changed. No paid services/resources created.
