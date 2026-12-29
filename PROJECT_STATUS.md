@@ -1703,3 +1703,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - No production DDL, migration, Auth setting, Edge Function, data write or paid resource was used. This diagnostic is intended as a repeatable preflight before any future production migration window.
 
 - Synced the child offline/tax branch with the executed production rollout preflight: two concrete licensing/store-credit permission blockers remain, while baseline branch and ledger integrity checks passed. All database findings were read-only; no production changes were made.
+
+
+### Latest subscription stack CI checkpoint — 2026-12-29
+
+- Exact branch head: `e25b5e686ee357ed93bfbbf3b3c3aa7febb8eba9`.
+- **9/9 workflows PASS:** subscription client Node suite + build; subscription/payment/device PostgreSQL integration; subscription review Deno; POS tax/split tender Node + PostgreSQL; customer store-credit PostgreSQL; paid white-label PostgreSQL; customer financial visibility Deno; Business Agent Deno.
+- The executed production rollout preflight remains read-only: 2 security blockers, 6 expected not-deployed features, 8 baseline/data-integrity checks passed. No live changes or paid resources.
