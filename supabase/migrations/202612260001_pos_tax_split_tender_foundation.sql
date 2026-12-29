@@ -73,7 +73,7 @@ $decl$;
   if v_discount > 0 and not public.has_branch_module_access(p_business_id, v_branch_id, 'sales', 'discount', 'create') then
     raise exception 'Sales discount permission required';
   end if;
-  v_discounted_amount := round(v_subtotal - v_discount, 2);
+  v_total := round(v_subtotal - v_discount, 2);
   v_loyalty_points := case when v_customer_id is null then 0 else floor(v_total / 100)::integer end;
   v_applied := least(v_received, v_total);
   v_change := greatest(v_received - v_total, 0);
@@ -82,6 +82,9 @@ $decl$;
 $old$;
   v_new_totals text := $new$
   v_discount := round(v_manual_discount + v_voucher_discount, 2);
+  if v_discount > 0 and not public.has_branch_module_access(p_business_id, v_branch_id, 'sales', 'discount', 'create') then
+    raise exception 'Sales discount permission required';
+  end if;
   v_discounted_amount := round(v_subtotal - v_discount, 2);
 
   select coalesce(bs.pos_tax_enabled, false),
