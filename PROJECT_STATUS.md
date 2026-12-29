@@ -1590,3 +1590,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #252 is mergeable but remains Draft. At this checkpoint the dedicated PostgreSQL workflow and full build/regression workflows were still running; do not treat them as passed until exact-head conclusions are confirmed.
 - No production ACL, RPC, database, Auth, subscription, business, stock, customer, or payment changes were made. Before rollout, confirm no external legacy client depends on the RPC, complete staged schema verification, and obtain explicit owner approval.
 - Main documentation update follows; all changes remain zero-cost and use existing GitHub/Supabase resources only.
+
+## Legacy business-creation RPC containment verification — 2026-12-29
+
+- PR #252 exact proposed code head a0047aad4889f44b4e2525fa6f3975c1682966de passed all 10 distinct workflows: dedicated PostgreSQL ACL integration, full Node/Vite/PWA build, inventory permission PostgreSQL, cloud stock transfer, cloud backup export, support-ticket RLS, branch-scoped financial RLS, business-settings RLS, voucher Pakistan expiry, and offline POS reconciliation. A duplicate push/PR execution of the dedicated ACL workflow also passed.
+- Dedicated PostgreSQL test proves anon and authenticated lack EXECUTE on public.create_business(text), service_role retains server-side EXECUTE, authenticated execution is denied, and no unauthorized business row is created.
+- PR #252 remains Draft and mergeable. No migration or ACL change has been applied to live Supabase. External legacy callers still need confirmation, and full schema/history reconciliation plus explicit owner approval remain required before production rollout.
+- Main documentation commit c02e199aed63f058012614209b8a377987387972 passed Build #2243 and Pages Deploy #942. The live app remains available; this was a documentation-only main-branch update.
+- No production Auth, business, subscription, stock, customer, payment, or database records changed. No paid resources used.
