@@ -388,6 +388,28 @@ async function completeSession(auth) {
   return session;
 }
 
+export async function signUpBusinessOwner({ name, businessName, email, password }) {
+  const cleanName = String(name || "").trim();
+  const cleanBusinessName = String(businessName || "").trim();
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (cleanName.length < 2) throw new Error("Owner name kam az kam 2 characters ka hona chahiye.");
+  if (cleanBusinessName.length < 2 || cleanBusinessName.length > 120) throw new Error("Business name 2 se 120 characters ke darmiyan hona chahiye.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw new Error("Email address durust enter karein.");
+  if (String(password || "").length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const auth = await request(`/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`, {
+    method: "POST",
+    body: JSON.stringify({ email: cleanEmail, password, data: {
+      full_name: cleanName, business_name: cleanBusinessName,
+      group_name: "Al Syed Group", onboarding_type: "business_owner"
+    } })
+  });
+  if (auth?.access_token && auth?.user?.id) {
+    return { session: await completeSession(auth), message: "Account aur business setup ho gaya." };
+  }
+  return { session: null, message: "Account request submit ho gayi. Email confirmation link open karein. Confirmation ke baad first business aur 14-day trial automatically create hoga; phir isi email aur password se login karein." };
+}
+
 export async function signInWithEmail(email, password) {
   if (!email?.trim() || !password) {
     throw new Error("Email aur password dono zaroori hain.");
@@ -2375,4 +2397,14 @@ export async function askBusinessAgent({ message, branchId, context = {} }) {
     },
     session.access_token
   );
+}
+
+export async function getBusinessSubscription() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) return null;
+  const rows = await request(
+    `/rest/v1/business_subscriptions?select=plan_code,status,trial_started_at,trial_ends_at,max_devices&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {}, session.access_token
+  );
+  return Array.isArray(rows) ? (rows[0] || null) : null;
 }
