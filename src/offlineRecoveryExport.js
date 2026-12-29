@@ -1,6 +1,6 @@
 const EXPORT_FORMAT = "al-syed-offline-pos-recovery";
 const EXPORT_VERSION = 1;
-const PAYMENT_METHODS = new Set(["cash", "card", "jazzcash", "easypaisa", "other"]);
+const PAYMENT_METHODS = new Set(["cash", "card", "jazzcash", "easypaisa", "bank", "other"]);
 
 export function createOfflineRecoveryExport({
   businessId,
@@ -68,7 +68,8 @@ export function createOfflineRecoveryExport({
       throw new Error("Recovery export mein subtotal product quantities aur prices se match nahi karta.");
     }
 
-    const paymentMethod = String(sale.sale.paymentMethod || "cash").toLowerCase();
+    const paymentMethodInput = String(sale.sale.paymentMethod || "cash").trim().toLowerCase();
+    const paymentMethod = paymentMethodInput === "bank transfer" ? "bank" : paymentMethodInput;
     if (!PAYMENT_METHODS.has(paymentMethod)) {
       throw new Error("Recovery export mein payment method supported nahi.");
     }
