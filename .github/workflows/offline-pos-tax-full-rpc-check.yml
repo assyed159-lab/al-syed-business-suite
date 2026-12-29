@@ -34,6 +34,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install application dependencies
+        run: npm install
+      - name: Run complete Node regression suite
+        run: npm test
+      - name: Build application
+        run: npm run build
       - name: Generate canonical POS RPC fixture from current migration source
         run: node supabase/tests/prepare_pos_tax_rpc_fixture.mjs
       - name: Prepare disposable canonical POS database fixture
