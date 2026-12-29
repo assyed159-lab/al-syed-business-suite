@@ -1753,3 +1753,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Exact integration head `0c4acb5108456333574b554f5caf5df211439b4f`: **13/13 workflows passed**, including build, Customer Store Credit permission PostgreSQL, POS tax/split tender unit tests, POS tax migration + checkout/return/exchange PostgreSQL behavior, offline POS reconciliation, inventory permission, branch financial RLS, cloud backup, stock transfer, voucher expiry, support tickets, business settings RLS, and Edge Function Deno checks.
 - PR #264 is ready for review but intentionally not merged/deployed. Production migrations/RLS/grants and financial/POS behavior remain gated for explicit owner approval after review. Production Supabase database and business data remain unchanged.
 - No paid services/resources used.
+
+
+## Production Supabase read-only security/performance review — 2026-12-29
+
+- Read-only production audit only; no schema, data, RLS, grants, RPC, Auth, or business records were changed.
+- Confirmed current production RLS still allows generic branch-view SELECT on `customer_store_credits` and `customer_store_credit_transactions`; PR #264's proposed `customers.view_financials` policies specifically close this visibility gap. Customer table column grants currently include `loyalty_points` and `idempotency_key`; PR #264 explicitly revokes those two column privileges and grants the intended profile fields. The migration remains unapplied.
+- Production security advisor baseline: 35 authenticated-callable SECURITY DEFINER functions (includes existing financial/inventory RPC endpoints, including customer credit and POS); 2 RLS-enabled tables without direct policies (`business_transaction_requests`, `supplier_payments`); 1 Auth leaked-password-protection warning; 5 multiple-permissive-policy notices. These are audit findings, not evidence by themselves of an exploitable issue; each RPC and RPC-only table must be reviewed against its internal authorization and intended access model before remediation.
+- Performance advisor baseline: 46 unindexed foreign-key notices and 22 unused-index notices. No indexes were dropped or added; unused-index observations are not sufficient reason to remove indexes, especially on a low-traffic project.
+- PR #264's disposable PostgreSQL checks remain green (13/13 at its verified head). Production rollout remains gated pending explicit owner approval. No paid services/resources used.
