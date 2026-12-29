@@ -41,7 +41,8 @@ test("cloud inventory fetches all stock movements in stable ascending pages then
   assert.match(source, /products\?select=\*&business_id=eq\.\$\{business\}&branch_id=eq\.\$\{branch\}&is_active=eq\.true&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
   assert.match(source, /product_categories\?select=id,name,created_at&business_id=eq\.\$\{business\}&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
   assert.match(source, /stock_movements\?select=\*&business_id=eq\.\$\{business\}&branch_id=eq\.\$\{branch\}&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
-  assert.match(source, /customers\?select=\*&business_id=eq\.\$\{encodeURIComponent\(session\.business_id\)\}&branch_id=eq\.\$\{encodeURIComponent\(branchId\)\}&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
+  assert.match(source, /customers\?select=\$\{customerColumns\}&business_id=eq\.\$\{encodeURIComponent\(session\.business_id\)\}&branch_id=eq\.\$\{encodeURIComponent\(branchId\)\}&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
+  assert.match(source, /const customerColumns = "id,business_id,branch_id,name,phone,address,membership,notes,created_at"/);
   assert.match(source, /vouchers\?select=\*&business_id=eq\.\$\{encodeURIComponent\(session\.business_id\)\}&branch_id=eq\.\$\{encodeURIComponent\(branchId\)\}&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
   assert.match(source, /suppliers\?select=\*&business_id=eq\.\$\{encodeURIComponent\(session\.business_id\)\}&branch_id=eq\.\$\{encodeURIComponent\(branchId\)\}&order=created_at\.asc,id\.asc&limit=\$\{limit\}&offset=\$\{offset\}/);
   assert.match(source, /movementRows\.slice\(\)\.reverse\(\)/);

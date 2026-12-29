@@ -726,7 +726,7 @@ const CLOUD_BACKUP_TABLES = [
   { table: "cash_register_transactions", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "customer_store_credit_transactions", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "customer_store_credits", scope: "business", filter: "business_id", order: "id.asc" },
-  { table: "customers", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "customers", scope: "business", filter: "business_id", order: "id.asc", select: "id,business_id,branch_id,name,phone,address,membership,notes,created_at" },
   { table: "expenses", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "product_categories", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "products", scope: "business", filter: "business_id", order: "id.asc" },
@@ -770,7 +770,7 @@ export async function getCloudBusinessBackup() {
       const requestLimit = page === maxPagesPerTable ? 1 : pageSize;
       const path = config.rpc
         ? `/rest/v1/rpc/${config.rpc}`
-        : `/rest/v1/${config.table}?select=*&${config.filter}=eq.${encodeURIComponent(filterValue)}&order=${config.order}&limit=${requestLimit}&offset=${offset}`;
+        : `/rest/v1/${config.table}?select=${config.select || "*"}&${config.filter}=eq.${encodeURIComponent(filterValue)}&order=${config.order}&limit=${requestLimit}&offset=${offset}`;
       const options = config.rpc
         ? {
             method: "POST",
@@ -1324,8 +1324,9 @@ export async function getCloudBranchCustomers(branchId) {
     throw new Error("Offline session mein cloud customers load nahi ho sakte.");
   }
 
+  const customerColumns = "id,business_id,branch_id,name,phone,address,membership,notes,created_at";
   const rows = await fetchAllPages(({ offset, limit }) => request(
-    `/rest/v1/customers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
+    `/rest/v1/customers?select=${customerColumns}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
   ));
