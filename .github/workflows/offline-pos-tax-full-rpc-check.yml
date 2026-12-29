@@ -47,7 +47,7 @@ jobs:
       - name: Generate canonical POS RPC fixture from current migration source
         run: node supabase/tests/prepare_pos_tax_rpc_fixture.mjs
       - name: Prepare disposable canonical POS database fixture
-        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_full_rpc_fixture.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_tax_full_rpc_fixture.sql
       - name: Apply tax and split-tender checkout migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612260001_pos_tax_split_tender_foundation.sql
       - name: Apply tax-aware returns and exchanges migration
