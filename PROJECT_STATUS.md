@@ -1608,3 +1608,5 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Preserved immutable checkout snapshots and idempotency keys; SQL replay validates every payment event against its sale-payment and cash-ledger evidence. Split-tender allocations are validated server-side, cannot exceed invoice total, and physical cash must cover the cash allocation.
 - Added utility/receipt breakdown helpers, Settings/POS/Reports/Invoice/WhatsApp UI updates, ordered disposable PostgreSQL migrations and behavior tests. CI workflows are enabled on this stacked branch and its base.
 - Not shop-ready until combined Node/build, PostgreSQL migration and transaction behavior checks pass, then POS/returns/cash-register acceptance is completed in the actual shop. No production financial logic or database was changed.
+
+- POS CI repair: restored three pre-existing receipt/WhatsApp utility files from the current stack before applying POS tax diffs; the first partial-file port had dropped unchanged exports/imports. Dedicated POS utility tests had passed; full Node suite is being rerun after restoring complete files.
