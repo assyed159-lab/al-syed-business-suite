@@ -1565,3 +1565,5 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Selectively ported device licensing, payment requests/review, additional paid shops and trusted manual cash-shop registration onto the current owner-onboarding + staff-voucher stack.
 - Preserved current owner registration migration 001 and current staff/voucher code while adding subscription UI, device activation, secure invitation password setup, server-side payment review, migrations 002–007 and disposable PostgreSQL coverage.
 - New integration remains Draft and must pass exact-head build, Node, PostgreSQL and Deno checks. No production migration, Auth setting, Edge Function deployment, payment approval, subscription, customer data or paid resource was changed. Production rollout remains owner-approval-gated.
+
+- CI trigger checkpoint: integration branch created; exact-head workflows requested for validation.
