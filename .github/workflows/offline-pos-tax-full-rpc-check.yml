@@ -3,7 +3,7 @@ name: Offline POS Tax-Enabled Full Atomic RPC Integration Check
 on:
   pull_request:
     branches:
-      - feature/owner-registration-trial-staff-voucher-stack-20261228
+      - feature/subscription-licensing-current-owner-voucher-stack-20261229
   workflow_dispatch:
 
 permissions:
