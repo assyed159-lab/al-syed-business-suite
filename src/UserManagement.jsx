@@ -49,6 +49,7 @@ const initialPermissions = () => ({
   expenses: { create: false },
   supplier_payments: { create: false },
   customer_payments: { create: false },
+  customers: { view_financials: false, issue_store_credit: false, redeem_store_credit: false },
   cash_register: { view: false, request_cash_in: false, request_cash_out: false, approve: false, reject: false },
   reports: { view: false, export: false },
   vouchers: { view: false, create: false, edit: false, delete: false, redeem: false }
@@ -226,6 +227,23 @@ export default function UserManagement({ branches = [] }) {
             ))}
           </div>
 
+
+          <strong>Customer Financial & Store Credit permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Customer financial details dekhne ke liye View Customer Financials on hona zaroori hai. Issue aur Redeem alag actions hain aur unke liye bhi view permission ke saath apna toggle on karein.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {[
+              ["view_financials", "View Customer Financials"],
+              ["issue_store_credit", "Issue Store Credit"],
+              ["redeem_store_credit", "Redeem Store Credit"]
+            ].map(([permission, label]) => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input type="checkbox" checked={cloudPermissions.customers?.[permission] === true}
+                  onChange={event => setCloudPermissions(current => ({...current, customers: {...(current.customers || {}), [permission]: event.target.checked}}))}
+                  aria-label={label} />
+                {label}
+              </label>
+            ))}
+          </div>
 
           <strong>Cash Register permissions</strong>
           <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Cash In request, Cash Out request, approval aur rejection alag controls hain. Approval sirf trusted manager ko dein; opening balance aur daily closing admin-only rahenge.</p>

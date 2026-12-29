@@ -1,0 +1,23 @@
+name: Subscription Client Build and Node Tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies without generating an untracked lockfile
+        run: npm install --no-package-lock
+      - name: Run complete Node test suite
+        run: npm test
+      - name: Build application
+        run: npm run build

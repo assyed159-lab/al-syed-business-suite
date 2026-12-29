@@ -100,6 +100,7 @@ Deno.serve(async (req: Request) => {
   }
   const cashRegisterActions = ["view", "request_cash_in", "request_cash_out", "approve", "reject"];
   const reportsActions = ["view", "export"];
+  const customerStoreCreditActions = ["view_financials", "issue_store_credit", "redeem_store_credit"];
   const voucherActions = ["view", "create", "edit", "delete", "redeem"];
   if (input.permissions?.sales && typeof input.permissions.sales === "object" && !Array.isArray(input.permissions.sales)) {
     const salesInput = input.permissions.sales as Record<string, unknown>;
@@ -129,6 +130,13 @@ Deno.serve(async (req: Request) => {
     );
   }
 
+
+  if (input.permissions?.customers && typeof input.permissions.customers === "object" && !Array.isArray(input.permissions.customers)) {
+    const customerInput = input.permissions.customers as Record<string, unknown>;
+    permissions.customers = Object.fromEntries(
+      customerStoreCreditActions.map((key) => [key, customerInput[key] === true]),
+    );
+  }
 
   const callerClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -190,9 +198,13 @@ Deno.serve(async (req: Request) => {
   );
 
   if (assignmentError || assignment?.success !== true) {
+    // The invitation may already have been emailed. Revoke the newly-created
+    // Auth identity so an unassigned account cannot accept a broken invitation.
+    const { error: cleanupError } = await adminClient.auth.admin.deleteUser(invited.user.id);
     return json(500, {
-      error: "Invitation was created, but secure business/branch assignment failed. Ask an administrator to reconcile the pending invitation.",
-      invitedUserId: invited.user.id,
+      error: cleanupError
+        ? "Staff assignment failed and the pending invitation could not be revoked. An administrator must reconcile this account before retrying."
+        : "Staff assignment failed. The pending invitation was revoked; resolve the assignment issue before retrying.",
     }, origin);
   }
 

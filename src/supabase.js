@@ -349,10 +349,9 @@ export async function switchActiveBusiness(businessId) {
   if (profile.business_id !== targetId) {
     throw new Error("Is account ko selected business ka access nahi hai.");
   }
-  const nextSession = { ...session, ...profile, offline: false, session_status: "online" };
+  const nextSession = await establishBusinessDeviceSession({ ...session, ...profile, offline: false, session_status: "online" });
   saveActiveBusinessSelection(session.user.id, targetId);
   localStorage.removeItem("alsyed_suite_selected_branch");
-  saveSession(nextSession);
   window.dispatchEvent(new CustomEvent("businessContextChanged", { detail: { businessId: targetId } }));
   return nextSession;
 }
@@ -377,14 +376,67 @@ async function completeSession(auth) {
       email: auth.user.email || null
     },
     email: auth.user.email || null,
-    platform_admin: auth.user.app_metadata?.platform_admin === true,
-    ...profile
+    ...profile,
+    platform_admin: auth.user.app_metadata?.platform_admin === true
   };
 
-  saveSession(session);
+  const activatedSession = await establishBusinessDeviceSession(session);
   localStorage.removeItem(LEGACY_SESSION_KEY);
   localStorage.removeItem("alsyed_suite_users");
 
+  return activatedSession;
+}
+
+function clearSupabaseAuthRedirectHash() {
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+}
+
+let authRedirectInFlight = null;
+
+export function consumeSupabaseAuthRedirect() {
+  if (!authRedirectInFlight) {
+    authRedirectInFlight = (async () => {
+      const parsed = parseSupabaseAuthRedirect(window.location.hash);
+      if (!parsed) return null;
+      if (parsed.error) {
+        clearSupabaseAuthRedirectHash();
+        throw new Error(parsed.error);
+      }
+      const authUser = await request("/auth/v1/user", { method: "GET" }, parsed.accessToken);
+      const auth = {
+        access_token: parsed.accessToken,
+        refresh_token: parsed.refreshToken,
+        expires_in: parsed.expiresIn,
+        token_type: parsed.tokenType,
+        user: authUser
+      };
+      if (parsed.type === "invite" || parsed.type === "recovery") {
+        // Do not persist an invitation/recovery session until the owner has
+        // successfully chosen a password. The fragment remains available for retry.
+        return { type: parsed.type, auth };
+      }
+      const session = await completeSession(auth);
+      clearSupabaseAuthRedirectHash();
+      return { type: parsed.type, session };
+    })().finally(() => { authRedirectInFlight = null; });
+  }
+  return authRedirectInFlight;
+}
+
+export async function setCurrentUserPassword(password, auth) {
+  const cleanPassword = String(password || "");
+  if (cleanPassword.length < 8 || cleanPassword.length > 128) {
+    throw new Error("Password 8 se 128 characters ke darmiyan hona chahiye.");
+  }
+  if (!auth?.access_token || !auth?.refresh_token || !auth?.user?.id) {
+    throw new Error("Invitation session expire ho gayi. Email invitation dobara open karein.");
+  }
+  await request("/auth/v1/user", {
+    method: "PUT",
+    body: JSON.stringify({ password: cleanPassword })
+  }, auth.access_token);
+  const session = await completeSession(auth);
+  clearSupabaseAuthRedirectHash();
   return session;
 }
 
@@ -592,8 +644,7 @@ export async function restoreSession() {
       session_status: "online"
     };
 
-    saveSession(restored);
-    return restored;
+    return await establishBusinessDeviceSession(restored);
   } catch (error) {
     if (isNetworkError(error)) {
       return offlineSession;
@@ -646,7 +697,11 @@ function mapCloudBusinessSettings(row) {
     currency: row.currency || null,
     dateFormat: row.date_format || null,
     invoiceFooter: row.invoice_footer ?? null,
-    receiptMessage: row.receipt_message ?? null
+    receiptMessage: row.receipt_message ?? null,
+    taxEnabled: row.pos_tax_enabled === true,
+    taxRate: Number(row.pos_tax_rate || 0),
+    taxLabel: row.pos_tax_label || "Tax",
+    taxMode: row.pos_tax_mode === "inclusive" ? "inclusive" : "exclusive"
   };
 }
 
@@ -678,7 +733,11 @@ export async function getCloudBusinessSettings() {
     currency: null,
     dateFormat: null,
     invoiceFooter: null,
-    receiptMessage: null
+    receiptMessage: null,
+    taxEnabled: false,
+    taxRate: 0,
+    taxLabel: "Tax",
+    taxMode: "exclusive"
   };
 }
 
@@ -698,6 +757,10 @@ export async function saveCloudBusinessSettings(settings) {
   const dateFormat = String(settings?.dateFormat || "DD/MM/YYYY").trim();
   const invoiceFooter = String(settings?.invoiceFooter || "").trim();
   const receiptMessage = String(settings?.receiptMessage || "").trim();
+  const taxEnabled = settings?.taxEnabled === true;
+  const taxRate = Number(settings?.taxRate || 0);
+  const taxLabel = String(settings?.taxLabel || "Tax").trim() || "Tax";
+  const taxMode = settings?.taxMode === "inclusive" ? "inclusive" : "exclusive";
 
   if (!businessName || businessName.length > 150) {
     throw new Error("Business name 1 se 150 characters ka hona chahiye.");
@@ -710,6 +773,9 @@ export async function saveCloudBusinessSettings(settings) {
   }
   if (!["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"].includes(dateFormat)) {
     throw new Error("Selected date format supported nahi hai.");
+  }
+  if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100 || taxLabel.length > 40) {
+    throw new Error("Tax rate 0 se 100 aur tax label 40 characters tak hona chahiye.");
   }
 
   const rows = await request(
@@ -726,6 +792,10 @@ export async function saveCloudBusinessSettings(settings) {
         date_format: dateFormat,
         invoice_footer: invoiceFooter,
         receipt_message: receiptMessage,
+        pos_tax_enabled: taxEnabled,
+        pos_tax_rate: taxRate,
+        pos_tax_label: taxLabel,
+        pos_tax_mode: taxMode,
         updated_at: new Date().toISOString()
       })
     },
@@ -748,7 +818,7 @@ const CLOUD_BACKUP_TABLES = [
   { table: "cash_register_transactions", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "customer_store_credit_transactions", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "customer_store_credits", scope: "business", filter: "business_id", order: "id.asc" },
-  { table: "customers", scope: "business", filter: "business_id", order: "id.asc" },
+  { table: "customers", scope: "business", filter: "business_id", order: "id.asc", select: "id,business_id,branch_id,name,phone,address,membership,notes,created_at" },
   { table: "expenses", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "product_categories", scope: "business", filter: "business_id", order: "id.asc" },
   { table: "products", scope: "business", filter: "business_id", order: "id.asc" },
@@ -792,7 +862,7 @@ export async function getCloudBusinessBackup() {
       const requestLimit = page === maxPagesPerTable ? 1 : pageSize;
       const path = config.rpc
         ? `/rest/v1/rpc/${config.rpc}`
-        : `/rest/v1/${config.table}?select=*&${config.filter}=eq.${encodeURIComponent(filterValue)}&order=${config.order}&limit=${requestLimit}&offset=${offset}`;
+        : `/rest/v1/${config.table}?select=${config.select || "*"}&${config.filter}=eq.${encodeURIComponent(filterValue)}&order=${config.order}&limit=${requestLimit}&offset=${offset}`;
       const options = config.rpc
         ? {
             method: "POST",
@@ -1346,8 +1416,9 @@ export async function getCloudBranchCustomers(branchId) {
     throw new Error("Offline session mein cloud customers load nahi ho sakte.");
   }
 
+  const customerColumns = "id,business_id,branch_id,name,phone,address,membership,notes,created_at";
   const rows = await fetchAllPages(({ offset, limit }) => request(
-    `/rest/v1/customers?select=*&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
+    `/rest/v1/customers?select=${customerColumns}&business_id=eq.${encodeURIComponent(session.business_id)}&branch_id=eq.${encodeURIComponent(branchId)}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`,
     {},
     session.access_token
   ));
@@ -1358,6 +1429,131 @@ export async function getCloudBranchCustomers(branchId) {
     id: customer.id,
     membership: customer.membership || "Basic"
   })).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+}
+
+
+
+function requireBrandingSession() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Logo branding ke liye online business login zaroori hai.");
+  }
+  if (!["admin", "owner"].includes(String(session.business_role || "").toLowerCase())) {
+    throw new Error("Shop logo sirf business admin change kar sakta hai.");
+  }
+  return session;
+}
+
+export async function getCloudBusinessBranding() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Branding status check karne ke liye online login zaroori hai.");
+  }
+
+  const [entitlements, brandingRows] = await Promise.all([
+    request(
+      `/rest/v1/business_subscriptions?select=plan_code,status,current_period_starts_at,current_period_ends_at,white_label_enabled&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+      {},
+      session.access_token
+    ),
+    request(
+      `/rest/v1/business_branding?select=logo_path,updated_at&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+      {},
+      session.access_token
+    )
+  ]);
+
+  const entitlement = Array.isArray(entitlements) ? entitlements[0] : null;
+  const now = Date.now();
+  const active = Boolean(
+    entitlement &&
+    entitlement.status === "active" &&
+    entitlement.white_label_enabled === true &&
+    (!entitlement.current_period_starts_at || Date.parse(entitlement.current_period_starts_at) <= now) &&
+    Number.isFinite(Date.parse(entitlement.current_period_ends_at || "")) && Date.parse(entitlement.current_period_ends_at) > now
+  );
+  const branding = Array.isArray(brandingRows) ? brandingRows[0] : null;
+  const logoUrl = active && branding?.logo_path
+    ? `${SUPABASE_URL}/storage/v1/object/public/business-logos/${branding.logo_path.split("/").map(encodeURIComponent).join("/")}`
+    : "";
+
+  return {
+    enabled: active,
+    canManage: ["admin", "owner"].includes(String(session.business_role || "").toLowerCase()),
+    planCode: entitlement?.plan_code || "",
+    status: entitlement?.status || "not_subscribed",
+    logoPath: branding?.logo_path || "",
+    logoUrl
+  };
+}
+
+export async function uploadCloudBusinessLogo(file) {
+  const session = requireBrandingSession();
+  if (!(file instanceof Blob)) throw new Error("Valid image file select karein.");
+  const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error("Sirf PNG, JPG ya WEBP logo upload kar sakte hain.");
+  }
+  if (file.size <= 0 || file.size > 1024 * 1024) {
+    throw new Error("Logo file 1 MB se chhoti honi chahiye.");
+  }
+
+  const formData = new FormData();
+  formData.append("business_id", session.business_id);
+  formData.append("file", file, "shop-logo");
+
+  let response;
+  try {
+    response = await fetch(`${SUPABASE_URL}/functions/v1/business-branding-logo`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${session.access_token}`
+      },
+      body: formData
+    });
+  } catch {
+    throw new Error("Logo sanitizer service se connection nahi ho saka.");
+  }
+
+  const raw = await response.text();
+  let body = null;
+  try { body = raw ? JSON.parse(raw) : null; } catch { body = null; }
+  if (!response.ok || body?.success !== true) {
+    throw new Error(body?.message || "Logo upload aur security verification complete nahi ho saki.");
+  }
+  return getCloudBusinessBranding();
+}
+
+export async function removeCloudBusinessLogo() {
+  const session = requireBrandingSession();
+  const brandingRows = await request(
+    `/rest/v1/business_branding?select=logo_path&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {},
+    session.access_token
+  );
+  const logoPath = Array.isArray(brandingRows) ? brandingRows[0]?.logo_path : "";
+  if (!logoPath) return getCloudBusinessBranding();
+
+  // Clear the customer-facing reference first. If Storage cleanup is temporarily
+  // unavailable, the app still falls back to Al Syed branding instead of a
+  // broken image. The admin can safely retry cleanup within this business folder.
+  await request(
+    `/rest/v1/business_branding?business_id=eq.${encodeURIComponent(session.business_id)}`,
+    { method: "PATCH", body: JSON.stringify({ logo_path: null, updated_at: new Date().toISOString() }) },
+    session.access_token
+  );
+
+  await request(
+    "/storage/v1/object/business-logos",
+    {
+      method: "DELETE",
+      body: JSON.stringify({ prefixes: [logoPath] })
+    },
+    session.access_token
+  ).catch(error => console.warn("Removed shop logo object cleanup failed:", error));
+
+  return getCloudBusinessBranding();
 }
 
 
@@ -1526,6 +1722,11 @@ export async function getCloudBranchSales(branchId) {
     manualDiscount: Number(sale.manual_discount || 0),
     voucherDiscount: Number(sale.voucher_discount || 0),
     voucherCode: sale.voucher_code || "",
+    taxableBase: Number(sale.taxable_base || 0),
+    taxAmount: Number(sale.tax_amount || 0),
+    taxRate: Number(sale.tax_rate || 0),
+    taxLabel: sale.tax_label || "Tax",
+    taxMode: sale.tax_mode === "inclusive" ? "inclusive" : "exclusive",
     loyaltyPointsEarned: Number(sale.loyalty_points_earned || 0),
     items: (saleItemsBySale.get(String(sale.id)) || []).map(item => ({
       cloudSaleItemId: item.id,
@@ -1537,6 +1738,8 @@ export async function getCloudBranchSales(branchId) {
       purchasePrice: Number(item.purchase_price || 0),
       quantity: Number(item.quantity || 0),
       discount: Number(item.discount || 0),
+      taxAmount: Number(item.tax_amount || 0),
+      returnedTaxAmount: Number(item.returned_tax_amount || 0),
       total: Number(item.line_total || 0),
       cost: Number(item.line_cost || 0),
       profit: Number(item.line_profit || 0)
@@ -1574,6 +1777,7 @@ export async function getCloudBranchSalesReturns(branchId) {
     customer: row.customer_name || "Walk-in Customer",
     customerId: row.customer_id,
     amount: Number(row.amount || 0),
+    taxAmount: Number(row.tax_amount || 0),
     appliedToDue: Number(row.applied_to_due || 0),
     refundAmount: Number(row.refund_amount || 0),
     refundMethod: row.refund_method || "",
@@ -1589,6 +1793,7 @@ export async function getCloudBranchSalesReturns(branchId) {
       code: item.product_code || "",
       quantity: Number(item.quantity || 0),
       amount: Number(item.amount || 0),
+      taxAmount: Number(item.tax_amount || 0),
       cost: Number(item.cost || 0),
       restock: item.restocked
     }))
@@ -1633,6 +1838,8 @@ export async function getCloudBranchSalesExchanges(branchId) {
     customerId: row.customer_id,
     returnValue: Number(row.return_value || 0),
     replacementValue: Number(row.replacement_value || 0),
+    returnedTaxAmount: Number(row.returned_tax_amount || 0),
+    replacementTaxAmount: Number(row.replacement_tax_amount || 0),
     paymentReceived: Number(row.payment_received || 0),
     paymentMethod: row.payment_method || "",
     customerCredit: Number(row.customer_credit || 0),
@@ -1646,6 +1853,7 @@ export async function getCloudBranchSalesExchanges(branchId) {
       code: item.product_code || "",
       quantity: Number(item.quantity || 0),
       amount: Number(item.line_total || 0),
+      taxAmount: Number(item.tax_amount || 0),
       cost: Number(item.line_cost || 0)
     }))
   }));
@@ -2399,11 +2607,261 @@ export async function askBusinessAgent({ message, branchId, context = {} }) {
   );
 }
 
+function getOrCreateBusinessDeviceId(businessId) {
+  const key = "alsyed_suite_device_" + businessId;
+  let deviceId = localStorage.getItem(key);
+  if (!deviceId) {
+    deviceId = window.crypto?.randomUUID
+      ? window.crypto.randomUUID()
+      : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
+          const random = Math.random() * 16 | 0;
+          return (char === "x" ? random : (random & 3 | 8)).toString(16);
+        });
+    localStorage.setItem(key, deviceId);
+  }
+  return deviceId;
+}
+
+export function getCurrentBusinessDeviceId() {
+  const session = getCurrentSession();
+  return session?.business_id ? getOrCreateBusinessDeviceId(session.business_id) : "";
+}
+
+function getBusinessDeviceName() {
+  const agent = String(navigator.userAgent || "").toLowerCase();
+  if (agent.includes("android")) return "Android device";
+  if (agent.includes("iphone") || agent.includes("ipad")) return "Apple mobile device";
+  if (agent.includes("windows")) return "Windows computer";
+  if (agent.includes("mac")) return "Mac computer";
+  return "Web browser";
+}
+
+async function activateBusinessDevice() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) return null;
+  const deviceId = getOrCreateBusinessDeviceId(session.business_id);
+  return request("/rest/v1/rpc/activate_business_device", {
+    method: "POST",
+    body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_device_id: deviceId,
+      p_device_name: getBusinessDeviceName()
+    })
+  }, session.access_token);
+}
+
+async function establishBusinessDeviceSession(session) {
+  saveSession(session);
+  try {
+    const activation = await activateBusinessDevice();
+    const updated = {
+      ...session,
+      device_activation_status: activation?.licensed === false ? "legacy" : "active",
+      device_activation_error: null
+    };
+    saveSession(updated);
+    return updated;
+  } catch (error) {
+    // Keep the authenticated owner session so they can renew the plan or free a device slot.
+    // The workspace remains restricted until this installation is activated.
+    const updated = {
+      ...session,
+      device_activation_status: "blocked",
+      device_activation_error: String(error?.message || "Device activation required.")
+    };
+    saveSession(updated);
+    return updated;
+  }
+}
+
+export async function retryBusinessDeviceActivation() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Device activation retry ke liye online login zaroori hai.");
+  }
+  return establishBusinessDeviceSession(session);
+}
+
+export async function getBusinessDevices() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Device list dekhne ke liye online login zaroori hai.");
+  }
+  return request(
+    "/rest/v1/business_device_activations?select=device_id,device_name,activated_at,last_seen_at,is_active&business_id=eq." +
+      encodeURIComponent(session.business_id) + "&order=activated_at.desc",
+    {}, session.access_token
+  );
+}
+
+export async function deactivateBusinessDevice(deviceId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Device deactivate karne ke liye online login zaroori hai.");
+  }
+  const result = await request("/rest/v1/rpc/deactivate_business_device", {
+    method: "POST",
+    body: JSON.stringify({ p_business_id: session.business_id, p_device_id: deviceId })
+  }, session.access_token);
+  if (!result?.success) throw new Error("Device deactivate confirm nahi hua.");
+  return result;
+}
+
+export async function createAdditionalBusiness({ groupId, businessName, planCode, requestId }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.user?.id || session.offline) {
+    throw new Error("Naya shop add karne ke liye online login zaroori hai.");
+  }
+  if (!groupId || groupId !== session.group_id || session.group_role !== "owner") {
+    throw new Error("Sirf business group ka owner naya shop add kar sakta hai.");
+  }
+  const name = String(businessName || "").trim();
+  if (name.length < 2 || name.length > 120) throw new Error("Shop name 2 se 120 characters ke darmiyan hona chahiye.");
+  if (!["basic", "pro"].includes(planCode)) throw new Error("Basic ya Pro paid shop plan select karein.");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(requestId || ""))) {
+    throw new Error("Shop creation request ID valid nahi.");
+  }
+  const result = await request("/rest/v1/rpc/create_additional_business", {
+    method: "POST",
+    body: JSON.stringify({
+      p_group_id: groupId,
+      p_business_name: name,
+      p_plan_code: planCode,
+      p_request_id: requestId
+    })
+  }, session.access_token);
+  if (!result?.success || !result?.business_id || !result?.status) {
+    throw new Error("Naya shop database se confirm nahi hua.");
+  }
+  if (result.business_name && result.business_name.toLowerCase() !== name.toLowerCase()) {
+    throw new Error(`Is retry request ID par pehle se "${result.business_name}" shop create hai. Duplicate se bachne ke liye wahi shop name enter karke retry karein.`);
+  }
+  if (result.plan_code && result.plan_code !== planCode) {
+    throw new Error("Is retry request ID ke saath pehle wala paid plan select karke dobara try karein.");
+  }
+  return result;
+}
+
+export async function getBusinessSubscriptionPayments() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Payment history ke liye online login zaroori hai.");
+  }
+  return request(
+    "/rest/v1/business_subscription_payments?select=id,requested_plan,amount,currency,payment_method,payment_reference,payer_note,status,admin_note,created_at,reviewed_at&business_id=eq." +
+      encodeURIComponent(session.business_id) + "&order=created_at.desc&limit=50",
+    {}, session.access_token
+  );
+}
+
+export async function submitBusinessSubscriptionPayment({ requestedPlan, amount, paymentMethod, paymentReference, payerNote = "" }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("Payment request ke liye online login zaroori hai.");
+  }
+  const amountText = String(amount ?? "").trim();
+  if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(amountText)) {
+    throw new Error("Amount mein maximum 2 decimal places allowed hain.");
+  }
+  const value = Number(amountText);
+  const reference = String(paymentReference || "").trim();
+  const note = String(payerNote || "").trim();
+  if (!["basic", "pro"].includes(requestedPlan)) throw new Error("Valid subscription plan select karein.");
+  if (!Number.isFinite(value) || value <= 0 || value > 999999999999.99) throw new Error("Valid payment amount enter karein.");
+  if (!["jazzcash", "easypaisa", "bank"].includes(paymentMethod)) throw new Error("JazzCash, Easypaisa ya Bank select karein.");
+  if (reference.length < 4 || reference.length > 120) throw new Error("Transaction/reference number 4 se 120 characters ka hona chahiye.");
+  if (note.length > 500) throw new Error("Payment note 500 characters se chhota rakhein.");
+  const result = await request("/rest/v1/rpc/submit_business_subscription_payment", {
+    method: "POST",
+    body: JSON.stringify({
+      p_business_id: session.business_id,
+      p_requested_plan: requestedPlan,
+      p_amount: value,
+      p_payment_method: paymentMethod,
+      p_payment_reference: reference,
+      p_payer_note: note || null
+    })
+  }, session.access_token);
+  if (!result?.success || !result?.payment_id || result.status !== "pending") {
+    throw new Error("Payment request submit confirm nahi hui.");
+  }
+  return result;
+}
+
+async function callPlatformSubscriptionReview(payload) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline) throw new Error("Platform review ke liye online login zaroori hai.");
+  if (session.platform_admin !== true) throw new Error("Trusted platform administrator access required.");
+  return request("/functions/v1/review-subscription-payment", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  }, session.access_token);
+}
+
+export async function getPlatformPendingSubscriptionPayments() {
+  const result = await callPlatformSubscriptionReview({ action: "list_pending" });
+  return Array.isArray(result) ? result : [];
+}
+
+export async function reviewPlatformSubscriptionPayment({ paymentId, decision, adminNote = "", verifiedAmount, periodDays, maxDevices }) {
+  if (!["approved", "rejected"].includes(decision)) throw new Error("Review decision durust nahi.");
+  const payload = { action: "review", payment_id: paymentId, decision, admin_note: String(adminNote || "").trim() || null };
+  if (decision === "approved") {
+    payload.verified_amount = Number(verifiedAmount);
+    payload.period_days = Number(periodDays);
+    payload.max_devices = Number(maxDevices);
+  }
+  return callPlatformSubscriptionReview(payload);
+}
+
+export async function getPlatformManualShops() {
+  const result = await callPlatformSubscriptionReview({ action: "list_manual_shops" });
+  return Array.isArray(result) ? result : [];
+}
+
+export async function createPlatformManualShop({
+  ownerEmail, ownerName, groupName, businessName, planCode, periodDays, maxDevices, cashReceived
+}) {
+  const email = String(ownerEmail || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Valid owner email enter karein.");
+  for (const [value, label] of [[ownerName,"Owner name"],[groupName,"Group name"],[businessName,"Shop name"]]) {
+    if (String(value || "").trim().length < 2 || String(value || "").trim().length > 120) {
+      throw new Error(label + " 2 se 120 characters ke darmiyan hona chahiye.");
+    }
+  }
+  if (!["basic","pro"].includes(planCode)) throw new Error("Valid paid plan select karein.");
+  if (!Number.isInteger(Number(periodDays)) || Number(periodDays) < 1 || Number(periodDays) > 3660) throw new Error("Subscription duration 1 se 3660 din honi chahiye.");
+  if (!Number.isInteger(Number(maxDevices)) || Number(maxDevices) < 1 || Number(maxDevices) > 100) throw new Error("Device limit 1 se 100 honi chahiye.");
+  if (cashReceived !== true) throw new Error("Cash receipt independently verify karke confirm karein.");
+  return callPlatformSubscriptionReview({
+    action: "create_manual_shop", owner_email: email, owner_name: String(ownerName).trim(),
+    group_name: String(groupName).trim(), business_name: String(businessName).trim(),
+    plan_code: planCode, period_days: Number(periodDays), max_devices: Number(maxDevices),
+    cash_received: true
+  });
+}
+
+export async function setPlatformManualShopLicense({ businessId, status, periodDays, maxDevices }) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(businessId || ""))) {
+    throw new Error("Manual shop ID valid nahi.");
+  }
+  if (!["active","suspended"].includes(status)) throw new Error("License status invalid hai.");
+  if (status === "active" && (
+    !Number.isInteger(Number(periodDays)) || Number(periodDays) < 1 || Number(periodDays) > 3660 ||
+    !Number.isInteger(Number(maxDevices)) || Number(maxDevices) < 1 || Number(maxDevices) > 100
+  )) throw new Error("Activation ke liye valid days aur device limit zaroori hai.");
+  return callPlatformSubscriptionReview({
+    action: "set_manual_shop_license", business_id: businessId, status,
+    period_days: status === "active" ? Number(periodDays) : null,
+    max_devices: status === "active" ? Number(maxDevices) : null
+  });
+}
+
 export async function getBusinessSubscription() {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline) return null;
   const rows = await request(
-    `/rest/v1/business_subscriptions?select=plan_code,status,trial_started_at,trial_ends_at,max_devices&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    `/rest/v1/business_subscriptions?select=plan_code,status,trial_started_at,trial_ends_at,current_period_starts_at,current_period_ends_at,max_devices&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
     {}, session.access_token
   );
   return Array.isArray(rows) ? (rows[0] || null) : null;

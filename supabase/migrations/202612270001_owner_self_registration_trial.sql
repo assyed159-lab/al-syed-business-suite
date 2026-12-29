@@ -39,14 +39,15 @@ begin
   end if;
   insert into public.business_groups(name) values (v_group_name) returning id into v_group_id;
   insert into public.businesses(name, group_id) values (v_business_name, v_group_id) returning id into v_business_id;
+  -- Create the trial before entitlement-guarded membership, branch and settings rows.
+  insert into public.business_subscriptions(business_id, plan_code, status, trial_started_at, trial_ends_at, max_devices)
+    values (v_business_id, 'trial', 'trialing', now(), now() + interval '14 days', 1);
   insert into public.business_group_members(group_id, user_id, role) values (v_group_id, new.id, 'owner');
   insert into public.business_members(business_id, user_id, role) values (v_business_id, new.id, 'admin');
   insert into public.branches(business_id, name, code, is_default, is_active)
     values (v_business_id, 'Main Branch', 'MAIN', true, true);
   insert into public.business_settings(business_id, business_name, currency, date_format, invoice_footer, receipt_message)
     values (v_business_id, v_business_name, 'PKR', 'DD/MM/YYYY', 'Thank you for shopping with us.', 'Thank you for your purchase.');
-  insert into public.business_subscriptions(business_id, plan_code, status, trial_started_at, trial_ends_at, max_devices)
-    values (v_business_id, 'trial', 'trialing', now(), now() + interval '14 days', 1);
   return new;
 end;
 $function$;

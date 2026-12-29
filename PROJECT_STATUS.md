@@ -1560,6 +1560,95 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - No production Auth trigger, schema, trial record, subscription, payment, secret or customer data changed. Owner registration migration requires isolated staging and explicit owner approval before production rollout. No paid resources created.
 
 
+## Subscription/device/payment integration port — current owner/voucher stack (2026-12-29)
+
+- Selectively ported device licensing, payment requests/review, additional paid shops and trusted manual cash-shop registration onto the current owner-onboarding + staff-voucher stack.
+- Preserved current owner registration migration 001 and current staff/voucher code while adding subscription UI, device activation, secure invitation password setup, server-side payment review, migrations 002–007 and disposable PostgreSQL coverage.
+- New integration remains Draft and must pass exact-head build, Node, PostgreSQL and Deno checks. No production migration, Auth setting, Edge Function deployment, payment approval, subscription, customer data or paid resource was changed. Production rollout remains owner-approval-gated.
+
+- CI trigger checkpoint: integration branch created; exact-head workflows requested for validation.
+
+- CI failure repair: restored complete existing test files before applying their subscription hunks, applied the complete PostgreSQL test diff (including the original INSERT VALUES context), and moved trial provisioning ahead of membership/branch/settings rows so future owner signups satisfy the entitlement triggers. Rechecking all exact-head workflows.
+
+
+## Subscription integration CI repair — 2026-12-29
+
+- Repaired three issues found by the first exact-head CI run: preserved complete existing Node regression files when applying subscription diffs; restored the full SQL integration test including its `VALUES` clause; and reordered first-owner provisioning so the 14-day trial row is created immediately after the business row, before the entitlement-triggered membership, branch and settings inserts.
+- This ordering is required because migration 005 installs entitlement triggers on operational tables; without an existing subscription row, new owner signups would be blocked after the migration is applied. Regression test `ownerRegistrationEntitlements.test.js` checks this ordering.
+- All fixes are on the draft integration branch only. No production migration, Auth, Edge Function, payment, business data or paid resource changed. Fresh exact-head CI is required before any further rollout decision.
+
+
+## Subscription integration — exact-head verification checkpoint (2026-12-29)
+
+- Draft PR #248: https://github.com/assyed159-lab/al-syed-business-suite/pull/248. Current tested code head `c2a7156c357da8cccd2ea38c0715bf4f4e280e91`; based on current owner-registration + staff-voucher stack, 17 commits ahead / 0 behind, GitHub reports mergeable.
+- Exact-head GitHub Actions: **Node test suite 440/440 passed**, **Vite production build passed**, **trusted subscription-review Edge Function Deno type-check passed**, and **disposable PostgreSQL integration passed** after applying owner registration migration 001 and subscription/device/payment/manual-shop migrations 002–007 in order.
+- The PostgreSQL integration verifies unconfirmed signup creates no workspace; email confirmation atomically creates one group/business, owner/admin membership, Main Branch, PKR settings and a 14-day trial; null trial expiry fails closed; payment approval requires service-role review and exact independently verified amount; duplicate approvals/references are blocked; device limits and expiry are enforced; expired writes are blocked while renewal and device deactivation remain available; additional paid shops are pending until payment approval and receive no second trial; manual cash-shop provisioning and license changes require trusted platform-admin authorization.
+- CI exposed and fixed four integration issues before the passing run: preserved complete existing test files and their paths; updated subscription query assertions for paid-period columns; added rollback of an orphaned staff Auth invitation when membership assignment fails; restored the SQL test's email-confirmation update; and ordered initial trial creation before entitlement-guarded owner membership/branch/settings inserts.
+- PR #248 remains Draft. Although isolated CI is green, these changes affect subscriptions, payment approval, Auth invitations, device licensing and database write enforcement. No production migrations, Auth settings, Edge Function deployment, payment configuration/approval, subscription/customer records, or paid resources were changed. Production rollout still requires isolated staging/security review and explicit owner approval.
+
+## Paid white-label branding integration — subscription stack port (2026-12-29)
+- Integrated paid custom-logo UI in the app header, invoices and Settings. Free/trial/expired shops retain Al Syed branding.
+- Added a public-read business-logos bucket with 1 MB and PNG/JPEG/WEBP restrictions. Browser uploads are blocked; a trusted Edge Function checks business-admin membership and active paid entitlement, bounds request size, verifies raster content/dimensions and re-encodes clean PNG before service-role storage. The logo reference is saved with the caller JWT so RLS rechecks authorization.
+- Corrected the business-admin RPC parameter to p_business_id and made client/server paid-period checks fail closed when expiry is missing or invalid.
+- Added a trigger to synchronize white_label_enabled for cash/manual shops when their trusted registry row is created and when a license is suspended/reactivated.
+- Added disposable PostgreSQL coverage for manual-shop entitlement lifecycle and static regression tests for RPC arguments and expiry handling. Dedicated branding workflow is enabled for this branch and its stacked PR base.
+- Changes remain Draft pending combined PostgreSQL, Deno, Node and application build checks. No production Storage bucket, migration, Edge Function, customer data, payment, subscription or paid resource changed.
+
+
+## Subscription + paid white-label integration — verified checkpoint (2026-12-29)
+
+- Tested code commit: 293feda230821234aa9b37065bf9caec22f0ecc5. Draft PR #248 contains subscription/device/payment/manual cash-shop licensing plus paid white-label branding on the current owner-registration + staff-voucher stack.
+- Exact tested-head checks: **Node suite 465/465 passed**, **Vite production build passed**, **subscription review Edge Function Deno check passed**, **subscription/device/payment/manual-shop disposable PostgreSQL migration + integration tests passed**, **paid branding/storage RLS disposable PostgreSQL tests passed**, and **branding image-sanitizer Deno type-check passed**.
+- Paid branding now uses the authoritative business_subscriptions.white_label_enabled entitlement; trial, unpaid, expired and suspended shops fall back to Al Syed branding. Manual cash shops are granted white-label only while the trusted manual license is active; suspension removes the entitlement and reactivation restores it.
+- The branding Edge Function checks the authenticated user and business-admin RPC (using p_business_id), requires a valid future current_period_ends_at, validates the actual raster image and bounded request, re-encodes PNG, uploads with server-only secret credentials, and saves the branding reference with the caller JWT for database RLS re-authorization.
+- PR #248 remains Draft and is not merged. All verification ran on disposable CI PostgreSQL fixtures. No production migration, Storage bucket, Auth setting, Edge Function deployment, payment approval, subscription/customer data, or paid resource was changed. Production rollout remains gated on production-schema review and explicit owner approval.
+
+## POS tax, split tender and return/exchange accounting integration — current subscription stack port (2026-12-29)
+- Ported current-main POS tax and split-tender changes onto the tested subscription + paid-branding stack: tax-exclusive/inclusive modes, configurable tax label/rate, pre-tax profit and loyalty accounting, multiple tender allocations, physical cash received/change, per-method sale-payment and cash-ledger events, and tax-aware returns/exchanges.
+- Preserved immutable checkout snapshots and idempotency keys; SQL replay validates every payment event against its sale-payment and cash-ledger evidence. Split-tender allocations are validated server-side, cannot exceed invoice total, and physical cash must cover the cash allocation.
+- Added utility/receipt breakdown helpers, Settings/POS/Reports/Invoice/WhatsApp UI updates, ordered disposable PostgreSQL migrations and behavior tests. CI workflows are enabled on this stacked branch and its base.
+- Not shop-ready until combined Node/build, PostgreSQL migration and transaction behavior checks pass, then POS/returns/cash-register acceptance is completed in the actual shop. No production financial logic or database was changed.
+
+- POS CI repair: restored three pre-existing receipt/WhatsApp utility files from the current stack before applying POS tax diffs; the first partial-file port had dropped unchanged exports/imports. Dedicated POS utility tests had passed; full Node suite is being rerun after restoring complete files.
+
+- POS financial UI safety follow-up: new sales are now blocked until authoritative business tax settings finish loading. If the settings request fails, checkout stays blocked and the operator gets a retry action; existing immutable idempotent checkout retries remain available. This prevents the POS display from silently treating a failed tax-settings read as tax-disabled while the database applies tax.
+
+- Split-tender UI validation tightened: blank rows are ignored, but entered zero/negative/non-finite amounts are passed to the shared validator and rejected rather than silently discarded.
+
+## Customer store-credit permissions and financial visibility integration port (2026-12-29)
+- Added separate Customer permissions for View Customer Financials, Issue Store Credit and Redeem Store Credit; all default off for staff. Store-credit issue/redeem require View Customer Financials plus their own independent action grant, enforced by server RPCs as well as UI.
+- Customer profiles remain readable with only approved profile columns. Direct SELECT of loyalty_points and internal idempotency_key is revoked; customer store-credit balances and ledger history require customers.view_financials. Cloud backup and paginated customer reads request only allowed profile columns.
+- Trusted staff invitation sanitizes the three customer permission booleans, and the service-role provisioning RPC validates and persists them. Existing staff invitation cleanup on assignment failure is preserved.
+- Renamed the store-credit permission migration to 202612260003 to avoid a duplicate migration version with POS tax foundation/return migrations 202612260001 and 202612260002.
+- Added disposable PostgreSQL permission tests for legacy create denial, cross-business/inactive branch denial, view prerequisite, independent issue/redeem actions, and customer column/ledger default denial. CI checks pending on combined exact head. No production database, RLS, Auth or payment data changed.
+
+
+## Subscription, branding, POS and customer financial permissions — verified integration checkpoint (2026-12-29)
+
+- Tested code commit: 2651149dc1d6e1d10c6912ac8dd9e88a0613bf05 on Draft PR #248.
+- Full Node suite: **502/502 passed**. Vite production build: **passed**.
+- Disposable PostgreSQL checks passed for POS tax/split tender/returns/exchanges; subscription/device licensing/payment review/manual shop registration; paid white-label Storage/RLS and manual-shop entitlement lifecycle; and customer store-credit permissions/customer financial column visibility.
+- Deno checks passed for subscription payment review, paid logo image sanitizer, and trusted staff invitation/customer permission sanitization.
+- POS now blocks new sales until tax settings are verified; failed settings reads cannot silently show a tax-free total while the server applies tax. Idempotent retries of an existing checkout snapshot remain allowed. Entered invalid split-tender amounts are rejected instead of silently discarded.
+- Customer store-credit issue/redeem now require View Customer Financials plus their own action grant, enforced in server RPCs and UI. Customer profile SELECT is column-limited; loyalty_points and internal idempotency_key are not exposed to authenticated staff. The store-credit migration version is unique after the two POS migrations.
+- PR #248 remains Draft. These checks use disposable CI PostgreSQL fixtures only. No production migration, RLS, Storage bucket, Edge Function, Auth configuration, payment approval, subscription/customer data or paid resource was changed. Live rollout and real-shop acceptance remain pending owner approval and separate review.
+
+## Hamdan Shah AI assistant security integration (2026-12-29)
+- Ported the read-only Hamdan Shah assistant hardening onto the current subscription/POS/customer-permissions stack. It verifies the active selected branch, business membership and staff branch assignment using the caller JWT; it does not use service-role credentials or write business records.
+- Client and server both allow-list the context to numeric dashboard summary fields and a short branch label. Customer names, phone numbers, addresses, invoice details and other PII are excluded from the optional provider prompt.
+- Basic assistant mode remains free and works without any paid API secret. Advanced AI remains disabled unless the platform owner explicitly sets ENABLE_PAID_AI=true and configures OPENAI_API_KEY as an Edge Function secret. This is a platform-wide switch, not per-shop consent/quotas; it must remain off until per-business consent, usage limits and budget controls are implemented.
+- Added a 16 KB streaming request-body limit and tests for declared/chunked oversize bodies, malformed JSON and non-JSON requests. No provider key, paid API, production Edge Function or production setting was configured/deployed.
+
+
+### Exact-head CI and security review checkpoint — 2026-12-29
+
+- Integrated subscription branch head: `5dcef41a28d043a52f213883c39b7d7fd390a848` (PR #248; draft; mergeable; 0 commits behind its stacked owner/voucher base).
+- Exact-head CI: Subscription Client Build + complete Node test suite PASS; disposable PostgreSQL subscription/device/payment migrations and integration suite PASS; Subscription Review Edge Function Deno type-check PASS. Other inherited feature checks on this head (POS tax/split tender, customer store-credit permissions, paid white-label branding, Business Agent, customer financial visibility) also PASS.
+- Reviewed trusted review Edge Function, service-role-only RPC grants, immutable app-metadata platform-admin checks, payment-reference uniqueness, amount verification, row locking/pending-state enforcement, manual-shop invite rollback, device limit checks and subscription-expiry guards.
+- No production Supabase migration, Auth setting, Edge Function deployment, payment/account setting, live subscription or customer data changed. No paid resource used. PR remains Draft because migrations affect billing, business write access, device licensing and permissions; separate staging/security and owner approval are required before production.
+- Stack order remains PR #246 (staff voucher permissions, based on main) → PR #247 (owner registration/trial) → PR #248 (subscription/device/payment/manual shops). Keep this dependency order; do not merge the upper PR directly to main.
+
+
 ## Offline POS replay identity-switch guard — 2026-12-29
 
 - Started a current-main isolated fix for a race in the dormant offline outbox replay runner. Previously it checked the active business/branch/user before changing a row to `syncing`, but did not recheck after the asynchronous IndexedDB status write and immediately before network submission.
@@ -1567,3 +1656,29 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a regression test simulating a business switch during the `syncing` write; it asserts zero network submissions and a safe return to pending.
 - Branch: `fix/offline-pos-identity-switch-before-replay-20261229`; changes are isolated from the subscription/owner PR stack. CI must pass on the exact PR head before considering this fix complete.
 - This is a client-side safety fix only. The runner remains unwired; offline checkout stays disabled pending full-schema reconciliation validation and owner approval. No production database, stock, sales, payment, Auth, or paid resource changed.
+
+
+## Production subscription/licensing security finding — 2026-12-29 (read-only)
+
+- Supabase Security Advisor reports 35 authenticated-callable `SECURITY DEFINER` functions plus leaked-password protection disabled. Most listed transaction RPCs are intentional authenticated entry points with explicit `auth.uid()`, business/branch permission and idempotency checks; do **not** bulk-revoke all 35 or the live POS/inventory flows may break. Password-protection configuration also remains a separate owner-controlled Auth setting.
+- One concrete licensing gap was verified in the live database: `public.create_business(text)` is `SECURITY DEFINER`, `authenticated` can execute it, and its current body only checks authentication and non-empty shop name before inserting a new business/admin membership. It has no one-free-trial or paid-additional-shop limit. The new `create_additional_business(...)` RPC is not present in production yet.
+- PR #248 migration `202612270006_additional_paid_shop_licensing.sql` closes this legacy unmetered RPC and installs group-owner/idempotent paid additional-shop creation; its PostgreSQL acceptance test explicitly verifies authenticated/anon cannot execute legacy `create_business(text)` and cannot directly insert businesses. This migration remains draft-only and is **not applied**.
+- Treat this as a production licensing/security blocker before public shop registration is opened more widely. No live database, Auth setting, user, subscription, or data was changed during this audit. Applying the migration requires isolated rollout review and explicit owner approval.
+
+- Additional live store-credit permission gap: current production `issue_customer_store_credit` and `redeem_customer_store_credit` are SECURITY DEFINER RPCs that check broad branch `create` access but do not enforce the separate customer-module `issue_store_credit` / `redeem_store_credit` permissions. PR #248's migration `202612260003_customer_store_credit_module_permissions.sql` adds those module-specific checks and PostgreSQL tests; it is not applied to production. Do not enable staff store-credit actions for untrusted roles until that migration is owner-approved and deployed with the matching app permission UI.
+
+
+## Executed owner/subscription rollout preflight — 2026-12-29 (read-only)
+
+- Added `supabase/diagnostics/owner_subscription_rollout_preflight.sql` and executed it against the live Supabase project using SELECT-only SQL.
+- **BLOCKER (2):** legacy authenticated `create_business(text)` remains unmetered; store-credit issue/redeem RPCs do not yet enforce their separate module permissions.
+- **NOT DEPLOYED (6):** subscription entitlements, device activations, subscription payment requests, paid additional-shop RPC, private manual-shop registry, and POS tax columns. These are expected to remain absent until the owner-approved migration rollout.
+- **PASS (8):** baseline group/business membership tables, businesses.group_id, branch/module permission helper, transaction idempotency table, branches/memberships, payment-to-cash-ledger evidence, and branch data integrity checks.
+- No production DDL, migration, Auth setting, Edge Function, data write or paid resource was used. This diagnostic is intended as a repeatable preflight before any future production migration window.
+
+
+### Latest subscription stack CI checkpoint — 2026-12-29
+
+- Exact branch head: `e25b5e686ee357ed93bfbbf3b3c3aa7febb8eba9`.
+- **9/9 workflows PASS:** subscription client Node suite + build; subscription/payment/device PostgreSQL integration; subscription review Deno; POS tax/split tender Node + PostgreSQL; customer store-credit PostgreSQL; paid white-label PostgreSQL; customer financial visibility Deno; Business Agent Deno.
+- The executed production rollout preflight remains read-only: 2 security blockers, 6 expected not-deployed features, 8 baseline/data-integrity checks passed. No live changes or paid resources.

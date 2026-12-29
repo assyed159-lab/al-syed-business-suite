@@ -1,0 +1,58 @@
+name: Offline POS Tax-Enabled Full Atomic RPC Integration Check
+
+on:
+  pull_request:
+    branches:
+      - feature/subscription-licensing-current-owner-voucher-stack-20261229
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-pos-tax-full-rpc:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: suite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d suite_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: suite_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install application dependencies
+        run: npm install
+      - name: Run complete Node regression suite
+        run: npm test
+      - name: Build application
+        run: npm run build
+      - name: Generate canonical POS RPC fixture from current migration source
+        run: node supabase/tests/prepare_pos_tax_rpc_fixture.mjs
+      - name: Prepare disposable canonical POS database fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_tax_full_rpc_fixture.sql
+      - name: Apply tax and split-tender checkout migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612260001_pos_tax_split_tender_foundation.sql
+      - name: Apply tax-aware returns and exchanges migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612260002_pos_tax_return_exchange_accounting.sql
+      - name: Apply offline replay guard migration after tax migrations
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261228120000_offline_pos_reconciliation_rpc.sql
+      - name: Verify tax-enabled offline replay against canonical atomic POS RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_tax_full_rpc.test.sql

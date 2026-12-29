@@ -18,7 +18,27 @@ export default function Login({ onLogin }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showContact, setShowContact] = useState(false);
+  const [invitationAuth, setInvitationAuth] = useState(null);
   const isRegister = mode === "register";
+  const isInvitation = mode === "invitation";
+
+  useEffect(() => {
+    let active = true;
+    consumeSupabaseAuthRedirect().then(result => {
+      if (!active || !result) return;
+      if (result.type === "invite" || result.type === "recovery") {
+        setInvitationAuth(result.auth);
+        setEmail(result.auth?.user?.email || "");
+        setMode("invitation");
+        setNotice("Email verify ho gaya. Apna naya password set karein.");
+      } else {
+        onLogin(result.session);
+      }
+    }).catch(err => {
+      if (active) setError(err.message || "Email invitation verify nahi ho saki.");
+    });
+    return () => { active = false; };
+  }, []);
 
   async function handleLogin(event) {
     event.preventDefault();
@@ -27,7 +47,13 @@ export default function Login({ onLogin }) {
     setLoading(true);
 
     try {
-      if (isRegister) {
+      if (isInvitation) {
+        if (password.length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
+        if (password !== confirmPassword) throw new Error("Dono passwords match nahi karte.");
+        const session = await setCurrentUserPassword(password, invitationAuth);
+        setNotice("Password set ho gaya. Aapka shop account khul raha hai.");
+        onLogin(session);
+      } else if (isRegister) {
         if (password.length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
         if (password !== confirmPassword) throw new Error("Dono passwords match nahi karte.");
         const result = await signUpBusinessOwner({ name, businessName, email, password });
@@ -97,9 +123,9 @@ export default function Login({ onLogin }) {
           <p style={{ margin: "5px 0", color: "#64748b" }}>
             BUSINESS SUITE
           </p>
-          <h3 style={{ marginTop: 25 }}>{isRegister ? "Create Your Business Account" : "Secure Login"}</h3>
+          <h3 style={{ marginTop: 25 }}>{isInvitation ? "Set Your Account Password" : isRegister ? "Create Your Business Account" : "Secure Login"}</h3>
           <p style={{ color: "#64748b", fontSize: 14 }}>
-            {isRegister ? "Apna owner account banayein aur business setup shuru karein." : "Apna registered email aur password enter karein"}
+            {isInvitation ? "Apni email invitation complete karne ke liye naya password banayein." : isRegister ? "Apna owner account banayein aur business setup shuru karein." : "Apna registered email aur password enter karein"}
           </p>
         </div>
 
@@ -118,6 +144,7 @@ export default function Login({ onLogin }) {
           onChange={event => setEmail(event.target.value)}
           placeholder="Enter your email"
           autoComplete="username"
+          readOnly={isInvitation}
           required
           style={{
             width: "100%",
@@ -139,7 +166,7 @@ export default function Login({ onLogin }) {
             value={password}
             onChange={event => setPassword(event.target.value)}
             placeholder="Enter password"
-            autoComplete="current-password"
+            autoComplete={isInvitation ? "new-password" : "current-password"}
             required
             style={{
               width: "100%",
@@ -196,12 +223,12 @@ export default function Login({ onLogin }) {
             cursor: loading ? "wait" : "pointer"
           }}
         >
-          {loading ? "Please wait..." : isRegister ? "Create Account" : "Login"}
+          {loading ? "Please wait..." : isInvitation ? "Set Password & Open Shop" : isRegister ? "Create Account" : "Login"}
         </button>
 
-        <button type="button" onClick={() => { setMode(isRegister ? "login" : "register"); setError(""); setNotice(""); }} style={{ width: "100%", marginTop: 12, padding: 12, border: "1px solid #cbd5e1", borderRadius: 9, background: "#fff", color: "#0f172a", fontWeight: 600, cursor: "pointer" }}>
+        {!isInvitation && <button type="button" onClick={() => { setMode(isRegister ? "login" : "register"); setError(""); setNotice(""); }} style={{ width: "100%", marginTop: 12, padding: 12, border: "1px solid #cbd5e1", borderRadius: 9, background: "#fff", color: "#0f172a", fontWeight: 600, cursor: "pointer" }}>
           {isRegister ? <><LogIn size={15} style={{ verticalAlign: "middle" }} /> Already have an account? Login</> : <><UserPlus size={15} style={{ verticalAlign: "middle" }} /> New here? Create Business Account</>}
-        </button>
+        </button>}
 
         <button
           type="button"

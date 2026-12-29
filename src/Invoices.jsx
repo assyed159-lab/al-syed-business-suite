@@ -6,6 +6,7 @@ import {
   getCloudBranchSalesExchanges,
   getCloudBranchStoreCredits,
   getCloudBusinessSettings,
+  getCloudBusinessBranding,
   getCloudSessionContext
 } from "./supabase.js";
 import { normalizeWhatsAppNumber, buildWhatsAppInvoiceMessage } from "./whatsappUtils.js";
@@ -74,6 +75,17 @@ const escapeHtml = value =>
 
 const invoiceNumber = sale => sale?.id || "INVOICE";
 
+function isInclusiveTaxSale(sale) {
+  return Number(sale?.taxAmount || 0) > 0 &&
+    String(sale?.taxMode || "exclusive").toLowerCase() === "inclusive";
+}
+
+function invoiceTaxableBase(sale) {
+  const explicit = Number(sale?.taxableBase);
+  if (Number.isFinite(explicit)) return Math.max(0, explicit);
+  return Math.max(0, Number(sale?.total || 0) - Number(sale?.taxAmount || 0));
+}
+
 function itemAmount(item) {
   if (item.total !== undefined && item.total !== null) {
     return Number(item.total) || 0;
@@ -110,7 +122,7 @@ function formatDate(value, format) {
   return `${day}/${month}/${year}`;
 }
 
-function invoiceHtml(sale, printSettings, business) {
+function invoiceHtml(sale, printSettings, business, branding = null) {
   const thermal = ["58mm", "80mm"].includes(printSettings.paper);
   const orientation = printSettings.orientation === "landscape"
     ? "landscape"
@@ -119,6 +131,8 @@ function invoiceHtml(sale, printSettings, business) {
   const margin = Math.max(0, Number(printSettings.margin) || 0);
   const font = Math.min(24, Math.max(7, Number(printSettings.fontSize) || 12));
   const currency = business.currency || "PKR";
+  const inclusiveTax = isInclusiveTaxSale(sale);
+  const taxAmount = Number(sale.taxAmount || 0);
 
   const rows = (sale.items || []).map(item => `
     <tr>
@@ -133,6 +147,7 @@ function invoiceHtml(sale, printSettings, business) {
   `).join("");
 
   const businessName = business.businessName || "Business";
+  const customLogoUrl = branding?.enabled && branding?.logoUrl ? branding.logoUrl : "";
   const footer = business.invoiceFooter || "Thank you for your business!";
   const receipt = business.receiptMessage || "";
 
@@ -251,10 +266,7 @@ td small { display: block; color: #818a99; margin-top: 3px; }
 <body>
 <div class="invoice">
   <header class="header">
-    <div class="brand-mark">AS</div>
-    <h1>AL SYED</h1>
-    <div style="letter-spacing:3px">BUSINESS SUITE</div>
-    <div class="tagline">One Platform. Complete Business Control.</div>
+    ${customLogoUrl ? `<img src="${escapeHtml(customLogoUrl)}" alt="Shop logo" style="display:block;max-width:180px;max-height:80px;object-fit:contain;margin:0 auto 8px;background:#fff;padding:4px;border-radius:6px">` : `<div class="brand-mark">AS</div><h1>AL SYED</h1><div style="letter-spacing:3px">BUSINESS SUITE</div><div class="tagline">One Platform. Complete Business Control.</div>`}
   </header>
 
   <section class="shop-info">
@@ -290,10 +302,14 @@ td small { display: block; color: #818a99; margin-top: 3px; }
   </table>
 
   <section class="totals">
-    <div class="total-row"><span>Subtotal</span><strong>${money(sale.subtotal, currency)}</strong></div>
+    <div class="total-row"><span>${inclusiveTax ? "Subtotal (tax-inclusive)" : "Subtotal"}</span><strong>${money(sale.subtotal, currency)}</strong></div>
     <div class="total-row"><span>Discount</span><strong>${money(sale.discount, currency)}</strong></div>
+    ${inclusiveTax ? `<div class="total-row"><span>Taxable Amount (after discount)</span><strong>${money(invoiceTaxableBase(sale), currency)}</strong></div>` : ""}
+    ${taxAmount > 0 ? `<div class="total-row"><span>${escapeHtml(sale.taxLabel || "Tax")} (${Number(sale.taxRate || 0).toLocaleString("en-PK", { maximumFractionDigits: 4 })}% ${escapeHtml(sale.taxMode || "exclusive")}${inclusiveTax ? ", included in total" : ""})</span><strong>${money(taxAmount, currency)}</strong></div>` : ""}
     <div class="total-row grand"><span>Grand Total</span><strong>${money(sale.total, currency)}</strong></div>
-    <div class="total-row"><span>Payment Method</span><strong>${escapeHtml(sale.paymentMethod || "Not recorded")}</strong></div>
+    ${Array.isArray(sale.paymentHistory) && sale.paymentHistory.length > 1
+      ? `<div class="total-row"><span>Payment Method</span><strong>Split payment</strong></div>${sale.paymentHistory.map(payment => `<div class="total-row"><span>${escapeHtml(String(payment.method || "other").replace(/_/g, " "))}</span><strong>${money(payment.amount, currency)}</strong></div>`).join("")}`
+      : `<div class="total-row"><span>Payment Method</span><strong>${escapeHtml(sale.paymentMethod || "Not recorded")}</strong></div>`}
     <div class="total-row"><span>Amount Received</span><strong>${money(sale.received, currency)}</strong></div>
     <div class="total-row"><span>Remaining Balance</span><strong>${money(sale.remaining, currency)}</strong></div>
     ${Number(sale.change || 0) > 0 ? `<div class="total-row"><span>Change</span><strong>${money(sale.change, currency)}</strong></div>` : ""}
@@ -321,6 +337,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   const [showSettings, setShowSettings] = useState(false);
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [businessSettingsStatus, setBusinessSettingsStatus] = useState("loading");
+  const [branding, setBranding] = useState(null);
 
   const [settings, setSettings] = useState(() =>
     readSettings(INVOICE_SETTINGS_KEY, defaults)
@@ -400,8 +417,26 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   };
 
   useEffect(() => {
+    let active = true;
+    let brandingRequestVersion = 0;
+    const loadBusinessBranding = async () => {
+      const version = ++brandingRequestVersion;
+      setBranding(null);
+      const session = getCloudSessionContext();
+      if (!session.online) return;
+      try {
+        const result = await getCloudBusinessBranding();
+        if (active && version === brandingRequestVersion) {
+          setBranding(result?.enabled ? result : null);
+        }
+      } catch {
+        if (active && version === brandingRequestVersion) setBranding(null);
+      }
+    };
+
     loadSales();
     loadBusinessSettings();
+    loadBusinessBranding();
 
     const refresh = () => loadSales();
     const refreshSettings = () => loadBusinessSettings();
@@ -409,11 +444,17 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     window.addEventListener("salesUpdated", refresh);
     window.addEventListener("storage", refresh);
     window.addEventListener("businessSettingsUpdated", refreshSettings);
+    window.addEventListener("businessBrandingUpdated", loadBusinessBranding);
+    window.addEventListener("businessContextChanged", loadBusinessBranding);
 
     return () => {
+      active = false;
+      brandingRequestVersion += 1;
       window.removeEventListener("salesUpdated", refresh);
       window.removeEventListener("storage", refresh);
       window.removeEventListener("businessSettingsUpdated", refreshSettings);
+      window.removeEventListener("businessBrandingUpdated", loadBusinessBranding);
+      window.removeEventListener("businessContextChanged", loadBusinessBranding);
     };
   }, [branchId, branchIsDefault]);
 
@@ -481,7 +522,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     }
 
     win.document.open();
-    win.document.write(invoiceHtml(sale, settings, business));
+    win.document.write(invoiceHtml(sale, settings, business, branding));
     win.document.close();
     win.focus();
     win.onload = () => win.print();
@@ -700,10 +741,16 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
 
             <div style={ui.preview}>
               <div style={ui.previewHeader}>
-                <div style={ui.logo}>AS</div>
-                <div style={ui.previewBrand}>AL SYED</div>
-                <div style={ui.previewSuite}>BUSINESS SUITE</div>
-                <div style={ui.tagline}>One Platform. Complete Business Control.</div>
+                {branding?.enabled && branding?.logoUrl ? (
+                  <img src={branding.logoUrl} alt="Shop logo" style={{ display: "block", maxWidth: 150, maxHeight: 90, objectFit: "contain", margin: "0 auto 8px", background: "#fff", padding: 5, borderRadius: 6 }} />
+                ) : (
+                  <>
+                    <div style={ui.logo}>AS</div>
+                    <div style={ui.previewBrand}>AL SYED</div>
+                    <div style={ui.previewSuite}>BUSINESS SUITE</div>
+                    <div style={ui.tagline}>One Platform. Complete Business Control.</div>
+                  </>
+                )}
               </div>
 
               <div style={ui.shopInfo}>
@@ -745,10 +792,19 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
               </div>
 
               <div style={ui.previewTotals}>
-                <div><span>Subtotal</span><strong>{money(selected.subtotal, business.currency)}</strong></div>
+                <div><span>{isInclusiveTaxSale(selected) ? "Subtotal (tax-inclusive)" : "Subtotal"}</span><strong>{money(selected.subtotal, business.currency)}</strong></div>
                 <div><span>Discount</span><strong>{money(selected.discount, business.currency)}</strong></div>
+                {isInclusiveTaxSale(selected) && (
+                  <div><span>Taxable Amount (after discount)</span><strong>{money(invoiceTaxableBase(selected), business.currency)}</strong></div>
+                )}
+                {Number(selected.taxAmount || 0) > 0 && (
+                  <div><span>{selected.taxLabel || "Tax"} ({Number(selected.taxRate || 0).toLocaleString("en-PK", { maximumFractionDigits: 4 })}% {selected.taxMode || "exclusive"}{isInclusiveTaxSale(selected) ? ", included in total" : ""})</span><strong>{money(selected.taxAmount, business.currency)}</strong></div>
+                )}
                 <div style={ui.grand}><span>Grand Total</span><strong>{money(selected.total, business.currency)}</strong></div>
-                <div><span>Payment Method</span><strong>{selected.paymentMethod || "Not recorded"}</strong></div>
+                <div><span>Payment Method</span><strong>{(selected.paymentHistory || []).length > 1 ? "Split payment" : selected.paymentMethod || "Not recorded"}</strong></div>
+                {(selected.paymentHistory || []).length > 1 && (selected.paymentHistory || []).map(payment => (
+                  <div key={"payment-method-" + payment.id}><span>{String(payment.method || "other").replace(/_/g, " ").replace(/^./, value => value.toUpperCase())}</span><strong>{money(payment.amount, business.currency)}</strong></div>
+                ))}
                 <div><span>Cash / Gateway Received</span><strong>{money((selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0), business.currency)}</strong></div>
                 <div><span>Store Credit Applied</span><strong>{money(selected.storeCreditApplied || 0, business.currency)}</strong></div>
                 {Number(selected.received || 0) - (selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(selected.storeCreditApplied || 0) > 0.01 && <div><span>Earlier Received (no payment detail)</span><strong>{money(Math.max(0, Number(selected.received || 0) - (selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(selected.storeCreditApplied || 0)), business.currency)}</strong><small>Legacy invoice amount; not added to cash ledger by this audit.</small></div>}

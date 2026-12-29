@@ -1,0 +1,35 @@
+name: Business Agent Deno Check
+
+on:
+  push:
+    branches:
+      - main
+      - feature/subscription-licensing-current-owner-voucher-stack-20261229
+    paths:
+      - "supabase/functions/business-agent/**"
+      - ".github/workflows/business-agent-deno-check.yml"
+  pull_request:
+    branches:
+      - main
+      - feature/owner-registration-trial-staff-voucher-stack-20261228
+    paths:
+      - "supabase/functions/business-agent/**"
+      - ".github/workflows/business-agent-deno-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Business Agent Edge Function
+        run: deno check --node-modules-dir=auto supabase/functions/business-agent/index.ts

@@ -9,6 +9,12 @@ export function normalizeWhatsAppNumber(value) {
 
 export function buildWhatsAppInvoiceMessage({ sale, business, invoiceNumber, formatDate, money }) {
   const currency = business.currency || "PKR";
+  const inclusiveTax = Number(sale.taxAmount || 0) > 0 &&
+    String(sale.taxMode || "exclusive").toLowerCase() === "inclusive";
+  const explicitTaxableBase = Number(sale.taxableBase);
+  const taxableBase = Number.isFinite(explicitTaxableBase)
+    ? Math.max(0, explicitTaxableBase)
+    : Math.max(0, Number(sale.total || 0) - Number(sale.taxAmount || 0));
   const itemLines = Array.isArray(sale.items) && sale.items.length
     ? sale.items.map(item =>
         `- ${item.name || "Item"} x ${Number(item.quantity || 0)} = ${money(item.total ?? (Number(item.price || 0) * Number(item.quantity || 0)), currency)}`
@@ -28,11 +34,16 @@ export function buildWhatsAppInvoiceMessage({ sale, business, invoiceNumber, for
     "ITEMS",
     ...itemLines,
     "",
-    sale.subtotal !== undefined ? `Subtotal: ${money(sale.subtotal, currency)}` : "",
+    sale.subtotal !== undefined ? `Subtotal${inclusiveTax ? " (tax-inclusive)" : ""}: ${money(sale.subtotal, currency)}` : "",
     Number(sale.discount || 0) > 0 ? `Discount: ${money(sale.discount, currency)}` : "",
+    inclusiveTax ? `Taxable Amount (after discount): ${money(taxableBase, currency)}` : "",
+    Number(sale.taxAmount || 0) > 0 ? `${sale.taxLabel || "Tax"} (${Number(sale.taxRate || 0)}% ${sale.taxMode || "exclusive"}${inclusiveTax ? ", included in total" : ""}): ${money(sale.taxAmount, currency)}` : "",
     sale.voucherCode ? `Voucher: ${sale.voucherCode}` : "",
     `TOTAL: ${money(sale.total, currency)}`,
-    `Payment Method: ${sale.paymentMethod || "Not recorded"}`,
+    Array.isArray(sale.paymentHistory) && sale.paymentHistory.length > 1 ? "Payment Methods:" : `Payment Method: ${sale.paymentMethod || "Not recorded"}`,
+    ...(Array.isArray(sale.paymentHistory) && sale.paymentHistory.length > 1
+      ? sale.paymentHistory.map(payment => `- ${String(payment.method || "other").replace(/_/g, " ")}: ${money(payment.amount, currency)}`)
+      : []),
     `Received: ${money(sale.received, currency)}`,
     `Remaining: ${money(sale.remaining, currency)}`,
     Number(sale.change || 0) > 0 ? `Change returned: ${money(sale.change, currency)}` : "",
