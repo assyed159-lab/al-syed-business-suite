@@ -70,7 +70,10 @@ declare
 $decl$;
   v_old_totals text := $old$
   v_discount := round(v_manual_discount + v_voucher_discount, 2);
-  v_total := round(v_subtotal - v_discount, 2);
+  if v_discount > 0 and not public.has_branch_module_access(p_business_id, v_branch_id, 'sales', 'discount', 'create') then
+    raise exception 'Sales discount permission required';
+  end if;
+  v_discounted_amount := round(v_subtotal - v_discount, 2);
   v_loyalty_points := case when v_customer_id is null then 0 else floor(v_total / 100)::integer end;
   v_applied := least(v_received, v_total);
   v_change := greatest(v_received - v_total, 0);
@@ -195,13 +198,14 @@ $new$;
     business_id, branch_id, customer_id, invoice_number, customer_name,
     subtotal, discount, total, received, remaining, change_amount,
     cost, profit, notes, manual_discount, voucher_discount, voucher_code,
-    loyalty_points_earned, payment_method
+    loyalty_points_earned, payment_method, customer_phone, customer_address
   ) values (
     p_business_id, v_branch_id, v_customer_id, v_invoice_number,
     coalesce(v_customer_name, (select c.name from public.customers c where c.id = v_customer_id and c.business_id = p_business_id)),
     v_subtotal, v_discount, v_total, v_applied, v_remaining, v_change,
     v_cost, v_profit, nullif(p_payload->>'notes', ''), v_manual_discount,
-    v_voucher_discount, v_voucher_code, v_loyalty_points, v_payment_method
+    v_voucher_discount, v_voucher_code, v_loyalty_points, v_payment_method,
+    v_customer_phone, v_customer_address
   ) returning id into v_sale_id;
 $old$;
   v_new_sales_insert text := $new$
@@ -209,14 +213,15 @@ $old$;
     business_id, branch_id, customer_id, invoice_number, customer_name,
     subtotal, discount, total, received, remaining, change_amount,
     cost, profit, notes, manual_discount, voucher_discount, voucher_code,
-    loyalty_points_earned, payment_method, taxable_base, tax_amount,
-    tax_rate, tax_label, tax_mode
+    loyalty_points_earned, payment_method, customer_phone, customer_address,
+    taxable_base, tax_amount, tax_rate, tax_label, tax_mode
   ) values (
     p_business_id, v_branch_id, v_customer_id, v_invoice_number,
     coalesce(v_customer_name, (select c.name from public.customers c where c.id = v_customer_id and c.business_id = p_business_id)),
     v_subtotal, v_discount, v_total, v_applied, v_remaining, v_change,
     v_cost, v_profit, nullif(p_payload->>'notes', ''), v_manual_discount,
     v_voucher_discount, v_voucher_code, v_loyalty_points, v_payment_method,
+    v_customer_phone, v_customer_address,
     v_taxable_base, v_tax_amount, case when v_tax_enabled then v_tax_rate else 0 end,
     v_tax_label, v_tax_mode
   ) returning id into v_sale_id;
