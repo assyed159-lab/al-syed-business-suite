@@ -644,7 +644,9 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canRedeemVouc
   const subtotal = taxTotals.subtotal;
   const total = taxTotals.total;
   const activePaymentAllocations = splitTenderEnabled
-    ? splitPayments.map(entry => ({ method: entry.method, amount: Number(entry.amount || 0) })).filter(entry => entry.amount > 0)
+    ? splitPayments
+    .filter(entry => String(entry.amount ?? "").trim() !== "")
+    .map(entry => ({ method: entry.method, amount: Number(entry.amount) }))
     : receivedAmount > 0
       ? [{ method: normalizePosPaymentMethod(paymentMethod), amount: Math.min(receivedAmount, total) }]
       : [];

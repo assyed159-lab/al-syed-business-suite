@@ -12,3 +12,11 @@ for (const path of ["src/Sales.jsx", "src/SalesClassic.jsx"]) {
     assert.match(source, /businessSettingsUpdated/);
   });
 }
+
+for (const path of ["src/Sales.jsx", "src/SalesClassic.jsx"]) {
+  const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  test(path + " passes entered non-positive tender amounts to validation instead of silently dropping them", () => {
+    assert.match(source, /\.filter\(entry => String\(entry\.amount \?\? ""\)\.trim\(\) !== ""\)/);
+    assert.doesNotMatch(source, /\.filter\(entry => entry\.amount > 0\)/);
+  });
+}
