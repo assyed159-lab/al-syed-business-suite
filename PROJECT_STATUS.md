@@ -1530,3 +1530,25 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #246 (branch-scoped staff voucher permissions) is the current-main port. Exact current PR head `0f3ce49f16083a5fcb3cdedbbbf42f1909c1cccd`; all 10 pull-request workflows passed, including full build, voucher/inventory PostgreSQL integration and staff-invitation Deno type-check. It is 18 commits ahead / 1 behind main and currently mergeable=false; preserve the newer main documentation commit before integration.
 - PR #247 stacks owner onboarding on PR #246. Exact current head `318a0a88a0aac015ebcc8f5d1b4c3c23cf5aad38` is a documentation-only commit after tested code head `107871496050ac40fc2fbe2d482af5dbcbfd2680`. Push-triggered Owner Registration PostgreSQL and application Build workflows both passed on the exact current head `318a0a88a0aac015ebcc8f5d1b4c3c23cf5aad38`. PR #247 is mergeable against its stacked base, but must not merge before #246 is safely synchronized/integrated.
 - No PR was merged, no production Supabase/Auth/Edge Function/migration or customer data was changed, and no paid service/resource was created. Owner signup and staff voucher permission migrations remain staging- and owner-approval-gated.
+
+## Hamdan Shah multi-business access + paid-AI safeguard current-main port — 2026-12-28
+
+- Created a clean integration branch from current `main` (`56000b755678f6d680dd6635227fcb446316f64c`) rather than using the earlier PR #235 base, which was 65 commits behind.
+- Ported branch-first membership resolution so an authenticated user with multiple business memberships is authorized only against the business that owns the selected active branch; staff still require an active assignment to that exact branch.
+- Added focused tests for correct business selection, cross-business denial, unsupported roles, duplicate memberships, and malformed data.
+- Extracted server-side numeric dashboard context sanitization into a tested allow-list; PII fields are not forwarded to the optional AI provider.
+- Paid AI remains disabled unless both `ENABLE_PAID_AI=true` and a server-side `OPENAI_API_KEY` are present. A configured key alone cannot trigger billable calls. Default basic mode remains free.
+- Updated Hamdan Shah UI/help copy to explain free basic mode and owner-controlled optional paid AI. Added Deno type-check workflow and Node tests.
+- Draft current-main port only. Fresh Node suite, Vite build and Deno checks must pass before considering integration. No Edge Function deployment, Supabase secret change, paid AI enablement, or paid resource used.
+
+
+
+
+## Hamdan Shah multi-business + paid-AI safeguards — verification checkpoint 2026-12-28
+
+- Current-main code head tested: `02dbfd9c64e1fec2fae60e165815ce3403c513c7`.
+- GitHub Actions: **11/11 check runs passed** on this exact code head, including full Node regression suite + Vite build, Business Agent Deno type-check, and the repository's PostgreSQL/RLS/backup/stock/offline regression workflows.
+- Business Agent Deno type-check confirms the branch-first membership resolver and the new server-side context/paid-AI helpers compile.
+- Focused Node tests cover membership selection for multiple businesses, cross-business denial, invalid/duplicate memberships, strict paid-AI opt-in, missing secrets, default model selection, and server context PII allow-list/clamping.
+- PR #244 remains Draft and based directly on current `main`. No Edge Function deployment, Supabase secret update, paid AI opt-in, external AI API call, or paid resource was used. No live data or database schema changed.
+- Documentation-only verification follow-up will not alter the tested code; production Edge Function rollout remains gated for owner approval.
