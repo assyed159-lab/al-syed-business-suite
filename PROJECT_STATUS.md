@@ -1743,3 +1743,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Therefore neither financial integration PR was merged or deployed. This is an intentional production safety hold, not a failed test. No production writes, migrations, RPC calls, RLS changes, stock, sales, cash, ledger, customer balances, or payment data were changed.
 - Both feature branches still show six commits behind current main after the latest UI resilience deployment; reconcile that delta and rerun exact-head checks before any future merge.
 - No paid Supabase resources or services used.
+
+
+## Unified Customer Store Credit + POS Tax integration verification — 2026-12-29
+
+- PR #264: `Integrate customer financial permissions with POS tax and split tender`, branch `integration/customer-credit-pos-tax-latest-main-20261229`.
+- Reconciled both feature branches onto current main; three-way merged shared `src/App.jsx` and `src/supabase.js`, preserving the current page-level and root-level render recovery boundaries.
+- Resolved colliding migration versions by retaining customer permission migrations `202612260001` and `20261228120000`, and assigning POS tax migrations `20261229130000` and `20261229130001`. Updated the PostgreSQL CI workflow to use the renamed POS migration paths.
+- Exact integration head `0c4acb5108456333574b554f5caf5df211439b4f`: **13/13 workflows passed**, including build, Customer Store Credit permission PostgreSQL, POS tax/split tender unit tests, POS tax migration + checkout/return/exchange PostgreSQL behavior, offline POS reconciliation, inventory permission, branch financial RLS, cloud backup, stock transfer, voucher expiry, support tickets, business settings RLS, and Edge Function Deno checks.
+- PR #264 is ready for review but intentionally not merged/deployed. Production migrations/RLS/grants and financial/POS behavior remain gated for explicit owner approval after review. Production Supabase database and business data remain unchanged.
+- No paid services/resources used.
