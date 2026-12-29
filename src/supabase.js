@@ -1450,7 +1450,7 @@ export async function getCloudBusinessBranding() {
     entitlement.status === "active" &&
     entitlement.white_label_enabled === true &&
     (!entitlement.current_period_starts_at || Date.parse(entitlement.current_period_starts_at) <= now) &&
-    (!entitlement.current_period_ends_at || Date.parse(entitlement.current_period_ends_at) > now)
+    Number.isFinite(Date.parse(entitlement.current_period_ends_at || "")) && Date.parse(entitlement.current_period_ends_at) > now
   );
   const branding = Array.isArray(brandingRows) ? brandingRows[0] : null;
   const logoUrl = active && branding?.logo_path
