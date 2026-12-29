@@ -4,7 +4,7 @@ import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, ReceiptText, Wallet,
   Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
-  Menu, X, LogOut, Database, Store, RotateCcw, Mail, Sparkles
+  Menu, X, LogOut, Database, Store, RotateCcw, Mail, Sparkles, Monitor, ShieldCheck
 } from "lucide-react";
 
 import Login from "./Login.jsx";
@@ -29,9 +29,15 @@ import Reports from "./Reports.jsx";
 import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
+import DeviceLicensing from "./DeviceLicensing.jsx";
+import SubscriptionPayments from "./SubscriptionPayments.jsx";
+import PlatformSubscriptionReview from "./PlatformSubscriptionReview.jsx";
+import PlatformManualShops from "./PlatformManualShops.jsx";
+import AddShop from "./AddShop.jsx";
 import { getBranchData } from "./storage.js";
 import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getBusinessSubscription, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness, getCurrentBranchPermissions } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
+import { isBusinessSubscriptionExpired } from "./subscriptionAccessUtils.js";
 import { clearOfflineUserCache } from "./offlinePosStorage.js";
 import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
 
@@ -49,6 +55,9 @@ const menu = [
   [Wallet, "Accounts"],
   [Wallet, "Cash Register"],
   [Store, "Branches"],
+  [Store, "Add Shop"],
+  [Monitor, "Device Licensing"],
+  [Wallet, "Subscription & Payments"],
   [Truck, "Stock Transfers"],
   [TrendingUp, "Reports"],
   [Database, "Backup & Restore"],
@@ -138,10 +147,17 @@ export default function App() {
     let active = true;
     setBusinessSubscription(null);
     if (!user || user.offline) return () => { active = false; };
-    getBusinessSubscription()
-      .then(subscription => { if (active) setBusinessSubscription(subscription); })
-      .catch(error => console.warn("Business trial status unavailable:", error));
-    return () => { active = false; };
+    const refreshSubscription = async () => {
+      try {
+        const subscription = await getBusinessSubscription();
+        if (active) setBusinessSubscription(subscription);
+      } catch (error) {
+        console.warn("Business subscription status unavailable:", error);
+      }
+    };
+    refreshSubscription();
+    const intervalId = window.setInterval(refreshSubscription, 60_000);
+    return () => { active = false; window.clearInterval(intervalId); };
   }, [user]);
 
   // Restore the workspace to its first screen after authentication/session changes.
@@ -393,6 +409,29 @@ export default function App() {
     }
   }
 
+  async function handleAdditionalBusinessCreated(businessId, subscriptionStatus) {
+    setBusinessSwitching(true);
+    setBusinessSwitchError("");
+    try {
+      const nextSession = await switchActiveBusiness(businessId);
+      setUser(nextSession);
+      setBranches([]);
+      setSelectedBranchId("");
+      localStorage.removeItem("alsyed_suite_selected_branch");
+      setBranchLoadError("");
+      setPage(subscriptionStatus === "active" ? "Dashboard" : "Subscription & Payments");
+      setViewMode("workspace");
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("loading");
+      setDashboardRefreshKey(value => value + 1);
+    } catch (error) {
+      setBusinessSwitchError(error.message || "Naye shop par switch nahi ho saka.");
+      throw error;
+    } finally {
+      setBusinessSwitching(false);
+    }
+  }
+
   function handleBranchChange(event) {
     const nextId = event.target.value;
     setSelectedBranchId(nextId);
@@ -401,7 +440,13 @@ export default function App() {
   }
 
   const isAdmin = user?.role === "admin";
+  const isGroupAdmin = user?.group_role === "owner";
   const isPlatformAdmin = user?.platform_admin === true;
+  const activationBlocked = user?.device_activation_status === "blocked";
+  const subscriptionExpired = isBusinessSubscriptionExpired(businessSubscription);
+  const accessRestricted = activationBlocked || subscriptionExpired;
+  const activationPages = ["Subscription & Payments", "Device Licensing", "Backup & Restore"];
+  const platformAdminPages = ["Subscription Review", "Manual Shop Registration", "Support Inbox"];
   const canViewReports = isAdmin || branchPermissions.reports?.view === true;
   const canExportReports = isAdmin || branchPermissions.reports?.export === true;
   const canViewVouchers = isAdmin || branchPermissions.vouchers?.view === true;
@@ -413,10 +458,14 @@ export default function App() {
   const canCreateSupplierPayment = isAdmin || branchPermissions.supplier_payments?.create === true;
   const canCreateCustomerPayment = isAdmin || branchPermissions.customer_payments?.create === true;
 
-  const allowedMenu = isAdmin
-    ? menu
-    : menu.filter(([, name]) => staffPages.includes(name) || (name === "Reports" && canViewReports) || (name === "Vouchers & Coupons" && canViewVouchers));
-  const visibleMenu = isPlatformAdmin ? [...allowedMenu, [Mail, "Support Inbox"]] : allowedMenu;
+  const allowedMenu = accessRestricted
+    ? (isAdmin ? menu.filter(([, name]) => activationPages.includes(name)) : [])
+    : (isAdmin
+      ? menu.filter(([, name]) => name !== "Add Shop" || isGroupAdmin)
+      : menu.filter(([, name]) => staffPages.includes(name) || (name === "Reports" && canViewReports) || (name === "Vouchers & Coupons" && canViewVouchers) || (name === "Add Shop" && isGroupAdmin)));
+  const visibleMenu = isPlatformAdmin
+    ? [...allowedMenu, [ShieldCheck, "Subscription Review"], [Store, "Manual Shop Registration"], [Mail, "Support Inbox"]]
+    : allowedMenu;
   const navigationMenu = viewMode === "pos"
     ? visibleMenu.filter(([, name]) => name === "Sales & POS")
     : visibleMenu.filter(([, name]) => name !== "Sales & POS");
@@ -437,7 +486,12 @@ export default function App() {
   };
 
   const selectPage = name => {
-    if (!isAdmin && !(isPlatformAdmin && name === "Support Inbox") && !staffPages.includes(name) && !(name === "Reports" && canViewReports) && !(name === "Vouchers & Coupons" && canViewVouchers)) {
+    const allowedForRestrictedAccount = activationPages.includes(name) || (isPlatformAdmin && platformAdminPages.includes(name));
+    if (accessRestricted && !allowedForRestrictedAccount) {
+      setPage(isAdmin ? "Subscription & Payments" : isPlatformAdmin ? "Subscription Review" : "Dashboard");
+      return;
+    }
+    if (!isAdmin && !(isPlatformAdmin && platformAdminPages.includes(name)) && !(name === "Add Shop" && isGroupAdmin) && !staffPages.includes(name) && !(name === "Reports" && canViewReports) && !(name === "Vouchers & Coupons" && canViewVouchers)) {
       setPage("Dashboard");
       return;
     }
@@ -447,6 +501,12 @@ export default function App() {
     setMobileMenuOpen(false);
     scrollWorkspaceToTop();
   };
+
+  useEffect(() => {
+    if (!accessRestricted) return;
+    if (activationPages.includes(page) || (isPlatformAdmin && platformAdminPages.includes(page))) return;
+    setPage(isAdmin ? "Subscription & Payments" : isPlatformAdmin ? "Subscription Review" : "Dashboard");
+  }, [accessRestricted, isAdmin, isPlatformAdmin, page]);
 
   const handleLogout = async () => {
     const session = getCloudSessionContext();
@@ -757,6 +817,13 @@ export default function App() {
           </div>
         )}
 
+        {accessRestricted && isAdmin && (
+          <div role="alert" style={{ margin: "14px 20px 0", padding: "12px 15px", borderRadius: 10, background: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", fontSize: 13, lineHeight: 1.5 }}>
+            <strong>{subscriptionExpired ? "Subscription expired or inactive." : "This device is not licensed yet."}</strong>{" "}
+            Aap payment request submit kar sakte hain aur Backup & Restore se apna business data export kar sakte hain. Device Licensing mein purana device deactivate karein; payment approve hone ya slot free hone ke baad Retry Activation dabayein.
+          </div>
+        )}
+
         {(!networkOnline || user?.offline) && (
           <div role="status" style={{
             margin: "14px 20px 0",
@@ -773,7 +840,23 @@ export default function App() {
           </div>
         )}
 
-        {page === "Messages" ? (
+        {accessRestricted && !isAdmin && !isPlatformAdmin ? (
+          <section role="alert" style={{ margin: 20, padding: 20, borderRadius: 12, border: "1px solid #fca5a5", background: "#fef2f2", color: "#991b1b" }}>
+            <h2>{subscriptionExpired ? "Business subscription expired" : "Device activation required"}</h2>
+            <p>Please ask the business owner/admin to renew the subscription or free a device slot.</p>
+            {activationBlocked && <p>{user?.device_activation_error || "Device activation could not be completed."}</p>}
+          </section>
+        ) : page === "Subscription & Payments" && isAdmin ? (
+          <SubscriptionPayments />
+        ) : page === "Device Licensing" && isAdmin ? (
+          <DeviceLicensing onActivated={setUser} />
+        ) : page === "Manual Shop Registration" && isPlatformAdmin ? (
+          <PlatformManualShops />
+        ) : page === "Subscription Review" && isPlatformAdmin ? (
+          <PlatformSubscriptionReview />
+        ) : page === "Add Shop" && isGroupAdmin ? (
+          <AddShop groupId={user?.group_id} onCreated={handleAdditionalBusinessCreated} />
+        ) : page === "Messages" ? (
           <MessageCenter user={user} businessId={user?.business_id} online={networkOnline && !user?.offline} />
         ) : page === "Branches" && isAdmin ? (
           <BranchManagement />

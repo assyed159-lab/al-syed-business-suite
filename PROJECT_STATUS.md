@@ -1558,3 +1558,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - App reads the current business subscription and displays trial expiry status. Owner onboarding is stacked on PR #246 so shared App/Supabase changes preserve voucher permissions.
 - Draft PR #247: https://github.com/assyed159-lab/al-syed-business-suite/pull/247. Tested code head `107871496050ac40fc2fbe2d482af5dbcbfd2680`: full Node/Vite build and regression suite passed; disposable owner registration/trial PostgreSQL integration passed. PR is Draft and mergeable on top of PR #246.
 - No production Auth trigger, schema, trial record, subscription, payment, secret or customer data changed. Owner registration migration requires isolated staging and explicit owner approval before production rollout. No paid resources created.
+
+
+## Subscription/device/payment integration port — current owner/voucher stack (2026-12-29)
+
+- Selectively ported device licensing, payment requests/review, additional paid shops and trusted manual cash-shop registration onto the current owner-onboarding + staff-voucher stack.
+- Preserved current owner registration migration 001 and current staff/voucher code while adding subscription UI, device activation, secure invitation password setup, server-side payment review, migrations 002–007 and disposable PostgreSQL coverage.
+- New integration remains Draft and must pass exact-head build, Node, PostgreSQL and Deno checks. No production migration, Auth setting, Edge Function deployment, payment approval, subscription, customer data or paid resource was changed. Production rollout remains owner-approval-gated.
