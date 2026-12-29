@@ -1551,3 +1551,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - First full build exposed a real integration omission: the staff invitation Edge Function did not yet allow-list the five voucher actions, even though the permission editor submitted them. Added literal-boolean allow-list parsing for `vouchers.view/create/edit/delete/redeem`; no unknown keys are accepted.
 - Corrected code head `0303c563e2e63667a36fe9804dd71274197c3e20`: **10/10 distinct pull-request workflows passed**, including full Node/Vite build (386 tests; 386 passed after correction), voucher + inventory PostgreSQL integration, staff invitation Deno type-check, and business-settings, stock-transfer, backup, offline POS, branch financial-read, support-ticket and voucher-expiry regressions. Duplicate push-triggered integration checks also passed.
 - PR #246 is current-main based, Draft and mergeable. No production migration, RLS, Auth invitation, voucher, business data or payment setting changed.
+
+
+## Offline POS replay identity-switch guard — 2026-12-29
+
+- Started a current-main isolated fix for a race in the dormant offline outbox replay runner. Previously it checked the active business/branch/user before changing a row to `syncing`, but did not recheck after the asynchronous IndexedDB status write and immediately before network submission.
+- Added a second identity/online-context validation immediately before `commitSale`. If the operator switches business, branch, or user during the local status update, the runner restores that original scoped row to `pending`, records a pause reason, stops the batch, and does not submit the sale.
+- Added a regression test simulating a business switch during the `syncing` write; it asserts zero network submissions and a safe return to pending.
+- Branch: `fix/offline-pos-identity-switch-before-replay-20261229`; changes are isolated from the subscription/owner PR stack. CI must pass on the exact PR head before considering this fix complete.
+- This is a client-side safety fix only. The runner remains unwired; offline checkout stays disabled pending full-schema reconciliation validation and owner approval. No production database, stock, sales, payment, Auth, or paid resource changed.
