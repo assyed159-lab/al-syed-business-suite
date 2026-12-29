@@ -1,3 +1,12 @@
+## Continuation checkpoint — subscription/payment security and branch alignment (2026-12-29)
+
+- Verified current `main` at `56000b755678f6d680dd6635227fcb446316f64c`; the main-branch application build (`52285154670`) and GitHub Pages deploy (`52285154756`) both completed successfully.
+- PR #234 (owner self-registration / first 14-day trial) remains Draft at head `03564a97a5311d78fb1039813310e45613b6e0ee`; its 10/10 checks passed on that exact head. It is 65 commits behind current main and must be reviewed/rebased against the current application before integration.
+- PR #237 (device licensing, subscription payments, additional paid shops and trusted manual-shop administration) remains Draft at head `1b29014d117cc9ee85a984a6a678987f3285fa92`, stacked on PR #234. Its exact-head PostgreSQL integration, client build/Node tests (420/420), and Deno checks all passed (3/3). Comparison against current main reports 119 commits ahead and 65 behind; do not merge the stale stack directly. Rebase/port the owner-onboarding base first, then re-run all integration workflows on the resulting exact head.
+- Rechecked the payment review boundary: authenticated clients can submit payment requests but cannot execute the privileged review RPC; the service-role Edge Function verifies the caller's immutable `platform_admin` app metadata, and the database RPC independently checks service-role authorization plus the trusted platform-admin identity. Approval requires the independently verified amount, bounded duration and device limit; duplicate approval is rejected by row locking and pending-state validation.
+- Platform-wide payment-reference uniqueness is enforced per payment method using normalized `lower(trim(payment_reference))`; disposable PostgreSQL tests cover cross-shop JazzCash, Easypaisa and bank duplicate rejection, including case/whitespace variants. Same text under a different payment method remains a separate namespace.
+- No production Supabase migration, Auth setting, Edge Function, payment approval, subscription, financial record or business data was changed. No paid service, compute branch or provider secret was created. Public signup/payment activation remains gated on real staging, email delivery and security configuration verification plus owner approval.
+
 ## Latest pending-feature verification (2026-12-28)
 
 ### POS tax, split tender, and tax-aware returns/exchanges — PR #238
@@ -1514,6 +1523,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All database checks ran in ephemeral GitHub Actions PostgreSQL containers. No paid Supabase branch, paid compute, or additional service was created.
 
 
+## Continuation checkpoint — current-main onboarding/voucher stack verification (2026-12-29)
+
+- Rechecked latest `main`: `a5bb417516f132c76aa9c515b718ad22fd0da69d`. The previous stale PR #234/#237 stack has newer current-main ports; do not resume or merge the stale originals.
+- PR #245 (owner self-registration + 14-day trial) is the current-main port. Exact current PR head `dacb083a06851c4204ee8c0643c85dc3b1c4e630`; its 10 pull-request workflows all completed successfully. It is 10 commits ahead / 1 behind main; the only behind commit is the latest documentation checkpoint. GitHub currently reports mergeable=false, so do not merge until branch synchronization and mergeability are rechecked.
+- PR #246 (branch-scoped staff voucher permissions) is the current-main port. Exact current PR head `0f3ce49f16083a5fcb3cdedbbbf42f1909c1cccd`; all 10 pull-request workflows passed, including full build, voucher/inventory PostgreSQL integration and staff-invitation Deno type-check. It is 18 commits ahead / 1 behind main and currently mergeable=false; preserve the newer main documentation commit before integration.
+- PR #247 stacks owner onboarding on PR #246. Exact current head `318a0a88a0aac015ebcc8f5d1b4c3c23cf5aad38` is a documentation-only commit after tested code head `107871496050ac40fc2fbe2d482af5dbcbfd2680`. Push-triggered Owner Registration PostgreSQL and application Build workflows both passed on the exact current head `318a0a88a0aac015ebcc8f5d1b4c3c23cf5aad38`. PR #247 is mergeable against its stacked base, but must not merge before #246 is safely synchronized/integrated.
+- No PR was merged, no production Supabase/Auth/Edge Function/migration or customer data was changed, and no paid service/resource was created. Owner signup and staff voucher permission migrations remain staging- and owner-approval-gated.
+
 ## Hamdan Shah multi-business access + paid-AI safeguard current-main port — 2026-12-28
 
 - Created a clean integration branch from current `main` (`56000b755678f6d680dd6635227fcb446316f64c`) rather than using the earlier PR #235 base, which was 65 commits behind.
@@ -1523,6 +1540,8 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Paid AI remains disabled unless both `ENABLE_PAID_AI=true` and a server-side `OPENAI_API_KEY` are present. A configured key alone cannot trigger billable calls. Default basic mode remains free.
 - Updated Hamdan Shah UI/help copy to explain free basic mode and owner-controlled optional paid AI. Added Deno type-check workflow and Node tests.
 - Draft current-main port only. Fresh Node suite, Vite build and Deno checks must pass before considering integration. No Edge Function deployment, Supabase secret change, paid AI enablement, or paid resource used.
+
+
 
 
 ## Hamdan Shah multi-business + paid-AI safeguards — verification checkpoint 2026-12-28
