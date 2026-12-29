@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/staff-voucher-module-permissions-current-main-port-20261228
   workflow_dispatch:
 
 permissions:
