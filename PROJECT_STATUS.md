@@ -1696,3 +1696,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added `tests/purchases-tab-scope.test.js` to guard the component scope and prevent the regression.
 - Branch: `fix/purchases-tab-white-screen-20261229`. Awaiting exact-head CI and build verification; no merge or live deployment yet.
 - No production database, stock, sales, supplier balances, cash ledger, payments, Auth/RLS, or subscription data was changed. No paid services/resources created.
+
+ 
+## Offline recovery bank-payment parity fix — rebased after Purchases deployment (2026-12-29)
+
+- Recreated the bank-payment recovery-export fix on the latest `main` commit `ea2a2aa68cb874852b8a9504feba329ae2a47258`, which includes the verified Purchases white-screen correction.
+- Recovery export now accepts canonical `bank` and normalizes case/whitespace-tolerant `Bank Transfer` to `bank`.
+- Added regression coverage for `bank`, `Bank Transfer`, and padded uppercase `BANK TRANSFER`.
+- Previous PR #258 could not merge because its base advanced with the Purchases fix; this current-main branch replaces it to avoid merge conflicts.
+- Branch: `fix/offline-recovery-bank-payment-after-purchases-20261229`. No checkout/payment processing, stock, ledger, database, Auth/RLS, or production configuration changes. Offline checkout remains disabled pending server-side replay/idempotency and identity-safety verification.
+- Awaiting exact-head CI. No production financial or inventory data changed; no paid services/resources created.
