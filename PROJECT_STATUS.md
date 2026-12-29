@@ -1614,3 +1614,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - POS financial UI safety follow-up: new sales are now blocked until authoritative business tax settings finish loading. If the settings request fails, checkout stays blocked and the operator gets a retry action; existing immutable idempotent checkout retries remain available. This prevents the POS display from silently treating a failed tax-settings read as tax-disabled while the database applies tax.
 
 - Split-tender UI validation tightened: blank rows are ignored, but entered zero/negative/non-finite amounts are passed to the shared validator and rejected rather than silently discarded.
+
+## Customer store-credit permissions and financial visibility integration port (2026-12-29)
+- Added separate Customer permissions for View Customer Financials, Issue Store Credit and Redeem Store Credit; all default off for staff. Store-credit issue/redeem require View Customer Financials plus their own independent action grant, enforced by server RPCs as well as UI.
+- Customer profiles remain readable with only approved profile columns. Direct SELECT of loyalty_points and internal idempotency_key is revoked; customer store-credit balances and ledger history require customers.view_financials. Cloud backup and paginated customer reads request only allowed profile columns.
+- Trusted staff invitation sanitizes the three customer permission booleans, and the service-role provisioning RPC validates and persists them. Existing staff invitation cleanup on assignment failure is preserved.
+- Renamed the store-credit permission migration to 202612260003 to avoid a duplicate migration version with POS tax foundation/return migrations 202612260001 and 202612260002.
+- Added disposable PostgreSQL permission tests for legacy create denial, cross-business/inactive branch denial, view prerequisite, independent issue/redeem actions, and customer column/ledger default denial. CI checks pending on combined exact head. No production database, RLS, Auth or payment data changed.

@@ -485,6 +485,9 @@ export default function App() {
   const canCreatePurchase = isAdmin || branchPermissions.purchases?.create === true;
   const canCreateSupplierPayment = isAdmin || branchPermissions.supplier_payments?.create === true;
   const canCreateCustomerPayment = isAdmin || branchPermissions.customer_payments?.create === true;
+  const canViewCustomerFinancials = isAdmin || branchPermissions.customers?.view_financials === true;
+  const canIssueStoreCredit = isAdmin || branchPermissions.customers?.issue_store_credit === true;
+  const canRedeemStoreCredit = isAdmin || branchPermissions.customers?.redeem_store_credit === true;
 
   const allowedMenu = accessRestricted
     ? (isAdmin ? menu.filter(([, name]) => activationPages.includes(name)) : [])
@@ -908,7 +911,7 @@ export default function App() {
         ) : page === "Sales Returns" ? (
           <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Customers" ? (
-          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePayment={canCreateCustomerPayment} />
+          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePayment={canCreateCustomerPayment} canViewFinancials={canViewCustomerFinancials} canIssueStoreCredit={canIssueStoreCredit} canRedeemStoreCredit={canRedeemStoreCredit} />
         ) : page === "Vouchers & Coupons" && canViewVouchers ? (
           <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canView={canViewVouchers} canCreate={canCreateVouchers} canEdit={canEditVouchers} canDelete={canDeleteVouchers} />
         ) : page === "Suppliers" ? (

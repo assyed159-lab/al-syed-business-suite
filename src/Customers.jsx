@@ -58,12 +58,12 @@ function money(value) {
   return "Rs. " + Number(value || 0).toLocaleString("en-PK");
 }
 
-export default function Customers({ branchId = "", branchIsDefault = false, canCreatePayment = false }) {
+export default function Customers({ branchId = "", branchIsDefault = false, canCreatePayment = false, canViewFinancials = false, canIssueStoreCredit = false, canRedeemStoreCredit = false }) {
   const [customers, setCustomers] = useState([]);
   const [cloudCustomersStatus, setCloudCustomersStatus] = useState("loading");
   const [savingCustomer, setSavingCustomer] = useState(false);
   const profileKeyRef = useRef(null);
-  const [sales, setSales] = useState(() => getBranchData(SALES_KEY, branchId, [], branchIsDefault));
+  const [sales, setSales] = useState(() => canViewFinancials ? getBranchData(SALES_KEY, branchId, [], branchIsDefault) : []);
   const [cloudSales, setCloudSales] = useState([]);
   const [cloudSalesStatus, setCloudSalesStatus] = useState("loading");
   const paymentKeysRef = useRef({});
@@ -71,7 +71,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   const [legacyLocalCredits, setLegacyLocalCredits] = useState([]);
   const [cloudCreditsStatus, setCloudCreditsStatus] = useState("loading");
   const creditKeysRef = useRef({});
-  const [exchanges, setExchanges] = useState(() => getBranchData("sales_exchanges", branchId, [], branchIsDefault));
+  const [exchanges, setExchanges] = useState(() => canViewFinancials ? getBranchData("sales_exchanges", branchId, [], branchIsDefault) : []);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
@@ -81,15 +81,15 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    setSales(getBranchData(SALES_KEY, branchId, [], branchIsDefault));
+    setSales(canViewFinancials ? getBranchData(SALES_KEY, branchId, [], branchIsDefault) : []);
     setCustomerCredits([]);
-    setLegacyLocalCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
-    setCloudCreditsStatus("loading");
-    setExchanges(getBranchData("sales_exchanges", branchId, [], branchIsDefault));
+    setLegacyLocalCredits(canViewFinancials ? getBranchData("customer_credits", branchId, [], branchIsDefault) : []);
+    setCloudCreditsStatus(canViewFinancials ? "loading" : "restricted");
+    setExchanges(canViewFinancials ? getBranchData("sales_exchanges", branchId, [], branchIsDefault) : []);
     setSelectedCustomer(null);
     setEditingId(null);
     setForm(emptyForm);
-  }, [branchId, branchIsDefault]);
+  }, [branchId, branchIsDefault, canViewFinancials]);
 
   useEffect(() => {
     let active = true;
@@ -103,12 +103,12 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
         if (!branchId) throw new Error("Pehle active branch select karein.");
         const [rows, credits] = await Promise.all([
           getCloudBranchCustomers(branchId),
-          getCloudBranchStoreCredits(branchId)
+          canViewFinancials ? getCloudBranchStoreCredits(branchId) : Promise.resolve([])
         ]);
         if (!active) return;
         setCustomers(rows);
         setCustomerCredits(credits);
-        setCloudCreditsStatus("ready");
+        setCloudCreditsStatus(canViewFinancials ? "ready" : "restricted");
         setCloudCustomersStatus("ready");
       } catch (error) {
         if (!active) return;
@@ -120,10 +120,15 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
       }
     })();
     return () => { active = false; };
-  }, [branchId]);
+  }, [branchId, canViewFinancials]);
 
   useEffect(() => {
     let active = true;
+    if (!canViewFinancials) {
+      setCloudSales([]);
+      setCloudSalesStatus("restricted");
+      return () => { active = false; };
+    }
     const refreshCloudSales = async () => {
       try {
         const rows = await getCloudBranchSales(branchId);
@@ -150,12 +155,20 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
       window.removeEventListener("returnsUpdated", handleCloudRefresh);
       window.removeEventListener("cashLedgerUpdated", handleCloudRefresh);
     };
-  }, [branchId]);
+  }, [branchId, canViewFinancials]);
 
   useEffect(() => {
     const refreshFinancials = () => {
+      if (!canViewFinancials) {
+        setSales([]);
+        setCustomerCredits([]);
+        setLegacyLocalCredits([]);
+        setExchanges([]);
+        return;
+      }
       setSales(getBranchData(SALES_KEY, branchId, [], branchIsDefault));
       setCustomerCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
+      setLegacyLocalCredits(getBranchData("customer_credits", branchId, [], branchIsDefault));
       setExchanges(getBranchData("sales_exchanges", branchId, [], branchIsDefault));
     };
     window.addEventListener("salesUpdated", refreshFinancials);
@@ -164,7 +177,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
       window.removeEventListener("salesUpdated", refreshFinancials);
       window.removeEventListener("returnsUpdated", refreshFinancials);
     };
-  }, [branchId, branchIsDefault]);
+  }, [branchId, branchIsDefault, canViewFinancials]);
 
   const updateField = (field, value) => {
     setForm((old) => ({ ...old, [field]: value }));
@@ -258,6 +271,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   };
 
   const customerSales = (customer) => {
+    if (!canViewFinancials) return [];
     const customerId = String(customer.id ?? customer._id ?? "");
     const customerPhone = normalizePhone(customer.phone);
 
@@ -321,6 +335,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
 
   const collectCustomerPayment = async (sale) => {
     if (!canCreatePayment) return window.alert("Aapko customer payment record karne ki permission nahi di gayi.");
+    if (!canViewFinancials) return window.alert("Customer financial view permission bhi zaroori hai.");
     const outstanding = Math.max(0, Number(sale.remaining || 0));
     if (!sale.cloudSaleId || outstanding <= 0) {
       setMessage("Cloud invoice unavailable ya outstanding balance zero hai.");
@@ -398,6 +413,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   };
 
   const issueCustomerCredit = async () => {
+    if (!canViewFinancials || !canIssueStoreCredit) return window.alert("Aapko store credit issue karne ki permission nahi di gayi.");
     if (!selectedCustomer || cloudCustomersStatus !== "ready" || cloudCreditsStatus !== "ready") return;
     const amountText = window.prompt("Customer ko kitna store credit issue karna hai? Rs.");
     if (amountText === null) return;
@@ -445,6 +461,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   };
 
   const applyCreditToInvoice = async (sale, credit) => {
+    if (!canViewFinancials || !canRedeemStoreCredit) return window.alert("Aapko store credit redeem karne ki permission nahi di gayi.");
     const maxApply = Math.min(
       getCustomerCreditBalance([credit], selectedCustomer?.id),
       Math.max(0, Number(sale.remaining || 0))
@@ -495,9 +512,6 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   // Starter loyalty rule: 1 point for every Rs. 100 of completed customer sales.
   // Points are calculated from saved invoices, so old sales are included automatically.
   const loyaltyPoints = (customer) => {
-    if (cloudCustomersStatus === "ready" && customer.loyalty_points != null) {
-      return Math.max(0, Number(customer.loyalty_points) || 0);
-    }
     return customerSales(customer).reduce((sum, sale) =>
       sum + Number(sale.loyaltyPointsEarned ?? calculateLoyaltyPoints(sale.total, sale.customerId ?? customer.id)), 0);
   };
@@ -515,18 +529,22 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   }, [filteredCustomers, customerSort, cloudSales, cloudSalesStatus]);
 
   const exportVisibleCustomers = () => {
-    if (cloudCustomersStatus !== "ready" || cloudSalesStatus !== "ready" || !sortedCustomers.length) return;
-    const rows = [
-      ["Customer", "Membership", "Purchase Count", "Sales Total (PKR)", "Loyalty Points", "Outstanding (PKR)"],
-      ...sortedCustomers.map(customer => [
-        customer.name || "",
-        customer.membership || "Basic",
-        customerSales(customer).length,
-        Number(totalSales(customer) || 0),
-        Number(loyaltyPoints(customer) || 0),
-        Number(totalDue(customer) || 0)
-      ])
-    ];
+    if (cloudCustomersStatus !== "ready" || (canViewFinancials && cloudSalesStatus !== "ready") || !sortedCustomers.length) return;
+    const rows = canViewFinancials
+      ? [
+          ["Customer", "Membership", "Purchase Count", "Sales Total (PKR)", "Loyalty Points", "Outstanding (PKR)"],
+          ...sortedCustomers.map(customer => [
+            customer.name || "", customer.membership || "Basic", customerSales(customer).length,
+            Number(totalSales(customer) || 0), Number(loyaltyPoints(customer) || 0), Number(totalDue(customer) || 0)
+          ])
+        ]
+      : [
+          ["Customer", "Phone", "Address", "Membership", "Notes"],
+          ...sortedCustomers.map(customer => [
+            customer.name || "", customer.phone || "", customer.address || "",
+            customer.membership || "Basic", customer.notes || ""
+          ])
+        ];
     const blob = new Blob([buildCsv(rows)], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -542,8 +560,8 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   const outstandingCustomerDues = customers.reduce((sum, customer) => sum + totalDue(customer), 0);
   const creditSummary = summarizeCustomerCredits(customerCredits);
   const totalCustomerCredits = [...creditSummary.values()].reduce((sum, value) => sum + value, 0);
-  const selectedCreditBalance = selectedCustomer ? getCustomerCreditBalance(customerCredits, selectedCustomer.id) : 0;
-  const selectedExchanges = selectedCustomer ? exchanges.filter(exchange => selectedCustomer.id != null && String(exchange.customerId ?? "") === String(selectedCustomer.id)) : [];
+  const selectedCreditBalance = canViewFinancials && selectedCustomer ? getCustomerCreditBalance(customerCredits, selectedCustomer.id) : 0;
+  const selectedExchanges = canViewFinancials && selectedCustomer ? exchanges.filter(exchange => selectedCustomer.id != null && String(exchange.customerId ?? "") === String(selectedCustomer.id)) : [];
 
   const totalCustomers = customers.length;
   const platinumCustomers = customers.filter((c) => c.membership === "Platinum").length;
@@ -577,18 +595,20 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
           <div style={styles.statLabel}>Platinum Members</div>
           <div style={styles.statValue}>{platinumCustomers}</div>
         </div>
-        <div style={styles.stat}>
-          <div style={styles.statLabel}>Customer Sales (matched)</div>
-          <div style={styles.statValue}>{money(totalCustomerSales)}</div>
-        </div>
-        <div style={styles.stat}>
-          <div style={styles.statLabel}>Outstanding Customer Dues</div>
-          <div style={{ ...styles.statValue, color: outstandingCustomerDues > 0 ? "#b91c1c" : "#15803d" }}>{money(outstandingCustomerDues)}</div>
-        </div>
-        <div style={styles.stat}>
-          <div style={styles.statLabel}>Customer Store Credit</div>
-          <div style={{ ...styles.statValue, color: totalCustomerCredits > 0 ? "#0f766e" : "#64748b" }}>{money(totalCustomerCredits)}</div>
-        </div>
+        {canViewFinancials && <>
+          <div style={styles.stat}>
+            <div style={styles.statLabel}>Customer Sales (matched)</div>
+            <div style={styles.statValue}>{money(totalCustomerSales)}</div>
+          </div>
+          <div style={styles.stat}>
+            <div style={styles.statLabel}>Outstanding Customer Dues</div>
+            <div style={{ ...styles.statValue, color: outstandingCustomerDues > 0 ? "#b91c1c" : "#15803d" }}>{money(outstandingCustomerDues)}</div>
+          </div>
+          <div style={styles.stat}>
+            <div style={styles.statLabel}>Customer Store Credit</div>
+            <div style={{ ...styles.statValue, color: totalCustomerCredits > 0 ? "#0f766e" : "#64748b" }}>{money(totalCustomerCredits)}</div>
+          </div>
+        </>}
       </div>
 
       <div style={styles.panel}>
@@ -637,7 +657,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
       </div>
 
       <div style={styles.panel}>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:12}}><h3 style={{ margin: 0 }}>Customer Directory ({sortedCustomers.length} shown / {customers.length} total)</h3><button type="button" style={styles.button} onClick={exportVisibleCustomers} disabled={cloudCustomersStatus !== "ready" || cloudSalesStatus !== "ready" || !sortedCustomers.length}>Export Visible CSV</button></div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:12}}><h3 style={{ margin: 0 }}>Customer Directory ({sortedCustomers.length} shown / {customers.length} total)</h3><button type="button" style={styles.button} onClick={exportVisibleCustomers} disabled={cloudCustomersStatus !== "ready" || (canViewFinancials && cloudSalesStatus !== "ready") || !sortedCustomers.length}>Export Visible CSV</button></div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 10, marginBottom: 15 }}>
           <input style={styles.input} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone or address..." />
@@ -647,9 +667,11 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
           </select>
           <select style={styles.input} aria-label="Sort customer directory" value={customerSort} onChange={(e) => setCustomerSort(e.target.value)}>
             <option value="name-asc">Name A–Z</option>
-            <option value="sales-desc">Highest Sales</option>
-            <option value="due-desc">Highest Outstanding</option>
-            <option value="points-desc">Most Loyalty Points</option>
+            {canViewFinancials && <>
+              <option value="sales-desc">Highest Sales</option>
+              <option value="due-desc">Highest Outstanding</option>
+              <option value="points-desc">Most Loyalty Points</option>
+            </>}
           </select>
         </div>
 
@@ -660,10 +682,12 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
                 <th style={styles.th}>Customer</th>
                 <th style={styles.th}>Phone</th>
                 <th style={styles.th}>Membership</th>
-                <th style={styles.th}>Purchases</th>
-                <th style={styles.th}>Sales Total</th>
-                <th style={styles.th}>Points</th>
-                <th style={styles.th}>Outstanding</th>
+                {canViewFinancials && <>
+                  <th style={styles.th}>Purchases</th>
+                  <th style={styles.th}>Sales Total</th>
+                  <th style={styles.th}>Points</th>
+                  <th style={styles.th}>Outstanding</th>
+                </>}
                 <th style={styles.th}>Actions</th>
               </tr>
             </thead>
@@ -678,10 +702,12 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
                     </td>
                     <td style={styles.td}>{customer.phone || "Not provided"}</td>
                     <td style={styles.td}><span style={styles.badge}>{customer.membership || "Basic"}</span></td>
-                    <td style={styles.td}>{history.length}</td>
-                    <td style={styles.td}>{money(totalSales(customer))}</td>
-                    <td style={{ ...styles.td, fontWeight: 800, color: "#0f766e" }}>{loyaltyPoints(customer).toLocaleString("en-PK")} pts</td>
-                    <td style={{ ...styles.td, color: totalDue(customer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 700 }}>{money(totalDue(customer))}</td>
+                    {canViewFinancials && <>
+                      <td style={styles.td}>{history.length}</td>
+                      <td style={styles.td}>{money(totalSales(customer))}</td>
+                      <td style={{ ...styles.td, fontWeight: 800, color: "#0f766e" }}>{loyaltyPoints(customer).toLocaleString("en-PK")} pts</td>
+                      <td style={{ ...styles.td, color: totalDue(customer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 700 }}>{money(totalDue(customer))}</td>
+                    </>}
                     <td style={styles.td}>
                       <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
                         <button style={{ ...styles.button, ...styles.secondary, padding: "7px 9px" }} onClick={() => setSelectedCustomer(customer)}>View</button>
@@ -694,7 +720,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
               })}
 
               {sortedCustomers.length === 0 && (
-                <tr><td style={styles.td} colSpan="8">No customers match the current search or membership filter.</td></tr>
+                <tr><td style={styles.td} colSpan={canViewFinancials ? 8 : 4}>No customers match the current search or membership filter.</td></tr>
               )}
             </tbody>
           </table>
@@ -715,13 +741,14 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
           <p><strong>Address:</strong> {selectedCustomer.address || "Not provided"}</p>
           <p><strong>Membership:</strong> {selectedCustomer.membership || "Basic"}</p>
           <p><strong>Notes:</strong> {selectedCustomer.notes || "No notes"}</p>
+          {canViewFinancials ? <>
           <p><strong>Total Matched Sales:</strong> {money(totalSales(selectedCustomer))}</p>
           <p><strong>Loyalty Points:</strong> <span style={{ color: "#0f766e", fontWeight: 800 }}>{loyaltyPoints(selectedCustomer).toLocaleString("en-PK")} pts</span> <span style={{ color: "#64748b", fontSize: 12 }}>(1 point per Rs. 100 in matched sales)</span></p>
           <p><strong>Total Received:</strong> {money(totalReceived(selectedCustomer))}</p>
           <p><strong>Outstanding Due:</strong> <span style={{ color: totalDue(selectedCustomer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 800 }}>{money(totalDue(selectedCustomer))}</span></p>
           <p><strong>Available Store Credit:</strong> <span style={{ color: selectedCreditBalance > 0 ? "#0f766e" : "#64748b", fontWeight: 800 }}>{money(selectedCreditBalance)}</span></p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <button style={{ ...styles.button, opacity: cloudCreditsStatus === "ready" ? 1 : 0.5 }} onClick={issueCustomerCredit} disabled={cloudCreditsStatus !== "ready"}>Issue Store Credit</button>
+            {canIssueStoreCredit && <button style={{ ...styles.button, opacity: cloudCreditsStatus === "ready" ? 1 : 0.5 }} onClick={issueCustomerCredit} disabled={cloudCreditsStatus !== "ready"}>Issue Store Credit</button>}
             {cloudCreditsStatus === "loading" && <span style={{ color: "#64748b", fontSize: 12 }}>Cloud credit balance loading...</span>}
             {cloudCreditsStatus === "error" && <span style={{ color: "#b91c1c", fontSize: 12 }}>Cloud store credit unavailable; issue/redemption disabled.</span>}
           </div>
@@ -775,7 +802,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
                         </div>
                       )}
                       {canCreatePayment && Number(sale.remaining || 0) > 0 && sale.cloudSaleId && cloudSalesStatus === "ready" && <button style={{ ...styles.button, marginTop: 6, padding: "6px 9px" }} onClick={() => collectCustomerPayment(sale)}>Receive Cloud Payment</button>}
-                      {cloudSalesStatus === "ready" && cloudCreditsStatus === "ready" && Number(sale.remaining || 0) > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
+                      {canRedeemStoreCredit && cloudSalesStatus === "ready" && cloudCreditsStatus === "ready" && Number(sale.remaining || 0) > 0 && customerCredits.filter(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && !["closed", "void"].includes(credit.status) && Number(credit.remaining ?? credit.amount) > 0).map(credit => (
                         <button key={credit.id} style={{ ...styles.button, marginTop: 6, marginLeft: 6, padding: "6px 9px", background: "#0f766e" }} onClick={() => applyCreditToInvoice(sale, credit)}>Apply Cloud Credit ({money(Math.min(Number(credit.remaining ?? credit.amount), Number(sale.remaining || 0)))})</button>
                       ))}
                       {(sale.paymentHistory || []).map(payment => <div key={payment.id} style={{ fontSize: 11, color: "#64748b" }}>{money(payment.amount)} · {payment.method || "Payment"} · {payment.date ? new Date(payment.date).toLocaleString() : ""}</div>)}
@@ -804,6 +831,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
           <p style={{ color: "#64748b", fontSize: 12 }}>
             New POS sales are linked by customer ID where available. Older sales may be matched by phone number or customer name, so review matched records if customer names are shared.
           </p>
+          </> : <p role="status" style={{ color: "#64748b", fontSize: 12 }}>Customer financial details are restricted. Ask your business administrator for View Customer Financials access.</p>}
         </div>
       )}
     </div>
