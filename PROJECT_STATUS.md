@@ -1675,3 +1675,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - **NOT DEPLOYED (6):** subscription entitlements, device activations, subscription payment requests, paid additional-shop RPC, private manual-shop registry, and POS tax columns. These are expected to remain absent until the owner-approved migration rollout.
 - **PASS (8):** baseline group/business membership tables, businesses.group_id, branch/module permission helper, transaction idempotency table, branches/memberships, payment-to-cash-ledger evidence, and branch data integrity checks.
 - No production DDL, migration, Auth setting, Edge Function, data write or paid resource was used. This diagnostic is intended as a repeatable preflight before any future production migration window.
+
+
+### Latest subscription stack CI checkpoint — 2026-12-29
+
+- Exact branch head: `e25b5e686ee357ed93bfbbf3b3c3aa7febb8eba9`.
+- **9/9 workflows PASS:** subscription client Node suite + build; subscription/payment/device PostgreSQL integration; subscription review Deno; POS tax/split tender Node + PostgreSQL; customer store-credit PostgreSQL; paid white-label PostgreSQL; customer financial visibility Deno; Business Agent Deno.
+- The executed production rollout preflight remains read-only: 2 security blockers, 6 expected not-deployed features, 8 baseline/data-integrity checks passed. No live changes or paid resources.
