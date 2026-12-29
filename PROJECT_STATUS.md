@@ -1667,3 +1667,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The dedicated tax-enabled offline integration workflow is also installed on the stacked base branch so GitHub can load it for the child PR. It is gated to pull requests targeting this subscription stack and runs the full Node suite, application build, tax migrations, offline guard migration and canonical RPC acceptance SQL in disposable PostgreSQL.
 
 - First combined tax/offline workflow attempt passed the complete Node regression suite and application build, then exposed a fixture filename mismatch in the PR-local workflow. The branch now points to the tax-enabled fixture file, matching the gated workflow on the stacked base; the earlier failure is not counted as a passing SQL run.
+
+
+## Read-only production Supabase readiness preflight — 2026-12-29
+
+- Production project `aislofgcolnmkredddab` is active/healthy. No write query, migration, Auth change, Edge Function deployment, or data mutation was performed.
+- Branch integrity aggregates: products, sales, purchases, customers, expenses, suppliers and cash-register transactions have **0 missing branch IDs and 0 invalid business/branch pairs**. There are **0 businesses without an active default branch** and **0 duplicate active branch/user pairs**. One active branch currently has no active staff assignment; business-admin cross-branch access may still apply, so verify intended staff assignment before that branch is used operationally.
+- Production already has the atomic POS RPC, business transaction idempotency table and cash-ledger payment linkage. Its live POS RPC includes current branch sales-create/discount permission checks, customer contact fields and receipt-ledger evidence checks.
+- POS tax columns and subscription/device/payment tables are **not present in production**; this matches the fact that tax/subscription migrations remain draft-only and were not applied.
+- Supabase records 51 applied migrations while the repository mainline contains 76 migration files. 29 local filenames do not have exact migration-name matches in the applied ledger, although many corresponding core tables/RPCs are already present. Treat this as a migration-baseline/name reconciliation task—not proof that every unmatched migration is unapplied. Do not run a blanket `db push` or apply migrations until each file is mapped to the live schema and migration history.
+- This preflight does not change the Draft/approval boundary for billing, tax, stock, financial or offline replay migrations.
