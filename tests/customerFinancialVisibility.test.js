@@ -54,6 +54,9 @@ test("Customer Management avoids loading or exporting financial data without the
   assert.match(customers, /const rows = canViewFinancials\s*\?/);
   assert.match(customers, /Customer financial details are restricted/);
   assert.match(customers, /canViewFinancials && <>/);
+  assert.match(customers, /if \(!canIssueStoreCredit\) return window\.alert/);
+  assert.match(customers, /if \(canViewFinancials\) await refreshCloudCreditsAndSales\(\)/);
+  assert.match(customers, /Balances and credit history remain hidden without View Customer Financials access/);
 });
 
 test("PostgreSQL tests verify default denial and explicit grant on both customer financial tables", () => {
