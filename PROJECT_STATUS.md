@@ -1656,3 +1656,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a regression test simulating a business switch during the `syncing` write; it asserts zero network submissions and a safe return to pending.
 - Branch: `fix/offline-pos-identity-switch-before-replay-20261229`; changes are isolated from the subscription/owner PR stack. CI must pass on the exact PR head before considering this fix complete.
 - This is a client-side safety fix only. The runner remains unwired; offline checkout stays disabled pending full-schema reconciliation validation and owner approval. No production database, stock, sales, payment, Auth, or paid resource changed.
+
+
+## Production subscription/licensing security finding — 2026-12-29 (read-only)
+
+- Supabase Security Advisor reports 35 authenticated-callable `SECURITY DEFINER` functions plus leaked-password protection disabled. Most listed transaction RPCs are intentional authenticated entry points with explicit `auth.uid()`, business/branch permission and idempotency checks; do **not** bulk-revoke all 35 or the live POS/inventory flows may break. Password-protection configuration also remains a separate owner-controlled Auth setting.
+- One concrete licensing gap was verified in the live database: `public.create_business(text)` is `SECURITY DEFINER`, `authenticated` can execute it, and its current body only checks authentication and non-empty shop name before inserting a new business/admin membership. It has no one-free-trial or paid-additional-shop limit. The new `create_additional_business(...)` RPC is not present in production yet.
+- PR #248 migration `202612270006_additional_paid_shop_licensing.sql` closes this legacy unmetered RPC and installs group-owner/idempotent paid additional-shop creation; its PostgreSQL acceptance test explicitly verifies authenticated/anon cannot execute legacy `create_business(text)` and cannot directly insert businesses. This migration remains draft-only and is **not applied**.
+- Treat this as a production licensing/security blocker before public shop registration is opened more widely. No live database, Auth setting, user, subscription, or data was changed during this audit. Applying the migration requires isolated rollout review and explicit owner approval.
