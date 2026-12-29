@@ -413,8 +413,8 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
   };
 
   const issueCustomerCredit = async () => {
-    if (!canViewFinancials || !canIssueStoreCredit) return window.alert("Aapko store credit issue karne ki permission nahi di gayi.");
-    if (!selectedCustomer || cloudCustomersStatus !== "ready" || cloudCreditsStatus !== "ready") return;
+    if (!canIssueStoreCredit) return window.alert("Aapko store credit issue karne ki permission nahi di gayi.");
+    if (!selectedCustomer || cloudCustomersStatus !== "ready") return;
     const amountText = window.prompt("Customer ko kitna store credit issue karna hai? Rs.");
     if (amountText === null) return;
     const amount = Number(amountText);
@@ -453,7 +453,7 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
         throw new Error("Database ne store credit issue confirm nahi kiya.");
       }
       delete creditKeysRef.current["issue:" + fingerprint];
-      await refreshCloudCreditsAndSales();
+      if (canViewFinancials) await refreshCloudCreditsAndSales();
       setMessage(money(amount) + " store credit successfully issue ho gaya.");
     } catch (error) {
       window.alert("Credit issue confirmation nahi mili: " + (error?.message || "Unknown error") + ". Retry duplicate credit create nahi karega.");
@@ -741,6 +741,10 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
           <p><strong>Address:</strong> {selectedCustomer.address || "Not provided"}</p>
           <p><strong>Membership:</strong> {selectedCustomer.membership || "Basic"}</p>
           <p><strong>Notes:</strong> {selectedCustomer.notes || "No notes"}</p>
+          {canIssueStoreCredit && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
+            <button style={styles.button} onClick={issueCustomerCredit} disabled={cloudCustomersStatus !== "ready"}>Issue Store Credit</button>
+            {!canViewFinancials && <span style={{ color: "#64748b", fontSize: 12 }}>Balances and credit history remain hidden without View Customer Financials access.</span>}
+          </div>}
           {canViewFinancials ? <>
           <p><strong>Total Matched Sales:</strong> {money(totalSales(selectedCustomer))}</p>
           <p><strong>Loyalty Points:</strong> <span style={{ color: "#0f766e", fontWeight: 800 }}>{loyaltyPoints(selectedCustomer).toLocaleString("en-PK")} pts</span> <span style={{ color: "#64748b", fontSize: 12 }}>(1 point per Rs. 100 in matched sales)</span></p>
@@ -748,9 +752,8 @@ export default function Customers({ branchId = "", branchIsDefault = false, canC
           <p><strong>Outstanding Due:</strong> <span style={{ color: totalDue(selectedCustomer) > 0 ? "#b91c1c" : "#15803d", fontWeight: 800 }}>{money(totalDue(selectedCustomer))}</span></p>
           <p><strong>Available Store Credit:</strong> <span style={{ color: selectedCreditBalance > 0 ? "#0f766e" : "#64748b", fontWeight: 800 }}>{money(selectedCreditBalance)}</span></p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            {canIssueStoreCredit && <button style={{ ...styles.button, opacity: cloudCreditsStatus === "ready" ? 1 : 0.5 }} onClick={issueCustomerCredit} disabled={cloudCreditsStatus !== "ready"}>Issue Store Credit</button>}
             {cloudCreditsStatus === "loading" && <span style={{ color: "#64748b", fontSize: 12 }}>Cloud credit balance loading...</span>}
-            {cloudCreditsStatus === "error" && <span style={{ color: "#b91c1c", fontSize: 12 }}>Cloud store credit unavailable; issue/redemption disabled.</span>}
+            {cloudCreditsStatus === "error" && <span style={{ color: "#b91c1c", fontSize: 12 }}>Cloud store credit unavailable; redemption disabled.</span>}
           </div>
           {selectedCreditBalance > 0 && <p style={{ color: "#0f766e", fontSize: 12 }}>Cloud store credit available for invoice redemption.</p>}
           {legacyLocalCredits.some(credit => String(credit.customerId ?? "") === String(selectedCustomer.id) && Number(credit.remaining ?? credit.amount) > 0) && <p role="status" style={{ color: "#92400e", fontSize: 12 }}>Purane browser-local exchange credits bhi mojood hain. Yeh records abhi cloud mein migrate nahi hue, is liye read-only hain aur redemption disabled hai. Purane records delete nahi kiye gaye.</p>}
