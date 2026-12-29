@@ -1696,3 +1696,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added `tests/purchases-tab-scope.test.js` to guard the component scope and prevent the regression.
 - Branch: `fix/purchases-tab-white-screen-20261229`. Awaiting exact-head CI and build verification; no merge or live deployment yet.
 - No production database, stock, sales, supplier balances, cash ledger, payments, Auth/RLS, or subscription data was changed. No paid services/resources created.
+
+
+## Page-level render recovery guard — 2026-12-29
+
+- Added a React error boundary around the active workspace page while keeping the main navigation, top bar, and footer outside the boundary.
+- If a module throws during rendering, the app now shows a clear in-page recovery message and retry action instead of leaving the entire app on a blank screen. Switching to another tab resets the page boundary automatically through its page key.
+- Error details remain in local developer console only; stack traces and internal error text are not exposed in the user interface.
+- Added regression tests for the page boundary wrapper and fallback behavior.
+- Branch: `feat/page-error-boundary-recovery-20261229`. Awaiting exact-head build and test checks. No business data, POS, stock, payment, ledger, database, Auth/RLS, or subscription logic changed. No paid resources used.
