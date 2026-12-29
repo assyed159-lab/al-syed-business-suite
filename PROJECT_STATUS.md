@@ -1665,3 +1665,5 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - This is disposable PostgreSQL validation only. Offline checkout remains unwired and disabled; no production migrations, sales, stock, ledger, Auth, Edge Functions, settings or payment records were changed. Full Supabase baseline/staging verification and explicit owner approval are still required.
 
 - The dedicated tax-enabled offline integration workflow is also installed on the stacked base branch so GitHub can load it for the child PR. It is gated to pull requests targeting this subscription stack and runs the full Node suite, application build, tax migrations, offline guard migration and canonical RPC acceptance SQL in disposable PostgreSQL.
+
+- First combined tax/offline workflow attempt passed the complete Node regression suite and application build, then exposed a fixture filename mismatch in the PR-local workflow. The branch now points to the tax-enabled fixture file, matching the gated workflow on the stacked base; the earlier failure is not counted as a passing SQL run.
