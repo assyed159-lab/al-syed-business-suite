@@ -1687,3 +1687,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Fresh read-only production catalog query: migration history contains **51 applied migrations**, latest version `20261224104622`; required baseline tables `branches`, `business_members`, `cash_register_transactions`, `sales`, `sale_items`, and `sale_payments` are present; public RPC `commit_offline_pos_sale` is **not present**. The canonical online `commit_pos_sale(uuid, uuid, jsonb)` exists and is SECURITY DEFINER.
 - This confirms offline checkout cannot safely be enabled or wired to production yet: the candidate offline replay RPC is not deployed, and the full ordered migration baseline must be reconciled against the 51 live entries before any migration rollout. Do not use production to test/apply the migration chain. Continue disposable PostgreSQL validation and payload/recovery acceptance tests first.
 - No production writes, migrations, RPC deployments, RLS/Auth changes, sales, stock, ledger, customer balances, payments, or subscription changes were made. No paid resource created. Laptop camera scanner remains disabled; mobile POS and Inventory scanning remain preserved.
+
+
+## Offline recovery bank-payment parity fix — current-main continuation (2026-12-29)
+
+- Recreated the bank-payment recovery fix on the latest main commit `a5ca00a1ab11f8d79d276d820de5372ad6ccf490` in branch `fix/offline-recovery-bank-payment-current-main-20261229`, avoiding the stale/diverged history of the earlier Draft PR #257.
+- Recovery export now accepts the canonical `bank` payment method and normalizes `Bank Transfer` (including surrounding whitespace/case) to `bank`. Added a regression test for both values.
+- Scope is limited to `src/offlineRecoveryExport.js`, `tests/offlineRecoveryExport.test.js`, and this status checkpoint. No payment processing, checkout, stock, ledger, database, or production configuration was changed.
+- Awaiting exact-head CI verification; not yet deployed. Offline checkout remains disabled pending the separate server-side sync and financial-safety work. No paid resources used.
