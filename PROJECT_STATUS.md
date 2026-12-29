@@ -1567,3 +1567,5 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - New integration remains Draft and must pass exact-head build, Node, PostgreSQL and Deno checks. No production migration, Auth setting, Edge Function deployment, payment approval, subscription, customer data or paid resource was changed. Production rollout remains owner-approval-gated.
 
 - CI trigger checkpoint: integration branch created; exact-head workflows requested for validation.
+
+- CI failure repair: restored complete existing test files before applying their subscription hunks, applied the complete PostgreSQL test diff (including the original INSERT VALUES context), and moved trial provisioning ahead of membership/branch/settings rows so future owner signups satisfy the entitlement triggers. Rechecking all exact-head workflows.
