@@ -1647,3 +1647,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Reviewed trusted review Edge Function, service-role-only RPC grants, immutable app-metadata platform-admin checks, payment-reference uniqueness, amount verification, row locking/pending-state enforcement, manual-shop invite rollback, device limit checks and subscription-expiry guards.
 - No production Supabase migration, Auth setting, Edge Function deployment, payment/account setting, live subscription or customer data changed. No paid resource used. PR remains Draft because migrations affect billing, business write access, device licensing and permissions; separate staging/security and owner approval are required before production.
 - Stack order remains PR #246 (staff voucher permissions, based on main) → PR #247 (owner registration/trial) → PR #248 (subscription/device/payment/manual shops). Keep this dependency order; do not merge the upper PR directly to main.
+
+
+## Offline POS replay identity-switch guard — 2026-12-29
+
+- Started a current-main isolated fix for a race in the dormant offline outbox replay runner. Previously it checked the active business/branch/user before changing a row to `syncing`, but did not recheck after the asynchronous IndexedDB status write and immediately before network submission.
+- Added a second identity/online-context validation immediately before `commitSale`. If the operator switches business, branch, or user during the local status update, the runner restores that original scoped row to `pending`, records a pause reason, stops the batch, and does not submit the sale.
+- Added a regression test simulating a business switch during the `syncing` write; it asserts zero network submissions and a safe return to pending.
+- Branch: `fix/offline-pos-identity-switch-before-replay-20261229`; changes are isolated from the subscription/owner PR stack. CI must pass on the exact PR head before considering this fix complete.
+- This is a client-side safety fix only. The runner remains unwired; offline checkout stays disabled pending full-schema reconciliation validation and owner approval. No production database, stock, sales, payment, Auth, or paid resource changed.

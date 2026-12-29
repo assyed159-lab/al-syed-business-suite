@@ -54,6 +54,18 @@ export async function syncOfflinePosOutbox({
     };
     await updateSaleStatus(scope, { status: "syncing", incrementAttempt: true });
 
+    // The account or branch can change while IndexedDB marks the row as
+    // syncing. Revalidate immediately before sending the request so a queued
+    // sale is never submitted with a newly selected account's session.
+    if (!matchesExpected(getCurrentContext())) {
+      await updateSaleStatus(scope, {
+        status: "pending",
+        lastError: "Replay paused because the active business, branch, or user changed."
+      });
+      summary.stopped = "identity-changed";
+      break;
+    }
+
     try {
       const payload = buildOfflinePosReplayPayload(row);
       const result = await commitSale({
