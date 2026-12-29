@@ -1530,3 +1530,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #246 (branch-scoped staff voucher permissions) is the current-main port. Exact current PR head `0f3ce49f16083a5fcb3cdedbbbf42f1909c1cccd`; all 10 pull-request workflows passed, including full build, voucher/inventory PostgreSQL integration and staff-invitation Deno type-check. It is 18 commits ahead / 1 behind main and currently mergeable=false; preserve the newer main documentation commit before integration.
 - PR #247 stacks owner onboarding on PR #246. Exact current head `318a0a88a0aac015ebcc8f5d1b4c3c23cf5aad38` is a documentation-only commit after tested code head `107871496050ac40fc2fbe2d482af5dbcbfd2680`. Push-triggered Owner Registration PostgreSQL and application Build workflows both passed on the exact current head `318a0a88a0aac015ebcc8f5d1b4c3c23cf5aad38`. PR #247 is mergeable against its stacked base, but must not merge before #246 is safely synchronized/integrated.
 - No PR was merged, no production Supabase/Auth/Edge Function/migration or customer data was changed, and no paid service/resource was created. Owner signup and staff voucher permission migrations remain staging- and owner-approval-gated.
+
+
+## Offline POS replay identity-switch guard — 2026-12-29
+
+- Started a current-main isolated fix for a race in the dormant offline outbox replay runner. Previously it checked the active business/branch/user before changing a row to `syncing`, but did not recheck after the asynchronous IndexedDB status write and immediately before network submission.
+- Added a second identity/online-context validation immediately before `commitSale`. If the operator switches business, branch, or user during the local status update, the runner restores that original scoped row to `pending`, records a pause reason, stops the batch, and does not submit the sale.
+- Added a regression test simulating a business switch during the `syncing` write; it asserts zero network submissions and a safe return to pending.
+- Branch: `fix/offline-pos-identity-switch-before-replay-20261229`; changes are isolated from the subscription/owner PR stack. CI must pass on the exact PR head before considering this fix complete.
+- This is a client-side safety fix only. The runner remains unwired; offline checkout stays disabled pending full-schema reconciliation validation and owner approval. No production database, stock, sales, payment, Auth, or paid resource changed.
