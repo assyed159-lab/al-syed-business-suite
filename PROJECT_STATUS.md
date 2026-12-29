@@ -1762,3 +1762,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Production security advisor baseline: 35 authenticated-callable SECURITY DEFINER functions (includes existing financial/inventory RPC endpoints, including customer credit and POS); 2 RLS-enabled tables without direct policies (`business_transaction_requests`, `supplier_payments`); 1 Auth leaked-password-protection warning; 5 multiple-permissive-policy notices. These are audit findings, not evidence by themselves of an exploitable issue; each RPC and RPC-only table must be reviewed against its internal authorization and intended access model before remediation.
 - Performance advisor baseline: 46 unindexed foreign-key notices and 22 unused-index notices. No indexes were dropped or added; unused-index observations are not sufficient reason to remove indexes, especially on a low-traffic project.
 - PR #264's disposable PostgreSQL checks remain green (13/13 at its verified head). Production rollout remains gated pending explicit owner approval. No paid services/resources used.
+
+
+### Follow-up verification: RPC-only legacy tables and customer column access — 2026-12-29
+
+- Confirmed `business_transaction_requests` and legacy `supplier_payments` have no direct table privileges for `anon`, `authenticated`, or `PUBLIC`; their RLS-without-policy advisor findings are consistent with a deny-by-default/RPC-only access design. The authenticated legacy supplier-payment backup RPC separately checks `auth.uid()`, `is_business_admin(p_business_id)`, and bounded pagination.
+- Confirmed integrated `getCloudBranchCustomers()` explicitly selects only `id,business_id,branch_id,name,phone,address,membership,notes,created_at`; it does not request restricted `loyalty_points` or `idempotency_key` columns. Customer loyalty points shown in the UI are derived from sale records.
+- No production access grants or policies were changed. Continue to keep the production rollout behind explicit owner approval.
