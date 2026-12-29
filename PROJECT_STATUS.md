@@ -1638,3 +1638,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Client and server both allow-list the context to numeric dashboard summary fields and a short branch label. Customer names, phone numbers, addresses, invoice details and other PII are excluded from the optional provider prompt.
 - Basic assistant mode remains free and works without any paid API secret. Advanced AI remains disabled unless the platform owner explicitly sets ENABLE_PAID_AI=true and configures OPENAI_API_KEY as an Edge Function secret. This is a platform-wide switch, not per-shop consent/quotas; it must remain off until per-business consent, usage limits and budget controls are implemented.
 - Added a 16 KB streaming request-body limit and tests for declared/chunked oversize bodies, malformed JSON and non-JSON requests. No provider key, paid API, production Edge Function or production setting was configured/deployed.
+
+
+### Exact-head CI and security review checkpoint — 2026-12-29
+
+- Integrated subscription branch head: `5dcef41a28d043a52f213883c39b7d7fd390a848` (PR #248; draft; mergeable; 0 commits behind its stacked owner/voucher base).
+- Exact-head CI: Subscription Client Build + complete Node test suite PASS; disposable PostgreSQL subscription/device/payment migrations and integration suite PASS; Subscription Review Edge Function Deno type-check PASS. Other inherited feature checks on this head (POS tax/split tender, customer store-credit permissions, paid white-label branding, Business Agent, customer financial visibility) also PASS.
+- Reviewed trusted review Edge Function, service-role-only RPC grants, immutable app-metadata platform-admin checks, payment-reference uniqueness, amount verification, row locking/pending-state enforcement, manual-shop invite rollback, device limit checks and subscription-expiry guards.
+- No production Supabase migration, Auth setting, Edge Function deployment, payment/account setting, live subscription or customer data changed. No paid resource used. PR remains Draft because migrations affect billing, business write access, device licensing and permissions; separate staging/security and owner approval are required before production.
+- Stack order remains PR #246 (staff voucher permissions, based on main) → PR #247 (owner registration/trial) → PR #248 (subscription/device/payment/manual shops). Keep this dependency order; do not merge the upper PR directly to main.
