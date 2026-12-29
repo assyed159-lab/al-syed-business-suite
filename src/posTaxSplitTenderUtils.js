@@ -111,19 +111,29 @@ const METHODS = new Set(["cash", "jazzcash", "easypaisa", "bank", "card", "other
  * physical cash handed over and is the only source of change.
  */
 export function calculateSplitTender({ total = 0, allocations = [], cashReceived = 0 } = {}) {
-  const invoiceTotal = Math.max(0, roundMoney(total));
+  const maximumAmount = 999999999999;
+  const rawInvoiceTotal = Number(total);
+  if (!Number.isFinite(rawInvoiceTotal) || rawInvoiceTotal < 0 || rawInvoiceTotal > maximumAmount) {
+    throw new RangeError("Invoice total must be a finite non-negative amount within the supported limit.");
+  }
+  const invoiceTotal = roundMoney(rawInvoiceTotal);
   if (!Array.isArray(allocations) || allocations.length > 10) {
     throw new TypeError("Payment allocations must be an array of at most 10 entries.");
   }
 
   const normalized = allocations.map((entry, index) => {
     const method = String(entry?.method || "").trim().toLowerCase();
-    const amount = roundMoney(entry?.amount);
-    if (!METHODS.has(method) || amount <= 0) {
-      throw new TypeError("Each payment needs a supported method and a positive amount.");
+    const rawAmount = Number(entry?.amount);
+    if (!METHODS.has(method) || !Number.isFinite(rawAmount) || rawAmount <= 0 || rawAmount > maximumAmount) {
+      throw new TypeError("Each payment allocation needs a supported method and a finite positive amount within the supported limit.");
     }
-    return { method, amount, allocationIndex: index };
+    return { method, amount: roundMoney(rawAmount), allocationIndex: index };
   });
+
+  const rawCashReceived = Number(cashReceived);
+  if (!Number.isFinite(rawCashReceived) || rawCashReceived < 0 || rawCashReceived > maximumAmount) {
+    throw new RangeError("Cash received must be a finite non-negative amount within the supported limit.");
+  }
 
   const applied = roundMoney(normalized.reduce((sum, entry) => sum + entry.amount, 0));
   if (applied > invoiceTotal) {
@@ -133,7 +143,7 @@ export function calculateSplitTender({ total = 0, allocations = [], cashReceived
   const cashApplied = roundMoney(normalized
     .filter(entry => entry.method === "cash")
     .reduce((sum, entry) => sum + entry.amount, 0));
-  const physicalCashReceived = Math.max(0, roundMoney(cashReceived));
+  const physicalCashReceived = roundMoney(rawCashReceived);
   if (physicalCashReceived < cashApplied) {
     throw new RangeError("Cash received cannot be less than the cash allocation.");
   }
