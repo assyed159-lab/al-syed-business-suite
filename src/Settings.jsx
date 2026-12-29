@@ -18,7 +18,11 @@ const defaultSettings = {
   currency: "PKR",
   dateFormat: "DD/MM/YYYY",
   invoiceFooter: "Thank you for your business!",
-  receiptMessage: "We appreciate your trust."
+  receiptMessage: "We appreciate your trust.",
+  taxEnabled: false,
+  taxRate: 0,
+  taxLabel: "Tax",
+  taxMode: "exclusive"
 };
 
 function loadSettings() {
@@ -86,7 +90,11 @@ export default function Settings() {
           currency: cloud.currency ?? cached.currency ?? defaultSettings.currency,
           dateFormat: cloud.dateFormat ?? cached.dateFormat ?? defaultSettings.dateFormat,
           invoiceFooter: cloud.invoiceFooter ?? cached.invoiceFooter ?? defaultSettings.invoiceFooter,
-          receiptMessage: cloud.receiptMessage ?? cached.receiptMessage ?? defaultSettings.receiptMessage
+          receiptMessage: cloud.receiptMessage ?? cached.receiptMessage ?? defaultSettings.receiptMessage,
+          taxEnabled: cloud.taxEnabled ?? cached.taxEnabled ?? defaultSettings.taxEnabled,
+          taxRate: cloud.taxRate ?? cached.taxRate ?? defaultSettings.taxRate,
+          taxLabel: cloud.taxLabel ?? cached.taxLabel ?? defaultSettings.taxLabel,
+          taxMode: cloud.taxMode ?? cached.taxMode ?? defaultSettings.taxMode
         };
         setForm(next);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -432,6 +440,37 @@ export default function Settings() {
                   placeholder="Enter complete business address"
                 />
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section style={cardStyle}>
+          <h3 style={{ marginTop: 0, marginBottom: 8, color: "#172554" }}>POS Tax Settings</h3>
+          <p style={{ marginTop: 0, color: "#64748b", fontSize: 13, lineHeight: 1.6 }}>
+            Configure the tax applied to new POS sales. Tax is disabled by default. Inclusive tax is already included in item prices; exclusive tax is added after discounts.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 16 }}>
+            <div>
+              <label style={labelStyle}>Tax Status</label>
+              <select style={inputStyle} value={form.taxEnabled ? "enabled" : "disabled"} onChange={e => updateField("taxEnabled", e.target.value === "enabled")}>
+                <option value="disabled">Disabled</option>
+                <option value="enabled">Enabled</option>
+              </select>
+            </div>
+            <div>
+              <label style={labelStyle}>Tax Label</label>
+              <input style={inputStyle} maxLength={40} value={form.taxLabel} onChange={e => updateField("taxLabel", e.target.value)} placeholder="GST / Sales Tax" />
+            </div>
+            <div>
+              <label style={labelStyle}>Tax Rate (%)</label>
+              <input style={inputStyle} type="number" min="0" max="100" step="0.01" value={form.taxRate} onChange={e => updateField("taxRate", e.target.value)} />
+            </div>
+            <div>
+              <label style={labelStyle}>Tax Calculation</label>
+              <select style={inputStyle} value={form.taxMode} onChange={e => updateField("taxMode", e.target.value)}>
+                <option value="exclusive">Exclusive — add tax to subtotal</option>
+                <option value="inclusive">Inclusive — extract tax from price</option>
+              </select>
             </div>
           </div>
         </section>

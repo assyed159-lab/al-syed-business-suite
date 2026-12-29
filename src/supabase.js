@@ -697,7 +697,11 @@ function mapCloudBusinessSettings(row) {
     currency: row.currency || null,
     dateFormat: row.date_format || null,
     invoiceFooter: row.invoice_footer ?? null,
-    receiptMessage: row.receipt_message ?? null
+    receiptMessage: row.receipt_message ?? null,
+    taxEnabled: row.pos_tax_enabled === true,
+    taxRate: Number(row.pos_tax_rate || 0),
+    taxLabel: row.pos_tax_label || "Tax",
+    taxMode: row.pos_tax_mode === "inclusive" ? "inclusive" : "exclusive"
   };
 }
 
@@ -729,7 +733,11 @@ export async function getCloudBusinessSettings() {
     currency: null,
     dateFormat: null,
     invoiceFooter: null,
-    receiptMessage: null
+    receiptMessage: null,
+    taxEnabled: false,
+    taxRate: 0,
+    taxLabel: "Tax",
+    taxMode: "exclusive"
   };
 }
 
@@ -749,6 +757,10 @@ export async function saveCloudBusinessSettings(settings) {
   const dateFormat = String(settings?.dateFormat || "DD/MM/YYYY").trim();
   const invoiceFooter = String(settings?.invoiceFooter || "").trim();
   const receiptMessage = String(settings?.receiptMessage || "").trim();
+  const taxEnabled = settings?.taxEnabled === true;
+  const taxRate = Number(settings?.taxRate || 0);
+  const taxLabel = String(settings?.taxLabel || "Tax").trim() || "Tax";
+  const taxMode = settings?.taxMode === "inclusive" ? "inclusive" : "exclusive";
 
   if (!businessName || businessName.length > 150) {
     throw new Error("Business name 1 se 150 characters ka hona chahiye.");
@@ -761,6 +773,9 @@ export async function saveCloudBusinessSettings(settings) {
   }
   if (!["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"].includes(dateFormat)) {
     throw new Error("Selected date format supported nahi hai.");
+  }
+  if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100 || taxLabel.length > 40) {
+    throw new Error("Tax rate 0 se 100 aur tax label 40 characters tak hona chahiye.");
   }
 
   const rows = await request(
@@ -777,6 +792,10 @@ export async function saveCloudBusinessSettings(settings) {
         date_format: dateFormat,
         invoice_footer: invoiceFooter,
         receipt_message: receiptMessage,
+        pos_tax_enabled: taxEnabled,
+        pos_tax_rate: taxRate,
+        pos_tax_label: taxLabel,
+        pos_tax_mode: taxMode,
         updated_at: new Date().toISOString()
       })
     },
@@ -1702,6 +1721,11 @@ export async function getCloudBranchSales(branchId) {
     manualDiscount: Number(sale.manual_discount || 0),
     voucherDiscount: Number(sale.voucher_discount || 0),
     voucherCode: sale.voucher_code || "",
+    taxableBase: Number(sale.taxable_base || 0),
+    taxAmount: Number(sale.tax_amount || 0),
+    taxRate: Number(sale.tax_rate || 0),
+    taxLabel: sale.tax_label || "Tax",
+    taxMode: sale.tax_mode === "inclusive" ? "inclusive" : "exclusive",
     loyaltyPointsEarned: Number(sale.loyalty_points_earned || 0),
     items: (saleItemsBySale.get(String(sale.id)) || []).map(item => ({
       cloudSaleItemId: item.id,
@@ -1713,6 +1737,8 @@ export async function getCloudBranchSales(branchId) {
       purchasePrice: Number(item.purchase_price || 0),
       quantity: Number(item.quantity || 0),
       discount: Number(item.discount || 0),
+      taxAmount: Number(item.tax_amount || 0),
+      returnedTaxAmount: Number(item.returned_tax_amount || 0),
       total: Number(item.line_total || 0),
       cost: Number(item.line_cost || 0),
       profit: Number(item.line_profit || 0)
@@ -1750,6 +1776,7 @@ export async function getCloudBranchSalesReturns(branchId) {
     customer: row.customer_name || "Walk-in Customer",
     customerId: row.customer_id,
     amount: Number(row.amount || 0),
+    taxAmount: Number(row.tax_amount || 0),
     appliedToDue: Number(row.applied_to_due || 0),
     refundAmount: Number(row.refund_amount || 0),
     refundMethod: row.refund_method || "",
@@ -1765,6 +1792,7 @@ export async function getCloudBranchSalesReturns(branchId) {
       code: item.product_code || "",
       quantity: Number(item.quantity || 0),
       amount: Number(item.amount || 0),
+      taxAmount: Number(item.tax_amount || 0),
       cost: Number(item.cost || 0),
       restock: item.restocked
     }))
@@ -1809,6 +1837,8 @@ export async function getCloudBranchSalesExchanges(branchId) {
     customerId: row.customer_id,
     returnValue: Number(row.return_value || 0),
     replacementValue: Number(row.replacement_value || 0),
+    returnedTaxAmount: Number(row.returned_tax_amount || 0),
+    replacementTaxAmount: Number(row.replacement_tax_amount || 0),
     paymentReceived: Number(row.payment_received || 0),
     paymentMethod: row.payment_method || "",
     customerCredit: Number(row.customer_credit || 0),
@@ -1822,6 +1852,7 @@ export async function getCloudBranchSalesExchanges(branchId) {
       code: item.product_code || "",
       quantity: Number(item.quantity || 0),
       amount: Number(item.line_total || 0),
+      taxAmount: Number(item.tax_amount || 0),
       cost: Number(item.line_cost || 0)
     }))
   }));
