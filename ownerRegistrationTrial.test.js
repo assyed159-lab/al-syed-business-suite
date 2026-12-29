@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-const migration = await readFile(new URL("../supabase/migrations/202612270001_owner_self_registration_trial.sql", import.meta.url), "utf8");
-const login = await readFile(new URL("../src/Login.jsx", import.meta.url), "utf8");
-const client = await readFile(new URL("../src/supabase.js", import.meta.url), "utf8");
-const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+const migration = await readFile(new URL("./supabase/migrations/202612270001_owner_self_registration_trial.sql", import.meta.url), "utf8");
+const login = await readFile(new URL("./src/Login.jsx", import.meta.url), "utf8");
+const client = await readFile(new URL("./src/supabase.js", import.meta.url), "utf8");
+const app = await readFile(new URL("./src/App.jsx", import.meta.url), "utf8");
 test("owner registration provisions one first business and one 14-day trial atomically", () => {
   for (const value of ["after insert or update of email_confirmed_at on auth.users", "new.email_confirmed_at is null", "public.business_groups(name)", "public.businesses(name, group_id)", "public.business_group_members(group_id, user_id, role)", "public.business_members(business_id, user_id, role)", "public.branches(business_id, name, code, is_default, is_active)", "public.business_settings(", "public.business_subscriptions(", "now() + interval '14 days'", "security definer", "set search_path = ''", "revoke all on function public.provision_new_business_owner() from public, anon, authenticated"]) assert.ok(migration.includes(value), "Missing: " + value);
 });
