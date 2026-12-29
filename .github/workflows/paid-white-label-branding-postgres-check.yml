@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - feature/paid-branding-subscription-integration-20261228
+      - feature/subscription-licensing-current-owner-voucher-stack-20261229
   pull_request:
     branches:
       - main
+      - feature/owner-registration-trial-staff-voucher-stack-20261228
   workflow_dispatch:
 
 permissions:
