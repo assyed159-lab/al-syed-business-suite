@@ -1,14 +1,24 @@
--- Run after the subscription fixture and migrations 045–048.
+-- Run after the disposable fixture and subscription migrations 202612270001–007.
 -- All rows and users are synthetic and confined to disposable PostgreSQL.
 
-insert into auth.users(id,raw_user_meta_data,raw_app_meta_data)
+insert into auth.users(id,raw_user_meta_data,raw_app_meta_data,email_confirmed_at)
 values
  ('40000000-0000-4000-8000-000000000001',
   '{"onboarding_type":"business_owner","full_name":"Test Owner","business_name":"Test Shop","group_name":"Al Syed Group"}'::jsonb,
-  '{}'::jsonb),
+  '{}'::jsonb, null),
  ('40000000-0000-4000-8000-000000000002',
   '{"full_name":"Test Platform Reviewer"}'::jsonb,
-  '{"platform_admin":true}'::jsonb);
+  '{"platform_admin":true}'::jsonb, now());
+
+do $unconfirmed$
+begin
+  if exists(select 1 from public.business_groups) then
+    raise exception 'Unconfirmed owner signup must not create a workspace';
+  end if;
+end;
+$unconfirmed$;
+update auth.users set email_confirmed_at=now()
+where id='40000000-0000-4000-8000-000000000001';
 
 do $onboarding$
 declare
