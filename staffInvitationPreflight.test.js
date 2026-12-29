@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(
-  new URL("../supabase/functions/invite-branch-staff/index.ts", import.meta.url),
+  new URL("./supabase/functions/invite-branch-staff/index.ts", import.meta.url),
   "utf8",
 );
 
