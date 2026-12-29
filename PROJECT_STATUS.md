@@ -1710,3 +1710,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Exact branch head: `e25b5e686ee357ed93bfbbf3b3c3aa7febb8eba9`.
 - **9/9 workflows PASS:** subscription client Node suite + build; subscription/payment/device PostgreSQL integration; subscription review Deno; POS tax/split tender Node + PostgreSQL; customer store-credit PostgreSQL; paid white-label PostgreSQL; customer financial visibility Deno; Business Agent Deno.
 - The executed production rollout preflight remains read-only: 2 security blockers, 6 expected not-deployed features, 8 baseline/data-integrity checks passed. No live changes or paid resources.
+
+
+### Latest offline POS + tax stack CI checkpoint — 2026-12-29
+
+- Previous exact head `bb4fae3f02521858bd15ad380e178757d04af23f`: **4/4 workflows PASS** — full Node regression suite, Vite build, subscription PostgreSQL + Deno, and tax-enabled canonical offline POS PostgreSQL integration.
+- The test executed the canonical current POS/return/exchange RPCs with current hardening, applied tax foundation + tax-aware returns/exchanges + offline replay guard in order, and verified GST 10% exclusive totals and persisted sale/payment/cash-ledger/stock evidence.
+- Current child branch is synchronized to subscription base head `3f97ad7b69ba0c4aaccbb66a475bc20efdd697f6`; rerun all child checks on the new exact head before considering the checkpoint current.
