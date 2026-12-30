@@ -1984,3 +1984,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - Mainline documentation reconciliation: merge commit `55f4df25534e3a0692238c9c8f961cbc22c57685` now includes current main as a parent and preserves the latest offline POS review notes. Compare against main reports **0 behind**; the only shared changed path was `PROJECT_STATUS.md`, so no POS application or migration files were overwritten. Fresh exact-head checks are required for this merged history.
+
+
+## Exact-head CI and POS branch integration review — 2026-12-30
+
+- PR #265 exact latest head `ee721b85658e4f71df4097a4cbc3d69405828e3e`: **11/11 GitHub Actions workflows PASS**, including offline snapshot privacy, branch-scoped financial RLS, business-settings RLS, inventory permissions, full atomic replay RPC integration, reconciliation PostgreSQL, build, cloud backup, stock transfers, support tickets and voucher expiry.
+- PR #264 exact latest head `92df4e8423c5513346e1bc1f1b6276be45bd978c`: **13/13 workflows PASS** (recorded on the paired branch review); no workflow failures or pending jobs remain.
+- Combined-source review confirms `src/posTaxSplitTenderUtils.js` and both POS tax migrations are byte-identical across PR #264 and PR #265. However, `src/Sales.jsx` and `src/supabase.js` differ materially: PR #265 carries offline checkout/outbox/replay UI and tax-snapshot handling, while PR #264 carries the current online tax settings, tax-aware sale/return/exchange display and customer store-credit integration.
+- Therefore, separate green checks are not combined-integration proof. The safe next integration is to preserve PR #264's online tax/returns/store-credit implementation, then port PR #265's offline-only state, queue/replay and recovery behavior onto that source and rerun the complete combined test matrix. Do not merge these branches in parallel.
+- PR #265 remains Draft/unmerged; `VITE_OFFLINE_POS_CHECKOUT_ENABLED` remains default-off. No production migration, financial data, stock, Auth/RLS, Edge Function, payment, secret or paid service was changed.
