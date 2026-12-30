@@ -1,0 +1,150 @@
+-- Bind each authenticated browser/PWA installation to a server-issued token.
+-- The existing activation table owns device-slot limits; this table owns session proof.
+create table if not exists public.business_device_tokens (
+  business_id uuid not null,
+  device_id uuid not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  token_hash text not null unique check (length(token_hash) = 64),
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now(),
+  revoked_at timestamptz,
+  primary key (business_id, device_id),
+  foreign key (business_id, device_id)
+    references public.business_device_activations(business_id, device_id) on delete cascade
+);
+alter table public.business_device_tokens enable row level security;
+revoke all on public.business_device_tokens from public, anon, authenticated;
+grant all on public.business_device_tokens to service_role;
+
+create or replace function public.enforce_business_device_session_token()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_row jsonb;
+  v_business_id uuid;
+  v_token text;
+  v_token_hash text;
+begin
+  if tg_op = 'DELETE' then v_row := pg_catalog.to_jsonb(old);
+  else v_row := pg_catalog.to_jsonb(new);
+  end if;
+  v_business_id := nullif(coalesce(
+    v_row ->> 'business_id',
+    case when tg_table_name = 'businesses' then v_row ->> 'id' end
+  ), '')::uuid;
+  if v_business_id is null then
+    raise exception 'Business ownership is required for this operation' using errcode = 'P0001';
+  end if;
+
+  begin
+    v_token := (nullif(pg_catalog.current_setting('request.headers', true), '')::jsonb) ->> 'x-device-token';
+  exception when others then
+    v_token := null;
+  end;
+  if v_token is null or length(v_token) <> 64 then
+    raise exception 'This device is not licensed for this shop. Sign in again or contact the shop administrator.'
+      using errcode = 'P0001';
+  end if;
+  v_token_hash := pg_catalog.encode(extensions.digest(pg_catalog.convert_to(v_token, 'UTF8'), 'sha256'), 'hex');
+
+  if not exists (
+    select 1
+    from public.business_device_tokens t
+    join public.business_device_activations a
+      on a.business_id = t.business_id and a.device_id = t.device_id
+    where t.business_id = v_business_id
+      and t.user_id = (select auth.uid())
+      and t.token_hash = v_token_hash
+      and t.revoked_at is null
+      and a.is_active = true
+  ) then
+    raise exception 'This device license is invalid or has been revoked.'
+      using errcode = 'P0001';
+  end if;
+  if tg_op = 'DELETE' then return old; else return new; end if;
+end;
+$function$;
+revoke all on function public.enforce_business_device_session_token() from public, anon, authenticated;
+
+do $attach_device_session_guards$
+declare
+  v_table text;
+  v_relation regclass;
+  v_tables text[] := array[
+    'business_transaction_requests','cash_ledger_entries','cash_register_closings',
+    'cash_register_transactions','customer_store_credit_transactions','customer_store_credits',
+    'customers','expenses','product_categories','products','purchase_items','purchases',
+    'sale_items','sale_payments','sales','sales_exchange_items','sales_exchanges',
+    'sales_return_items','sales_returns','stock_movements','stock_transfers',
+    'supplier_payment_allocations','supplier_payment_events','supplier_payments','suppliers',
+    'voucher_redemptions','vouchers'
+  ];
+begin
+  foreach v_table in array v_tables loop
+    v_relation := pg_catalog.to_regclass(pg_catalog.format('public.%I', v_table));
+    if v_relation is not null and exists (
+      select 1 from pg_catalog.pg_attribute a
+      where a.attrelid = v_relation and a.attname = 'business_id' and not a.attisdropped
+    ) then
+      execute pg_catalog.format(
+        'drop trigger if exists enforce_business_device_session_token on public.%I', v_table
+      );
+      execute pg_catalog.format(
+        'create trigger enforce_business_device_session_token before insert or update or delete on public.%I for each row execute function public.enforce_business_device_session_token()',
+        v_table
+      );
+    end if;
+  end loop;
+end;
+$attach_device_session_guards$;
+
+drop trigger if exists enforce_business_device_session_token on public.businesses;
+create trigger enforce_business_device_session_token
+  before update or delete on public.businesses
+  for each row execute function public.enforce_business_device_session_token();
+
+create or replace function public.deactivate_business_device(
+  p_business_id uuid,
+  p_device_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_changed integer;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+  if p_business_id is null or p_device_id is null then
+    raise exception 'Business and device identifiers are required' using errcode = '22023';
+  end if;
+  if not public.is_business_admin(p_business_id) then
+    raise exception 'Only a business owner/admin can deactivate a device' using errcode = '42501';
+  end if;
+
+  update public.business_device_activations
+  set is_active = false, last_seen_at = pg_catalog.now()
+  where business_id = p_business_id and device_id = p_device_id and is_active = true;
+  get diagnostics v_changed = row_count;
+
+  update public.business_device_tokens
+  set revoked_at = pg_catalog.now(),
+      token_hash = pg_catalog.encode(extensions.digest(
+        pg_catalog.convert_to(pg_catalog.gen_random_uuid()::text, 'UTF8'), 'sha256'
+      ), 'hex')
+  where business_id = p_business_id and device_id = p_device_id and revoked_at is null;
+
+  return jsonb_build_object('success', true, 'deactivated', v_changed > 0);
+end;
+$function$;
+revoke all on function public.deactivate_business_device(uuid,uuid) from public, anon;
+grant execute on function public.deactivate_business_device(uuid,uuid) to authenticated;
+
+comment on table public.business_device_tokens is
+  'Per-user, per-installation server-issued token hashes. Operational writes require both an active installation slot and a matching, non-revoked token.';
