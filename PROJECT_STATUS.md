@@ -1933,71 +1933,20 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #264 final documentation-reconciled head `2bd4cbc284dade4379954606cb660f93e072082e` completed **14/14 exact-head checks successfully** after the main-only status updates were merged. This includes POS tax/split tender and Store Credit PostgreSQL tests, UI/build, return/exchange accounting, inventory/financial RLS and shared regression suites. PR is not merged or deployed; financial migration rollout still requires owner approval.
 
 
-POS tax accounting review checkpoint — 2026-12-30
+## Exact-head revalidation and release gates — 2026-12-30
 
-- Reviewed the tax-aware return and exchange RPC rewrite, including gross line totals, per-line cumulative tax reversal, replacement tax allocation, invoice taxable base, pre-tax profit, loyalty points, and customer store-credit issuance.
-- Added a real PostgreSQL behavior scenario for inclusive-tax exchanges. It asserts gross return and replacement values, returned and replacement tax, tax-adjusted customer credit, remaining invoice tax/base, pre-tax profit, and persisted credit balance.
-- New test commit: `cc67b018b9eb65be400abacf077a8d83315379b9`.
-- Exact-head GitHub Actions run `52741421894` completed successfully on commit `cc67b018b9eb65be400abacf077a8d83315379b9`: disposable PostgreSQL fixture preparation, both tax migrations, migration/schema assertions, and the complete checkout/return/exchange transaction behavior suite all passed, including the new inclusive-tax exchange scenario.
-- No production migration, sales/stock/ledger data, RLS, Auth, or Edge Function was changed. Production release remains blocked pending fresh exact-head PostgreSQL behavior tests and explicit owner approval.
+- Current main baseline verified: `eb1b477f58b1d76514e07d25b2e00e37fdb0d5b0`.
+- PR #264 POS tax/split tender + Store Credit: exact head `ed312b71236884a1fe33532f9aa408cd35659b19`; **13/13** exact-head workflows PASS; 51 commits ahead / 0 behind main; open, not merged. Financial/stock/returns/customer-credit rollout still requires exact production schema review, isolated acceptance and explicit owner approval.
+- PR #265 offline POS replay: exact head `24b74e6cbb2c4d9c28c6a9d29ead21de0b435f9a`; **11/11** exact-head workflows PASS; 95 commits ahead / 0 behind main; Draft. Offline checkout remains default-off; do not enable until matching production migration and real-shop acceptance are approved.
+- PR #266 owner trial, licensing and Platform Admin: exact head `647d57b15d12c82bd0f2950d39a131f0bcae69ef`; **12/12** exact-head workflows PASS; 104 commits ahead / 0 behind main; Draft. Includes guarded shop suspend/reactivate controls and audited server-only RPC; no expiry extension on reactivation. First trusted platform-admin claim, device secret, ordered migration reconciliation, real Auth/Edge/browser lifecycle acceptance and commercial release gates remain incomplete.
+- PR #254 legacy tenant-creation RPC ACL hardening remains Draft and diverged from current main; do not merge until it is ported/retested and external-client compatibility is confirmed.
+- All green checks above are isolated candidate verification, not production release approval. No production schema/RLS/Auth/Edge Function/secrets/financial/stock/payment/subscription/device data was changed. No paid services or compute resources were created. Laptop webcam scanning remains disabled; mobile POS and Inventory scanning must remain preserved. Shop-ready status is **not yet declared**.
 
+## Combined POS / Offline integration branch checkpoint — 2026-12-30
 
-- Mainline documentation reconciliation: merge commit `b176040751564bf15b09b5dbdfba3acbd1378179` includes current main as a parent and preserves the tax-accounting review checkpoint. The only mainline file changed since the previous branch base was `PROJECT_STATUS.md`; no application or migration code was overwritten. Fresh exact-head checks are required for this merged history.
-
-
-## Exact-head CI and inclusive-tax exchange verification — 2026-12-30
-
-- PR #264 exact latest head `92df4e8423c5513346e1bc1f1b6276be45bd978c`: **13/13 GitHub Actions workflows PASS**, including POS tax/split-tender PostgreSQL migration and behavior tests, Store Credit permissions, customer financial visibility Deno, inventory permissions, RLS, backup, stock transfers, vouchers, support tickets and build.
-- The inclusive-tax exchange behavior scenario added at code commit `cc67b018b9eb65be400abacf077a8d83315379b9` verifies gross return 100, replacement 50, returned included tax 9.09, replacement included tax 4.55, customer credit 50, updated invoice gross 50, taxable base 45.45, tax 4.55 and pre-tax profit 25.45; the resulting credit balance must persist as 50.
-- Combined-source review with PR #265 confirms shared tax utility and both POS tax migrations are byte-identical. PR #265's `src/Sales.jsx` and `src/supabase.js` contain offline replay additions but differ from this branch's current online tax/returns/store-credit implementation. Preserve this branch as the financial source of truth when integrating offline-only changes; do not merge PR #265's stale overlapping files wholesale.
-- PR #264 remains Draft/unmerged. Financial migrations and checkout RPC exposure remain isolated pending ordered integration/security review and explicit owner approval. Production sales, stock, cash, customer credit and payment records are unchanged.
-
-
-## POS Tax + Store Credit + Offline POS v2 integration candidate — 2026-12-30
-
-- Created `integration/pos-tax-store-credit-offline-v2-20261230` from PR #264's exact green head `ed312b71236884a1fe33532f9aa408cd35659b19` (13/13 checks PASS). This keeps the POS tax, returns/exchange, Store Credit and customer financial permission baseline as the source of truth.
-- Ported the offline replay migration, v2 envelope/replay adapter, POS-only snapshot minimization, durable outbox state machine, recovery export v2, isolated replay runner, PostgreSQL RPC fixtures and dedicated offline CI workflows onto this branch. The existing PR #264 `commitOfflinePosSale` adapter is already present and was preserved.
-- Integration review found that PR #264 already cached offline product/customer data, but its snapshot contract did not yet persist `posTaxSettings`. Added a validated, normalized tax-settings field to the snapshot and regression coverage, matching the actual POS caller's cache refresh arguments. Without this, the offline checkout guard would reject a fresh snapshot as missing tax settings.
-- Customer address and canonical `expectedTaxSettings` compatibility fixes from the schema-v2 review are included in the port.
-- **Not yet integrated into `src/Sales.jsx`:** PR #264's online tax/returns/store-credit POS remains unchanged. The offline replay backend and storage are isolated in this branch; next work is to port the offline-only UI state/queue/replay handlers onto the PR #264 UI without overwriting financial logic, then run the full combined test matrix.
-- No production migrations, Auth/RLS, Edge Functions, live sales, stock, cash, customer credit, payment records or secrets changed. Offline checkout remains default-off and not shop-ready.
-
-
-## POS snapshot tax-settings wiring correction — 2026-12-30
-
-- Ported the verified tax settings into the existing PR #264 POS snapshot refresh path in `src/Sales.jsx`. The online product/customer/voucher refresh now also obtains the business tax settings and passes a normalized `posTaxSettings` object into `cacheVerifiedOfflinePosSnapshot`.
-- The tax-settings fetch has a safe fallback so a settings-read failure does not block the existing online POS catalogue load; offline checkout will still fail closed because a valid tax snapshot is required.
-- The existing online POS tax/returns/store-credit calculations and checkout RPC path were not replaced. Offline queue/replay UI is still not wired into this file.
-
-
-- Updated the readiness audit wording to distinguish backend/replay primitives from the still-unwired POS screen. This branch's `src/Sales.jsx` retains PR #264's online tax/returns/store-credit flow and caches verified tax settings, but does not yet enqueue offline sales or invoke the replay runner.
-
-
-## Offline POS queue/replay UI port — 2026-12-30
-
-- Ported the offline-only queue/replay flow into the POS Tax/Returns/Store Credit `src/Sales.jsx` without replacing the existing online tax-aware checkout path: guarded offline enqueue, cached branch/user identity and price/stock validation, pending stock reservations, customer/address capture, split tender allocation, reconnect replay, conflict retention and post-confirmation catalogue refresh.
-- Offline queue creation requires a verified cached tax-settings snapshot. Tax-enabled offline checkout remains blocked; voucher redemption remains unsupported offline. The feature flag `VITE_OFFLINE_POS_CHECKOUT_ENABLED` is opt-in and missing/false keeps enqueue and replay disabled.
-- Added separate offline split-payment controls so the existing online split-tender UI/state remains isolated. The reconnect handler resets online split-tender draft state and replays using each outbox row's original idempotency UUID.
-- This is an integration candidate only. Exact-head CI is pending after the UI port; no browser acceptance has been claimed. Production migration is not applied, flag is not enabled in the live app, and no production financial/stock/payment data changed.
-
-
-## Combined offline POS UI integration CI checkpoint — 2026-12-30
-
-- Ported guarded offline queue creation and reconnect replay into `src/Sales.jsx` on top of the POS Tax/Returns/Store Credit baseline. Added offline split-tender controls, separate from the existing online split-tender state, plus due/change display based on the offline allocation summary.
-- Offline queue validates the 24-hour branch snapshot, required cached tax settings, disabled-tax condition, cached product price, pending local stock reservations, active business/branch/user identity and voucher exclusion before writing the v2 outbox record.
-- Reconnect replay uses the original UUID and only marks rows synced after the server returns a sale ID and invoice number. Transient failures stay pending; permanent conflicts remain available for recovery.
-- Live feature flag remains default-off. No production migration, deployment, stock, financial, Auth/RLS, payment or customer-credit data was changed.
-- PR #269 draft description updated to reflect the current integrated UI. Exact latest code head `c28f0a0ebe5c871715a077a6c1ebe6b0a8a674c1` has 16/16 GitHub checks queued at this checkpoint; results are not yet verified. Browser acceptance remains pending.
-
-
-- Final UI follow-up: when POS business tax settings change while the online catalogue is loaded, the verified offline snapshot is refreshed with the normalized settings. This prevents the cache from retaining stale tax metadata after a settings update. Latest source checkpoint: `5def81321d3033f67ffee0498d99caa4203b095b`; latest exact-head CI is pending.
-
-
-## Offline POS tax snapshot fail-closed hardening — 2026-12-30
-
-- Added explicit `businessTaxSettingsVerified` state. Offline tax settings are cached only after a successful business-settings read; a failed read now stores no usable tax snapshot, so offline checkout rejects it instead of assuming tax is disabled.
-- Reconnect refresh preserves the last verified settings when the settings endpoint is temporarily unavailable, and still records the confirmed offline sale/recovery state.
-- Added a PostgreSQL-independent regression test proving invalid tax mode prevents an offline snapshot write. Exact-head CI remains pending for this additional hardening.
-
-
-- Offline split-payment validation now skips the single-payment input requirement when the separate offline split-tender controls are active. This preserves independent online/offline tender state. Latest POS UI code checkpoint: `de63c6c6493acb833ee38f7f3acc84bf0f7562cc`; its 16 combined checks are queued.
+- Integration branch: `integration/pos-tax-store-credit-offline-v2-20261230`; PR #269 remains Draft and is not released.
+- Latest integration head before main reconciliation: `3886746196dedd817b6c740a5e7ba8828faf2384`. Added the missing fail-closed offline checkout feature-flag export and focused tests; exact-head GitHub Actions had not yet started for this head.
+- Additional branch work includes verified-tax-snapshot gating: failed business-settings reads cannot silently be treated as tax-disabled snapshots, and reconnect refresh preserves the last verified settings when the endpoint is temporarily unavailable.
+- Offline split-payment validation was corrected so separate offline split-tender controls do not incorrectly trigger the single-payment input requirement.
+- Offline replay remains opt-in and default-off. Do not activate offline checkout or apply financial/stock migrations in production without exact-head build, unit, PostgreSQL, security and regression verification plus explicit owner approval.
+- The branch was one commit behind main due to the main-only release-status documentation checkpoint. Reconciliation must preserve the current main status and the integration branch's feature code; no production data or paid resources are involved.
