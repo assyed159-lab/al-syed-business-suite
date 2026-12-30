@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createOfflineSaleEnvelope, isRetryableOfflineSyncError } from "../src/offlinePosUtils.js";
+import { createOfflineSaleEnvelope, isOfflinePosCheckoutEnabled, isRetryableOfflineSyncError } from "../src/offlinePosUtils.js";
+
+test("offline POS checkout is disabled by default and requires literal true opt-in", () => {
+  assert.equal(isOfflinePosCheckoutEnabled(undefined), false);
+  assert.equal(isOfflinePosCheckoutEnabled(""), false);
+  assert.equal(isOfflinePosCheckoutEnabled("false"), false);
+  assert.equal(isOfflinePosCheckoutEnabled("TRUE"), true);
+  assert.equal(isOfflinePosCheckoutEnabled("true "), true);
+  assert.equal(isOfflinePosCheckoutEnabled("1"), false);
+});
 
 const validSale = {
   businessId: "business-1",
