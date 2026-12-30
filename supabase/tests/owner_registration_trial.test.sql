@@ -63,11 +63,11 @@ begin
   end;
 end $$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
-do $
+do $$
 begin
   if (select count(*) from public.business_subscriptions) <> 0 then
     raise exception 'Ordinary staff must not read subscription or billing metadata';
   end if;
-end $;
+end $$;
 reset role;
 rollback;
