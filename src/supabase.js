@@ -2488,6 +2488,27 @@ export async function inviteBusinessOwner({ email, ownerName, businessName }) {
   );
 }
 
+export async function provisionExistingBusinessOwner({ requestId, email, ownerName, businessName }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Existing owner shop registration sirf verified platform admin kar sakta hai.");
+  }
+  const payload = {
+    requestId: String(requestId || "").trim(),
+    email: String(email || "").trim().toLowerCase(),
+    ownerName: String(ownerName || "").trim(),
+    businessName: String(businessName || "").trim()
+  };
+  if (!payload.requestId || !payload.email || !payload.ownerName || !payload.businessName) {
+    throw new Error("Request ID, owner name, verified email aur shop name complete karein.");
+  }
+  return request(
+    "/functions/v1/admin-provision-existing-business-owner",
+    { method: "POST", body: JSON.stringify(payload) },
+    session.access_token
+  );
+}
+
 export async function getPlatformSupportTickets() {
   const session = getCurrentSession();
   if (!session?.access_token || session.offline || session.platform_admin !== true) {
