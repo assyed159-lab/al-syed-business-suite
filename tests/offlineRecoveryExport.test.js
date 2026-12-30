@@ -37,7 +37,7 @@ test("exports scoped pending sales in a versioned recovery file without session 
   });
   const result = JSON.parse(json);
   assert.equal(result.format, "al-syed-offline-pos-recovery");
-  assert.equal(result.version, 1);
+  assert.equal(result.version, 2);
   assert.equal(result.businessId, scope.businessId);
   assert.equal(result.branchId, scope.branchId);
   assert.equal(result.exportedAt, "2026-12-24T04:00:00.000Z");
