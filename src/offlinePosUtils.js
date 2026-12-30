@@ -64,10 +64,16 @@ export function createOfflineSaleEnvelope(input, options = {}) {
     throw new Error("Offline sale ka payment method supported nahi.");
   }
 
-  const taxEnabled = input.taxEnabled === true;
-  const taxRate = Number(input.taxRate ?? 0);
-  const taxLabel = String(input.taxLabel || "Tax").trim() || "Tax";
-  const taxMode = input.taxMode === undefined ? "exclusive" : input.taxMode;
+  // The active POS caller captures settings as expectedTaxSettings; accept
+  // that canonical shape first, while retaining the direct-field shape for
+  // isolated legacy callers and unit tests.
+  const capturedTaxSettings = input.expectedTaxSettings && typeof input.expectedTaxSettings === "object"
+    ? input.expectedTaxSettings
+    : input;
+  const taxEnabled = capturedTaxSettings.enabled === true || capturedTaxSettings.taxEnabled === true;
+  const taxRate = Number(capturedTaxSettings.rate ?? capturedTaxSettings.taxRate ?? 0);
+  const taxLabel = String(capturedTaxSettings.label || capturedTaxSettings.taxLabel || "Tax").trim() || "Tax";
+  const taxMode = capturedTaxSettings.mode ?? capturedTaxSettings.taxMode ?? "exclusive";
   if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100 ||
       taxLabel.length > 40 || !["inclusive", "exclusive"].includes(taxMode)) {
     throw new Error("Offline sale ki tax settings durust nahi.");
