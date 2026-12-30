@@ -20,6 +20,7 @@ const sale = {
     customerId: "customer-1",
     customerName: "Test Customer",
     customerPhone: "03000000000",
+    customerAddress: "Shop 12, Main Market",
     items: [{ productId: "product-1", quantity: 2, unitPrice: 100 }],
     subtotal: 200,
     discount: 10,
@@ -43,6 +44,7 @@ test("exports scoped pending sales in a versioned recovery file without session 
   assert.equal(result.exportedAt, "2026-12-24T04:00:00.000Z");
   assert.equal(result.sales.length, 1);
   assert.equal(result.sales[0].sale.customerPhone, "03000000000");
+  assert.equal(result.sales[0].sale.customerAddress, "Shop 12, Main Market");
   assert.equal(result.sales[0].sale.items[0].quantity, 2);
   assert.equal(result.sales[0].status, "pending");
   assert.equal(json.includes("access_token"), false);
