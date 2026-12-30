@@ -1,0 +1,42 @@
+name: Owner Registration and 14-Day Trial PostgreSQL Check
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  owner-registration-trial:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: owner_trial_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d owner_trial_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: owner_trial_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare disposable PostgreSQL fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/owner_registration_trial_fixture.sql
+      - name: Apply owner registration and trial migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230130000_owner_self_registration_trial.sql
+      - name: Verify provisioning, trial dates, and subscription RLS
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/owner_registration_trial.test.sql
