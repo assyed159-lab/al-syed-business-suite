@@ -179,11 +179,19 @@ export function buildOfflinePosReplayPayload(envelope) {
       subtotal < 0 || discount < 0 || discount > subtotal || received < 0) {
     throw new Error("Offline sale amounts are invalid.");
   }
-  const allocations = Array.isArray(sale.paymentAllocations) ? sale.paymentAllocations : [];
+  const legacyPaymentMethod = sale.paymentMethod || "cash";
+  const allocations = Array.isArray(sale.paymentAllocations)
+    ? sale.paymentAllocations
+    : received > 0
+      ? [{ method: legacyPaymentMethod, amount: Math.min(received, roundMoney(subtotal - discount)) }]
+      : [];
+  const cashReceived = sale.cashReceived === undefined
+    ? (legacyPaymentMethod === "cash" ? received : 0)
+    : Number(sale.cashReceived);
   const tender = calculateSplitTender({
     total: roundMoney(subtotal - discount),
     allocations,
-    cashReceived: Number(sale.cashReceived || 0)
+    cashReceived
   });
   if (roundMoney(tender.applied) !== roundMoney(received)) {
     throw new Error("Offline sale payment allocations do not match the captured received amount.");
