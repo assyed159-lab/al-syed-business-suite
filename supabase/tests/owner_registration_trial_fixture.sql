@@ -70,3 +70,13 @@ insert into public.business_groups(id,name)
 values ('60000000-0000-4000-8000-000000000001','Legacy Fixture Group');
 insert into public.businesses(id,name,group_id)
 values ('60000000-0000-4000-8000-000000000001','Legacy Fixture Shop','60000000-0000-4000-8000-000000000001');
+
+
+create function public.is_business_admin(p_business_id uuid)
+returns boolean language sql stable security definer set search_path=''
+as $$
+  select exists(select 1 from public.business_members bm
+    where bm.business_id=p_business_id and bm.user_id=auth.uid() and bm.role in ('admin','owner'))
+    or exists(select 1 from public.businesses b join public.business_group_members gm on gm.group_id=b.group_id
+      where b.id=p_business_id and gm.user_id=auth.uid() and gm.role='owner');
+$$;

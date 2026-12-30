@@ -52,3 +52,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230160000_enforce_active_business_entitlements.sql
       - name: Verify staff-safe expiry enforcement and legacy backfill
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/subscription_entitlement_enforcement.test.sql
+      - name: Apply business device licensing migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230170000_business_device_licensing.sql
+      - name: Verify device limits, staff access and expiry recovery
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/business_device_licensing.test.sql

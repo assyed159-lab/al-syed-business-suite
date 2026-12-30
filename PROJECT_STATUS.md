@@ -1907,3 +1907,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - The entitlement fixture seeds one pre-subscription legacy shop before migrations run. Updated owner-signup assertions to distinguish that baseline shop from the newly confirmed owner workspace; this keeps the original unconfirmed-signup/idempotency assertions valid while exercising legacy backfill later in the same disposable migration chain.
+
+
+## Per-business device activation foundation candidate — 2026-12-29
+
+- Added a database-controlled device activation table and RPCs. Each business has a separate active-device allowance; only a business owner/admin can activate a new installation or deactivate an old one, while staff can reuse an already-active installation.
+- Device activation checks the actual entitlement expiry: valid 14-day trial, valid paid period, or an explicitly grandfathered pre-subscription shop. Expired trial/paid accounts and businesses missing a subscription row cannot activate a device. Device deactivation remains available after expiry for recovery.
+- Subscription row locking serializes concurrent activations so two devices cannot race past the configured device count. Browser roles cannot directly write activation records.
+- This uses a random per-installation browser/PWA identifier, not hardware fingerprinting. Cryptographic device-session token binding, rotation/revocation, and automatic app login/restore wiring are still required before device licensing is considered complete.
+- Added disposable PostgreSQL coverage for device limits, owner/admin-only activation/deactivation, staff reuse of an active device, expired trial/paid denial, legacy-grandfathered access and post-expiry device deactivation. Exact-head checks pending.
+- Draft only. No production schema, sessions, device records or secrets changed.
