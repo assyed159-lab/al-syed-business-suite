@@ -164,8 +164,8 @@ begin
 
   begin
     v_token := pg_catalog.substring(
-      (nullif(pg_catalog.current_setting('request.headers', true), '')::jsonb) ->> 'x-client-info'
-      from 'device-token=([0-9a-f]{64})'
+      (nullif(pg_catalog.current_setting('request.headers', true), '')::jsonb) ->> 'x-client-info',
+      'device-token=([0-9a-f]{64})'
     );
   exception when others then
     v_token := null;
