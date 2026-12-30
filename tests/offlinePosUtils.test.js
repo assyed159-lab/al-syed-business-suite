@@ -198,3 +198,74 @@ test("offline outbox replay pauses before network submission if identity changes
     synced: 0, conflicts: 0, retryable: 0, stopped: "identity-changed"
   });
 });
+
+
+test("offline envelope captures tax settings and rejects a total inconsistent with its tax quote", () => {
+  const taxed = createOfflineSaleEnvelope({
+    ...validSale,
+    subtotal: 200,
+    discount: 10,
+    taxEnabled: true,
+    taxRate: 5,
+    taxLabel: "GST",
+    taxMode: "exclusive",
+    total: 199.5,
+    received: 199.5,
+    paymentMethod: "cash"
+  }, { id: uuid });
+  assert.equal(taxed.sale.taxAmount, 9.5);
+  assert.equal(taxed.sale.taxableBase, 190);
+  assert.deepEqual(taxed.sale.taxSettings, { enabled: true, rate: 5, label: "GST", mode: "exclusive" });
+  assert.throws(() => createOfflineSaleEnvelope({
+    ...validSale, taxEnabled: true, taxRate: 5, total: 190
+  }, { id: uuid }), /tax quote/i);
+});
+
+test("offline envelope preserves split tender allocations and physical cash change", () => {
+  const split = createOfflineSaleEnvelope({
+    ...validSale,
+    total: 190,
+    received: 190,
+    paymentAllocations: [
+      { method: "cash", amount: 50 },
+      { method: "jazzcash", amount: 140 }
+    ],
+    cashReceived: 55
+  }, { id: uuid });
+  assert.equal(split.sale.paymentMethod, "other");
+  assert.deepEqual(split.sale.paymentAllocations, [
+    { method: "cash", amount: 50, allocationIndex: 0 },
+    { method: "jazzcash", amount: 140, allocationIndex: 1 }
+  ]);
+  assert.equal(split.sale.cashReceived, 55);
+});
+
+test("offline replay payload includes captured tax settings and split tenders", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const envelope = createOfflineSaleEnvelope({
+    ...validSale,
+    total: 190,
+    received: 190,
+    taxEnabled: true,
+    taxRate: 5,
+    taxLabel: "GST",
+    taxMode: "exclusive",
+    subtotal: 200,
+    discount: 0,
+    total: 210,
+    received: 210,
+    paymentAllocations: [
+      { method: "cash", amount: 100 },
+      { method: "easypaisa", amount: 110 }
+    ],
+    cashReceived: 100
+  }, { id: uuid });
+  const payload = buildOfflinePosReplayPayload(envelope);
+  assert.deepEqual(payload.expected_tax_settings, { enabled: true, rate: 5, label: "GST", mode: "exclusive" });
+  assert.deepEqual(payload.payment_allocations, [
+    { method: "cash", amount: 100 },
+    { method: "easypaisa", amount: 110 }
+  ]);
+  assert.equal(payload.cash_received, 100);
+  assert.equal(payload.received, 210);
+});
