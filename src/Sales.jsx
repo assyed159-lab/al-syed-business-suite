@@ -93,6 +93,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const [received, setReceived] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [businessTaxSettings, setBusinessTaxSettings] = useState({ taxEnabled: false, taxRate: 0, taxLabel: "Tax", taxMode: "exclusive" });
+  const [businessTaxSettingsVerified, setBusinessTaxSettingsVerified] = useState(false);
   const [splitTenderEnabled, setSplitTenderEnabled] = useState(false);
   const [splitPayments, setSplitPayments] = useState([{ id: "split-1", method: "cash", amount: "" }, { id: "split-2", method: "jazzcash", amount: "" }]);
   const [splitCashReceived, setSplitCashReceived] = useState("");
@@ -120,11 +121,13 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             taxLabel: String(settings?.taxLabel || "Tax"),
             taxMode: settings?.taxMode === "inclusive" ? "inclusive" : "exclusive"
           });
+          setBusinessTaxSettingsVerified(true);
         })
         .catch(error => {
           if (!active) return;
-          console.warn("POS tax settings could not be loaded; tax remains disabled:", error);
+          console.warn("POS tax settings could not be loaded; offline checkout will fail closed:", error);
           setBusinessTaxSettings({ taxEnabled: false, taxRate: 0, taxLabel: "Tax", taxMode: "exclusive" });
+          setBusinessTaxSettingsVerified(false);
         });
     };
     loadTaxSettings();
