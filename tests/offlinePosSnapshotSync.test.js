@@ -134,3 +134,57 @@ test("fresh offline POS snapshot reader requires offline network and matching id
     networkOnline: false, now: Date.parse("2026-12-27T00:00:00.000Z")
   }), null);
 });
+
+
+test("offline product snapshot stores only the POS catalogue allowlist", async () => {
+  await resetDatabase();
+  const products = [{
+    id: "product-2", cloud_id: "product-2", name: "Gold Ring",
+    sale: 12500, sale_price: 12500, quantity: 3,
+    code: "R-02", barcode: "89000002", sku: "SKU-02", category: "Rings",
+    purchase_price: 9000, purchase: 9000, supplier_id: "supplier-secret",
+    wholesale_price: 10000, margin: 3500,
+    internal_notes: "private back-office note", created_by: "user-99"
+  }];
+  const result = await cacheVerifiedOfflinePosSnapshot({
+    expectedContext: context, currentContext: { ...context },
+    branchId: "branch-1", products, customers: [],
+    cachedAt: "2026-12-30T12:00:00.000Z"
+  });
+  assert.equal(result.saved, true);
+  const snapshot = await getFreshOfflineBranchSnapshot({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1",
+    now: Date.parse("2026-12-30T12:01:00.000Z")
+  });
+  assert.deepEqual(snapshot.products[0], {
+    id: "product-2", cloud_id: "product-2", name: "Gold Ring",
+    sale: 12500, quantity: 3, code: "R-02",
+    barcode: "89000002", sku: "SKU-02", category: "Rings"
+  });
+  assert.equal("purchase_price" in snapshot.products[0], false);
+  assert.equal("supplier_id" in snapshot.products[0], false);
+  assert.equal("wholesale_price" in snapshot.products[0], false);
+  assert.equal("internal_notes" in snapshot.products[0], false);
+});
+
+test("offline snapshot excludes products with invalid catalogue data", async () => {
+  await resetDatabase();
+  await cacheVerifiedOfflinePosSnapshot({
+    expectedContext: context, currentContext: { ...context },
+    branchId: "branch-1",
+    products: [
+      { id: "valid", name: "Valid item", sale: 10, quantity: 2 },
+      { id: "missing-name", sale: 10, quantity: 2 },
+      { id: "invalid-price", name: "Bad price", sale: -1, quantity: 2 },
+      { id: "invalid-stock", name: "Bad stock", sale: 10, quantity: "unknown" },
+      { id: "missing-price", name: "Missing price", quantity: 2 },
+      { id: "missing-stock", name: "Missing stock", sale: 10, quantity: null },
+      { id: "blank-price", name: "Blank price", sale: "", quantity: 2 }
+    ],
+    customers: []
+  });
+  const snapshot = await getFreshOfflineBranchSnapshot({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  });
+  assert.deepEqual(snapshot.products.map(product => product.id), ["valid"]);
+});
