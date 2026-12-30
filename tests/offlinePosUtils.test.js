@@ -27,6 +27,14 @@ test("offline POS quote applies verified inclusive and exclusive tax settings", 
   assert.equal(inclusive.total, 210);
   assert.equal(inclusive.taxAmount, 10);
   assert.throws(() => calculateOfflinePosQuote({ subtotal: 200, discount: 0, taxSettings: null }));
+  assert.throws(() => calculateOfflinePosQuote({
+    subtotal: 200, discount: 0,
+    taxSettings: { enabled: true, rate: 5, label: "GST", mode: "invalid" }
+  }));
+  assert.throws(() => calculateOfflinePosQuote({
+    subtotal: 200, discount: 250,
+    taxSettings: { enabled: false, rate: 0, label: "Tax", mode: "exclusive" }
+  }));
 });
 
 const validSale = {
