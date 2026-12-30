@@ -190,21 +190,28 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         ]);
         const current = getCloudSessionContext();
         if (activeBranchIdRef.current === branchId && current.businessId === session.businessId && current.userId === session.userId && navigator.onLine) {
-          const posTaxSettings = {
-            enabled: settings?.taxEnabled === true,
-            rate: Number(settings?.taxRate || 0),
-            label: String(settings?.taxLabel || "Tax"),
-            mode: settings?.taxMode === "inclusive" ? "inclusive" : "exclusive"
+          const posTaxSettings = settings ? {
+            enabled: settings.taxEnabled === true,
+            rate: Number(settings.taxRate || 0),
+            label: String(settings.taxLabel || "Tax"),
+            mode: settings.taxMode === "inclusive" ? "inclusive" : "exclusive"
+          } : {
+            enabled: businessTaxSettings.taxEnabled === true,
+            rate: Number(businessTaxSettings.taxRate || 0),
+            label: String(businessTaxSettings.taxLabel || "Tax"),
+            mode: businessTaxSettings.taxMode === "inclusive" ? "inclusive" : "exclusive"
           };
           setProducts(cloudProducts);
           setCustomers(cloudCustomers);
           setCloudVouchers(vouchers);
-          setBusinessTaxSettings({
-            taxEnabled: posTaxSettings.enabled,
-            taxRate: posTaxSettings.rate,
-            taxLabel: posTaxSettings.label,
-            taxMode: posTaxSettings.mode
-          });
+          if (settings) {
+            setBusinessTaxSettings({
+              taxEnabled: posTaxSettings.enabled,
+              taxRate: posTaxSettings.rate,
+              taxLabel: posTaxSettings.label,
+              taxMode: posTaxSettings.mode
+            });
+          }
           setCloudStatus("ready");
           await cacheVerifiedOfflinePosSnapshot({
             expectedContext: session,
