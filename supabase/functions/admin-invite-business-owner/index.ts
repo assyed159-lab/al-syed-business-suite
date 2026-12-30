@@ -48,11 +48,13 @@ Deno.serve(async (req: Request) => {
   const token = authorization.slice(7);
   if (!token || token.length > 8192) return json(401, { error: "Invalid session." }, origin);
 
-  const contentLength = Number(req.headers.get("Content-Length") || 0);
-  if (contentLength > 16_384) return json(413, { error: "Request is too large." }, origin);
   let raw: unknown;
   try {
-    raw = await req.json();
+    const body = await req.text();
+    if (new TextEncoder().encode(body).byteLength > 16_384) {
+      return json(413, { error: "Request is too large." }, origin);
+    }
+    raw = JSON.parse(body);
   } catch {
     return json(400, { error: "Invalid JSON request." }, origin);
   }

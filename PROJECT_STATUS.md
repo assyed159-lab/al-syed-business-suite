@@ -1871,3 +1871,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - Hardened the manual payment form retry lifecycle: secure request-ID generation is now inside the guarded submit block, and a fresh key is generated lazily only after the prior approval succeeds. A network/uncertain failure retains the same key to prevent duplicate paid-period extension.
+
+
+## Owner invitation request-body hardening — 2026-12-29
+
+- The owner-invitation Edge Function now measures the actual UTF-8 request body before JSON parsing instead of relying on the optional `Content-Length` header. This also enforces the 16 KiB limit for chunked requests.
+- Draft-only. Re-run Deno, build and all regression checks. No production function or secret changed.
