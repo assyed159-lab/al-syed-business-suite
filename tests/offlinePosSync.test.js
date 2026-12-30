@@ -74,7 +74,7 @@ test("marks price or permission failures as conflicts without deleting the outbo
 test("stops before network replay when the active business, branch or user changes", async () => {
   let reads = 0;
   const h = harness({
-    getCurrentContext: () => (++reads === 1 ? context : { ...context, businessId: "business-2" })
+    getCurrentContext: () => (++reads <= 2 ? context : { ...context, businessId: "business-2" })
   });
   const result = await h.run();
   assert.equal(result.stopped, "identity-changed");
