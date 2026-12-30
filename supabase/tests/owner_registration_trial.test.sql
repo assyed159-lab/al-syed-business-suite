@@ -40,6 +40,13 @@ begin
   if exists(select 1 from public.business_groups where name='Ordinary User') then raise exception 'Non-owner signup unexpectedly created a group'; end if;
   if (select count(*) from public.businesses)<>1 then raise exception 'Non-owner signup unexpectedly created a business'; end if;
 end $$;
+-- Create a real staff membership so the subscription RLS assertion exercises the staff policy path.
+insert into auth.users(id,raw_user_meta_data,email_confirmed_at)
+values ('10000000-0000-4000-8000-000000000003','{"full_name":"Synthetic Staff"}',now());
+insert into public.business_members(business_id,user_id,role)
+select id,'10000000-0000-4000-8000-000000000003','staff'
+from public.businesses where name='Synthetic Test Shop';
+
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 set local role authenticated;
 do $$
