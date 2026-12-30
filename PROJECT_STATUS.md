@@ -1993,3 +1993,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Combined-source review confirms `src/posTaxSplitTenderUtils.js` and both POS tax migrations are byte-identical across PR #264 and PR #265. However, `src/Sales.jsx` and `src/supabase.js` differ materially: PR #265 carries offline checkout/outbox/replay UI and tax-snapshot handling, while PR #264 carries the current online tax settings, tax-aware sale/return/exchange display and customer store-credit integration.
 - Therefore, separate green checks are not combined-integration proof. The safe next integration is to preserve PR #264's online tax/returns/store-credit implementation, then port PR #265's offline-only state, queue/replay and recovery behavior onto that source and rerun the complete combined test matrix. Do not merge these branches in parallel.
 - PR #265 remains Draft/unmerged; `VITE_OFFLINE_POS_CHECKOUT_ENABLED` remains default-off. No production migration, financial data, stock, Auth/RLS, Edge Function, payment, secret or paid service was changed.
+
+
+## Offline replay schema reference correction — 2026-12-30
+
+- Corrected `docs/OFFLINE_POS_SERVER_REPLAY_REVIEW.md`: the current client envelope in `src/offlinePosUtils.js` declares `schemaVersion: 1`; a prior addendum incorrectly called it schema-v2. The payload still carries the captured tax settings, and no runtime behavior was changed.
+- Documentation-only commit: `8b0e42a87c47e4ae43b1ba387653b7b3dbf9ddd0`.
+- Combined integration remains blocked on careful porting: keep PR #264's tax/returns/store-credit implementation intact and selectively port PR #265 offline queue/replay/recovery logic. No merges, production migrations, or feature-flag enablement performed.
