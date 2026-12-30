@@ -1,3 +1,30 @@
+create or replace function public.hash_business_device_token(p_token text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_hash text;
+begin
+  if p_token is null or length(p_token) <> 64 then
+    raise exception 'Invalid device token' using errcode = '22023';
+  end if;
+  if pg_catalog.to_regprocedure('extensions.digest(bytea,text)') is not null then
+    execute 'select pg_catalog.encode(extensions.digest(pg_catalog.convert_to($1, ''UTF8''), ''sha256''), ''hex'')'
+      into v_hash using p_token;
+  elsif pg_catalog.to_regprocedure('public.digest(bytea,text)') is not null then
+    execute 'select pg_catalog.encode(public.digest(pg_catalog.convert_to($1, ''UTF8''), ''sha256''), ''hex'')'
+      into v_hash using p_token;
+  else
+    raise exception 'SHA-256 database extension is unavailable' using errcode = '55000';
+  end if;
+  return v_hash;
+end;
+$function$;
+revoke all on function public.hash_business_device_token(text) from public, anon, authenticated;
+grant execute on function public.hash_business_device_token(text) to service_role;
+
 -- Bind each authenticated browser/PWA installation to a server-issued token.
 -- The existing activation table owns device-slot limits; this table owns session proof.
 create table if not exists public.business_device_tokens (
@@ -48,7 +75,7 @@ begin
     raise exception 'This device is not licensed for this shop. Sign in again or contact the shop administrator.'
       using errcode = 'P0001';
   end if;
-  v_token_hash := pg_catalog.encode(extensions.digest(pg_catalog.convert_to(v_token, 'UTF8'), 'sha256'), 'hex');
+  v_token_hash := public.hash_business_device_token(v_token);
 
   if not exists (
     select 1
@@ -135,9 +162,7 @@ begin
 
   update public.business_device_tokens
   set revoked_at = pg_catalog.now(),
-      token_hash = pg_catalog.encode(extensions.digest(
-        pg_catalog.convert_to(pg_catalog.gen_random_uuid()::text, 'UTF8'), 'sha256'
-      ), 'hex')
+      token_hash = public.hash_business_device_token(pg_catalog.gen_random_uuid()::text || pg_catalog.gen_random_uuid()::text)
   where business_id = p_business_id and device_id = p_device_id and revoked_at is null;
 
   return jsonb_build_object('success', true, 'deactivated', v_changed > 0);
