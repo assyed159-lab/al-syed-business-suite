@@ -1,3 +1,11 @@
+## Offline POS continuation — durable outbox state-machine hardening (2026-12-30)
+
+- Hardened IndexedDB outbox transitions: pending rows can only enter syncing; syncing rows can remain syncing or resolve to pending, conflict, or server-confirmed synced.
+- A synced row is terminal and cannot be reopened for replay. A conflict row cannot be automatically replayed; it remains retained for manual review.
+- Added regression coverage for attempts to reopen a cloud-confirmed sale or automatically resubmit a conflict, while preserving the existing safe logout behavior.
+- Expanded the exact-head offline POS workflow to run the storage state-machine tests alongside snapshot privacy and replay-runner tests.
+- This remains draft code only; no live outbox, production sales, stock or database records were touched.
+
 ## Offline POS continuation — replay runner regression coverage (2026-12-30)
 
 - Added focused tests for the isolated offline replay runner: refuses offline or mismatched sessions, uses each queued sale UUID as the idempotency key, marks rows synced only after server confirmation, returns transient network failures to pending, retains permanent price/stock failures as conflicts, and pauses before submission if the active business/branch/user changes.
