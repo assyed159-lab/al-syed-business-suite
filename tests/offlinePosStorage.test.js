@@ -221,3 +221,37 @@ test("safe logout cleanup preserves unknown future outbox states", async () => {
   db.close();
   assert.equal(saved.status, "review_required");
 });
+
+
+test("offline stock reservation is atomic across outbox writes and includes earlier pending sales", async () => {
+  await resetDatabase();
+  await enqueueOfflineSale(saleInput(), {
+    id: uuid,
+    stockLimits: { "product-1": 3 }
+  });
+  await assert.rejects(() => enqueueOfflineSale(saleInput(), {
+    id: "8f14e45f-ea3d-4b4a-9f2d-123456789001",
+    stockLimits: { "product-1": 3 }
+  }), /stock reservation limit exceed/i);
+  assert.equal(await getOfflineOutboxCount({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  }), 1);
+});
+
+test("offline stock reservations are isolated by business, branch, and user", async () => {
+  await resetDatabase();
+  await enqueueOfflineSale(saleInput("branch-1", "user-2"), {
+    id: uuid,
+    stockLimits: { "product-1": 2 }
+  });
+  await enqueueOfflineSale(saleInput("branch-1", "user-1"), {
+    id: "8f14e45f-ea3d-4b4a-9f2d-123456789002",
+    stockLimits: { "product-1": 2 }
+  });
+  assert.equal(await getOfflineOutboxCount({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  }), 1);
+  assert.equal(await getOfflineOutboxCount({
+    businessId: "business-1", branchId: "branch-1", userId: "user-2"
+  }), 1);
+});
