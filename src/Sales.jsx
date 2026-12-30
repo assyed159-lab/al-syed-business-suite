@@ -884,11 +884,20 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   async function saveSale() {
     if (savingSale) return;
     const retrySnapshot = pendingCheckoutRef.current;
-    if (!retrySnapshot && cloudStatus === "offline-ready") {
-      alert("Cached inventory sirf offline viewing aur cart preparation ke liye hai. Offline checkout abhi activate nahi; sale save nahi hui. Internet reconnect karein.");
+    const offlineNow = navigator.onLine === false;
+    if (offlineNow && !OFFLINE_POS_CHECKOUT_ENABLED) {
+      alert("Offline checkout abhi disabled hai. Server replay migration deploy aur shop acceptance approve hone ke baad enable ki jayegi. Aap cart prepare kar sakte hain; sale save nahi hogi.");
       return;
     }
-    if (!retrySnapshot && cloudStatus !== "ready") {
+    if (offlineNow && retrySnapshot) {
+      alert("Pichla cloud checkout confirmation pending hai. Internet reconnect karke original request retry karein; isay nayi offline sale na banayein.");
+      return;
+    }
+    if (!retrySnapshot && offlineNow && cloudStatus !== "offline-ready" && cloudStatus !== "ready") {
+      alert("Offline POS ke liye verified recent cloud snapshot zaroori hai. Internet reconnect karke stock refresh karein.");
+      return;
+    }
+    if (!retrySnapshot && !offlineNow && cloudStatus !== "ready") {
       alert("Cloud POS abhi ready nahi. Internet aur branch connection check karein.");
       return;
     }
@@ -914,6 +923,125 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     }
 
     const session = getCloudSessionContext();
+    if (offlineNow && !retrySnapshot) {
+      if (!session.businessId || !session.userId || !branchId) {
+        alert("Offline sale ke liye pehle online login aur branch snapshot zaroori hai.");
+        return;
+      }
+      if (offlineSplitTenderEnabled && !offlineSplitTenderSummary) {
+        alert("Offline split payment amounts check karein. Cash received cash allocation se kam nahi ho sakta aur total invoice se zyada nahi ho sakta.");
+        return;
+      }
+      if (appliedVoucher) {
+        alert("Voucher redemption offline supported nahi. Voucher remove karein ya internet reconnect karein.");
+        return;
+      }
+      setSavingSale(true);
+      offlineEnqueueInFlightRef.current = true;
+      try {
+        const snapshot = await loadVerifiedOfflinePosSnapshot({
+          expectedContext: session,
+          currentContext: getCloudSessionContext(),
+          branchId,
+          networkOnline: false
+        });
+        if (!snapshot) throw new Error("Offline stock snapshot 24 ghantay se purana hai ya available nahi. Internet reconnect karein.");
+        const tax = snapshot.posTaxSettings;
+        if (!tax || typeof tax.enabled !== "boolean") {
+          throw new Error("Cached POS tax settings missing hain. Online reconnect karke stock aur tax settings refresh karein.");
+        }
+        if (tax.enabled === true) {
+          throw new Error("Is shop par POS tax enabled hai. Tax-aware offline checkout abhi blocked hai; internet reconnect karein.");
+        }
+        const offlineTotal = Number((subtotal - manualDiscountAmount).toFixed(2));
+        const offlineAllocations = offlineSplitTenderEnabled
+          ? offlineSplitTenderSummary.allocations
+          : receivedAmount > 0
+            ? [{ method: normalizePosPaymentMethod(paymentMethod), amount: Math.min(receivedAmount, offlineTotal) }]
+            : [];
+        const offlineCashReceived = offlineSplitTenderEnabled
+          ? offlineSplitTenderSummary.cashReceived
+          : paymentMethod === "Cash" ? receivedAmount : 0;
+        const offlineTender = calculateSplitTender({
+          total: offlineTotal,
+          allocations: offlineAllocations,
+          cashReceived: offlineCashReceived
+        });
+        if (offlineTender.error) throw new Error(offlineTender.error);
+        for (const item of items) {
+          const matches = (snapshot.products || []).filter(product => String(product.id || "") === String(item.productId || ""));
+          if (matches.length !== 1) throw new Error(item.name + " cached branch stock mein uniquely identify nahi hua.");
+          const cachedPrice = Number(matches[0].sale || 0);
+          if (!Number.isFinite(cachedPrice) || Number(cachedPrice.toFixed(2)) !== Number(Number(item.price).toFixed(2))) {
+            throw new Error(item.name + " ki cached price cart se match nahi karti. Online stock refresh karein.");
+          }
+        }
+        const existingOfflineRows = await listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId });
+        const currentIdentity = getCloudSessionContext();
+        if (activeBranchIdRef.current !== branchId || currentIdentity.businessId !== session.businessId || currentIdentity.userId !== session.userId) {
+          throw new Error("Business ya branch change ho gayi. Offline sale queue nahi hui; active shop dobara verify karein.");
+        }
+        const reserved = existingOfflineRows.filter(sale => sale.status !== "synced")
+          .flatMap(sale => sale.sale?.items || []);
+        for (const item of items) {
+          const product = snapshot.products.find(row => String(row.id || "") === String(item.productId || ""));
+          const alreadyReserved = reserved.filter(row => String(row.productId || "") === String(item.productId || ""))
+            .reduce((sum, row) => sum + Number(row.quantity || 0), 0);
+          if (alreadyReserved + Number(item.quantity) > Number(product?.quantity || 0)) {
+            throw new Error(item.name + " ke cached stock mein pehle se pending offline quantity reserve hai. Sale save nahi hui.");
+          }
+        }
+        const queued = await enqueueOfflineSale({
+          businessId: session.businessId,
+          branchId,
+          userId: session.userId,
+          customerId: selectedCustomer ? (getCustomerId(selectedCustomer) || null) : null,
+          customerName: selectedCustomer?.name || customer.trim() || null,
+          customerPhone: selectedCustomer?.phone || customerPhone.trim() || null,
+          customerAddress: selectedCustomer?.address || null,
+          items: items.map(item => ({
+            productId: item.productId,
+            quantity: Number(item.quantity),
+            unitPrice: Number(Number(item.price).toFixed(2))
+          })),
+          subtotal: Number(subtotal.toFixed(2)),
+          discount: Number(manualDiscountAmount.toFixed(2)),
+          total: offlineTotal,
+          received: Number(offlineTender.applied.toFixed(2)),
+          paymentMethod: normalizePosPaymentMethod(paymentMethod),
+          paymentAllocations: offlineTender.allocations,
+          cashReceived: Number(offlineTender.cashReceived.toFixed(2)),
+          expectedTaxSettings: tax
+        });
+        const rows = await listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId });
+        setOfflineRecoverySales(rows);
+        setOfflineRecoveryStatus("ready");
+        setItems([]);
+        setDiscount(0);
+        setReceived(0);
+        setPaymentMethod("Cash");
+        setOfflineSplitTenderEnabled(false);
+        setOfflineSplitTenderRows([
+          { id: "offline-cash", method: "cash", amount: "" },
+          { id: "offline-jazzcash", method: "jazzcash", amount: "" }
+        ]);
+        setOfflineSplitCashReceived("0");
+        setVoucherCode("");
+        setAppliedVoucher(null);
+        setVoucherMessage("");
+        setSearch("");
+        setQuantity(1);
+        setCloudStatus("offline-ready");
+        setScanMessage("Sale is device par securely queue ho gayi hai. Abhi invoice/cloud stock confirmation nahi hui. Reconnect par automatic replay hoga.");
+        alert("Offline sale device par save ho gayi.\nLocal reference: " + queued.id + "\nCloud invoice abhi issue nahi hui. Internet reconnect rakhein taa-ke sale verify aur sync ho.");
+      } catch (error) {
+        alert(error?.message || "Offline sale local queue mein save nahi ho saki.");
+      } finally {
+        offlineEnqueueInFlightRef.current = false;
+        setSavingSale(false);
+      }
+      return;
+    }
     if (!session.online || !session.businessId || !branchId) {
       alert("Cloud login expire/offline hai. Dobara login karein; local sale save nahi ki jayegi.");
       setCloudStatus("error");
