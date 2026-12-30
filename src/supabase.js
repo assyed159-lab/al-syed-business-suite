@@ -194,8 +194,11 @@ async function request(path, options = {}, token = null, alreadyRetried = false)
       ...options,
       headers
     });
-  } catch {
-    throw new Error("Supabase connection nahi ho saka. Internet check karein.");
+  } catch (cause) {
+    const error = new Error("Supabase connection nahi ho saka. Internet check karein.");
+    error.status = 0;
+    error.cause = cause;
+    throw error;
   }
 
   const body = parseResponseBody(await response.text());
@@ -211,13 +214,16 @@ async function request(path, options = {}, token = null, alreadyRetried = false)
       return request(path, options, refreshedToken, true);
     }
 
-    throw new Error(
+    const error = new Error(
       body?.msg ||
       body?.message ||
       body?.error_description ||
       body?.error ||
       `Supabase error (${response.status})`
     );
+    error.status = response.status;
+    error.code = body?.code || null;
+    throw error;
   }
 
   return body;
