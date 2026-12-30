@@ -2172,7 +2172,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 
             {selectedCustomer && <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 9, background: "#ecfeff", color: "#155e75", fontSize: 13 }}><strong>Estimated loyalty points:</strong> {loyaltyPointsEarned} pts <span style={{ color: "#64748b" }}>(1 point per Rs. 100 sale total)</span></div>}
 
-            {navigator.onLine === false && (
+            {OFFLINE_POS_CHECKOUT_ENABLED && navigator.onLine === false && (
               <button
                 type="button"
                 onClick={() => setOfflineSplitTenderEnabled(value => !value)}
@@ -2183,7 +2183,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               </button>
             )}
 
-            {offlineSplitTenderEnabled && navigator.onLine === false ? (
+            {OFFLINE_POS_CHECKOUT_ENABLED && offlineSplitTenderEnabled && navigator.onLine === false ? (
               <div style={{ border: "1px solid #bfdbfe", borderRadius: 10, padding: 12, marginTop: 8 }}>
                 <strong style={{ display: "block", fontSize: 13, marginBottom: 8 }}>Split payment allocations</strong>
                 {offlineSplitTenderRows.map((row, index) => (
@@ -2337,7 +2337,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             type="button"
             className="pos-mobile-save"
             onClick={saveSale}
-            disabled={!items.length || (cloudStatus !== "ready" && cloudStatus !== "offline-ready") || savingSale}
+            disabled={!items.length || (cloudStatus !== "ready" && cloudStatus !== "offline-ready") || (navigator.onLine === false && !OFFLINE_POS_CHECKOUT_ENABLED) || savingSale}
           >
             <Receipt size={18} /> {savingSale ? "Saving..." : navigator.onLine ? "Save Cloud Sale" : OFFLINE_POS_CHECKOUT_ENABLED ? "Save Offline Sale" : "Offline Checkout Disabled"}
           </button>
