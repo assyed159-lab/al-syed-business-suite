@@ -144,6 +144,21 @@ begin
   exception when sqlstate 'P0001' then v_blocked := true;
   end;
   if not v_blocked then raise exception 'Revoked device was still allowed to write'; end if;
-end $$;
+end $;
+
+do $
+declare v_blocked boolean;
+begin
+  v_blocked := false;
+  begin
+    perform public.activate_business_device(
+      '80000000-0000-4000-8000-000000000001',
+      '81000000-0000-4000-8000-000000000001',
+      'Owner browser'
+    );
+  exception when sqlstate 'P0001' then v_blocked := true;
+  end;
+  if not v_blocked then raise exception 'Revoked installation silently reactivated on login'; end if;
+end $;
 reset role;
 rollback;
