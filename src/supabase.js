@@ -179,7 +179,8 @@ async function request(path, options = {}, token = null, alreadyRetried = false)
   const currentDeviceSession = getCurrentSession();
   const currentDeviceToken = getDeviceTokenForBusiness(currentDeviceSession?.business_id);
   if (currentDeviceToken && !path.startsWith("/auth/v1/")) {
-    headers.set("x-device-token", currentDeviceToken);
+    const clientInfo = headers.get("x-client-info") || "al-syed-business-suite";
+    headers.set("x-client-info", `${clientInfo}; device-token=${currentDeviceToken}`);
   }
 
   if (options.body && !headers.has("Content-Type")) {
