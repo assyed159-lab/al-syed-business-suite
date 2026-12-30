@@ -1909,3 +1909,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Latest PR #265 head: `4d7fbc38aa6cd1e44443499fd9e8dbf2cd5c1efe`. This latest flag change has not yet received exact-head CI confirmation.
 - PR #265 remains Draft and has a branch-integration conflict with current main/PR #264 because it carries an earlier copy of the POS tax/returns foundation and overlapping `Sales.jsx`, `supabase.js`, and `PROJECT_STATUS.md` changes. It must be reconciled against the now-tested PR #264 code before any merge; do not enable offline checkout in production.
 - Production offline checkout remains disabled. No live offline sales, stock, cash ledger, or database changes.
+
+
+## Production POS tax/return migration compatibility preflight — read-only — 2026-12-30
+
+- Queried the live Supabase pg_get_functiondef for commit_pos_sale, commit_sales_return, and commit_sales_exchange. Every required old-code anchor used by PR #264's guarded text-replacement migrations was present (18/18 anchor checks true). This reduces the risk of migration abort due to production function drift.
+- Queried information_schema.columns: all candidate POS tax columns on business_settings, sales, sale_items, sales_returns, sales_return_items, sales_exchanges, and sales_exchange_items are currently absent. This confirms the production project has not yet received these migrations.
+- No migration was applied and no sales, returns, exchanges, inventory, cash ledger, customer credits, or payment rows were modified. The read-only compatibility check is not production rollout approval.
