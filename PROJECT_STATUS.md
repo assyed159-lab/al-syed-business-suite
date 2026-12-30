@@ -1916,3 +1916,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Queried the live Supabase pg_get_functiondef for commit_pos_sale, commit_sales_return, and commit_sales_exchange. Every required old-code anchor used by PR #264's guarded text-replacement migrations was present (18/18 anchor checks true). This reduces the risk of migration abort due to production function drift.
 - Queried information_schema.columns: all candidate POS tax columns on business_settings, sales, sale_items, sales_returns, sales_return_items, sales_exchanges, and sales_exchange_items are currently absent. This confirms the production project has not yet received these migrations.
 - No migration was applied and no sales, returns, exchanges, inventory, cash ledger, customer credits, or payment rows were modified. The read-only compatibility check is not production rollout approval.
+
+
+- Supabase security review follow-up: replaced the new shop-status RPC's deprecated auth.role() check with the current auth.jwt()->>'role' claim and extended the disposable fixture accordingly. This keeps the server-only service_role guard aligned with current Supabase guidance. Exact-head rerun is pending; no production change.
