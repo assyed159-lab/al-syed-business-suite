@@ -7,18 +7,21 @@ values ('41000000-0000-4000-8000-000000000001','Shop Status Test Group');
 insert into public.businesses(id,name,group_id)
 values
  ('41000000-0000-4000-8000-000000000001','Trial Shop','41000000-0000-4000-8000-000000000001'),
- ('41000000-0000-4000-8000-000000000002','Expired Shop','41000000-0000-4000-8000-000000000001');
+ ('41000000-0000-4000-8000-000000000002','Expired Shop','41000000-0000-4000-8000-000000000001'),
+ ('41000000-0000-4000-8000-000000000003','Paid Shop','41000000-0000-4000-8000-000000000001');
 insert into public.business_group_members(group_id,user_id,role)
 values ('41000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000001','owner');
 insert into public.business_members(business_id,user_id,role)
 values
  ('41000000-0000-4000-8000-000000000001','41000000-0000-4000-8000-000000000001','admin'),
- ('41000000-0000-4000-8000-000000000002','41000000-0000-4000-8000-000000000001','admin');
+ ('41000000-0000-4000-8000-000000000002','41000000-0000-4000-8000-000000000001','admin'),
+ ('41000000-0000-4000-8000-000000000003','41000000-0000-4000-8000-000000000001','admin');
 insert into public.business_subscriptions(
  business_id,plan_code,status,trial_started_at,trial_ends_at,max_devices,legacy_grandfathered
 ) values
  ('41000000-0000-4000-8000-000000000001','trial','trialing',now(),now()+interval '5 days',1,false),
- ('41000000-0000-4000-8000-000000000002','basic','expired',now()-interval '40 days',now()-interval '26 days',1,false);
+ ('41000000-0000-4000-8000-000000000002','basic','expired',now()-interval '40 days',now()-interval '26 days',1,false),
+ ('41000000-0000-4000-8000-000000000003','pro','active',now()-interval '60 days',now()-interval '46 days',1,false);
 
 select set_config('request.jwt.claim.role','service_role',true);
 set local role service_role;
@@ -26,6 +29,7 @@ do $$
 declare
  v_result jsonb;
  v_trial_end timestamptz;
+ v_paid_end timestamptz;
 begin
  select trial_ends_at into v_trial_end from public.business_subscriptions
  where business_id='41000000-0000-4000-8000-000000000001';
@@ -50,6 +54,18 @@ begin
   '41000000-0000-4000-8000-000000000002','reactivate','41000000-0000-4000-8000-000000000001'
  );
  if v_result->>'status' <> 'expired' then raise exception 'Expired shop was incorrectly granted access'; end if;
+ select current_period_ends_at into v_paid_end from public.business_subscriptions
+ where business_id='41000000-0000-4000-8000-000000000003';
+ perform public.set_platform_business_subscription_status(
+  '41000000-0000-4000-8000-000000000003','suspend','41000000-0000-4000-8000-000000000001'
+ );
+ v_result := public.set_platform_business_subscription_status(
+  '41000000-0000-4000-8000-000000000003','reactivate','41000000-0000-4000-8000-000000000001'
+ );
+ if v_result->>'status' <> 'active' then raise exception 'Valid paid subscription was not restored'; end if;
+ if (select current_period_ends_at from public.business_subscriptions where business_id='41000000-0000-4000-8000-000000000003') is distinct from v_paid_end then
+  raise exception 'Reactivation unexpectedly extended paid expiry';
+ end if;
  begin
   perform public.set_platform_business_subscription_status(
    '41000000-0000-4000-8000-000000000001','suspend',null
