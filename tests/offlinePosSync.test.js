@@ -9,13 +9,18 @@ const makeSale = (id, overrides = {}) => ({
   branchId: context.branchId,
   userId: context.userId,
   status: "pending",
-  schemaVersion: 1,
+  schemaVersion: 2,
   sale: {
     items: [{ productId: "product-1", quantity: 1, unitPrice: 100 }],
     subtotal: 100,
     discount: 0,
     total: 100,
+    taxableBase: 100,
+    taxAmount: 0,
+    taxSettings: { enabled: false, rate: 0, label: "Tax", mode: "exclusive" },
     received: 100,
+    paymentAllocations: [{ method: "cash", amount: 100 }],
+    cashReceived: 100,
     paymentMethod: "cash"
   },
   ...overrides
