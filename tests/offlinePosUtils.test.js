@@ -274,6 +274,21 @@ test("offline replay payload includes captured tax settings and split tenders", 
 });
 
 
+test("offline envelope preserves the canonical POS expectedTaxSettings object", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const envelope = createOfflineSaleEnvelope({
+    ...validSale,
+    expectedTaxSettings: { enabled: false, rate: 5, label: "GST", mode: "inclusive" }
+  }, { id: uuid });
+  assert.deepEqual(envelope.sale.taxSettings, {
+    enabled: false, rate: 5, label: "GST", mode: "inclusive"
+  });
+  const payload = buildOfflinePosReplayPayload(envelope);
+  assert.deepEqual(payload.expected_tax_settings, {
+    enabled: false, rate: 5, label: "GST", mode: "inclusive"
+  });
+});
+
 test("offline envelope refuses voucher redemption instead of converting it into a manual discount", () => {
   assert.throws(() => createOfflineSaleEnvelope({
     ...validSale,
