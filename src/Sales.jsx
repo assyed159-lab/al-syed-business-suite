@@ -16,6 +16,7 @@ import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
 import { calculatePosCheckoutTotals } from "./posCheckoutUtils.js";
 import { calculateSplitTender } from "./posTaxSplitTenderUtils.js";
+import { getOfflineSalePaymentSummary } from "./offlinePosUtils.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
@@ -1207,24 +1208,42 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             </span>
           </div>
           <div style={{ display: "grid", gap: 8 }}>
-            {offlineRecoverySales.map(sale => (
-              <div key={sale.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 12px", borderRadius: 9, border: "1px solid #fde68a", background: "#fff" }}>
-                <div style={{ minWidth: 0 }}>
-                  <strong style={{ display: "block", color: "#172554", fontSize: 13 }}>
-                    {sale.sale?.customerName || "Walk-in customer"}
-                  </strong>
-                  <span style={{ display: "block", color: "#64748b", fontSize: 12 }}>
-                    {Number(sale.sale?.items?.length || 0)} items · {sale.createdAt ? new Date(sale.createdAt).toLocaleString("en-PK") : "Date unavailable"}
-                  </span>
+            {offlineRecoverySales.map(sale => {
+              const payment = getOfflineSalePaymentSummary(sale.sale);
+              const paymentLabel = payment?.allocations.length
+                ? payment.allocations.map(entry => entry.method.toUpperCase() + " Rs. " + money(entry.amount)).join(" + ")
+                : "No payment allocated";
+              return (
+                <div key={sale.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, padding: "10px 12px", borderRadius: 9, border: "1px solid #fde68a", background: "#fff" }}>
+                  <div style={{ minWidth: 0 }}>
+                    <strong style={{ display: "block", color: "#172554", fontSize: 13 }}>
+                      {sale.sale?.customerName || "Walk-in customer"}
+                    </strong>
+                    <span style={{ display: "block", color: "#64748b", fontSize: 12 }}>
+                      {sale.sale?.customerPhone || "No phone"}{sale.sale?.customerAddress ? " · " + sale.sale.customerAddress : ""}
+                    </span>
+                    <span style={{ display: "block", color: "#64748b", fontSize: 12 }}>
+                      {Number(sale.sale?.items?.length || 0)} items · {sale.createdAt ? new Date(sale.createdAt).toLocaleString("en-PK") : "Date unavailable"}
+                    </span>
+                    <span style={{ display: "block", color: "#334155", fontSize: 12, marginTop: 4 }}>
+                      {paymentLabel}
+                    </span>
+                    {payment && <span style={{ display: "block", color: "#64748b", fontSize: 11 }}>
+                      Cash received Rs. {money(payment.cashReceived)} · Due Rs. {money(payment.remaining)} · Change Rs. {money(payment.change)}
+                    </span>}
+                    {sale.lastError && <span role="alert" style={{ display: "block", color: "#b91c1c", fontSize: 11, marginTop: 4, overflowWrap: "anywhere" }}>
+                      Review: {sale.lastError}
+                    </span>}
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <strong style={{ display: "block", color: "#172554", fontSize: 14 }}>Rs. {money(sale.sale?.total)}</strong>
+                    <span style={{ color: "#92400e", fontSize: 11, fontWeight: 700 }}>
+                      {String(sale.status || "unknown").replace(/_/g, " ").toUpperCase()}
+                    </span>
+                  </div>
                 </div>
-                <div style={{ textAlign: "right" }}>
-                  <strong style={{ display: "block", color: "#172554", fontSize: 14 }}>Rs. {money(sale.sale?.total)}</strong>
-                  <span style={{ color: "#92400e", fontSize: 11, fontWeight: 700 }}>
-                    {String(sale.status || "unknown").replace(/_/g, " ").toUpperCase()}
-                  </span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
