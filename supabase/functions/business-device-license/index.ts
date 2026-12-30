@@ -84,44 +84,35 @@ Deno.serve(async (req: Request) => {
 
   if (input.action === "enroll") {
     if (!isMember) return reply(403, { error: "You are not a member of this shop." }, origin);
-    const { data: subscription, error: subscriptionError } = await admin
-      .from("business_subscriptions")
-      .select("max_devices")
-      .eq("business_id", input.businessId)
-      .maybeSingle();
-    if (subscriptionError || !subscription) return reply(403, { error: "Shop subscription is not configured. Contact Al Syed support." }, origin);
 
-    const { data: existing, error: existingError } = await admin.from("business_devices")
-      .select("id,revoked_at").eq("business_id", input.businessId).eq("device_id", input.deviceId!).maybeSingle();
-    if (existingError) return reply(503, { error: "Device registration could not be checked." }, origin);
-    if (existing?.revoked_at) return reply(403, { error: "This device was revoked. Ask the shop administrator to register a replacement." }, origin);
-
-    if (!existing) {
-      const { count, error: countError } = await admin.from("business_devices")
-        .select("id", { count: "exact", head: true })
-        .eq("business_id", input.businessId).is("revoked_at", null);
-      if (countError) return reply(503, { error: "Device limit could not be checked." }, origin);
-      if ((count || 0) >= subscription.max_devices) {
-        return reply(409, { error: `This shop has reached its ${subscription.max_devices}-device limit. Ask the shop administrator to revoke an unused device.` }, origin);
-      }
+    // The database RPC enforces the subscription device limit and allows only an
+    // owner/admin to claim a new slot. Staff may reuse an already-active slot.
+    const { data: activation, error: activationError } = await caller.rpc(
+      "activate_business_device",
+      {
+        p_business_id: input.businessId,
+        p_device_id: input.deviceId,
+        p_device_name: input.deviceName,
+      },
+    );
+    if (activationError || activation?.licensed !== true) {
+      const status = activationError?.code === "42501" ? 403 : 409;
+      return reply(status, { error: activationError?.message || "Device activation was not confirmed." }, origin);
     }
 
     const rawDeviceToken = newToken();
     const tokenHash = await sha256(rawDeviceToken);
-    const values = {
+    const { error: saveError } = await admin.from("business_device_tokens").upsert({
       business_id: input.businessId,
-      user_id: user.id,
       device_id: input.deviceId!,
-      device_name: input.deviceName!,
+      user_id: user.id,
       token_hash: tokenHash,
       last_seen_at: new Date().toISOString(),
-    };
-    const { error: saveError } = existing
-      ? await admin.from("business_devices").update(values).eq("id", existing.id)
-      : await admin.from("business_devices").insert(values);
+      revoked_at: null,
+    }, { onConflict: "business_id,device_id" });
     if (saveError) {
-      console.error("Device enrollment failed:", saveError.message);
-      return reply(503, { error: "Device could not be registered." }, origin);
+      console.error("Device token registration failed:", saveError.message);
+      return reply(503, { error: "Device session could not be licensed." }, origin);
     }
     return reply(200, { enrolled: true, token: rawDeviceToken, deviceId: input.deviceId }, origin);
   }
@@ -129,19 +120,42 @@ Deno.serve(async (req: Request) => {
   if (!canManage) return reply(403, { error: "Only a shop owner, administrator or trusted platform administrator can manage devices." }, origin);
 
   if (input.action === "list") {
-    const { data, error } = await admin.from("business_devices")
-      .select("id,device_id,user_id,device_name,created_at,last_seen_at,revoked_at")
-      .eq("business_id", input.businessId).order("created_at", { ascending: true }).limit(100);
+    const { data, error } = await admin.from("business_device_activations")
+      .select("id,device_id,device_name,activated_by,activated_at,last_seen_at,is_active")
+      .eq("business_id", input.businessId).order("activated_at", { ascending: true }).limit(100);
     if (error) return reply(503, { error: "Device list could not be loaded." }, origin);
-    return reply(200, { devices: data || [] }, origin);
+    const { data: tokens, error: tokenError } = await admin.from("business_device_tokens")
+      .select("device_id,user_id,last_seen_at,revoked_at")
+      .eq("business_id", input.businessId);
+    if (tokenError) return reply(503, { error: "Device session details could not be loaded." }, origin);
+    const byDevice = new Map((tokens || []).map((item) => [item.device_id, item]));
+    return reply(200, {
+      devices: (data || []).map((item) => ({
+        ...item,
+        session: byDevice.get(item.device_id) || null,
+      })),
+    }, origin);
   }
 
-  const { data: device, error: deviceError } = await admin.from("business_devices")
-    .select("id").eq("business_id", input.businessId).eq("device_id", input.deviceId!).maybeSingle();
-  if (deviceError || !device) return reply(404, { error: "Device not found." }, origin);
-  const { error: revokeError } = await admin.from("business_devices")
-    .update({ revoked_at: new Date().toISOString(), token_hash: await sha256(newToken()) })
-    .eq("id", device.id);
-  if (revokeError) return reply(503, { error: "Device could not be revoked." }, origin);
+  if (platformAdmin) {
+    const { error: activationError } = await admin.from("business_device_activations")
+      .update({ is_active: false, last_seen_at: new Date().toISOString() })
+      .eq("business_id", input.businessId).eq("device_id", input.deviceId!);
+    if (activationError) return reply(503, { error: "Device could not be deactivated." }, origin);
+    const { error: tokenError } = await admin.from("business_device_tokens")
+      .update({ revoked_at: new Date().toISOString(), token_hash: await sha256(newToken()) })
+      .eq("business_id", input.businessId).eq("device_id", input.deviceId!);
+    if (tokenError) return reply(503, { error: "Device token could not be revoked." }, origin);
+    return reply(200, { revoked: true }, origin);
+  }
+
+  const { data: deactivation, error: deactivationError } = await caller.rpc(
+    "deactivate_business_device",
+    { p_business_id: input.businessId, p_device_id: input.deviceId },
+  );
+  if (deactivationError || deactivation?.success !== true) {
+    return reply(403, { error: deactivationError?.message || "Device revocation was not confirmed." }, origin);
+  }
   return reply(200, { revoked: true }, origin);
+
 });
