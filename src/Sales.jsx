@@ -724,6 +724,8 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       return null;
     }
   })();
+  const displayedRemaining = offlineSplitTenderEnabled && offlineSplitTenderSummary ? offlineSplitTenderSummary.remaining : remaining;
+  const displayedChange = offlineSplitTenderEnabled && offlineSplitTenderSummary ? offlineSplitTenderSummary.change : change;
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
   const loyaltyPointsEarned = calculateLoyaltyPoints(total, selectedCustomer?.id ?? selectedCustomer?._id);
 
@@ -833,6 +835,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     if (savingSale) return;
     const retrySnapshot = pendingCheckoutRef.current;
     const offlineNow = navigator.onLine === false;
+    if (offlineSplitTenderEnabled && !offlineNow) {
+      alert("Offline split-payment draft hai. Internet reconnect ho gaya hai; online payment method dobara enter karke checkout karein.");
+      return;
+    }
     if (offlineNow && offlineEnqueueInFlightRef.current) return;
     if (retrySnapshot && offlineNow) {
       alert("Pichla cloud checkout confirmation pending hai. Internet reconnect karke original request retry karein; isay nayi offline sale na banayein.");
@@ -2227,14 +2233,14 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             }}>
               <div className="pos-stat">
                 <span style={{ fontSize: 11, color: "#64748b" }}>Remaining Due</span>
-                <strong style={{ color: remaining > 0 ? "#b91c1c" : "#15803d" }}>
-                  Rs. {money(remaining)}
+                <strong style={{ color: displayedRemaining > 0 ? "#b91c1c" : "#15803d" }}>
+                  Rs. {money(displayedRemaining)}
                 </strong>
               </div>
               <div className="pos-stat">
                 <span style={{ fontSize: 11, color: "#64748b" }}>Change Return</span>
                 <strong style={{ color: "#15803d" }}>
-                  Rs. {money(change)}
+                  Rs. {money(displayedChange)}
                 </strong>
               </div>
             </div>
