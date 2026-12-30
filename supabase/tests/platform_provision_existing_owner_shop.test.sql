@@ -2,8 +2,8 @@
 begin;
 insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at,created_at) values
   ('10000000-0000-4000-8000-000000000011','existing.owner@example.com','{"full_name":"Existing Owner"}',now(),now()),
-  ('10000000-0000-4000-8000-000000000012','unverified.owner@example.com','{"full_name":"Unverified Owner"}',null,now());
-  ,('10000000-0000-4000-8000-000000000099','platform.admin@example.com','{"full_name":"Platform Admin"}',now(),now());
+  ('10000000-0000-4000-8000-000000000012','unverified.owner@example.com','{"full_name":"Unverified Owner"}',null,now()),
+  ('10000000-0000-4000-8000-000000000099','platform.admin@example.com','{"full_name":"Platform Admin"}',now(),now());
 
 select set_config('request.jwt.claim.role','service_role',true);
 set local role service_role;
