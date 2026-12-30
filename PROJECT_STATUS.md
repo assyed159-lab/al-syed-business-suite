@@ -2000,3 +2000,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Corrected `docs/OFFLINE_POS_SERVER_REPLAY_REVIEW.md`: the current client envelope in `src/offlinePosUtils.js` declares `schemaVersion: 1`; a prior addendum incorrectly called it schema-v2. The payload still carries the captured tax settings, and no runtime behavior was changed.
 - Documentation-only commit: `8b0e42a87c47e4ae43b1ba387653b7b3dbf9ddd0`.
 - Combined integration remains blocked on careful porting: keep PR #264's tax/returns/store-credit implementation intact and selectively port PR #265 offline queue/replay/recovery logic. No merges, production migrations, or feature-flag enablement performed.
+
+
+## Offline POS schema-v2 hardening dependency review — 2026-12-30
+
+- Dependent PR #268 (`feature/offline-pos-snapshot-data-minimization`, head `41a2d363bd36b369983035ddfe3b664c63ccc1d0`) contains the newer schema-v2 envelope and recovery-export validation, POS-only snapshot field allowlist, stricter IndexedDB outbox transitions, and isolated replay-runner tests. Its dedicated Offline POS Snapshot Privacy workflow passed; its PR description also records full Node regression and Vite build passing at that exact head.
+- PR #268 is based on an older PR #265 checkpoint (`d54977a977a52c3fcf13ace74d4d4e3e8bdc8141`). The current PR #265 head is `13967c4003d11c48737e4dde001eac795d27fe19`; GitHub compare reports PR #268's head as 31 commits ahead and 86 behind the current PR #265 branch. Do not merge or retarget blindly: reconcile the dependent branch first and rerun the complete matrix.
+- PR #265 latest-head CI at `13967c4`: Build, full atomic RPC, backup export, business settings RLS, offline reconciliation, branch financial RLS, voucher expiry and inventory permissions are PASS; Cloud Stock Transfer, Support Tickets RLS and Offline Snapshot Privacy are still in progress at this checkpoint.
+- PR #264 latest exact head `ed312b71236884a1fe33532f9aa408cd35659b19`: 13/13 checks PASS.
+- No source-code integration, production rollout, or feature-flag change was made in this checkpoint. Offline checkout remains default-off.
