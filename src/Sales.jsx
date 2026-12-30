@@ -2338,7 +2338,7 @@ export default function Sales(props) {
         </div>
         {cartCount > 0 && <span role="status" style={{ flexBasis: "100%", color: "#92400e", fontSize: 11 }}>Pehle current cart ki sale complete ya clear karein; unsaved items ke dauran design switch lock hai.</span>}
       </div>
-      {!online ? <span style={{ color: "#1e40af", fontSize: 11 }}>Offline mode mein Modern POS aur local outbox active hain.</span> : null}
+      {!online && activeDesign === "classic" ? <span style={{ color: "#1e40af", fontSize: 11 }}>Offline checkout ke liye Modern POS select karein. Current cart ko pehle complete/clear karein; Classic POS cart ko switch ke dauran preserve rakha gaya hai.</span> : null}
       {activeDesign === "classic"
         ? <ClassicSales {...props} onCartStateChange={setCartCount} />
         : <ScreenshotSales {...props} onCartStateChange={setCartCount} />}
