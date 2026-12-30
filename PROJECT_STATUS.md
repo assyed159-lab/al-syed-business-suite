@@ -1922,3 +1922,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - The first auth.jwt() fixture rerun exposed a second dollar-quoting defect in the test helper (the migration itself type-checks). Corrected both helper definitions using literal-safe replacement and removed the now-unused deprecated auth.role() fixture helper. Latest exact-head PostgreSQL verification is pending; no production change.
+
+
+- Final exact-head verification after replacing the deprecated auth.role() guard with auth.jwt()->>'role' and repairing the disposable fixture: PR #266 head 3d2d4c7f7a8ed010cf62ef6da22274f20fcc005a completed **13/13 checks successfully**, including the full owner/trial/device/shop-status PostgreSQL migration chain, Edge Function Deno check, UI regression and build. PR remains Draft; production is unchanged pending owner approval.
