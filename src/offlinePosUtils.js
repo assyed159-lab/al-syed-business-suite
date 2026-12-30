@@ -47,7 +47,7 @@ export function createOfflineSaleEnvelope(input, options = {}) {
   const total = Number(input.total);
   if (![subtotal, discount, received, total].every(Number.isFinite) ||
       subtotal < 0 || discount < 0 || total < 0 || received < 0 ||
-      discount > subtotal || total > subtotal - discount) {
+      discount > subtotal) {
     throw new Error("Offline sale ki payment amounts durust nahi.");
   }
 
@@ -111,7 +111,7 @@ export function createOfflineSaleEnvelope(input, options = {}) {
 
   return {
     id,
-    schemaVersion: 1,
+    schemaVersion: 2,
     businessId,
     branchId,
     userId,
@@ -154,7 +154,7 @@ export function isRetryableOfflineSyncError(error) {
  * remains authoritative for totals, discounts, stock, and all sale writes.
  */
 export function buildOfflinePosReplayPayload(envelope) {
-  if (!envelope || envelope.schemaVersion !== 1 || !envelope.id ||
+  if (!envelope || envelope.schemaVersion !== 2 || !envelope.id ||
       !envelope.businessId || !envelope.branchId || !envelope.userId ||
       !envelope.sale || !Array.isArray(envelope.sale.items) || envelope.sale.items.length === 0) {
     throw new Error("Offline sale record is incomplete or unsupported.");
