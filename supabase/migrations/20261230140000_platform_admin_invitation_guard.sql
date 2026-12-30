@@ -31,7 +31,7 @@ begin
      or length(trim(p_target_email)) < 3 or length(trim(p_target_email)) > 254 then
     return false;
   end if;
-  v_email_hash := pg_catalog.md5(pg_catalog.lower(pg_catalog.trim(p_target_email)));
+  v_email_hash := pg_catalog.md5(pg_catalog.lower(pg_catalog.btrim(p_target_email)));
   v_admin_lock := pg_catalog.hashtextextended('owner-invite-admin:' || p_admin_user_id::text, 0);
   v_email_lock := pg_catalog.hashtextextended('owner-invite-email:' || v_email_hash, 0);
   if v_admin_lock <= v_email_lock then
