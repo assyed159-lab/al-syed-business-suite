@@ -2386,7 +2386,7 @@ export default function Sales(props) {
             type="button"
             aria-pressed={design === "classic"}
             onClick={() => setDesign("classic")}
-            disabled={switchDisabled}
+            disabled={switchDisabled || navigator.onLine === false}
             style={{
               border: design === "classic" ? "1px solid #b58a3a" : "1px solid #cbd5e1",
               background: design === "classic" ? "#172554" : "#fff",
