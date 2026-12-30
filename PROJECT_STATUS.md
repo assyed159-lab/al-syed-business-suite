@@ -1854,3 +1854,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Renamed the offline POS candidate migration to `20261230120000_offline_pos_reconciliation_rpc.sql` and updated its dedicated PostgreSQL workflow to apply the renamed file. This places it after the PR #264 customer visibility and POS tax migrations when the PRs are integrated.
 - PR #265 remains Draft and unmerged; exact-head checks must be rerun on the corrected commit. The shared permission fixture is byte-for-byte identical to PR #264's copy and should exist only once after integration.
 - No production migration or application was performed; offline checkout remains disabled pending complete ordered migration-chain and security review plus explicit owner approval.
+
+
+## Offline customer-address continuity regression — 2026-12-30
+
+- Source review found that the schema-v2 offline envelope and recovery export omitted the optional customer address even though the preceding offline replay contract and online POS invoice flow support customer address data.
+- Restored `customerAddress` in the v2 local envelope, mapped it to server replay payload `customer_address`, and retained it in recovery JSON. Added regression assertions for envelope creation, replay payload and recovery export.
+- Code commits: `e056e44`, `6aed3c8`, `d139d31`, `fa4e2e3`. No production data or runtime deployment changed. Full exact-head CI is running for the updated dependent PR.
