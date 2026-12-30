@@ -1842,3 +1842,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The page collects owner name, business name and email only, then calls the protected `admin-invite-business-owner` Edge Function using the current authenticated session. Server-side JWT verification, invitation rate limits and email-confirmation-gated 14-day trial provisioning remain authoritative.
 - No browser-side service-role key, direct Auth admin API, client-side tenant creation, manual paid activation, subscription duration editing, or device licensing was added.
 - UI is draft-only and the Edge Function is not deployed; this page is not usable on the live app until the migration and function are separately reviewed and owner-approved for production. Exact-head build and regression checks are pending.
+
+
+- Build regression after adding the Platform Admin screen traced to replacing the PR's existing `src/supabase.js` with the main-branch version, which omitted the already-implemented `signUpBusinessOwner` export used by Login. Restored the branch's existing signup implementation and layered the new invite helper on top; exact-head build/regression checks are being rerun. No production deployment occurred.
