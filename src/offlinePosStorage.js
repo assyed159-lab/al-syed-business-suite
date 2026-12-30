@@ -115,46 +115,42 @@ export async function enqueueOfflineSale(input, options = {}) {
   const stockLimits = options.stockLimits || null;
   return runTransaction([OUTBOX], "readwrite", tx => {
     const store = tx.objectStore(OUTBOX);
-    return new Promise((resolve, reject) => {
-      const request = store.getAll();
-      request.onsuccess = () => {
-        try {
-          if (stockLimits) {
-            const scopedRows = request.result.filter(row =>
-              row.businessId === envelope.businessId &&
-              row.branchId === envelope.branchId &&
-              row.userId === envelope.userId &&
-              row.status !== "synced"
+    const request = store.getAll();
+    request.onsuccess = () => {
+      try {
+        if (stockLimits) {
+          const scopedRows = request.result.filter(row =>
+            row.businessId === envelope.businessId &&
+            row.branchId === envelope.branchId &&
+            row.userId === envelope.userId &&
+            row.status !== "synced"
+          );
+          const productIds = [...new Set(envelope.sale.items.map(item => item.productId))];
+          for (const productId of productIds) {
+            const limit = Number(stockLimits[productId]);
+            if (!Number.isFinite(limit) || limit < 0) {
+              throw new Error("Offline stock snapshot mein product quantity missing hai.");
+            }
+            const reserved = scopedRows.reduce((sum, row) =>
+              sum + (row.sale?.items || [])
+                .filter(saved => String(saved.productId || "") === productId)
+                .reduce((itemSum, saved) => itemSum + Number(saved.quantity || 0), 0), 0
             );
-            const productIds = [...new Set(envelope.sale.items.map(item => item.productId))];
-            for (const productId of productIds) {
-              const limit = Number(stockLimits[productId]);
-              if (!Number.isFinite(limit) || limit < 0) {
-                throw new Error("Offline stock snapshot mein product quantity missing hai.");
-              }
-              const reserved = scopedRows.reduce((sum, row) =>
-                sum + (row.sale?.items || [])
-                  .filter(saved => String(saved.productId || "") === productId)
-                  .reduce((itemSum, saved) => itemSum + Number(saved.quantity || 0), 0), 0
-              );
-              const requested = envelope.sale.items
-                .filter(item => item.productId === productId)
-                .reduce((sum, item) => sum + item.quantity, 0);
-              if (reserved + requested > limit) {
-                throw new Error("Offline stock reservation limit exceed ho gayi. Is product ki pending local sales bhi count hoti hain.");
-              }
+            const requested = envelope.sale.items
+              .filter(item => item.productId === productId)
+              .reduce((sum, item) => sum + item.quantity, 0);
+            if (reserved + requested > limit) {
+              throw new Error("Offline stock reservation limit exceed ho gayi. Is product ki pending local sales bhi count hoti hain.");
             }
           }
-          store.add(envelope);
-          resolve(envelope);
-        } catch (error) {
-          tx.__offlineOperationError = error;
-          try { tx.abort(); } catch {}
-          reject(error);
         }
-      };
-      request.onerror = () => reject(request.error || new Error("Offline outbox read fail ho gayi."));
-    });
+        store.add(envelope);
+      } catch (error) {
+        tx.__offlineOperationError = error;
+        try { tx.abort(); } catch {}
+      }
+    };
+    return envelope;
   });
 }
 
