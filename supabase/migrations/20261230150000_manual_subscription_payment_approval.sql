@@ -6,6 +6,7 @@ alter table public.business_subscriptions
 
 create table if not exists public.business_subscription_payments (
   id uuid primary key default gen_random_uuid(),
+  request_id uuid not null unique,
   business_id uuid not null references public.business_subscriptions(business_id) on delete cascade,
   plan_code text not null check (plan_code in ('basic','pro')),
   amount_pkr numeric(12,2) not null check (amount_pkr > 0),
@@ -51,6 +52,7 @@ grant select on public.business_subscription_payments to authenticated;
 grant all on public.business_subscription_payments to service_role;
 
 create or replace function public.approve_platform_subscription_payment(
+  p_request_id uuid,
   p_business_id uuid,
   p_plan_code text,
   p_amount_pkr numeric,
@@ -69,8 +71,11 @@ declare
   v_period_start timestamptz;
   v_period_end timestamptz;
   v_payment_id uuid;
+  v_existing public.business_subscription_payments%rowtype;
+  v_business_lock bigint;
+  v_request_lock bigint;
 begin
-  if p_business_id is null or p_admin_user_id is null then
+  if p_request_id is null or p_business_id is null or p_admin_user_id is null then
     raise exception 'Business and approving administrator are required' using errcode = '22023';
   end if;
   if p_plan_code not in ('basic','pro')
@@ -82,9 +87,30 @@ begin
     raise exception 'Subscription payment details are invalid' using errcode = '22023';
   end if;
 
-  perform pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended('subscription-payment:' || p_business_id::text, 0)
-  );
+  v_business_lock := pg_catalog.hashtextextended('subscription-payment-business:' || p_business_id::text, 0);
+  v_request_lock := pg_catalog.hashtextextended('subscription-payment-request:' || p_request_id::text, 0);
+  if v_business_lock <= v_request_lock then
+    perform pg_catalog.pg_advisory_xact_lock(v_business_lock);
+    perform pg_catalog.pg_advisory_xact_lock(v_request_lock);
+  else
+    perform pg_catalog.pg_advisory_xact_lock(v_request_lock);
+    perform pg_catalog.pg_advisory_xact_lock(v_business_lock);
+  end if;
+
+  select * into v_existing from public.business_subscription_payments
+  where request_id = p_request_id;
+  if found then
+    if v_existing.business_id <> p_business_id
+       or v_existing.plan_code <> p_plan_code
+       or v_existing.amount_pkr <> p_amount_pkr
+       or v_existing.payment_method <> p_payment_method
+       or coalesce(v_existing.payment_reference,'') <> coalesce(nullif(pg_catalog.btrim(coalesce(p_payment_reference,'')),''),'')
+       or v_existing.duration_days <> p_duration_days
+       or v_existing.approved_by <> p_admin_user_id then
+      raise exception 'Idempotency key was already used with different payment details' using errcode = '22023';
+    end if;
+    return v_existing.id;
+  end if;
 
   select * into v_subscription
   from public.business_subscriptions
@@ -103,10 +129,10 @@ begin
   v_period_end := v_period_start + (p_duration_days * interval '1 day');
 
   insert into public.business_subscription_payments (
-    business_id, plan_code, amount_pkr, payment_method, payment_reference,
+    request_id, business_id, plan_code, amount_pkr, payment_method, payment_reference,
     duration_days, period_starts_at, period_ends_at, status, approved_by
   ) values (
-    p_business_id, p_plan_code, p_amount_pkr, p_payment_method,
+    p_request_id, p_business_id, p_plan_code, p_amount_pkr, p_payment_method,
     nullif(pg_catalog.btrim(coalesce(p_payment_reference,'')), ''),
     p_duration_days, v_period_start, v_period_end, 'approved', p_admin_user_id
   ) returning id into v_payment_id;
@@ -123,10 +149,10 @@ begin
 end;
 $function$;
 
-revoke all on function public.approve_platform_subscription_payment(uuid,text,numeric,text,text,integer,uuid)
+revoke all on function public.approve_platform_subscription_payment(uuid,uuid,text,numeric,text,text,integer,uuid)
   from public, anon, authenticated;
-grant execute on function public.approve_platform_subscription_payment(uuid,text,numeric,text,text,integer,uuid)
+grant execute on function public.approve_platform_subscription_payment(uuid,uuid,text,numeric,text,text,integer,uuid)
   to service_role;
 
-comment on function public.approve_platform_subscription_payment(uuid,text,numeric,text,text,integer,uuid) is
-  'Atomically records an approved manual payment and activates/extends a business subscription; executable only by the server-side service role after trusted platform-admin verification.';
+comment on function public.approve_platform_subscription_payment(uuid,uuid,text,numeric,text,text,integer,uuid) is
+  'Idempotently records an approved manual payment and activates/extends a business subscription; executable only by the server-side service role after trusted platform-admin verification.';

@@ -18,15 +18,23 @@ set local role service_role;
 do $$
 declare
   v_payment_id uuid;
+  v_replay_id uuid;
   v_first_end timestamptz;
   v_second_start timestamptz;
   v_second_end timestamptz;
 begin
   v_payment_id := public.approve_platform_subscription_payment(
+    '50000000-0000-4000-8000-000000000001',
     '40000000-0000-4000-8000-000000000001','basic',2500,'cash',null,30,
     '40000000-0000-4000-8000-000000000001'
   );
   if v_payment_id is null then raise exception 'First approved payment did not return an ID'; end if;
+  v_replay_id := public.approve_platform_subscription_payment(
+    '50000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000001','basic',2500,'cash',null,30,
+    '40000000-0000-4000-8000-000000000001'
+  );
+  if v_replay_id is distinct from v_payment_id then raise exception 'Idempotent replay did not return original payment'; end if;
   select current_period_ends_at into v_first_end from public.business_subscriptions
   where business_id='40000000-0000-4000-8000-000000000001';
   if not exists(select 1 from public.business_subscriptions where business_id='40000000-0000-4000-8000-000000000001' and status='active' and plan_code='basic') then
@@ -34,6 +42,7 @@ begin
   end if;
 
   perform public.approve_platform_subscription_payment(
+    '50000000-0000-4000-8000-000000000002',
     '40000000-0000-4000-8000-000000000001','pro',5000,'jazzcash','JZ-TEST-002',30,
     '40000000-0000-4000-8000-000000000001'
   );
@@ -46,6 +55,7 @@ begin
   end if;
   begin
     perform public.approve_platform_subscription_payment(
+      '50000000-0000-4000-8000-000000000003',
       '40000000-0000-4000-8000-000000000001','basic',0,'cash',null,30,
       '40000000-0000-4000-8000-000000000001'
     );
@@ -53,6 +63,7 @@ begin
   exception when invalid_parameter_value then null; end;
   begin
     perform public.approve_platform_subscription_payment(
+      '50000000-0000-4000-8000-000000000004',
       '40000000-0000-4000-8000-000000000001','basic',1000,'bank_transfer','',30,
       '40000000-0000-4000-8000-000000000001'
     );
