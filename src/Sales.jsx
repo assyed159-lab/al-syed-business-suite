@@ -8,12 +8,13 @@ import {
   Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
+import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudSessionContext, commitPosSale, commitOfflinePosSale, createCloudIdempotencyKey } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
 import { calculatePosCheckoutTotals } from "./posCheckoutUtils.js";
-import { listOfflineSales } from "./offlinePosStorage.js";
+import { enqueueOfflineSale, listOfflineSales, updateOfflineSaleStatus } from "./offlinePosStorage.js";
+import { syncOfflinePosOutbox } from "./offlinePosSync.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
@@ -52,7 +53,7 @@ const buttonStyle = {
   fontSize: 13
 };
 
-function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateChange = () => {} }) {
+function ScreenshotSales({ branchId = "", branchIsDefault = false, online = true, onCartStateChange = () => {} }) {
   const cameraScanningSupported = isMobileScannerDevice();
   // Unlock browser audio synchronously from real POS interaction events.
   // Barcode scanners commonly send keyboard events; camera scans need audio
@@ -102,6 +103,8 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const [scanMessage, setScanMessage] = useState("");
   const [offlineRecoverySales, setOfflineRecoverySales] = useState([]);
   const [offlineRecoveryStatus, setOfflineRecoveryStatus] = useState("loading");
+  const [offlineSyncing, setOfflineSyncing] = useState(false);
+
 
   const scannerRef = useRef(null);
   const scannerInputRef = useRef(null);
@@ -109,6 +112,12 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const scannerElementId = "alsyed-pos-camera-reader";
   const searchTimerRef = useRef(null);
   const lastScanRef = useRef({ value: "", time: 0, lastSeenAt: 0 });
+  const activeBranchIdRef = useRef(branchId);
+  const onlineRef = useRef(online);
+  const offlineSyncInFlightRef = useRef(false);
+  activeBranchIdRef.current = branchId;
+  onlineRef.current = online;
+
 
   useEffect(() => {
     let active = true;
