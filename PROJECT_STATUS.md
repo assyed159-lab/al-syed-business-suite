@@ -1844,3 +1844,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Follow-up documentation checkpoint `4ad23ec413cd4a7842dff83f59e3ed9bdaa767ba` also passed **11/11 exact-head workflows**. The code test itself is included in the passing full Node regression and snapshot privacy workflow.
 - Offline tax-enabled checkout remains deliberately blocked. Do not remove this guard until the tax-inclusive/exclusive calculations, receipt/invoice totals, split tender, server replay, returns and recovery path are integrated and independently accepted.
 - PR #265 remains Draft and unmerged; no production database, financial data, Auth/RLS, payment, stock or paid service was changed.
+
+## PR #264 / #265 integration dependency review — 2026-12-30
+
+- Compared the changed-file sets: PR #264 changes 38 files; PR #265 changes 29 files; 9 paths overlap.
+- The shared POS tax/split-tender utility, both POS tax migrations, the permission fixture, and the POS RPC fixture generator are byte-for-byte identical across the two branches.
+- Shared `src/Sales.jsx`, `src/supabase.js`, `.github/workflows/build.yml`, and `PROJECT_STATUS.md` differ. These must be integrated deliberately so the online tax/returns/permissions work from PR #264 is not lost when offline POS is brought in.
+- Do not merge PR #264 and PR #265 in parallel or treat their separate green checks as proof of a combined integration. The intended order is to reconcile PR #264 first, then port/rebase the offline changes onto that combined code and rerun the full exact-head test matrix.
+- PR #264 exact code head `679ebfe08b9515a05dd8d1c917e8dd546a9bd398` currently has 13/13 passing workflows. PR #265 code checkpoint `c75c13d2507cc60c74442afa73730d6fe4460ae5` and documentation checkpoint `08f6efb2d169b0006a9ae942f7c26085e75d5fd9` each passed 11/11 workflows.
+- Both PRs remain unmerged. Financial, POS tax, returns, customer permissions, and offline replay production rollout still require ordered schema review and explicit owner approval. No live database or business data was changed.
