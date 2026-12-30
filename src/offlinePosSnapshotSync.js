@@ -28,22 +28,30 @@ export async function cacheVerifiedOfflinePosSnapshot({
   // POS only needs a small, explicit catalogue contract. The cloud product
   // loader returns select=* for online inventory screens; never persist its
   // purchase cost, supplier, margin, or unrelated product metadata offline.
-  const safeProducts = products.map(product => ({
-    id: String(product.id || product.cloud_id || "").trim(),
-    cloud_id: String(product.cloud_id || product.id || "").trim(),
-    name: String(product.name || "").trim(),
-    sale: Number(product.sale ?? product.sale_price ?? 0),
-    quantity: Number(product.quantity || 0),
-    code: String(product.code || ""),
-    barcode: String(product.barcode || ""),
-    sku: String(product.sku || ""),
-    category: String(product.category || "")
-  })).filter(product =>
+  const safeProducts = products.map(product => {
+    const saleValue = product.sale ?? product.sale_price;
+    const quantityValue = product.quantity;
+    return {
+      id: String(product.id || product.cloud_id || "").trim(),
+      cloud_id: String(product.cloud_id || product.id || "").trim(),
+      name: String(product.name || "").trim(),
+      sale: Number(saleValue),
+      quantity: Number(quantityValue),
+      code: String(product.code || ""),
+      barcode: String(product.barcode || ""),
+      sku: String(product.sku || ""),
+      category: String(product.category || ""),
+      hasSale: saleValue !== null && saleValue !== undefined && String(saleValue).trim() !== "",
+      hasQuantity: quantityValue !== null && quantityValue !== undefined && String(quantityValue).trim() !== ""
+    };
+  }).filter(product =>
     product.id &&
     product.name &&
+    product.hasSale &&
+    product.hasQuantity &&
     Number.isFinite(product.sale) && product.sale >= 0 &&
     Number.isFinite(product.quantity) && product.quantity >= 0
-  );
+  ).map(({ hasSale, hasQuantity, ...product }) => product);
 
   const safeCustomers = customers.map(customer => ({
     id: String(customer.id || customer.cloud_id || ""),
