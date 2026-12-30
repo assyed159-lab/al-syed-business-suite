@@ -14,16 +14,26 @@ export function isOfflinePosCheckoutEnabled(value) {
 
 /** Calculate the offline quote from the last cloud-verified tax settings. */
 export function calculateOfflinePosQuote({ subtotal, discount = 0, taxSettings }) {
-  if (!taxSettings || typeof taxSettings.enabled !== "boolean") {
-    throw new Error("Cached POS tax settings are missing or unverified.");
+  const safeSubtotal = Number(subtotal);
+  const safeDiscount = Number(discount);
+  const rate = Number(taxSettings?.rate);
+  const label = String(taxSettings?.label || "").trim();
+  const mode = taxSettings?.mode;
+  if (!taxSettings || typeof taxSettings.enabled !== "boolean" ||
+      !Number.isFinite(safeSubtotal) || safeSubtotal < 0 ||
+      !Number.isFinite(safeDiscount) || safeDiscount < 0 || safeDiscount > safeSubtotal ||
+      !Number.isFinite(rate) || rate < 0 || rate > 100 ||
+      !label || label.length > 40 ||
+      !["inclusive", "exclusive"].includes(mode)) {
+    throw new Error("Cached POS tax settings or offline sale amounts are invalid.");
   }
   return calculatePosTaxTotals({
-    subtotal: Number(subtotal),
-    discount: Number(discount),
+    subtotal: safeSubtotal,
+    discount: safeDiscount,
     enabled: taxSettings.enabled,
-    rate: Number(taxSettings.rate),
-    label: String(taxSettings.label || "Tax"),
-    mode: taxSettings.mode
+    rate,
+    label,
+    mode
   });
 }
 
