@@ -2009,3 +2009,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #265 latest-head CI at `13967c4`: Build, full atomic RPC, backup export, business settings RLS, offline reconciliation, branch financial RLS, voucher expiry and inventory permissions are PASS; Cloud Stock Transfer, Support Tickets RLS and Offline Snapshot Privacy are still in progress at this checkpoint.
 - PR #264 latest exact head `ed312b71236884a1fe33532f9aa408cd35659b19`: 13/13 checks PASS.
 - No source-code integration, production rollout, or feature-flag change was made in this checkpoint. Offline checkout remains default-off.
+
+
+## Current-main offline POS schema-v2 port — 2026-12-30
+
+- Created integration branch `integration/offline-pos-v2-current-tax-main-20261230` from PR #265's latest green head `24b74e6cbb2c4d9c28c6a9d29ead21de0b435f9a` (PR #265 had 11/11 exact-head workflows PASS at that checkpoint).
+- Ported PR #268's schema-v2 offline envelope, POS-only snapshot minimization, IndexedDB outbox state-machine, recovery export v2 and isolated replay runner/tests onto this current PR #265 baseline. The current branch includes the customer-address continuity fix and accepts the actual POS caller's `expectedTaxSettings` shape.
+- Rewrote `docs/offline-pos-readiness.md` because its older text incorrectly said POS did not yet enqueue/replay; the new audit records the candidate implementation, default-off gate, tax-enabled offline block and remaining combined integration/release gates.
+- This is a code-integration candidate only. It has not been merged to main or deployed; the offline flag remains default-off. PR #264's online tax/returns/store-credit implementation still needs to be integrated deliberately, followed by full exact-head checks and browser acceptance. Production remains unchanged.
