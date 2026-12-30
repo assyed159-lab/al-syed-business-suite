@@ -1,3 +1,5 @@
+import { calculatePosTaxTotals, calculateSplitTender } from "./posTaxSplitTenderUtils.js";
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const toMinorUnits = value => Math.round((value + Number.EPSILON) * 100);
@@ -58,10 +60,49 @@ export function createOfflineSaleEnvelope(input, options = {}) {
   }
 
   const paymentMethodInput = String(input.paymentMethod || "cash").trim().toLowerCase();
-  const paymentMethod = paymentMethodInput === "bank transfer" ? "bank" : paymentMethodInput;
-  if (!["cash", "card", "jazzcash", "easypaisa", "bank", "other"].includes(paymentMethod)) {
+  const defaultPaymentMethod = paymentMethodInput === "bank transfer" ? "bank" : paymentMethodInput;
+  if (!["cash", "card", "jazzcash", "easypaisa", "bank", "other"].includes(defaultPaymentMethod)) {
     throw new Error("Offline sale ka payment method supported nahi.");
   }
+
+  const taxEnabled = input.taxEnabled === true;
+  const taxRate = Number(input.taxRate ?? 0);
+  const taxLabel = String(input.taxLabel || "Tax").trim() || "Tax";
+  const taxMode = input.taxMode === undefined ? "exclusive" : input.taxMode;
+  if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100 ||
+      taxLabel.length > 40 || !["inclusive", "exclusive"].includes(taxMode)) {
+    throw new Error("Offline sale ki tax settings durust nahi.");
+  }
+  const taxTotals = calculatePosTaxTotals({
+    subtotal, discount, enabled: taxEnabled, rate: taxRate, label: taxLabel, mode: taxMode
+  });
+  if (toMinorUnits(total) !== toMinorUnits(taxTotals.total) ||
+      (input.taxableBase !== undefined && toMinorUnits(input.taxableBase) !== toMinorUnits(taxTotals.taxableBase)) ||
+      (input.taxAmount !== undefined && toMinorUnits(input.taxAmount) !== toMinorUnits(taxTotals.taxAmount))) {
+    throw new Error("Offline sale ka tax quote subtotal aur configured tax settings se match nahi karta.");
+  }
+
+  const rawAllocations = Array.isArray(input.paymentAllocations)
+    ? input.paymentAllocations
+    : received > 0
+      ? [{ method: defaultPaymentMethod, amount: Math.min(received, taxTotals.total) }]
+      : [];
+  const cashApplied = rawAllocations.reduce((sum, entry) =>
+    sum + (String(entry?.method || "").trim().toLowerCase() === "cash" ? Number(entry?.amount || 0) : 0), 0);
+  const cashReceived = input.cashReceived === undefined
+    ? (cashApplied > 0 ? (Array.isArray(input.paymentAllocations) ? cashApplied : Math.max(cashApplied, received)) : 0)
+    : Number(input.cashReceived);
+  const tenderTotals = calculateSplitTender({
+    total: taxTotals.total,
+    allocations: rawAllocations,
+    cashReceived
+  });
+  if (Array.isArray(input.paymentAllocations) && toMinorUnits(received) !== toMinorUnits(tenderTotals.applied)) {
+    throw new Error("Offline received amount must equal the split payment allocations.");
+  }
+  const paymentMethod = tenderTotals.allocations.length === 1
+    ? tenderTotals.allocations[0].method
+    : tenderTotals.allocations.length > 1 ? "other" : defaultPaymentMethod;
 
   const createdAt = options.createdAt || new Date().toISOString();
   if (!Number.isFinite(Date.parse(createdAt))) {
@@ -88,8 +129,13 @@ export function createOfflineSaleEnvelope(input, options = {}) {
       items,
       subtotal,
       discount,
-      total,
-      received,
+      total: taxTotals.total,
+      taxableBase: taxTotals.taxableBase,
+      taxAmount: taxTotals.taxAmount,
+      taxSettings: { enabled: taxEnabled, rate: taxRate, label: taxLabel, mode: taxMode },
+      received: tenderTotals.applied,
+      paymentAllocations: tenderTotals.allocations,
+      cashReceived: tenderTotals.cashReceived,
       paymentMethod
     }
   };
@@ -151,8 +197,19 @@ export function buildOfflinePosReplayPayload(envelope) {
     discount,
     manual_discount: discount,
     voucher_code: null,
-    received,
+    received: Number(sale.received || 0),
     payment_method: sale.paymentMethod || "cash",
+    payment_allocations: (Array.isArray(sale.paymentAllocations) ? sale.paymentAllocations : []).map(entry => ({
+      method: String(entry.method || "").trim().toLowerCase(),
+      amount: Number(entry.amount)
+    })),
+    cash_received: Number(sale.cashReceived || 0),
+    expected_tax_settings: {
+      enabled: sale.taxSettings?.enabled === true,
+      rate: Number(sale.taxSettings?.rate ?? 0),
+      label: String(sale.taxSettings?.label || "Tax"),
+      mode: sale.taxSettings?.mode === "inclusive" ? "inclusive" : "exclusive"
+    },
     items
   };
 }
