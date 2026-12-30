@@ -28,6 +28,20 @@ function newToken(): string {
   return Array.from(bytes).map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function deriveDeviceToken(secret: string, businessId: string, deviceId: string, userId: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const message = new TextEncoder().encode(`${businessId}:${deviceId}:${userId}`);
+  const signature = await crypto.subtle.sign("HMAC", key, message);
+  return Array.from(new Uint8Array(signature))
+    .map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");
   if (!origin || !allowedOrigins.includes(origin)) return reply(403, { error: "Application origin is not allowed." }, origin);
@@ -42,7 +56,10 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !anonKey || !serviceKey) return reply(503, { error: "Device licensing is not configured." }, origin);
+  const deviceTokenSecret = Deno.env.get("DEVICE_TOKEN_SECRET");
+  if (!supabaseUrl || !anonKey || !serviceKey || !deviceTokenSecret || deviceTokenSecret.length < 32) {
+    return reply(503, { error: "Device licensing is not configured." }, origin);
+  }
 
   const authorization = req.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) return reply(401, { error: "Sign in required." }, origin);
@@ -100,7 +117,7 @@ Deno.serve(async (req: Request) => {
       return reply(status, { error: activationError?.message || "Device activation was not confirmed." }, origin);
     }
 
-    const rawDeviceToken = newToken();
+    const rawDeviceToken = await deriveDeviceToken(deviceTokenSecret, input.businessId, input.deviceId!, user.id);
     const tokenHash = await sha256(rawDeviceToken);
     const { error: saveError } = await admin.from("business_device_tokens").upsert({
       business_id: input.businessId,
