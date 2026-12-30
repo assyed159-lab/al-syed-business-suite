@@ -17,11 +17,12 @@ values
  ('41000000-0000-4000-8000-000000000002','41000000-0000-4000-8000-000000000001','admin'),
  ('41000000-0000-4000-8000-000000000003','41000000-0000-4000-8000-000000000001','admin');
 insert into public.business_subscriptions(
- business_id,plan_code,status,trial_started_at,trial_ends_at,max_devices,legacy_grandfathered
+ business_id,plan_code,status,trial_started_at,trial_ends_at,max_devices,legacy_grandfathered,
+ current_period_starts_at,current_period_ends_at
 ) values
- ('41000000-0000-4000-8000-000000000001','trial','trialing',now(),now()+interval '5 days',1,false),
- ('41000000-0000-4000-8000-000000000002','basic','expired',now()-interval '40 days',now()-interval '26 days',1,false),
- ('41000000-0000-4000-8000-000000000003','pro','active',now()-interval '60 days',now()-interval '46 days',1,false);
+ ('41000000-0000-4000-8000-000000000001','trial','trialing',now(),now()+interval '5 days',1,false,null,null),
+ ('41000000-0000-4000-8000-000000000002','basic','expired',now()-interval '40 days',now()-interval '26 days',1,false,null,null),
+ ('41000000-0000-4000-8000-000000000003','pro','active',now()-interval '60 days',now()-interval '46 days',1,false,now()-interval '15 days',now()+interval '15 days');
 
 select set_config('request.jwt.claim.role','service_role',true);
 set local role service_role;
