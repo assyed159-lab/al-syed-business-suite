@@ -930,9 +930,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           businessId: session.businessId,
           branchId,
           userId: session.userId,
-          customerId: selectedCustomer?.id || null,
+          customerId: selectedCustomer ? (getCustomerId(selectedCustomer) || null) : null,
           customerName: selectedCustomer?.name || customer.trim() || null,
           customerPhone: selectedCustomer?.phone || customerPhone.trim() || null,
+          customerAddress: selectedCustomer?.address || null,
           items: items.map(item => ({
             productId: item.productId,
             quantity: Number(item.quantity),
