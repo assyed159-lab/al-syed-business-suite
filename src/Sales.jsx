@@ -174,7 +174,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           getCloudBranchProducts(branchId),
           getCloudBranchCustomers(branchId),
           getCloudBranchVouchers(branchId),
-          getCloudBusinessSettings()
+          getCloudBusinessSettings().catch(error => {
+            console.warn("POS tax snapshot could not be refreshed:", error);
+            return { taxEnabled: false, taxRate: 0, taxLabel: "Tax", taxMode: "exclusive" };
+          })
         ]);
         if (!active) return;
         const verifiedTaxSettings = {
