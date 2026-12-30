@@ -1943,3 +1943,11 @@ POS tax accounting review checkpoint — 2026-12-30
 
 
 - Mainline documentation reconciliation: merge commit `b176040751564bf15b09b5dbdfba3acbd1378179` includes current main as a parent and preserves the tax-accounting review checkpoint. The only mainline file changed since the previous branch base was `PROJECT_STATUS.md`; no application or migration code was overwritten. Fresh exact-head checks are required for this merged history.
+
+
+## Exact-head CI and inclusive-tax exchange verification — 2026-12-30
+
+- PR #264 exact latest head `92df4e8423c5513346e1bc1f1b6276be45bd978c`: **13/13 GitHub Actions workflows PASS**, including POS tax/split-tender PostgreSQL migration and behavior tests, Store Credit permissions, customer financial visibility Deno, inventory permissions, RLS, backup, stock transfers, vouchers, support tickets and build.
+- The inclusive-tax exchange behavior scenario added at code commit `cc67b018b9eb65be400abacf077a8d83315379b9` verifies gross return 100, replacement 50, returned included tax 9.09, replacement included tax 4.55, customer credit 50, updated invoice gross 50, taxable base 45.45, tax 4.55 and pre-tax profit 25.45; the resulting credit balance must persist as 50.
+- Combined-source review with PR #265 confirms shared tax utility and both POS tax migrations are byte-identical. PR #265's `src/Sales.jsx` and `src/supabase.js` contain offline replay additions but differ from this branch's current online tax/returns/store-credit implementation. Preserve this branch as the financial source of truth when integrating offline-only changes; do not merge PR #265's stale overlapping files wholesale.
+- PR #264 remains Draft/unmerged. Financial migrations and checkout RPC exposure remain isolated pending ordered integration/security review and explicit owner approval. Production sales, stock, cash, customer credit and payment records are unchanged.
