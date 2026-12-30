@@ -22,6 +22,44 @@ const SUPABASE_ANON_KEY =
 const SESSION_KEY = "alsyed_suite_supabase_session";
 const LEGACY_SESSION_KEY = "alsyed_suite_session";
 const ACTIVE_BUSINESS_KEY = "alsyed_suite_active_business";
+const DEVICE_INSTALL_KEY = "alsyed_suite_device_install_id";
+const DEVICE_TOKENS_KEY = "alsyed_suite_device_tokens";
+
+function getOrCreateDeviceInstallId() {
+  let deviceId = localStorage.getItem(DEVICE_INSTALL_KEY);
+  if (deviceId && /^[0-9a-f-]{36}$/i.test(deviceId)) return deviceId;
+  if (!globalThis.crypto?.randomUUID) {
+    throw new Error("Secure device registration ke liye updated browser zaroori hai.");
+  }
+  deviceId = globalThis.crypto.randomUUID();
+  localStorage.setItem(DEVICE_INSTALL_KEY, deviceId);
+  return deviceId;
+}
+
+function getDeviceTokenMap() {
+  try {
+    const value = JSON.parse(localStorage.getItem(DEVICE_TOKENS_KEY) || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function getDeviceTokenForBusiness(businessId) {
+  if (!businessId) return "";
+  const token = getDeviceTokenMap()[businessId];
+  return typeof token === "string" ? token : "";
+}
+
+function saveDeviceTokenForBusiness(businessId, token) {
+  if (!businessId || typeof token !== "string" || token.length !== 64) {
+    throw new Error("Device license response invalid hai.");
+  }
+  const tokens = getDeviceTokenMap();
+  tokens[businessId] = token;
+  localStorage.setItem(DEVICE_TOKENS_KEY, JSON.stringify(tokens));
+}
+
 
 function saveSession(session) {
   if (session) {
@@ -138,6 +176,12 @@ async function request(path, options = {}, token = null, alreadyRetried = false)
     `Bearer ${token || SUPABASE_ANON_KEY}`
   );
 
+  const currentDeviceSession = getCurrentSession();
+  const currentDeviceToken = getDeviceTokenForBusiness(currentDeviceSession?.business_id);
+  if (currentDeviceToken && !path.startsWith("/auth/v1/")) {
+    headers.set("x-device-token", currentDeviceToken);
+  }
+
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -176,6 +220,25 @@ async function request(path, options = {}, token = null, alreadyRetried = false)
   }
 
   return body;
+}
+
+async function ensureBusinessDeviceEnrollment(session, businessId) {
+  if (!session?.access_token || !businessId || session.offline) return null;
+  const deviceId = getOrCreateDeviceInstallId();
+  const result = await request("/functions/v1/business-device-license", {
+    method: "POST",
+    body: JSON.stringify({
+      action: "enroll",
+      businessId,
+      deviceId,
+      deviceName: "Web browser"
+    })
+  }, session.access_token);
+  if (result?.enrolled !== true || !result?.token) {
+    throw new Error("Is device ki shop licensing confirm nahi ho saki.");
+  }
+  saveDeviceTokenForBusiness(businessId, result.token);
+  return result;
 }
 
 // Read related rows in bounded parent-ID batches and paginate every batch.
@@ -350,6 +413,7 @@ export async function switchActiveBusiness(businessId) {
     throw new Error("Is account ko selected business ka access nahi hai.");
   }
   const nextSession = { ...session, ...profile, offline: false, session_status: "online" };
+  await ensureBusinessDeviceEnrollment(nextSession, targetId);
   saveActiveBusinessSelection(session.user.id, targetId);
   localStorage.removeItem("alsyed_suite_selected_branch");
   saveSession(nextSession);
@@ -381,6 +445,7 @@ async function completeSession(auth) {
     ...profile
   };
 
+  await ensureBusinessDeviceEnrollment(session, profile.business_id);
   saveSession(session);
   localStorage.removeItem(LEGACY_SESSION_KEY);
   localStorage.removeItem("alsyed_suite_users");
@@ -592,6 +657,7 @@ export async function restoreSession() {
       session_status: "online"
     };
 
+    await ensureBusinessDeviceEnrollment(restored, profile.business_id);
     saveSession(restored);
     return restored;
   } catch (error) {
@@ -2336,6 +2402,29 @@ export async function getMySupportTickets() {
     session.access_token
   ));
   return rows.reverse();
+}
+
+export async function getBusinessDeviceLicenses(businessId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || !businessId) {
+    throw new Error("Device list ke liye online login aur shop selection zaroori hai.");
+  }
+  const result = await request("/functions/v1/business-device-license", {
+    method: "POST",
+    body: JSON.stringify({ action: "list", businessId })
+  }, session.access_token);
+  return Array.isArray(result?.devices) ? result.devices : [];
+}
+
+export async function revokeBusinessDeviceLicense({ businessId, deviceId }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || !businessId || !deviceId) {
+    throw new Error("Device revoke karne ke liye online login aur valid device zaroori hai.");
+  }
+  return request("/functions/v1/business-device-license", {
+    method: "POST",
+    body: JSON.stringify({ action: "revoke", businessId, deviceId })
+  }, session.access_token);
 }
 
 export async function getPlatformBusinesses() {
