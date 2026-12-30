@@ -501,3 +501,75 @@ end
 $$;
 
 select 'Inclusive-tax partial return behavior passed: gross refund, included tax disclosure and net profit' as result;
+
+
+-- Inclusive-tax exchanges must reverse the returned gross/tax once and retain
+-- only the replacement's included tax in the updated invoice.
+do $$
+declare
+  v_business uuid := '10000000-0000-0000-0000-000000000001';
+  v_branch uuid := '20000000-0000-0000-0000-000000000001';
+  v_product uuid := '30000000-0000-0000-0000-000000000008';
+  v_replacement uuid := '30000000-0000-0000-0000-000000000005';
+  v_customer uuid := '80000000-0000-0000-0000-000000000001';
+  v_user uuid := '40000000-0000-0000-0000-000000000001';
+  v_sale_key uuid := '50000000-0000-0000-0000-000000000007';
+  v_exchange_key uuid := '70000000-0000-0000-0000-000000000004';
+  v_sale_id uuid;
+  v_item_id uuid;
+  v_result jsonb;
+  v_payload jsonb;
+  v_total numeric(14,2);
+  v_tax numeric(14,2);
+  v_base numeric(14,2);
+  v_profit numeric(14,2);
+  v_credit numeric(14,2);
+begin
+  perform set_config('request.jwt.claim.sub',v_user::text,true);
+  update public.business_settings
+    set pos_tax_enabled=true,pos_tax_rate=10,pos_tax_label='GST',pos_tax_mode='inclusive'
+  where business_id=v_business;
+  insert into public.products(id,business_id,branch_id,name,code,sale_price,purchase_price,quantity)
+  values(v_product,v_business,v_branch,'Inclusive exchange test item','T-008',100,40,3);
+  
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,'customer_id',v_customer,
+    'items',jsonb_build_array(jsonb_build_object('product_id',v_product,'quantity',1)),
+    'received',100,
+    'payment_allocations',jsonb_build_array(jsonb_build_object('method','cash','amount',100)),
+    'cash_received',100
+  );
+  v_result:=public.commit_pos_sale(v_business,v_sale_key,v_payload);
+  v_sale_id:=(v_result->>'sale_id')::uuid;
+  select id into v_item_id from public.sale_items where sale_id=v_sale_id;
+
+  v_payload:=jsonb_build_object(
+    'branch_id',v_branch,'sale_id',v_sale_id,'payment_received',0,
+    'payment_method','cash',
+    'returned_items',jsonb_build_array(jsonb_build_object('sale_item_id',v_item_id,'quantity',1)),
+    'replacement_items',jsonb_build_array(jsonb_build_object('product_id',v_replacement,'quantity',1))
+  );
+  v_result:=public.commit_sales_exchange(v_business,v_exchange_key,v_payload);
+  if (v_result->>'return_value')::numeric<>100
+     or (v_result->>'replacement_value')::numeric<>50
+     or (v_result->>'returned_tax_amount')::numeric<>9.09
+     or (v_result->>'replacement_tax_amount')::numeric<>4.55
+     or (v_result->>'customer_credit')::numeric<>50 then
+    raise exception 'Inclusive exchange gross/tax/credit allocation is incorrect: %',v_result;
+  end if;
+
+  select total,taxable_base,tax_amount,profit
+    into v_total,v_base,v_tax,v_profit
+  from public.sales where id=v_sale_id;
+  if v_total<>50 or v_base<>45.45 or v_tax<>4.55 or v_profit<>25.45 then
+    raise exception 'Inclusive exchange did not preserve replacement-only tax and pre-tax profit';
+  end if;
+  select remaining into v_credit
+  from public.customer_store_credits where id=(v_result->>'credit_id')::uuid;
+  if v_credit<>50 then
+    raise exception 'Inclusive exchange store credit balance does not equal gross tax-inclusive difference';
+  end if;
+end
+$$;
+
+select 'Inclusive-tax exchange behavior passed: gross return, included-tax reversal, replacement tax, profit and customer credit' as result;
