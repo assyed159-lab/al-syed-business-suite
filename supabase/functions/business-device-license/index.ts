@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { hasTrustedPlatformAdminClaim, validateDeviceRequest } from "./security.ts";
+import { deriveDeviceToken, hasTrustedPlatformAdminClaim, validateDeviceRequest } from "./security.ts";
 
 const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") || "https://assyed159-lab.github.io")
   .split(",").map((value) => value.trim()).filter(Boolean);
@@ -26,20 +26,6 @@ async function sha256(value: string): Promise<string> {
 function newToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return Array.from(bytes).map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function deriveDeviceToken(secret: string, businessId: string, deviceId: string, userId: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const message = new TextEncoder().encode(`${businessId}:${deviceId}:${userId}`);
-  const signature = await crypto.subtle.sign("HMAC", key, message);
-  return Array.from(new Uint8Array(signature))
-    .map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 Deno.serve(async (req: Request) => {
