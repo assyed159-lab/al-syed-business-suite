@@ -119,7 +119,14 @@ begin
   where business_id = p_business_id
   for update;
   if not found then
-    raise exception 'Business subscription record was not found' using errcode = 'P0002';
+    -- Legacy businesses predate the subscription table. Create an expired baseline
+    -- rather than granting a fresh trial, then let this verified payment activate it.
+    insert into public.business_subscriptions (
+      business_id, plan_code, status, trial_started_at, trial_ends_at, max_devices
+    ) values (
+      p_business_id, 'trial', 'expired',
+      pg_catalog.now() - interval '14 days', pg_catalog.now(), 1
+    ) returning * into v_subscription;
   end if;
 
   v_period_start := case

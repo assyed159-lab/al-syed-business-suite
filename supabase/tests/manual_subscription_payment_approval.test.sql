@@ -13,6 +13,10 @@ insert into public.business_members(business_id,user_id,role)
 values ('40000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','admin');
 insert into public.business_subscriptions(business_id,plan_code,status,trial_started_at,trial_ends_at,max_devices)
 values ('40000000-0000-4000-8000-000000000001','trial','trialing',now(),now()+interval '14 days',1);
+insert into public.businesses(id,name,group_id)
+values ('40000000-0000-4000-8000-000000000002','Legacy Payment Test Shop','40000000-0000-4000-8000-000000000001');
+insert into public.business_members(business_id,user_id,role)
+values ('40000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001','admin');
 
 set local role service_role;
 do $$
@@ -22,6 +26,7 @@ declare
   v_first_end timestamptz;
   v_second_start timestamptz;
   v_second_end timestamptz;
+  v_legacy_payment_id uuid;
 begin
   v_payment_id := public.approve_platform_subscription_payment(
     '50000000-0000-4000-8000-000000000001',
@@ -52,6 +57,20 @@ begin
   if v_second_end < v_first_end + interval '29 days 23 hours' then raise exception 'Renewal duration was not applied'; end if;
   if (select count(*) from public.business_subscription_payments where business_id='40000000-0000-4000-8000-000000000001')<>2 then
     raise exception 'Payment audit rows are missing';
+  end if;
+
+  v_legacy_payment_id := public.approve_platform_subscription_payment(
+    '50000000-0000-4000-8000-000000000005',
+    '40000000-0000-4000-8000-000000000002','basic',1200,'cash',null,15,
+    '40000000-0000-4000-8000-000000000001'
+  );
+  if v_legacy_payment_id is null or not exists (
+    select 1 from public.business_subscriptions
+    where business_id='40000000-0000-4000-8000-000000000002'
+      and status='active' and current_period_ends_at > pg_catalog.now()
+      and trial_ends_at <= pg_catalog.now()
+  ) then
+    raise exception 'Legacy shop without a subscription row was not safely activated';
   end if;
   begin
     perform public.approve_platform_subscription_payment(
