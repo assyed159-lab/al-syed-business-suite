@@ -1950,3 +1950,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Offline split-payment validation was corrected so separate offline split-tender controls do not incorrectly trigger the single-payment input requirement.
 - Offline replay remains opt-in and default-off. Do not activate offline checkout or apply financial/stock migrations in production without exact-head build, unit, PostgreSQL, security and regression verification plus explicit owner approval.
 - The branch was one commit behind main due to the main-only release-status documentation checkpoint. Reconciliation must preserve the current main status and the integration branch's feature code; no production data or paid resources are involved.
+
+
+## Offline POS tax-quote correctness hardening — 2026-12-30
+
+- The offline POS checkout path now calculates its invoice total from the last cloud-verified tax snapshot using the same shared tax calculation as the online POS. It no longer blocks all tax-enabled shops or calculates their offline total without tax.
+- Added `calculateOfflinePosQuote` as a shared, unit-testable adapter and regression coverage for exclusive tax, inclusive tax and missing tax settings.
+- The replay envelope and server payload continue to carry the exact verified tax settings; the server RPC remains authoritative and rejects tax-settings drift before creating a new sale.
+- Corrected the offline replay review document: the persisted sale envelope is schema version **2**, not version 1.
+- These are candidate-branch changes only. Exact-head CI has not yet run for the new commits; no production migration, feature flag, offline checkout, financial data or stock data was changed. PR #269 remains Draft and not shop-ready.
