@@ -112,6 +112,9 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const searchTimerRef = useRef(null);
   const lastScanRef = useRef({ value: "", time: 0, lastSeenAt: 0 });
   const offlineSyncInFlightRef = useRef(false);
+  const offlineEnqueueInFlightRef = useRef(false);
+  const activeBranchIdRef = useRef(branchId);
+  activeBranchIdRef.current = branchId;
 
   async function syncPendingOfflineSales({ refreshCatalog = false } = {}) {
     if (offlineSyncInFlightRef.current) return null;
@@ -124,13 +127,17 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         expectedContext,
         getCurrentContext: () => {
           const current = getCloudSessionContext();
-          return { ...current, branchId, online: navigator.onLine === true && current.online === true };
+          return { ...current, branchId: activeBranchIdRef.current, online: navigator.onLine === true && current.online === true };
         },
         isOnline: navigator.onLine === true,
         listSales: listOfflineSales,
         updateSaleStatus: updateOfflineSaleStatus,
         commitSale: commitOfflinePosSale
       });
+      const currentAfterReplay = getCloudSessionContext();
+      if (activeBranchIdRef.current !== branchId || currentAfterReplay.businessId !== session.businessId || currentAfterReplay.userId !== session.userId) {
+        return summary;
+      }
       const rows = await listOfflineSales(expectedContext);
       setOfflineRecoverySales(rows);
       setOfflineRecoveryStatus("ready");
@@ -142,7 +149,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           getCloudPosTaxSettings()
         ]);
         const current = getCloudSessionContext();
-        if (current.businessId === session.businessId && current.userId === session.userId && navigator.onLine) {
+        if (activeBranchIdRef.current === branchId && current.businessId === session.businessId && current.userId === session.userId && navigator.onLine) {
           setProducts(cloudProducts);
           setCustomers(cloudCustomers);
           setCloudVouchers(vouchers);
@@ -786,6 +793,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     if (savingSale) return;
     const retrySnapshot = pendingCheckoutRef.current;
     const offlineNow = navigator.onLine === false;
+    if (offlineNow && offlineEnqueueInFlightRef.current) return;
     if (retrySnapshot && offlineNow) {
       alert("Pichla cloud checkout confirmation pending hai. Internet reconnect karke original request retry karein; isay nayi offline sale na banayein.");
       return;
@@ -827,6 +835,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         return;
       }
       setSavingSale(true);
+      offlineEnqueueInFlightRef.current = true;
       try {
         const snapshot = await loadVerifiedOfflinePosSnapshot({
           expectedContext: session,
@@ -847,7 +856,13 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             throw new Error(item.name + " ki cached price cart se match nahi karti. Online stock refresh karein.");
           }
         }
-        const reserved = offlineRecoverySales.filter(sale => sale.status !== "synced")
+        const existingOfflineRows = await listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId });
+        const currentIdentity = getCloudSessionContext();
+        if (activeBranchIdRef.current !== branchId || currentIdentity.businessId !== session.businessId || currentIdentity.userId !== session.userId) {
+          throw new Error("Business ya branch change ho gayi. Offline sale queue nahi hui; active shop dobara verify karein.");
+        }
+        setOfflineRecoverySales(existingOfflineRows);
+        const reserved = existingOfflineRows.filter(sale => sale.status !== "synced")
           .flatMap(sale => sale.sale?.items || []);
         for (const item of items) {
           const product = snapshot.products.find(row => String(row.id || "") === String(item.productId || ""));
@@ -895,6 +910,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       } catch (error) {
         alert(error?.message || "Offline sale local queue mein save nahi ho saki.");
       } finally {
+        offlineEnqueueInFlightRef.current = false;
         setSavingSale(false);
       }
       return;
@@ -1093,7 +1109,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         </div>
       </header>
       <div role="status" style={{ margin: "0 0 14px", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : cloudStatus === "offline-ready" ? "#eff6ff" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : cloudStatus === "offline-ready" ? "#1e40af" : "#9a3412", border: "1px solid " + (cloudStatus === "ready" ? "#a7f3d0" : cloudStatus === "offline-ready" ? "#bfdbfe" : "#fed7aa"), fontSize: 13 }}>
-        {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "offline-ready" ? "Offline catalogue loaded • Cached stock/customer data only. Checkout remains disabled until cloud connection returns. " + (scanMessage || "") : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
+        {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "offline-ready" ? "Offline catalogue loaded • Eligible tax-free sales can be queued on this device and replayed after reconnect. " + (scanMessage || "") : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
       </div>
       {offlineRecoverySales.length > 0 && (
         <section style={{ ...cardStyle, marginBottom: 16, borderColor: "#fbbf24", background: "#fffbeb" }} aria-label="Offline sale recovery">
@@ -2180,7 +2196,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             onClick={saveSale}
             disabled={!items.length || (cloudStatus !== "ready" && cloudStatus !== "offline-ready") || savingSale}
           >
-            <Receipt size={18} /> {savingSale ? "Saving..." : "Save Cloud Sale"}
+            <Receipt size={18} /> {savingSale ? "Saving..." : navigator.onLine ? "Save Cloud Sale" : "Save Offline Sale"}
           </button>
         </div>
       </div>
