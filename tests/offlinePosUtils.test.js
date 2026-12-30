@@ -19,7 +19,7 @@ const uuid = "8f14e45f-ea3d-4b4a-9f2d-123456789abc";
 test("offline sale envelope is versioned, branch-scoped, and starts pending", () => {
   const sale = createOfflineSaleEnvelope(validSale, { id: uuid, createdAt: "2026-12-22T10:00:00.000Z" });
   assert.equal(sale.id, uuid);
-  assert.equal(sale.schemaVersion, 1);
+  assert.equal(sale.schemaVersion, 2);
   assert.equal(sale.status, "pending");
   assert.equal(sale.businessId, "business-1");
   assert.equal(sale.branchId, "branch-1");
