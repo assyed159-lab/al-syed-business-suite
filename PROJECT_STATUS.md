@@ -1805,3 +1805,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Source PR #250 exact head `02361c1a756071ad255d3f7fc9769db5e93598c1` had 10/10 checks passing in its isolated branch. The ported current-main branch must run its own exact-head checks; source-branch results are not treated as port verification.
 - This is a testable candidate only. Offline checkout remains disabled; do not apply the migration or wire replay into the POS UI until exact-main checks, full migration-chain/staging review, crash/retry/session isolation acceptance and explicit owner approval pass.
 - No production database, Auth, financial records, stock, payments, secrets, or paid services changed.
+
+
+## Offline POS migration ordering correction — 2026-12-30
+
+- Reconciliation review identified a version-prefix collision with PR #264's customer financial visibility migration: both candidates used `20261228120000`.
+- Renamed the offline POS candidate migration to `20261230120000_offline_pos_reconciliation_rpc.sql` and updated its dedicated PostgreSQL workflow to apply the renamed file. This places it after the PR #264 customer visibility and POS tax migrations when the PRs are integrated.
+- PR #265 remains Draft and unmerged; exact-head checks must be rerun on the corrected commit. The shared permission fixture is byte-for-byte identical to PR #264's copy and should exist only once after integration.
+- No production migration or application was performed; offline checkout remains disabled pending complete ordered migration-chain and security review plus explicit owner approval.

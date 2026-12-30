@@ -39,6 +39,6 @@ jobs:
       - name: Prepare disposable canonical POS database fixture
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_full_rpc_fixture.sql
       - name: Apply candidate offline replay guard migration
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261228120000_offline_pos_reconciliation_rpc.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230120000_offline_pos_reconciliation_rpc.sql
       - name: Run offline replay against the canonical atomic POS RPC
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_full_rpc.test.sql
