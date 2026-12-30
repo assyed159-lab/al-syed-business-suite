@@ -628,6 +628,29 @@ function mapCloudBusinessSettings(row) {
   };
 }
 
+export async function getCloudPosTaxSettings() {
+  const session = getCurrentSession();
+  if (!session?.access_token || !session?.business_id || session.offline) {
+    throw new Error("POS tax settings ke liye online business login zaroori hai.");
+  }
+  const rows = await request(
+    `/rest/v1/business_settings?select=pos_tax_enabled,pos_tax_rate,pos_tax_label,pos_tax_mode&business_id=eq.${encodeURIComponent(session.business_id)}&limit=1`,
+    {},
+    session.access_token
+  );
+  const row = Array.isArray(rows) ? rows[0] : null;
+  const settings = {
+    enabled: row?.pos_tax_enabled === true,
+    rate: Number(row?.pos_tax_rate || 0),
+    label: String(row?.pos_tax_label || "Tax"),
+    mode: row?.pos_tax_mode === "inclusive" ? "inclusive" : "exclusive"
+  };
+  if (!Number.isFinite(settings.rate) || settings.rate < 0 || settings.rate > 100 || settings.label.length > 40) {
+    throw new Error("POS tax settings invalid hain; offline snapshot refresh nahi hua.");
+  }
+  return settings;
+}
+
 export async function getCloudBusinessSettings() {
   const session = getCurrentSession();
   if (!session?.access_token || !session?.business_id || session.offline) {
