@@ -28,7 +28,7 @@ export function createOfflineSaleEnvelope(input, options = {}) {
   if (!Array.isArray(input?.items) || input.items.length === 0) {
     throw new Error("Offline sale mein kam az kam aik product zaroori hai.");
   }
-  if (String(input.voucherCode || input.voucher_code || "").trim()) {
+  if (String(input?.voucherCode || input?.voucher_code || "").trim()) {
     throw new Error("Offline voucher redemption supported nahi; internet reconnect karke voucher apply karein.");
   }
 
@@ -58,10 +58,6 @@ export function createOfflineSaleEnvelope(input, options = {}) {
   if (calculatedSubtotal !== toMinorUnits(subtotal)) {
     throw new Error("Offline sale ka subtotal product quantities aur prices se match nahi karta.");
   }
-  if (toMinorUnits(total) !== toMinorUnits(subtotal) - toMinorUnits(discount)) {
-    throw new Error("Offline sale ka total subtotal minus discount se match nahi karta.");
-  }
-
   const paymentMethodInput = String(input.paymentMethod || "cash").trim().toLowerCase();
   const defaultPaymentMethod = paymentMethodInput === "bank transfer" ? "bank" : paymentMethodInput;
   if (!["cash", "card", "jazzcash", "easypaisa", "bank", "other"].includes(defaultPaymentMethod)) {
@@ -80,8 +76,8 @@ export function createOfflineSaleEnvelope(input, options = {}) {
     subtotal, discount, enabled: taxEnabled, rate: taxRate, label: taxLabel, mode: taxMode
   });
   if (toMinorUnits(total) !== toMinorUnits(taxTotals.total) ||
-      (input.taxableBase !== undefined && toMinorUnits(input.taxableBase) !== toMinorUnits(taxTotals.taxableBase)) ||
-      (input.taxAmount !== undefined && toMinorUnits(input.taxAmount) !== toMinorUnits(taxTotals.taxAmount))) {
+      (input.taxableBase != null && toMinorUnits(input.taxableBase) !== toMinorUnits(taxTotals.taxableBase)) ||
+      (input.taxAmount != null && toMinorUnits(input.taxAmount) !== toMinorUnits(taxTotals.taxAmount))) {
     throw new Error("Offline sale ka tax quote subtotal aur configured tax settings se match nahi karta.");
   }
 
@@ -169,6 +165,35 @@ export function buildOfflinePosReplayPayload(envelope) {
   if (sale.voucherCode || sale.voucher_code) {
     throw new Error("Offline voucher redemption is not supported; resolve this sale online.");
   }
+  const taxSettings = sale.taxSettings;
+  if (!taxSettings || typeof taxSettings.enabled !== "boolean" ||
+      !Number.isFinite(Number(taxSettings.rate)) || Number(taxSettings.rate) < 0 || Number(taxSettings.rate) > 100 ||
+      typeof taxSettings.label !== "string" || taxSettings.label.length > 40 ||
+      !["inclusive", "exclusive"].includes(taxSettings.mode) ||
+      !Array.isArray(sale.paymentAllocations) ||
+      !Number.isFinite(Number(sale.cashReceived))) {
+    throw new Error("Offline sale tax settings or payment allocations are incomplete.");
+  }
+  const taxTotals = calculatePosTaxTotals({
+    subtotal: Number(sale.subtotal),
+    discount: Number(sale.discount || 0),
+    enabled: taxSettings.enabled,
+    rate: Number(taxSettings.rate),
+    label: taxSettings.label,
+    mode: taxSettings.mode
+  });
+  const tenderTotals = calculateSplitTender({
+    total: taxTotals.total,
+    allocations: sale.paymentAllocations,
+    cashReceived: Number(sale.cashReceived)
+  });
+  if (Number(taxTotals.total.toFixed(2)) !== Number(Number(sale.total).toFixed(2)) ||
+      Number(taxTotals.taxableBase.toFixed(2)) !== Number(Number(sale.taxableBase).toFixed(2)) ||
+      Number(taxTotals.taxAmount.toFixed(2)) !== Number(Number(sale.taxAmount).toFixed(2)) ||
+      Number(tenderTotals.applied.toFixed(2)) !== Number(Number(sale.received).toFixed(2))) {
+    throw new Error("Offline sale tax or payment totals do not match the saved quote.");
+  }
+
   const items = sale.items.map(item => {
     const productId = String(item?.productId || "").trim();
     const quantity = Number(item?.quantity);
@@ -202,16 +227,16 @@ export function buildOfflinePosReplayPayload(envelope) {
     voucher_code: null,
     received: Number(sale.received || 0),
     payment_method: sale.paymentMethod || "cash",
-    payment_allocations: (Array.isArray(sale.paymentAllocations) ? sale.paymentAllocations : []).map(entry => ({
+    payment_allocations: sale.paymentAllocations.map(entry => ({
       method: String(entry.method || "").trim().toLowerCase(),
       amount: Number(entry.amount)
     })),
     cash_received: Number(sale.cashReceived || 0),
     expected_tax_settings: {
-      enabled: sale.taxSettings?.enabled === true,
-      rate: Number(sale.taxSettings?.rate ?? 0),
-      label: String(sale.taxSettings?.label || "Tax"),
-      mode: sale.taxSettings?.mode === "inclusive" ? "inclusive" : "exclusive"
+      enabled: taxSettings.enabled,
+      rate: Number(taxSettings.rate),
+      label: taxSettings.label,
+      mode: taxSettings.mode
     },
     items
   };
