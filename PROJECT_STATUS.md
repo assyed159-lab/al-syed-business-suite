@@ -1928,3 +1928,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - Additional read-only production ACL check: live commit_pos_sale, commit_sales_return and commit_sales_exchange are SECURITY DEFINER, executable by authenticated, not executable by anon. Their function bodies require auth.uid() and branch-module permission checks. No grants were changed; generic security-advisor warnings are being reviewed individually, not bulk-revoked.
+
+
+- PR #264 final documentation-reconciled head `2bd4cbc284dade4379954606cb660f93e072082e` completed **14/14 exact-head checks successfully** after the main-only status updates were merged. This includes POS tax/split tender and Store Credit PostgreSQL tests, UI/build, return/exchange accounting, inventory/financial RLS and shared regression suites. PR is not merged or deployed; financial migration rollout still requires owner approval.
