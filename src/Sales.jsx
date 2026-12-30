@@ -230,6 +230,110 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, online = true
     return () => { active = false; };
   }, [branchId, branchIsDefault]);
 
+  async function syncOfflineOutbox() {
+    if (offlineSyncInFlightRef.current) return null;
+    const session = getCloudSessionContext();
+    const targetBranchId = activeBranchIdRef.current;
+    if (!onlineRef.current || !session.online || !session.businessId || !session.userId || !targetBranchId) return null;
+
+    const expectedContext = {
+      businessId: String(session.businessId),
+      branchId: String(targetBranchId),
+      userId: String(session.userId)
+    };
+    const isSameContext = current =>
+      String(current?.businessId || "") === expectedContext.businessId &&
+      String(current?.branchId || "") === expectedContext.branchId &&
+      String(current?.userId || "") === expectedContext.userId &&
+      current?.online === true;
+
+    offlineSyncInFlightRef.current = true;
+    setOfflineSyncing(true);
+    try {
+      const summary = await syncOfflinePosOutbox({
+        expectedContext,
+        getCurrentContext: () => {
+          const current = getCloudSessionContext();
+          return {
+            businessId: current.businessId,
+            branchId: activeBranchIdRef.current,
+            userId: current.userId,
+            online: Boolean(onlineRef.current && current.online)
+          };
+        },
+        isOnline: onlineRef.current,
+        listSales: listOfflineSales,
+        updateSaleStatus: updateOfflineSaleStatus,
+        commitSale: commitOfflinePosSale
+      });
+
+      const rows = await listOfflineSales(expectedContext);
+      const current = getCloudSessionContext();
+      const currentContext = {
+        businessId: current.businessId,
+        branchId: activeBranchIdRef.current,
+        userId: current.userId,
+        online: Boolean(onlineRef.current && current.online)
+      };
+      if (isSameContext(currentContext)) {
+        setOfflineRecoverySales(rows);
+        setOfflineRecoveryStatus("ready");
+      }
+
+      if (summary.synced > 0 && isSameContext(currentContext)) {
+        const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
+          getCloudBranchProducts(targetBranchId),
+          getCloudBranchCustomers(targetBranchId),
+          getCloudBranchVouchers(targetBranchId)
+        ]);
+        const latest = getCloudSessionContext();
+        if (isSameContext({
+          businessId: latest.businessId,
+          branchId: activeBranchIdRef.current,
+          userId: latest.userId,
+          online: Boolean(onlineRef.current && latest.online)
+        })) {
+          setProducts(cloudProducts);
+          setCustomers(cloudCustomers);
+          setCloudVouchers(vouchers);
+          try {
+            await cacheVerifiedOfflinePosSnapshot({
+              expectedContext: { ...expectedContext, online: true },
+              currentContext: { ...expectedContext, online: true },
+              branchId: targetBranchId,
+              products: cloudProducts,
+              customers: cloudCustomers
+            });
+          } catch (cacheError) {
+            console.warn("Synced POS snapshot could not be refreshed:", cacheError);
+          }
+          window.dispatchEvent(new Event("salesUpdated"));
+        }
+      }
+
+      if (summary.synced) {
+        setScanMessage(summary.synced + " offline sale(s) cloud par sync ho gayi hain.");
+      } else if (summary.conflicts) {
+        setScanMessage(summary.conflicts + " offline sale(s) conflict mein hain. Recovery file download karein aur manually resolve karein.");
+      } else if (summary.retryable) {
+        setScanMessage("Connection/session issue ki wajah se offline sync ruk gayi. Internet/login restore hone par dobara try hoga.");
+      }
+      return summary;
+    } catch (error) {
+      console.warn("Offline POS outbox replay paused:", error);
+      setScanMessage(error?.message || "Offline sales sync nahi ho sakin; local recovery records safe hain.");
+      return null;
+    } finally {
+      offlineSyncInFlightRef.current = false;
+      setOfflineSyncing(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!online || cloudStatus !== "ready") return;
+    syncOfflineOutbox();
+  }, [online, cloudStatus, branchId, branchIsDefault]);
+
   useEffect(() => {
     return () => {
       if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
