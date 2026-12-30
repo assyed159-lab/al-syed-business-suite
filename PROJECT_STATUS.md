@@ -1904,3 +1904,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Security/membership recovery, branch administration, billing, device management and support tables are deliberately excluded from operational expiry triggers so owners can recover access, revoke staff and renew after expiry. Operational sales, inventory, purchases, customers, cash, expenses, supplier payments, returns and vouchers are guarded where the table has a `business_id` column.
 - Added a disposable PostgreSQL test that proves staff cannot read subscription rows but expired trial/paid writes are still blocked, active trial/paid writes work, existing legacy shops remain available, and newly created businesses without a subscription row are blocked.
 - Draft-only. Exact production schema/table inventory, RPC/trigger interactions, device-session binding and full regression checks remain required. No production schema or data changed.
+
+
+- The entitlement fixture seeds one pre-subscription legacy shop before migrations run. Updated owner-signup assertions to distinguish that baseline shop from the newly confirmed owner workspace; this keeps the original unconfirmed-signup/idempotency assertions valid while exercising legacy backfill later in the same disposable migration chain.
