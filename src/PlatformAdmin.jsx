@@ -121,9 +121,9 @@ export default function PlatformAdmin({ online = true }) {
       return;
     }
     setPaymentBusy(true);
-    const requestId = paymentRequestId || createCloudIdempotencyKey();
-    setPaymentRequestId(requestId);
     try {
+      const requestId = paymentRequestId || createCloudIdempotencyKey();
+      setPaymentRequestId(requestId);
       const result = await approvePlatformSubscriptionPayment({
         requestId,
         businessId: selectedBusinessId,
@@ -137,7 +137,7 @@ export default function PlatformAdmin({ online = true }) {
       setPaymentSuccess(
         `Payment approved. Reference ID: ${result.paymentId || "saved"} · Active until: ${dateLabel(expiry)}`
       );
-      setPaymentRequestId(createCloudIdempotencyKey());
+      setPaymentRequestId("");
       await refreshBusinesses();
     } catch (error) {
       // Keep the same request ID after uncertain failures so retry cannot double-extend a subscription.

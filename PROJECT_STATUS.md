@@ -1868,3 +1868,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added client request helpers for the protected directory and payment approval endpoints. The payment request ID is retained after uncertain failures so retrying cannot double-extend a paid period.
 - Legacy businesses with no subscription row can be activated by a trusted admin payment: the SQL RPC creates an expired baseline (not a new free trial) before recording the approved paid period. The disposable PostgreSQL test covers this path.
 - All of this remains draft-only; manual activation is not live until exact-head tests, production schema/Auth review and explicit owner approval.
+
+
+- Hardened the manual payment form retry lifecycle: secure request-ID generation is now inside the guarded submit block, and a fresh key is generated lazily only after the prior approval succeeds. A network/uncertain failure retains the same key to prevent duplicate paid-period extension.
