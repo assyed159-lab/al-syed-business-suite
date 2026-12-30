@@ -17,7 +17,8 @@ select public.provision_existing_business_owner(
   'existing.owner@example.com','Existing Owner','Cash Customer Shop',
   '10000000-0000-4000-8000-000000000099'
 );
-do $$
+reset role;
+do $
 declare
   v_business_id uuid;
   v_group_id uuid;
@@ -32,8 +33,9 @@ begin
   if not exists(select 1 from public.business_settings where business_id=v_business_id and currency='PKR') then raise exception 'PKR business settings missing'; end if;
   if not exists(select 1 from public.business_subscriptions where business_id=v_business_id and status='expired' and not legacy_grandfathered and trial_ends_at <= now()) then raise exception 'Manual shop must not receive a free trial'; end if;
   if (select count(*) from public.platform_business_provisioning_events where request_id='70000000-0000-4000-8000-000000000001')<>1 then raise exception 'Idempotent retry created duplicate audit event'; end if;
-end $$;
-do $$
+end $;
+set local role service_role;
+do $
 begin
   begin
     perform public.provision_existing_business_owner(
