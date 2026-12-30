@@ -9,6 +9,7 @@ on:
       - "supabase/functions/admin-activate-business-subscription/**"
       - "supabase/functions/admin-list-businesses/**"
       - "supabase/functions/admin-set-business-status/**"
+      - "supabase/functions/admin-provision-existing-business-owner/**"
       - "supabase/functions/business-device-license/**"
       - ".github/workflows/owner-admin-function-check.yml"
   workflow_dispatch:
@@ -39,6 +40,11 @@ jobs:
         run: deno check supabase/functions/admin-list-businesses/index.ts
       - name: Type-check platform shop status endpoint
         run: deno check supabase/functions/admin-set-business-status/index.ts
+
+      - name: Test existing-owner shop provisioning validation and admin claim checks
+        run: deno test supabase/functions/admin-provision-existing-business-owner/security.deno.ts
+      - name: Type-check existing-owner shop provisioning endpoint
+        run: deno check supabase/functions/admin-provision-existing-business-owner/index.ts
 
       - name: Test device licensing request validation and trusted admin claim
         run: deno test supabase/functions/business-device-license/security.deno.ts
