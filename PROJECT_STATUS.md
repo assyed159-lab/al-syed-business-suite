@@ -1853,3 +1853,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Do not merge PR #264 and PR #265 in parallel or treat their separate green checks as proof of a combined integration. The intended order is to reconcile PR #264 first, then port/rebase the offline changes onto that combined code and rerun the full exact-head test matrix.
 - PR #264 exact code head `679ebfe08b9515a05dd8d1c917e8dd546a9bd398` currently has 13/13 passing workflows. PR #265 code checkpoint `c75c13d2507cc60c74442afa73730d6fe4460ae5` and documentation checkpoint `08f6efb2d169b0006a9ae942f7c26085e75d5fd9` each passed 11/11 workflows.
 - Both PRs remain unmerged. Financial, POS tax, returns, customer permissions, and offline replay production rollout still require ordered schema review and explicit owner approval. No live database or business data was changed.
+
+### Latest PR #265 exact-head verification
+- Latest branch head after integration-dependency documentation: `ae41fbf307d8975020eaf47fa966ad60df83948c`.
+- Exact-head workflow result: **11/11 PASS**, zero failures, zero pending.
+- This confirms the current PR #265 head remains build- and regression-green after the latest status update.
+- PR #265 remains Draft/unmerged; this is not a production deployment or a shop-ready declaration.
