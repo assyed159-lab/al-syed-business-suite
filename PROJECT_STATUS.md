@@ -1,3 +1,11 @@
+## Offline POS continuation — local catalogue data minimization (2026-12-30)
+
+- Updated `cacheVerifiedOfflinePosSnapshot` to store only POS-required product fields: ID, name, sale price, quantity, code, barcode, SKU and category.
+- Removed accidental persistence of unrelated `select=*` product columns such as purchase price, supplier identifiers, wholesale price, margin and internal notes. Existing customer snapshot minimization remains intact.
+- Invalid product records (missing identity/name, negative/non-finite price or stock) are excluded from the offline snapshot instead of being cached as usable POS catalogue entries.
+- Added focused tests proving sensitive/back-office product columns are not persisted and invalid rows are excluded.
+- This is a draft dependent on offline POS PR #265. No checkout/replay is enabled, no production migration or live data changed, and no paid resources used.
+
 ## Latest continuation checkpoint — Store Credit permissions and POS tax/split tender (2026-12-29)
 
 - **Customer Store Credit / financial visibility:** Draft PR #255 https://github.com/assyed159-lab/al-syed-business-suite/pull/255, exact head `235437a43cfb93b5391873d1a94768c7f6c35cb7`, current-main base `8be18b7999e6ac8000ee0bc338cc1d887851b7f4`, GitHub mergeable=true. All 11/11 exact-head workflows passed: app Build #2301; Customer Store Credit PostgreSQL #161; Customer Financial Visibility Deno #114; Business Settings RLS #1025; Branch Financial Read RLS #585; Inventory Permissions #646; Support Tickets RLS #591; Offline POS Reconciliation #317; Cloud Stock Transfers #1087; Cloud Backup #1049; Voucher Pakistan Expiry #436. Separate default-deny grants: `customers.view_financials`, `customers.issue_store_credit`, `customers.redeem_store_credit`. No production migration or customer ledger/balance change applied.
