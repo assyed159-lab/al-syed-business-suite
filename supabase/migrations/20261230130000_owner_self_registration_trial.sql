@@ -47,6 +47,14 @@ begin
   if coalesce(new.raw_user_meta_data->>'onboarding_type', '') <> 'business_owner' then return new; end if;
   -- Wait for email verification so unconfirmed signups cannot reserve workspaces.
   if new.email_confirmed_at is null then return new; end if;
+
+  -- Serialize concurrent insert/confirmation callbacks for the same Auth user.
+  -- The owner-membership check must happen after taking this transaction lock,
+  -- otherwise two simultaneous confirmation requests could create two trials.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(new.id::text, 0)
+  );
+
   if exists (select 1 from public.business_group_members gm where gm.user_id = new.id and gm.role = 'owner') then return new; end if;
   v_group_name := left(trim(coalesce(new.raw_user_meta_data->>'group_name', 'Al Syed Group')), 120);
   v_business_name := left(trim(coalesce(new.raw_user_meta_data->>'business_name', '')), 120);
