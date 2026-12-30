@@ -55,6 +55,36 @@ begin
     raise exception 'Offline checkout does not support voucher redemption; reconnect and retry online';
   end if;
 
+  if exists (
+    select 1
+    from pg_catalog.jsonb_array_elements(p_payload->'items') as x(item)
+    where coalesce(jsonb_typeof(x.item), '') <> 'object'
+       or coalesce(jsonb_typeof(x.item->'product_id'), '') <> 'string'
+       or nullif(x.item->>'product_id', '') is null
+       or coalesce(jsonb_typeof(x.item->'expected_unit_price'), '') <> 'number'
+  ) then
+    raise exception 'Every offline sale item must include a product ID and expected unit price';
+  end if;
+
+  -- Completed requests are authoritative even if the price changed later.
+  select r.request_payload, r.result
+    into v_saved_payload, v_existing
+  from public.business_transaction_requests r
+  where r.business_id = p_business_id
+    and r.operation = 'pos_sale'
+    and r.idempotency_key = p_idempotency_key
+  for update;
+
+  if found then
+    if v_saved_payload is distinct from p_payload then
+      raise exception 'Idempotency key was already used for a different request';
+    end if;
+    if v_existing is not null then
+      return public.commit_pos_sale(p_business_id, p_idempotency_key, p_payload);
+    end if;
+    raise exception 'Matching offline transaction is still being processed';
+  end if;
+
   -- The online atomic POS RPC reads the current business tax settings.
   -- Offline replay must prove that the settings used for the local quote still
   -- match; otherwise the server could silently charge a different total.
@@ -98,36 +128,6 @@ begin
      or v_expected_tax_label is distinct from v_tax_label
      or v_expected_tax_mode is distinct from v_tax_mode then
     raise exception 'Offline tax settings changed; reconnect and review the sale';
-  end if;
-
-  if exists (
-    select 1
-    from pg_catalog.jsonb_array_elements(p_payload->'items') as x(item)
-    where coalesce(jsonb_typeof(x.item), '') <> 'object'
-       or coalesce(jsonb_typeof(x.item->'product_id'), '') <> 'string'
-       or nullif(x.item->>'product_id', '') is null
-       or coalesce(jsonb_typeof(x.item->'expected_unit_price'), '') <> 'number'
-  ) then
-    raise exception 'Every offline sale item must include a product ID and expected unit price';
-  end if;
-
-  -- Completed requests are authoritative even if the price changed later.
-  select r.request_payload, r.result
-    into v_saved_payload, v_existing
-  from public.business_transaction_requests r
-  where r.business_id = p_business_id
-    and r.operation = 'pos_sale'
-    and r.idempotency_key = p_idempotency_key
-  for update;
-
-  if found then
-    if v_saved_payload is distinct from p_payload then
-      raise exception 'Idempotency key was already used for a different request';
-    end if;
-    if v_existing is not null then
-      return public.commit_pos_sale(p_business_id, p_idempotency_key, p_payload);
-    end if;
-    raise exception 'Matching offline transaction is still being processed';
   end if;
 
   -- Lock distinct products in deterministic order; the locks remain held
