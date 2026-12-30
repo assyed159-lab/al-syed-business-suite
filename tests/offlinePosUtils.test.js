@@ -198,3 +198,36 @@ test("offline outbox replay pauses before network submission if identity changes
     synced: 0, conflicts: 0, retryable: 0, stopped: "identity-changed"
   });
 });
+
+
+test("offline sale stores and replays the exact tax configuration captured with the quote", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const sale = createOfflineSaleEnvelope({
+    ...validSale,
+    expectedTaxSettings: { enabled: false, rate: 0, label: "Sales Tax", mode: "exclusive" }
+  }, { id: uuid });
+  assert.deepEqual(sale.sale.expectedTaxSettings, {
+    enabled: false, rate: 0, label: "Sales Tax", mode: "exclusive"
+  });
+  assert.deepEqual(buildOfflinePosReplayPayload(sale).expected_tax_settings, {
+    enabled: false, rate: 0, label: "Sales Tax", mode: "exclusive"
+  });
+});
+
+test("offline sale rejects invalid captured tax rates and labels", () => {
+  assert.throws(() => createOfflineSaleEnvelope({
+    ...validSale, expectedTaxSettings: { enabled: true, rate: 101, label: "Tax", mode: "exclusive" }
+  }, { id: uuid }));
+  assert.throws(() => createOfflineSaleEnvelope({
+    ...validSale, expectedTaxSettings: { enabled: true, rate: 5, label: "x".repeat(41), mode: "inclusive" }
+  }, { id: uuid }));
+});
+
+test("legacy offline envelopes replay with an explicit tax-free configuration", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const envelope = createOfflineSaleEnvelope(validSale, { id: uuid });
+  delete envelope.sale.expectedTaxSettings;
+  assert.deepEqual(buildOfflinePosReplayPayload(envelope).expected_tax_settings, {
+    enabled: false, rate: 0, label: "Tax", mode: "exclusive"
+  });
+});
