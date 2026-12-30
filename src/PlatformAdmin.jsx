@@ -3,6 +3,8 @@ import {
   approvePlatformSubscriptionPayment,
   createCloudIdempotencyKey,
   getPlatformBusinesses,
+  getBusinessDeviceLicenses,
+  revokeBusinessDeviceLicense,
   inviteBusinessOwner,
 } from "./supabase.js";
 
@@ -30,6 +32,93 @@ function dateLabel(value) {
   if (!value) return "Not set";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "Not set" : date.toLocaleDateString("en-PK");
+}
+
+function DeviceManagement({ businessId, deviceLimit, online }) {
+  const [devices, setDevices] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [busyDevice, setBusyDevice] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const refresh = async () => {
+    if (!businessId || !online) return;
+    setLoading(true);
+    setError("");
+    try {
+      setDevices(await getBusinessDeviceLicenses(businessId));
+    } catch (err) {
+      setError(err?.message || "Device list load nahi ho saki.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { refresh(); }, [businessId, online]);
+
+  const revoke = async device => {
+    if (!device?.device_id || busyDevice) return;
+    setBusyDevice(device.device_id);
+    setError("");
+    setNotice("");
+    try {
+      await revokeBusinessDeviceLicense({ businessId, deviceId: device.device_id });
+      setNotice("Device access revoke kar di gayi.");
+      await refresh();
+    } catch (err) {
+      setError(err?.message || "Device revoke nahi ho saka.");
+    } finally {
+      setBusyDevice("");
+    }
+  };
+
+  const activeCount = devices.filter(device => device.is_active && !device.session?.revoked_at).length;
+
+  return (
+    <section style={{ ...cardStyle, marginTop: 18 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <div>
+          <h3 style={{ margin: 0, color: "var(--text-primary, #172033)" }}>Device licensing</h3>
+          <p style={{ margin: "5px 0 0", color: "var(--text-muted, #667085)", fontSize: 12 }}>
+            Active devices: {activeCount} / {Number(deviceLimit) || 1}. Revoking a device blocks its next cloud write.
+          </p>
+        </div>
+        <button type="button" onClick={refresh} disabled={!online || loading} style={{
+          border: "1px solid var(--border-color, #d8dee8)", borderRadius: 9,
+          padding: "8px 11px", background: "transparent", color: "var(--text-primary, #172033)",
+          cursor: loading ? "wait" : "pointer"
+        }}>{loading ? "Loading…" : "Refresh devices"}</button>
+      </div>
+      {error ? <p role="alert" style={{ margin: 0, color: "#b42318" }}>{error}</p> : null}
+      {notice ? <p role="status" style={{ margin: 0, color: "#067647" }}>{notice}</p> : null}
+      {!loading && !devices.length ? <p style={{ margin: 0, color: "var(--text-muted, #667085)" }}>No device registrations yet.</p> : null}
+      {devices.map(device => {
+        const active = device.is_active && !device.session?.revoked_at;
+        return (
+          <div key={device.device_id} style={{
+            display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12,
+            flexWrap: "wrap", padding: "12px 0", borderTop: "1px solid var(--border-color, #e1e6ee)"
+          }}>
+            <div style={{ minWidth: 0 }}>
+              <strong style={{ color: "var(--text-primary, #172033)" }}>{device.device_name || "Web browser"}</strong>
+              <div style={{ color: "var(--text-muted, #667085)", fontSize: 11, overflowWrap: "anywhere" }}>
+                {device.device_id} · Last active: {dateLabel(device.session?.last_seen_at || device.last_seen_at)}
+              </div>
+              <div style={{ color: active ? "#067647" : "#b42318", fontSize: 12 }}>
+                {active ? "Active" : "Revoked / inactive"}
+              </div>
+            </div>
+            {active ? (
+              <button type="button" onClick={() => revoke(device)} disabled={!online || Boolean(busyDevice)} style={{
+                border: "1px solid #fda29b", borderRadius: 8, padding: "8px 10px",
+                background: "transparent", color: "#b42318", cursor: "pointer"
+              }}>{busyDevice === device.device_id ? "Revoking…" : "Revoke device"}</button>
+            ) : null}
+          </div>
+        );
+      })}
+    </section>
+  );
 }
 
 export default function PlatformAdmin({ online = true }) {
@@ -234,6 +323,17 @@ export default function PlatformAdmin({ online = true }) {
             <p style={{ margin: "-6px 0 0", color: "var(--text-muted, #667085)", fontSize: 12 }}>
               Current status: {selected.subscription?.status || "No subscription record"} · Paid expiry: {dateLabel(selected.subscription?.current_period_ends_at)}
             </p>
+          ) : null;
+        })() : null}
+
+        {selectedBusinessId ? (() => {
+          const selected = businesses.find(item => item.id === selectedBusinessId);
+          return selected ? (
+            <DeviceManagement
+              businessId={selectedBusinessId}
+              deviceLimit={selected.subscription?.max_devices}
+              online={online}
+            />
           ) : null;
         })() : null}
 
