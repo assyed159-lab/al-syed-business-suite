@@ -1,0 +1,80 @@
+-- Verify audited manual payment approval, safe extension, and RLS on disposable PostgreSQL.
+begin;
+
+insert into auth.users(id, raw_user_meta_data, email_confirmed_at)
+values ('40000000-0000-4000-8000-000000000001', '{}', now());
+insert into public.business_groups(id,name)
+values ('40000000-0000-4000-8000-000000000001','Payment Test Group');
+insert into public.businesses(id,name,group_id)
+values ('40000000-0000-4000-8000-000000000001','Payment Test Shop','40000000-0000-4000-8000-000000000001');
+insert into public.business_group_members(group_id,user_id,role)
+values ('40000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','owner');
+insert into public.business_members(business_id,user_id,role)
+values ('40000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','admin');
+insert into public.business_subscriptions(business_id,plan_code,status,trial_started_at,trial_ends_at,max_devices)
+values ('40000000-0000-4000-8000-000000000001','trial','trialing',now(),now()+interval '14 days',1);
+
+set local role service_role;
+do $$
+declare
+  v_payment_id uuid;
+  v_first_end timestamptz;
+  v_second_start timestamptz;
+  v_second_end timestamptz;
+begin
+  v_payment_id := public.approve_platform_subscription_payment(
+    '40000000-0000-4000-8000-000000000001','basic',2500,'cash',null,30,
+    '40000000-0000-4000-8000-000000000001'
+  );
+  if v_payment_id is null then raise exception 'First approved payment did not return an ID'; end if;
+  select current_period_ends_at into v_first_end from public.business_subscriptions
+  where business_id='40000000-0000-4000-8000-000000000001';
+  if not exists(select 1 from public.business_subscriptions where business_id='40000000-0000-4000-8000-000000000001' and status='active' and plan_code='basic') then
+    raise exception 'First approved payment did not activate the subscription';
+  end if;
+
+  perform public.approve_platform_subscription_payment(
+    '40000000-0000-4000-8000-000000000001','pro',5000,'jazzcash','JZ-TEST-002',30,
+    '40000000-0000-4000-8000-000000000001'
+  );
+  select current_period_starts_at,current_period_ends_at into v_second_start,v_second_end
+  from public.business_subscriptions where business_id='40000000-0000-4000-8000-000000000001';
+  if v_second_start is distinct from v_first_end then raise exception 'Renewal must extend from the current paid expiry'; end if;
+  if v_second_end < v_first_end + interval '29 days 23 hours' then raise exception 'Renewal duration was not applied'; end if;
+  if (select count(*) from public.business_subscription_payments where business_id='40000000-0000-4000-8000-000000000001')<>2 then
+    raise exception 'Payment audit rows are missing';
+  end if;
+  begin
+    perform public.approve_platform_subscription_payment(
+      '40000000-0000-4000-8000-000000000001','basic',0,'cash',null,30,
+      '40000000-0000-4000-8000-000000000001'
+    );
+    raise exception 'Invalid amount was accepted';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform public.approve_platform_subscription_payment(
+      '40000000-0000-4000-8000-000000000001','basic',1000,'bank_transfer','',30,
+      '40000000-0000-4000-8000-000000000001'
+    );
+    raise exception 'Bank payment without a reference was accepted';
+  exception when invalid_parameter_value then null; end;
+end $$;
+
+reset role;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',true);
+set local role authenticated;
+do $$
+begin
+  if (select count(*) from public.business_subscription_payments where business_id='40000000-0000-4000-8000-000000000001')<>2 then
+    raise exception 'Business owner cannot read approved payment history';
+  end if;
+  begin
+    delete from public.business_subscription_payments;
+    raise exception 'Business owner unexpectedly deleted payment audit';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.business_subscriptions set status='active';
+    raise exception 'Business owner unexpectedly changed subscription status';
+  exception when insufficient_privilege then null; end;
+end $$;
+rollback;

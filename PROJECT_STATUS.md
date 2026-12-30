@@ -1845,3 +1845,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - Build regression after adding the Platform Admin screen traced to replacing the PR's existing `src/supabase.js` with the main-branch version, which omitted the already-implemented `signUpBusinessOwner` export used by Login. Restored the branch's existing signup implementation and layered the new invite helper on top; exact-head build/regression checks are being rerun. No production deployment occurred.
+
+
+## Manual subscription payment approval foundation candidate — 2026-12-29
+
+- Added candidate migration `20261230150000_manual_subscription_payment_approval.sql`: stores approved PKR payments with method/reference, plan, duration, approving admin and paid period; extends a still-active period from its current expiry, otherwise starts from now.
+- A single service-role-only SECURITY DEFINER RPC atomically records payment and updates subscription status/plan/period. Direct browser INSERT/UPDATE/DELETE are denied; business owners/admins can read their own payment history only.
+- Added disposable PostgreSQL tests for cash approval, JazzCash reference validation, 30-day renewal extension, payment audit and direct-write denial. CI applies this after the owner/trial and invitation-guard migrations.
+- This is a backend candidate only. It does not yet provide a UI/business selector or payment evidence review, and it does not implement automatic expiry enforcement, refunds, disputes or reconciliation. The Edge Function must verify the trusted platform-admin claim before calling this RPC. No production schema or subscriptions changed.
