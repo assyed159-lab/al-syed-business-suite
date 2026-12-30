@@ -1883,3 +1883,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - Expanded the dedicated Deno workflow path filters to include the manual subscription activation and platform business-directory Edge Functions. Changes to these security-sensitive endpoints will now trigger the Deno tests/type-checks even when the owner-invitation function itself is untouched.
 - Draft-only. Exact-head workflow and shared regression checks pending.
+
+
+- Strengthened the manual-payment PostgreSQL test to prove that an authenticated business owner cannot invoke the service-role-only payment approval RPC directly, in addition to being unable to write subscription/payment tables. The intended entry point remains the JWT-verified platform-admin Edge Function.

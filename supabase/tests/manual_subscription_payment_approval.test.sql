@@ -106,5 +106,13 @@ begin
     update public.business_subscriptions set status='active';
     raise exception 'Business owner unexpectedly changed subscription status';
   exception when insufficient_privilege then null; end;
+  begin
+    perform public.approve_platform_subscription_payment(
+      '50000000-0000-4000-8000-000000000099',
+      '40000000-0000-4000-8000-000000000001','basic',2500,'cash',null,30,
+      '40000000-0000-4000-8000-000000000001'
+    );
+    raise exception 'Authenticated role unexpectedly executed platform payment approval';
+  exception when insufficient_privilege then null; end;
 end $$;
 rollback;
