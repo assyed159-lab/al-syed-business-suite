@@ -143,8 +143,8 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, online = true
           setCheckoutRetryPending(true);
           setScanMessage("Pichla checkout confirmation pending hai. Original request restore kar di gayi hai; duplicate sale se bachne ke liye pehle retry karein.");
         }
-        if (!session.online) {
-          throw new Error("POS checkout ke liye active internet aur Supabase login zaroori hai. Local checkout band hai taa-ke stock mismatch na ho.");
+        if (!online || !session.online) {
+          throw new Error("Cloud unavailable. Verified cached catalogue load karne ki koshish ki ja rahi hai.");
         }
         if (!branchId) throw new Error("Pehle active business branch select karein.");
         const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
@@ -173,7 +173,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, online = true
         setCloudStatus("ready");
       } catch (error) {
         if (!active) return;
-        if (navigator.onLine === false && branchId) {
+        if ((!online || navigator.onLine === false) && branchId) {
           try {
             const currentSession = getCloudSessionContext();
             const snapshot = await loadVerifiedOfflinePosSnapshot({
@@ -204,7 +204,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, online = true
     })();
 
     return () => { active = false; };
-  }, [branchId, branchIsDefault]);
+  }, [branchId, branchIsDefault, online]);
 
   useEffect(() => {
     let active = true;
