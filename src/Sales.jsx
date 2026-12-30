@@ -155,6 +155,102 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const activeBranchIdRef = useRef(branchId);
   activeBranchIdRef.current = branchId;
 
+  async function syncPendingOfflineSales({ refreshCatalog = false } = {}) {
+    if (!OFFLINE_POS_CHECKOUT_ENABLED || offlineSyncInFlightRef.current) return null;
+    const session = getCloudSessionContext();
+    if (!navigator.onLine || !session.online || !session.businessId || !session.userId || !branchId) return null;
+    offlineSyncInFlightRef.current = true;
+    try {
+      const expectedContext = { businessId: session.businessId, branchId, userId: session.userId };
+      const summary = await syncOfflinePosOutbox({
+        expectedContext,
+        getCurrentContext: () => {
+          const current = getCloudSessionContext();
+          return { ...current, branchId: activeBranchIdRef.current, online: navigator.onLine === true && current.online === true };
+        },
+        isOnline: navigator.onLine === true,
+        listSales: listOfflineSales,
+        updateSaleStatus: updateOfflineSaleStatus,
+        commitSale: commitOfflinePosSale
+      });
+      const currentAfterReplay = getCloudSessionContext();
+      if (activeBranchIdRef.current !== branchId || currentAfterReplay.businessId !== session.businessId || currentAfterReplay.userId !== session.userId) return summary;
+      const rows = await listOfflineSales(expectedContext);
+      setOfflineRecoverySales(rows);
+      setOfflineRecoveryStatus("ready");
+      if (summary.synced > 0 || refreshCatalog) {
+        const [cloudProducts, cloudCustomers, vouchers, settings] = await Promise.all([
+          getCloudBranchProducts(branchId),
+          getCloudBranchCustomers(branchId),
+          getCloudBranchVouchers(branchId),
+          getCloudBusinessSettings()
+        ]);
+        const current = getCloudSessionContext();
+        if (activeBranchIdRef.current === branchId && current.businessId === session.businessId && current.userId === session.userId && navigator.onLine) {
+          const posTaxSettings = {
+            enabled: settings?.taxEnabled === true,
+            rate: Number(settings?.taxRate || 0),
+            label: String(settings?.taxLabel || "Tax"),
+            mode: settings?.taxMode === "inclusive" ? "inclusive" : "exclusive"
+          };
+          setProducts(cloudProducts);
+          setCustomers(cloudCustomers);
+          setCloudVouchers(vouchers);
+          setBusinessTaxSettings({
+            taxEnabled: posTaxSettings.enabled,
+            taxRate: posTaxSettings.rate,
+            taxLabel: posTaxSettings.label,
+            taxMode: posTaxSettings.mode
+          });
+          setCloudStatus("ready");
+          await cacheVerifiedOfflinePosSnapshot({
+            expectedContext: session,
+            currentContext: current,
+            branchId,
+            products: cloudProducts,
+            customers: cloudCustomers,
+            posTaxSettings
+          });
+        }
+      }
+      if (summary.synced > 0) {
+        window.dispatchEvent(new Event("salesUpdated"));
+        setScanMessage(summary.synced + " offline sale(s) cloud mein confirm ho gayi hain.");
+      } else if (summary.conflicts > 0) {
+        setScanMessage(summary.conflicts + " offline sale(s) ko review chahiye. Conflict record delete nahi hua.");
+      } else if (summary.retryable > 0) {
+        setScanMessage("Internet request temporary fail hui. Offline sales queue mein safe hain; reconnect par retry hoga.");
+      }
+      return summary;
+    } catch (error) {
+      console.warn("Offline POS replay paused:", error);
+      setScanMessage(error?.message || "Offline sales sync abhi complete nahi hui.");
+      return null;
+    } finally {
+      offlineSyncInFlightRef.current = false;
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    const handleOnline = () => {
+      if (active) {
+        setSplitTenderEnabled(false);
+        setOfflineSplitTenderEnabled(false);
+        syncPendingOfflineSales({ refreshCatalog: true });
+      }
+    };
+    const handleOffline = () => setCloudStatus(current => current === "ready" ? "offline-ready" : current);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    if (cloudStatus === "ready") syncPendingOfflineSales();
+    return () => {
+      active = false;
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [branchId, branchIsDefault, cloudStatus]);
+
   useEffect(() => {
     let active = true;
     setCloudStatus("loading");
