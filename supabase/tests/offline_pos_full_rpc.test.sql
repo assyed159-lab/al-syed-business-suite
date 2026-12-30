@@ -24,6 +24,7 @@ declare
 begin
   v_payload := jsonb_build_object(
     'branch_id', v_branch,
+    'expected_tax_settings', jsonb_build_object('enabled', false, 'rate', 0, 'label', 'Tax', 'mode', 'exclusive'),
     'received', 200,
     'payment_method', 'cash',
     'items', jsonb_build_array(jsonb_build_object(
@@ -113,7 +114,7 @@ begin
   begin
     perform public.commit_offline_pos_sale(
       v_business, '99999999-9999-4999-8999-999999999999',
-      jsonb_build_object('branch_id',v_branch,'items',jsonb_build_array(
+      jsonb_build_object('branch_id',v_branch,'expected_tax_settings',jsonb_build_object('enabled',false,'rate',0,'label','Tax','mode','exclusive'),'items',jsonb_build_array(
         jsonb_build_object('product_id',v_product,'quantity',5,'expected_unit_price',120),
         jsonb_build_object('product_id',v_product,'quantity',5,'expected_unit_price',120)
       ))
