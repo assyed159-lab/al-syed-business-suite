@@ -1940,3 +1940,6 @@ POS tax accounting review checkpoint — 2026-12-30
 - New test commit: `cc67b018b9eb65be400abacf077a8d83315379b9`.
 - Exact-head GitHub Actions run `52741421894` completed successfully on commit `cc67b018b9eb65be400abacf077a8d83315379b9`: disposable PostgreSQL fixture preparation, both tax migrations, migration/schema assertions, and the complete checkout/return/exchange transaction behavior suite all passed, including the new inclusive-tax exchange scenario.
 - No production migration, sales/stock/ledger data, RLS, Auth, or Edge Function was changed. Production release remains blocked pending fresh exact-head PostgreSQL behavior tests and explicit owner approval.
+
+
+- Mainline documentation reconciliation: merge commit `b176040751564bf15b09b5dbdfba3acbd1378179` includes current main as a parent and preserves the tax-accounting review checkpoint. The only mainline file changed since the previous branch base was `PROJECT_STATUS.md`; no application or migration code was overwritten. Fresh exact-head checks are required for this merged history.
