@@ -843,7 +843,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           networkOnline: false
         });
         if (!snapshot) throw new Error("Offline stock snapshot 24 ghantay se purana hai ya available nahi. Internet reconnect karein.");
-        const tax = snapshot.posTaxSettings || { enabled: false, rate: 0, label: "Tax", mode: "exclusive" };
+        if (!snapshot.posTaxSettings || typeof snapshot.posTaxSettings.enabled !== "boolean") {
+          throw new Error("Cached POS tax settings missing hain. Online reconnect karke stock aur tax settings refresh karein.");
+        }
+        const tax = snapshot.posTaxSettings;
         if (tax.enabled === true) {
           throw new Error("Is shop par POS tax enabled hai. Tax-aware offline checkout tab tak band rahega jab tak tax settings aur POS tax workflow ki live acceptance complete na ho.");
         }
