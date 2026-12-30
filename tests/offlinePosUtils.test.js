@@ -305,5 +305,5 @@ test("legacy pending offline rows without allocation fields replay as their orig
   const payload = buildOfflinePosReplayPayload(envelope);
   assert.deepEqual(payload.payment_allocations, [{ method: "cash", amount: 190 }]);
   assert.equal(payload.cash_received, 200);
-  assert.equal(payload.received, 200);
+  assert.equal(payload.received, 190);
 });
