@@ -240,7 +240,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         syncPendingOfflineSales({ refreshCatalog: true });
       }
     };
-    const handleOffline = () => setCloudStatus(current => current === "ready" ? "offline-ready" : current);
+    const handleOffline = () => { setSplitTenderEnabled(false); setCloudStatus(current => current === "ready" ? "offline-ready" : current); };
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     if (cloudStatus === "ready") syncPendingOfflineSales();
