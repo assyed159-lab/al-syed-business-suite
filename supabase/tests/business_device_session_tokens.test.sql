@@ -97,6 +97,37 @@ begin
 end $$;
 reset role;
 
+-- An already activated device can still sign in after expiry for billing recovery,
+-- but no new device can be activated and operational writes remain entitlement-blocked.
+update public.business_subscriptions
+set status='active', current_period_ends_at=now()-interval '1 second'
+where business_id='80000000-0000-4000-8000-000000000001';
+select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000001',true);
+set local role authenticated;
+do $
+declare v_result jsonb; v_blocked boolean;
+begin
+  v_result := public.activate_business_device(
+    '80000000-0000-4000-8000-000000000001',
+    '81000000-0000-4000-8000-000000000001',
+    'Owner browser'
+  );
+  if coalesce((v_result->>'reused')::boolean,false) is not true then
+    raise exception 'Expired subscription blocked an existing device recovery sign-in';
+  end if;
+  v_blocked := false;
+  begin
+    perform public.activate_business_device(
+      '80000000-0000-4000-8000-000000000001',
+      '81000000-0000-4000-8000-000000000002',
+      'New browser'
+    );
+  exception when sqlstate 'P0001' then v_blocked := true;
+  end;
+  if not v_blocked then raise exception 'Expired subscription allowed a new device slot'; end if;
+end $;
+reset role;
+
 select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000001',true);
 set local role authenticated;
 select public.deactivate_business_device(
