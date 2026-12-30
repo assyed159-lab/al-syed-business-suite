@@ -333,10 +333,30 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 
   async function refreshProducts() {
     try {
-      const latest = await getCloudBranchProducts(branchId);
+      const expectedContext = getCloudSessionContext();
+      const [latest, taxSettings] = await Promise.all([
+        getCloudBranchProducts(branchId),
+        getCloudPosTaxSettings()
+      ]);
+      const currentContext = getCloudSessionContext();
+      if (activeBranchIdRef.current !== branchId ||
+          currentContext.businessId !== expectedContext.businessId ||
+          currentContext.userId !== expectedContext.userId) {
+        setScanMessage("Shop ya branch change hui; refreshed data active screen par apply nahi kiya.");
+        return;
+      }
       setProducts(latest);
+      setPosTaxSettings(taxSettings);
+      await cacheVerifiedOfflinePosSnapshot({
+        expectedContext,
+        currentContext,
+        branchId,
+        products: latest,
+        customers,
+        posTaxSettings: taxSettings
+      });
       setCloudStatus("ready");
-      setScanMessage("Cloud inventory refreshed.");
+      setScanMessage("Cloud inventory aur offline tax snapshot refreshed.");
     } catch (error) {
       setCloudStatus("error");
       setScanMessage(error?.message || "Cloud inventory refresh failed.");
