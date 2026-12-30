@@ -1,3 +1,5 @@
+import { calculatePosTaxTotals, calculateSplitTender } from "./posTaxSplitTenderUtils.js";
+
 const EXPORT_FORMAT = "al-syed-offline-pos-recovery";
 const EXPORT_VERSION = 1;
 const PAYMENT_METHODS = new Set(["cash", "card", "jazzcash", "easypaisa", "bank", "other"]);
@@ -60,7 +62,8 @@ export function createOfflineRecoveryExport({
         amounts.subtotal < 0 || amounts.discount < 0 ||
         amounts.discount > amounts.subtotal || amounts.total < 0 ||
         amounts.received < 0 ||
-        Math.round(amounts.total * 100) > Math.round((amounts.subtotal - amounts.discount) * 100)) {
+        (schemaVersion === 1 &&
+          Math.round(amounts.total * 100) > Math.round((amounts.subtotal - amounts.discount) * 100))) {
       throw new Error("Recovery export mein sale amounts durust nahi.");
     }
     const calculatedSubtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
@@ -72,6 +75,66 @@ export function createOfflineRecoveryExport({
     const paymentMethod = paymentMethodInput === "bank transfer" ? "bank" : paymentMethodInput;
     if (!PAYMENT_METHODS.has(paymentMethod)) {
       throw new Error("Recovery export mein payment method supported nahi.");
+    }
+
+    let versionTwoDetails = {};
+    if (schemaVersion === 2) {
+      const settings = sale.sale.taxSettings;
+      if (!settings || typeof settings.enabled !== "boolean" ||
+          !Number.isFinite(Number(settings.rate)) || Number(settings.rate) < 0 || Number(settings.rate) > 100 ||
+          typeof settings.label !== "string" || settings.label.length > 40 ||
+          !["inclusive", "exclusive"].includes(settings.mode)) {
+        throw new Error("Recovery export mein tax quote settings durust nahi.");
+      }
+      const taxTotals = calculatePosTaxTotals({
+        subtotal: amounts.subtotal,
+        discount: amounts.discount,
+        enabled: settings.enabled,
+        rate: Number(settings.rate),
+        label: settings.label,
+        mode: settings.mode
+      });
+      const taxableBase = Number(sale.sale.taxableBase);
+      const taxAmount = Number(sale.sale.taxAmount);
+      if (!Number.isFinite(taxableBase) || !Number.isFinite(taxAmount) ||
+          Math.round(taxTotals.total * 100) !== Math.round(amounts.total * 100) ||
+          Math.round(taxTotals.taxableBase * 100) !== Math.round(taxableBase * 100) ||
+          Math.round(taxTotals.taxAmount * 100) !== Math.round(taxAmount * 100)) {
+        throw new Error("Recovery export mein tax total saved quote se match nahi karta.");
+      }
+      if (!Array.isArray(sale.sale.paymentAllocations)) {
+        throw new Error("Recovery export mein payment allocations missing hain.");
+      }
+      const cashReceived = Number(sale.sale.cashReceived);
+      const tender = calculateSplitTender({
+        total: amounts.total,
+        allocations: sale.sale.paymentAllocations,
+        cashReceived
+      });
+      if (Math.round(tender.applied * 100) !== Math.round(amounts.received * 100)) {
+        throw new Error("Recovery export mein received amount payment allocations se match nahi karta.");
+      }
+      const expectedMethod = tender.allocations.length === 1
+        ? tender.allocations[0].method
+        : tender.allocations.length > 1 ? "other" : paymentMethod;
+      if (expectedMethod !== paymentMethod) {
+        throw new Error("Recovery export mein payment method aur allocations match nahi karte.");
+      }
+      versionTwoDetails = {
+        taxableBase,
+        taxAmount,
+        taxSettings: {
+          enabled: settings.enabled,
+          rate: Number(settings.rate),
+          label: settings.label,
+          mode: settings.mode
+        },
+        paymentAllocations: tender.allocations.map(entry => ({
+          method: entry.method,
+          amount: entry.amount
+        })),
+        cashReceived: tender.cashReceived
+      };
     }
 
     return {
@@ -86,6 +149,7 @@ export function createOfflineRecoveryExport({
         customerPhone: sale.sale.customerPhone || null,
         items,
         ...amounts,
+        ...versionTwoDetails,
         paymentMethod
       }
     };
