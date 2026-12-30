@@ -405,3 +405,42 @@ test("offline recovery payment summary remains compatible with legacy single-cas
   assert.equal(summary.cashReceived, 200);
   assert.equal(summary.change, 10);
 });
+
+
+test("offline replay confirms an in-flight sale only against its original shop and pauses the next sale after account switch", async () => {
+  const { syncOfflinePosOutbox } = await import("../src/offlinePosSync.js");
+  const first = createOfflineSaleEnvelope(validSale, { id: uuid });
+  const second = createOfflineSaleEnvelope(validSale, {
+    id: "8f14e45f-ea3d-4b4a-9f2d-123456789001"
+  });
+  let active = { businessId: "business-1", branchId: "branch-1", userId: "user-1", online: true };
+  const updates = [];
+  const commits = [];
+  const result = await syncOfflinePosOutbox({
+    expectedContext: { businessId: "business-1", branchId: "branch-1", userId: "user-1" },
+    getCurrentContext: () => active,
+    isOnline: true,
+    listSales: async () => [first, second],
+    updateSaleStatus: async (scope, update) => updates.push({ scope, update }),
+    commitSale: async args => {
+      commits.push(args);
+      assert.equal(args.businessId, "business-1");
+      active = { businessId: "business-2", branchId: "branch-9", userId: "user-2", online: true };
+      return { success: true, sale_id: "sale-original-shop", invoice_number: "INV-ORIGINAL" };
+    }
+  });
+
+  assert.deepEqual(result, {
+    synced: 1, conflicts: 0, retryable: 0, stopped: "identity-changed"
+  });
+  assert.equal(commits.length, 1);
+  assert.equal(updates.length, 2);
+  assert.deepEqual(updates[1], {
+    scope: {
+      id: uuid, businessId: "business-1", branchId: "branch-1", userId: "user-1"
+    },
+    update: {
+      status: "synced", serverSaleId: "sale-original-shop", invoiceNumber: "INV-ORIGINAL"
+    }
+  });
+});
