@@ -53,6 +53,7 @@ export default function PlatformAdmin({ online = true }) {
   const [paymentError, setPaymentError] = useState("");
   const [paymentSuccess, setPaymentSuccess] = useState("");
   const [paymentRequestId, setPaymentRequestId] = useState("");
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
 
   async function refreshBusinesses() {
     if (!online) return;
@@ -120,6 +121,10 @@ export default function PlatformAdmin({ online = true }) {
       setPaymentError("Pehle shop select karein.");
       return;
     }
+    if (!paymentConfirmed) {
+      setPaymentError("Payment receive aur verify hone ki confirmation zaroori hai.");
+      return;
+    }
     setPaymentBusy(true);
     try {
       const requestId = paymentRequestId || createCloudIdempotencyKey();
@@ -138,6 +143,7 @@ export default function PlatformAdmin({ online = true }) {
         `Payment approved. Reference ID: ${result.paymentId || "saved"} · Active until: ${dateLabel(expiry)}`
       );
       setPaymentRequestId("");
+      setPaymentConfirmed(false);
       await refreshBusinesses();
     } catch (error) {
       // Keep the same request ID after uncertain failures so retry cannot double-extend a subscription.
@@ -278,6 +284,10 @@ export default function PlatformAdmin({ online = true }) {
         )}
         {paymentError ? <p role="alert" style={{ margin: 0, color: "#b42318" }}>{paymentError}</p> : null}
         {paymentSuccess ? <p role="status" style={{ margin: 0, color: "#067647" }}>{paymentSuccess}</p> : null}
+        <label style={{ display: "flex", alignItems: "flex-start", gap: 9, color: "var(--text-primary, #172033)", lineHeight: 1.5 }}>
+          <input type="checkbox" checked={paymentConfirmed} onChange={event => setPaymentConfirmed(event.target.checked)} />
+          Main tasdeeq karta/karti hoon ke payment waqai receive aur verify ho chuki hai.
+        </label>
         <button type="submit" disabled={paymentBusy || !online || !selectedBusinessId || !businesses.length} style={{
           border: 0, borderRadius: 10, padding: "13px 16px",
           background: paymentBusy || !online || !selectedBusinessId ? "#98a2b3" : "var(--primary-color, #155eef)",
