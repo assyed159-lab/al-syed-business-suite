@@ -6,6 +6,7 @@ import {
   getBusinessDeviceLicenses,
   revokeBusinessDeviceLicense,
   inviteBusinessOwner,
+  provisionExistingBusinessOwner,
   setPlatformBusinessStatus,
 } from "./supabase.js";
 
@@ -129,6 +130,13 @@ export default function PlatformAdmin({ online = true }) {
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteError, setInviteError] = useState("");
   const [inviteSuccess, setInviteSuccess] = useState("");
+  const [existingOwnerEmail, setExistingOwnerEmail] = useState("");
+  const [existingOwnerName, setExistingOwnerName] = useState("");
+  const [existingOwnerBusinessName, setExistingOwnerBusinessName] = useState("");
+  const [existingOwnerRequestId, setExistingOwnerRequestId] = useState("");
+  const [existingOwnerBusy, setExistingOwnerBusy] = useState(false);
+  const [existingOwnerError, setExistingOwnerError] = useState("");
+  const [existingOwnerSuccess, setExistingOwnerSuccess] = useState("");
 
   const [businesses, setBusinesses] = useState([]);
   const [businessLoading, setBusinessLoading] = useState(false);
@@ -199,6 +207,39 @@ export default function PlatformAdmin({ online = true }) {
       setInviteError(error?.message || "Owner invitation nahi bheji ja saki.");
     } finally {
       setInviteBusy(false);
+    }
+  }
+
+  async function handleExistingOwnerProvision(event) {
+    event.preventDefault();
+    setExistingOwnerError("");
+    setExistingOwnerSuccess("");
+    if (!online) {
+      setExistingOwnerError("Shop registration ke liye internet connection zaroori hai.");
+      return;
+    }
+    setExistingOwnerBusy(true);
+    try {
+      const requestId = existingOwnerRequestId || createCloudIdempotencyKey();
+      setExistingOwnerRequestId(requestId);
+      const result = await provisionExistingBusinessOwner({
+        requestId,
+        email: existingOwnerEmail,
+        ownerName: existingOwnerName,
+        businessName: existingOwnerBusinessName,
+      });
+      setExistingOwnerSuccess(result?.message || "Existing owner ke liye shop register ho gayi.");
+      setExistingOwnerRequestId("");
+      setExistingOwnerEmail("");
+      setExistingOwnerName("");
+      setExistingOwnerBusinessName("");
+      await refreshBusinesses();
+      if (result?.businessId) setSelectedBusinessId(result.businessId);
+    } catch (error) {
+      // Keep the same request ID after an uncertain response so a retry cannot create a duplicate shop.
+      setExistingOwnerError(error?.message || "Existing owner ki shop register nahi ho saki.");
+    } finally {
+      setExistingOwnerBusy(false);
     }
   }
 
@@ -314,6 +355,43 @@ export default function PlatformAdmin({ online = true }) {
           color: "#fff", fontWeight: 700, fontSize: 15, cursor: inviteBusy || !online ? "not-allowed" : "pointer"
         }}>
           {inviteBusy ? "Invitation bheji ja rahi hai…" : "Send Owner Invitation"}
+        </button>
+      </form>
+
+      <form onSubmit={handleExistingOwnerProvision} style={cardStyle}>
+        <div>
+          <h2 style={{ margin: 0, color: "var(--text-primary, #172033)" }}>Register shop for an existing owner</h2>
+          <p style={{ margin: "6px 0 0", color: "var(--text-muted, #667085)", lineHeight: 1.5, fontSize: 13 }}>
+            Cash customer ka pehle se confirmed Al Syed account ho to usi login ke saath nayi shop attach karein. Is route par free trial dobara nahi milega; neeche verified payment record karke shop activate karein.
+          </p>
+        </div>
+        <label style={labelStyle}>
+          Existing owner email (verified account)
+          <input required type="email" maxLength={254} autoComplete="email"
+            value={existingOwnerEmail} onChange={event => setExistingOwnerEmail(event.target.value)}
+            placeholder="registered.owner@example.com" style={fieldStyle} />
+        </label>
+        <label style={labelStyle}>
+          Owner ka naam
+          <input required minLength={2} maxLength={120}
+            value={existingOwnerName} onChange={event => setExistingOwnerName(event.target.value)}
+            placeholder="Owner full name" style={fieldStyle} />
+        </label>
+        <label style={labelStyle}>
+          New shop / business name
+          <input required minLength={2} maxLength={120}
+            value={existingOwnerBusinessName} onChange={event => setExistingOwnerBusinessName(event.target.value)}
+            placeholder="Customer shop name" style={fieldStyle} />
+        </label>
+        {existingOwnerError ? <p role="alert" style={{ margin: 0, color: "#b42318" }}>{existingOwnerError}</p> : null}
+        {existingOwnerSuccess ? <p role="status" style={{ margin: 0, color: "#067647" }}>{existingOwnerSuccess}</p> : null}
+        <button type="submit" disabled={existingOwnerBusy || !online} style={{
+          border: 0, borderRadius: 10, padding: "13px 16px",
+          background: existingOwnerBusy || !online ? "#98a2b3" : "var(--primary-color, #155eef)",
+          color: "#fff", fontWeight: 700, fontSize: 15,
+          cursor: existingOwnerBusy || !online ? "not-allowed" : "pointer"
+        }}>
+          {existingOwnerBusy ? "Shop register ho rahi hai…" : "Register Existing Owner Shop"}
         </button>
       </form>
 
