@@ -1813,3 +1813,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Owner registration UI integration candidate: added a login/register mode to the current login screen and a validated `signUpBusinessOwner` Auth signup request. The request supplies only display/business onboarding metadata; the database trigger assigns roles and provisions the tenant after verified email. This UI is in the Draft PR with the un-applied migration, so it is not live. It must ship atomically with the reviewed migration; do not deploy the UI alone.
 
 - Owner registration UI + advisory-lock integration exact-head checkpoint: commit `c534b6e0fbe5083b852724c1e29b041a2d7c3b65` completed **11/11 checks successfully**, including the Vite production build, owner-registration PostgreSQL integration, offline reconciliation, and shared regression workflows. UI remains draft-only and must ship atomically with the owner migration; no production deployment.
+
+
+## Secure Super Admin owner invitation endpoint candidate — 2026-12-30
+
+- Added a draft Supabase Edge Function at `supabase/functions/admin-invite-business-owner/` for the future Super Admin workspace. It validates the caller's bearer token with Supabase Auth `getUser`, then requires the trusted server-issued `app_metadata.platform_admin === true` claim. Browser-supplied roles, `user_metadata`, and request fields cannot grant admin access.
+- The service-role key is read only from the Edge Function environment. The function sends an owner invitation with the locked Al Syed Group metadata; tenant roles and the 14-day trial remain assigned by the database trigger only after email confirmation.
+- Added input/claim unit tests. The endpoint intentionally does not accept subscription duration, active/paid status, device count, or payment status. Manual cash activation, audited payment approval, expiry enforcement, device licensing, and invitation rate limiting/audit logging remain incomplete.
+- This function is draft-only and is not deployed or wired to the frontend. Required Auth redirect allowlist and platform-admin claim provisioning must be reviewed. Production schema/Auth/secrets remain unchanged.
+- Exact-head verification is pending for the new endpoint commit; do not treat it as deployable until Deno tests, type-check, full PR checks, disposable Supabase integration, and security review pass.

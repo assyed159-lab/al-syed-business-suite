@@ -1,0 +1,28 @@
+name: Owner Admin Edge Function Check
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "supabase/functions/admin-invite-business-owner/**"
+      - ".github/workflows/owner-admin-function-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  owner-admin-function:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test authorization and input validation helpers
+        run: deno test supabase/functions/admin-invite-business-owner/security.test.ts
+      - name: Type-check Edge Function
+        run: deno check supabase/functions/admin-invite-business-owner/index.ts
