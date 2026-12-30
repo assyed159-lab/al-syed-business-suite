@@ -1874,3 +1874,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - Follow-up correction: the first attempt to add the fixture's JWT-role helper accidentally altered SQL dollar-quoting and the next disposable fixture run failed before migrations. Restored both `auth.uid()` and `auth.role()` function dollar quotes, then expanded the shop-status test to cover a still-paid shop as well as a live trial and expired subscription.
 - Latest code/test head is now `1d5e96c730d28d01eff499812f352fb34d1aa50b`. A fresh full workflow set has been queued for this exact head; results are pending. Earlier build, UI, and Deno checks were green on the immediately preceding head, not a substitute for this exact-head run.
+
+
+- The corrected PostgreSQL run passed the fixture and migration setup but exposed a test-fixture omission: the paid-shop row was marked active without a future `current_period_ends_at`. Added an explicit 15-day paid period to the test data; this is a fixture correction, not a change to entitlement logic. Latest rerun must verify paid reactivation and unchanged expiry on the exact new head.
