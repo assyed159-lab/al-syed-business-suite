@@ -97,6 +97,84 @@ begin
 end $$;
 reset role;
 
+-- A second staff account may reuse the same already-licensed browser installation.
+-- Its token replaces the previous user binding; switching back must re-enroll and
+-- restore the first user's token before that user's writes are accepted again.
+select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000002',true);
+set local role authenticated;
+do $staff_reuses_existing_device$
+declare v_result jsonb;
+begin
+  v_result := public.activate_business_device(
+    '80000000-0000-4000-8000-000000000001',
+    '81000000-0000-4000-8000-000000000001',
+    'Shared shop browser'
+  );
+  if coalesce((v_result->>'reused')::boolean,false) is not true then
+    raise exception 'Staff could not reuse an already activated shared browser';
+  end if;
+end $staff_reuses_existing_device$;
+reset role;
+
+update public.business_device_tokens
+set user_id='80000000-0000-4000-8000-000000000002',
+    token_hash=public.hash_business_device_token('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'),
+    revoked_at=null
+where business_id='80000000-0000-4000-8000-000000000001'
+  and device_id='81000000-0000-4000-8000-000000000001';
+
+select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000002',true);
+select set_config('request.headers','{"x-client-info":"al-syed-business-suite; device-token=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}',true);
+set local role authenticated;
+insert into public.device_session_token_probe(business_id)
+values ('80000000-0000-4000-8000-000000000001');
+
+do $previous_user_token_is_rejected$
+declare v_blocked boolean;
+begin
+  v_blocked := false;
+  perform set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000001',true);
+  perform set_config('request.headers','{"x-client-info":"al-syed-business-suite; device-token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}',true);
+  begin
+    insert into public.device_session_token_probe(business_id)
+    values ('80000000-0000-4000-8000-000000000001');
+  exception when sqlstate 'P0001' then v_blocked := true;
+  end;
+  if not v_blocked then raise exception 'Previous user token remained valid after shared-browser account switch'; end if;
+end $previous_user_token_is_rejected$;
+reset role;
+
+-- Simulate the first user signing back into the same browser and receiving a fresh binding.
+select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000001',true);
+set local role authenticated;
+do $owner_reenrolls_shared_device$
+declare v_result jsonb;
+begin
+  v_result := public.activate_business_device(
+    '80000000-0000-4000-8000-000000000001',
+    '81000000-0000-4000-8000-000000000001',
+    'Shared shop browser'
+  );
+  if coalesce((v_result->>'reused')::boolean,false) is not true then
+    raise exception 'Owner could not reuse the shared browser device slot';
+  end if;
+end $owner_reenrolls_shared_device$;
+reset role;
+
+update public.business_device_tokens
+set user_id='80000000-0000-4000-8000-000000000001',
+    token_hash=public.hash_business_device_token('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+    revoked_at=null
+where business_id='80000000-0000-4000-8000-000000000001'
+  and device_id='81000000-0000-4000-8000-000000000001';
+
+select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000001',true);
+select set_config('request.headers','{"x-client-info":"al-syed-business-suite; device-token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}',true);
+set local role authenticated;
+insert into public.device_session_token_probe(business_id)
+values ('80000000-0000-4000-8000-000000000001');
+reset role;
+
 -- An already activated device can still sign in after expiry for billing recovery,
 -- but no new device can be activated and operational writes remain entitlement-blocked.
 update public.business_subscriptions
