@@ -1,0 +1,32 @@
+name: Offline POS Snapshot Privacy Check
+
+on:
+  pull_request:
+    branches:
+      - main
+      - integration/offline-pos-atomic-replay-main-20261230
+    paths:
+      - "src/offlinePosSnapshotSync.js"
+      - "tests/offlinePosSnapshotSync.test.js"
+      - ".github/workflows/offline-pos-snapshot-privacy-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-snapshot-privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run full regression suite
+        run: npm test
+      - name: Build application
+        run: npm run build
