@@ -1147,7 +1147,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, online = true
         </div>
       </header>
       <div role="status" style={{ margin: "0 0 14px", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : cloudStatus === "offline-ready" ? "#eff6ff" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : cloudStatus === "offline-ready" ? "#1e40af" : "#9a3412", border: "1px solid " + (cloudStatus === "ready" ? "#a7f3d0" : cloudStatus === "offline-ready" ? "#bfdbfe" : "#fed7aa"), fontSize: 13 }}>
-        {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "offline-ready" ? "Offline catalogue loaded • Cached stock/customer data only. Checkout remains disabled until cloud connection returns. " + (scanMessage || "") : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
+        {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "offline-ready" ? "Offline catalogue loaded • Local checkout is queued safely on this device. Pending sales sync after cloud reconnect. " + (scanMessage || "") : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
       </div>
       {offlineRecoverySales.length > 0 && (
         <section style={{ ...cardStyle, marginBottom: 16, borderColor: "#fbbf24", background: "#fffbeb" }} aria-label="Offline sale recovery">
@@ -1160,12 +1160,17 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, online = true
             </span>
           </div>
           <p style={{ margin: "0 0 12px", color: "#78350f", fontSize: 13 }}>
-            These sales are saved on this device but are not confirmed by the cloud. Automatic upload and deletion are disabled. Download a private recovery copy before clearing browser data or changing devices.
+            These sales are saved on this device but are not yet confirmed by the cloud. Pending sales sync automatically after reconnect; conflicts need manual review. Download a private recovery copy before clearing browser data or changing devices.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 12 }}>
             <button type="button" style={buttonStyle} onClick={downloadOfflineRecoveryFile}>
               <Download size={15} /> Download Recovery File
             </button>
+            {online && offlineRecoverySales.some(sale => ["pending", "syncing"].includes(sale.status)) && (
+              <button type="button" style={buttonStyle} onClick={syncOfflineOutbox} disabled={offlineSyncing}>
+                <RefreshCw size={15} /> {offlineSyncing ? "Syncing…" : "Sync Pending Sales"}
+              </button>
+            )}
             <span style={{ color: "#92400e", fontSize: 11 }}>
               Contains customer and sale details. Store it securely; it is not uploaded to the cloud.
             </span>
@@ -1186,6 +1191,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, online = true
                   <span style={{ color: "#92400e", fontSize: 11, fontWeight: 700 }}>
                     {String(sale.status || "unknown").replace(/_/g, " ").toUpperCase()}
                   </span>
+                  {sale.lastError ? <span style={{ display: "block", maxWidth: 280, color: "#b42318", fontSize: 10 }}>{sale.lastError}</span> : null}
                 </div>
               </div>
             ))}
