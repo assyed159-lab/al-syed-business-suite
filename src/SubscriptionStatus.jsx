@@ -41,6 +41,7 @@ export default function SubscriptionStatus({ businessId, online, onContact }) {
       setLoading(false);
       return () => { active = false; };
     }
+    setData(null);
     setLoading(true);
     setError("");
     getBusinessSubscriptionSummary().then(result => {
