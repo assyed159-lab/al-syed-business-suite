@@ -8,6 +8,7 @@ on:
       - "supabase/functions/admin-invite-business-owner/**"
       - "supabase/functions/admin-activate-business-subscription/**"
       - "supabase/functions/admin-list-businesses/**"
+      - "supabase/functions/business-device-license/**"
       - ".github/workflows/owner-admin-function-check.yml"
   workflow_dispatch:
 
@@ -35,3 +36,8 @@ jobs:
         run: deno check supabase/functions/admin-activate-business-subscription/index.ts
       - name: Type-check platform business directory endpoint
         run: deno check supabase/functions/admin-list-businesses/index.ts
+
+      - name: Test device licensing request validation and trusted admin claim
+        run: deno test supabase/functions/business-device-license/security.deno.ts
+      - name: Type-check device licensing endpoint
+        run: deno check supabase/functions/business-device-license/index.ts
