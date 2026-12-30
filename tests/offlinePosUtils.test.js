@@ -269,3 +269,11 @@ test("offline replay payload includes captured tax settings and split tenders", 
   assert.equal(payload.cash_received, 100);
   assert.equal(payload.received, 210);
 });
+
+
+test("offline envelope refuses voucher redemption instead of converting it into a manual discount", () => {
+  assert.throws(() => createOfflineSaleEnvelope({
+    ...validSale,
+    voucherCode: "SAVE10"
+  }, { id: uuid }), /voucher redemption/i);
+});
