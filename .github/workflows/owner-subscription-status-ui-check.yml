@@ -8,7 +8,9 @@ on:
     paths:
       - "src/App.jsx"
       - "src/supabase.js"
+      - "supabase/functions/admin-provision-existing-business-owner/**"
       - "src/SubscriptionStatus.jsx"
+      - "src/PlatformAdmin.jsx"
       - "src/subscriptionStatusUtils.js"
       - "tests/subscriptionStatusUtils.test.js"
       - ".github/workflows/owner-subscription-status-ui-check.yml"
