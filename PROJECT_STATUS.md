@@ -1829,3 +1829,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Test sequence covers: staff reuses an already activated shared browser; staff receives a user-bound token and can write; the previous owner's token is rejected after account switch; owner re-enrolls the same licensed browser and regains write access.
 - PR #266 now points to this exact head and remains Draft. The commit currently has **no GitHub Actions runs/checks visible yet** (status API reports pending with zero statuses); do not mark the added test passed until its PostgreSQL workflow actually executes.
 - This test-only change does not touch production database, app deployment, secrets, Auth settings, financial records, or live device licensing.
+
+
+## Follow-up verification — device account-switch test and workflow wiring — 2026-12-30
+
+- Rechecked PR #266 after the new test commit. Exact head remains `c3d18b9a77d0b3dac445288b8aaa1b18ac30aa58`; it is still Draft.
+- Confirmed `.github/workflows/owner-registration-trial-postgres-check.yml` explicitly applies the device licensing and device session-token migrations, then executes `supabase/tests/business_device_session_tokens.test.sql`. The added shared-browser regression is therefore included in the existing disposable PostgreSQL workflow; no extra workflow file is required.
+- GitHub Actions currently shows the previous run at `d27d0e453627e5fa3f30f344cf0a4ab602ffd2d4` (12/12 success), but no run/check result is yet visible for the new head `c3d18b9a77d0b3dac445288b8aaa1b18ac30aa58`. Do not claim the new test passed until a run tied to that exact SHA completes.
+- Current main is now `693bc55e4e5c6d8213f82c7243e7f0dd04a63fbd`. PR #266 base is still `62a174ef82660b1ffd4d8efaab888d5ffc56d719`; comparing its head with current main shows a diverged branch, 64 commits ahead and **5 commits behind**. Earlier 3-behind notes are superseded. Reconcile before any merge/release.
+- Reviewed client token plumbing: the browser stores one token per business and the REST wrapper attaches the token associated with the current session's business. Enrollment derives the token from the authenticated user ID, so a second user signing into the same browser replaces the business token with that user's proof; signing back in re-enrolls and restores the original user's proof.
+- The new SQL test covers staff reuse, staff write success, rejection of the previous user's token after switch, and owner re-enrollment. It is still a synthetic PostgreSQL test; real Supabase Auth/Edge/browser account-switch acceptance remains a separate release gate.
+- No production migrations, Auth settings, secrets, Edge Functions, live licensing, financial data, or paid resources were changed.
