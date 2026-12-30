@@ -2064,3 +2064,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - PR #264 final documentation-reconciled head `2bd4cbc284dade4379954606cb660f93e072082e` completed **14/14 exact-head checks successfully** after the main-only status updates were merged. This includes POS tax/split tender and Store Credit PostgreSQL tests, UI/build, return/exchange accounting, inventory/financial RLS and shared regression suites. PR is not merged or deployed; financial migration rollout still requires owner approval.
+
+## Existing-account manual shop registration — 2026-12-30
+
+- Added a trusted platform-admin path for registering a new shop under an already email-confirmed owner account. New owners continue through the email invitation flow; existing owners can use their existing login.
+- The new server-only provisioning RPC creates a separate Al Syed Group, business, owner/admin memberships, Main Branch and PKR settings, plus an audit event. It is idempotent by request ID and rejects reuse with changed details.
+- This manual registration path deliberately creates an **expired** subscription baseline and grants no second free trial. The platform admin must record a verified cash/JazzCash/Easypaisa/bank payment to activate the shop.
+- Added the Super Admin UI form, client helper, restricted Edge Function, disposable PostgreSQL test and Deno authorization/input tests. The UI clarifies which form to use for new versus existing owner accounts.
+- Exact code head before this documentation update: `4a8a645686a8640896b801519c08da36e8ad1c10`; all **13/13 exact-head checks passed**, including the complete owner/trial/device/shop-status/existing-owner PostgreSQL chain, Edge Function Deno checks, app regression suite and production build.
+- PR #266 remains Draft and unmerged. The migration and Edge Function are not deployed; production Auth, users, subscriptions, payments, device licenses and database schema remain unchanged. Production rollout still requires owner approval and the one-time trusted platform-admin App Metadata bootstrap described in `supabase/docs/PLATFORM_ADMIN_BOOTSTRAP.md`.
