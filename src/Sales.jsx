@@ -779,6 +779,8 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       return null;
     }
   })();
+  const displayedRemaining = offlineSplitTenderEnabled && offlineSplitTenderSummary ? offlineSplitTenderSummary.remaining : remaining;
+  const displayedChange = offlineSplitTenderEnabled && offlineSplitTenderSummary ? offlineSplitTenderSummary.change : change;
 
   function setCartItemQuantity(id, requestedQuantity) {
     const item = items.find(i => i.id === id);
@@ -2332,14 +2334,14 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             }}>
               <div className="pos-stat">
                 <span style={{ fontSize: 11, color: "#64748b" }}>Remaining Due</span>
-                <strong style={{ color: remaining > 0 ? "#b91c1c" : "#15803d" }}>
-                  Rs. {money(remaining)}
+                <strong style={{ color: displayedRemaining > 0 ? "#b91c1c" : "#15803d" }}>
+                  Rs. {money(displayedRemaining)}
                 </strong>
               </div>
               <div className="pos-stat">
                 <span style={{ fontSize: 11, color: "#64748b" }}>Change Return</span>
                 <strong style={{ color: "#15803d" }}>
-                  Rs. {money(change)}
+                  Rs. {money(displayedChange)}
                 </strong>
               </div>
             </div>
@@ -2401,9 +2403,9 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             <small>Total · {totalQuantity} items</small>
             <strong>Rs. {money(total)}</strong>
             <small>
-              {remaining > 0
-                ? "Due: Rs. " + money(remaining)
-                : "Change: Rs. " + money(change)}
+              {displayedRemaining > 0
+                ? "Due: Rs. " + money(displayedRemaining)
+                : "Change: Rs. " + money(displayedChange)}
             </small>
           </div>
           <button
