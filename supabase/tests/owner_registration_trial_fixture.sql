@@ -8,13 +8,13 @@ create table auth.users (
   raw_user_meta_data jsonb not null default '{}'::jsonb,
   email_confirmed_at timestamptz
 );
-create function auth.uid() returns uuid language sql stable as $
+create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-$;
+$$;
 
-create function auth.role() returns text language sql stable as $
+create function auth.role() returns text language sql stable as $$
   select nullif(current_setting('request.jwt.claim.role', true), '')
-$;
+$$;
 create table public.business_groups (
   id uuid primary key default gen_random_uuid(), name text not null
 );
