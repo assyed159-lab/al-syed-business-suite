@@ -376,3 +376,32 @@ test("offline outbox preserves customer identity and address for the cloud invoi
   assert.equal(payload.customer_phone, "03001234567");
   assert.equal(payload.customer_address, "Shop 4, Main Market");
 });
+
+
+test("offline recovery payment summary shows split allocations, cash change, and remaining due", async () => {
+  const { getOfflineSalePaymentSummary } = await import("../src/offlinePosUtils.js");
+  const summary = getOfflineSalePaymentSummary({
+    total: 190,
+    received: 190,
+    paymentMethod: "other",
+    paymentAllocations: [
+      { method: "cash", amount: 100 },
+      { method: "jazzcash", amount: 90 }
+    ],
+    cashReceived: 110
+  });
+  assert.equal(summary.applied, 190);
+  assert.equal(summary.remaining, 0);
+  assert.equal(summary.cashReceived, 110);
+  assert.equal(summary.change, 10);
+});
+
+test("offline recovery payment summary remains compatible with legacy single-cash records", async () => {
+  const { getOfflineSalePaymentSummary } = await import("../src/offlinePosUtils.js");
+  const summary = getOfflineSalePaymentSummary({
+    total: 190, received: 200, paymentMethod: "cash"
+  });
+  assert.equal(summary.applied, 190);
+  assert.equal(summary.cashReceived, 200);
+  assert.equal(summary.change, 10);
+});
