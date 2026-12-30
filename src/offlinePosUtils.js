@@ -63,6 +63,19 @@ export function createOfflineSaleEnvelope(input, options = {}) {
     throw new Error("Offline sale ka payment method supported nahi.");
   }
 
+  const tax = input.expectedTaxSettings || { enabled: false, rate: 0, label: "Tax", mode: "exclusive" };
+  const expectedTaxSettings = {
+    enabled: tax.enabled === true,
+    rate: Number(tax.rate ?? 0),
+    label: String(tax.label || "Tax").trim(),
+    mode: tax.mode === "inclusive" ? "inclusive" : "exclusive"
+  };
+  if (!Number.isFinite(expectedTaxSettings.rate) || expectedTaxSettings.rate < 0 ||
+      expectedTaxSettings.rate > 100 || !expectedTaxSettings.label || expectedTaxSettings.label.length > 40 ||
+      !["inclusive", "exclusive"].includes(expectedTaxSettings.mode)) {
+    throw new Error("Offline sale ke captured tax settings durust nahi.");
+  }
+
   const createdAt = options.createdAt || new Date().toISOString();
   if (!Number.isFinite(Date.parse(createdAt))) {
     throw new Error("Offline sale ka creation time durust nahi.");
@@ -90,7 +103,8 @@ export function createOfflineSaleEnvelope(input, options = {}) {
       discount,
       total,
       received,
-      paymentMethod
+      paymentMethod,
+      expectedTaxSettings
     }
   };
 }
@@ -153,6 +167,7 @@ export function buildOfflinePosReplayPayload(envelope) {
     voucher_code: null,
     received,
     payment_method: sale.paymentMethod || "cash",
+    expected_tax_settings: sale.expectedTaxSettings || { enabled: false, rate: 0, label: "Tax", mode: "exclusive" },
     items
   };
 }
