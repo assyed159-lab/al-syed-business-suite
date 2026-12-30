@@ -37,7 +37,7 @@ export function createOfflineRecoveryExport({
     const schemaVersion = Number(sale.schemaVersion || 1);
     const attempts = Number(sale.attempts || 0);
     if (!Number.isFinite(Date.parse(createdAt)) ||
-        !Number.isInteger(schemaVersion) || schemaVersion < 1 ||
+        !Number.isInteger(schemaVersion) || ![1, 2].includes(schemaVersion) ||
         !Number.isInteger(attempts) || attempts < 0) {
       throw new Error("Recovery export mein sale metadata durust nahi.");
     }
