@@ -170,12 +170,25 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           throw new Error("POS checkout ke liye active internet aur Supabase login zaroori hai. Local checkout band hai taa-ke stock mismatch na ho.");
         }
         if (!branchId) throw new Error("Pehle active business branch select karein.");
-        const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
+        const [cloudProducts, cloudCustomers, vouchers, cloudSettings] = await Promise.all([
           getCloudBranchProducts(branchId),
           getCloudBranchCustomers(branchId),
-          getCloudBranchVouchers(branchId)
+          getCloudBranchVouchers(branchId),
+          getCloudBusinessSettings()
         ]);
         if (!active) return;
+        const verifiedTaxSettings = {
+          enabled: cloudSettings?.taxEnabled === true,
+          rate: Number(cloudSettings?.taxRate || 0),
+          label: String(cloudSettings?.taxLabel || "Tax"),
+          mode: cloudSettings?.taxMode === "inclusive" ? "inclusive" : "exclusive"
+        };
+        setBusinessTaxSettings({
+          taxEnabled: verifiedTaxSettings.enabled,
+          taxRate: verifiedTaxSettings.rate,
+          taxLabel: verifiedTaxSettings.label,
+          taxMode: verifiedTaxSettings.mode
+        });
         try {
           const currentSession = getCloudSessionContext();
           await cacheVerifiedOfflinePosSnapshot({
@@ -183,7 +196,8 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             currentContext: currentSession,
             branchId,
             products: cloudProducts,
-            customers: cloudCustomers
+            customers: cloudCustomers,
+            posTaxSettings: verifiedTaxSettings
           });
         } catch (cacheError) {
           // Snapshot caching is best-effort; it must never block online checkout.
