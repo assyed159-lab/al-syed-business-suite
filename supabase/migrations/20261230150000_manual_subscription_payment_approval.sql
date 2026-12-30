@@ -30,6 +30,13 @@ create table if not exists public.business_subscription_payments (
 create index if not exists business_subscription_payments_business_created_idx
   on public.business_subscription_payments (business_id, created_at desc);
 
+-- One provider receipt/reference can activate only one shop platform-wide.
+-- Reference identity is normalized by method; identical text under another method is separate.
+create unique index if not exists business_subscription_payments_method_reference_global_uidx
+  on public.business_subscription_payments (payment_method, lower(trim(payment_reference)))
+  where payment_reference is not null
+    and payment_method in ('jazzcash', 'easypaisa', 'bank_transfer');
+
 alter table public.business_subscription_payments enable row level security;
 drop policy if exists "Business owners and admins can view subscription payments" on public.business_subscription_payments;
 create policy "Business owners and admins can view subscription payments"

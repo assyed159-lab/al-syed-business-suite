@@ -1886,3 +1886,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - Strengthened the manual-payment PostgreSQL test to prove that an authenticated business owner cannot invoke the service-role-only payment approval RPC directly, in addition to being unable to write subscription/payment tables. The intended entry point remains the JWT-verified platform-admin Edge Function.
+
+
+## Platform-wide subscription receipt anti-reuse guard — 2026-12-29
+
+- Preserved the earlier payment-reference fraud-prevention requirement in the new manual-approval model: one normalized JazzCash, Easypaisa or bank-transfer reference can be used for only one shop across the entire platform.
+- Added a global unique index on `(payment_method, lower(trim(payment_reference)))`, excluding cash receipts. Case and leading/trailing whitespace variants collide; identical text under a different payment method remains allowed.
+- Expanded disposable PostgreSQL integration tests to reject cross-shop duplicates independently for JazzCash, Easypaisa and bank transfer, and to verify cross-method namespace separation. Exact-head CI pending.
+- Draft only; no production payment or schema change.

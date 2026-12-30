@@ -55,7 +55,7 @@ begin
   from public.business_subscriptions where business_id='40000000-0000-4000-8000-000000000001';
   if v_second_start is distinct from v_first_end then raise exception 'Renewal must extend from the current paid expiry'; end if;
   if v_second_end < v_first_end + interval '29 days 23 hours' then raise exception 'Renewal duration was not applied'; end if;
-  if (select count(*) from public.business_subscription_payments where business_id='40000000-0000-4000-8000-000000000001')<>2 then
+  if (select count(*) from public.business_subscription_payments where business_id='40000000-0000-4000-8000-000000000001')<>3 then
     raise exception 'Payment audit rows are missing';
   end if;
 
@@ -72,6 +72,46 @@ begin
   ) then
     raise exception 'Legacy shop without a subscription row was not safely activated';
   end if;
+
+  -- A JazzCash receipt already used by shop 1 cannot activate shop 2, even
+  -- when the duplicate differs only by case and surrounding whitespace.
+  begin
+    perform public.approve_platform_subscription_payment(
+      '50000000-0000-4000-8000-000000000006',
+      '40000000-0000-4000-8000-000000000002','basic',1200,'jazzcash',' jz-test-002 ',15,
+      '40000000-0000-4000-8000-000000000001'
+    );
+    raise exception 'Cross-shop duplicate JazzCash reference was accepted';
+  exception when unique_violation then null; end;
+
+  -- The same reference text under another provider is a separate namespace.
+  perform public.approve_platform_subscription_payment(
+    '50000000-0000-4000-8000-000000000007',
+    '40000000-0000-4000-8000-000000000002','basic',1200,'easypaisa','JZ-TEST-002',15,
+    '40000000-0000-4000-8000-000000000001'
+  );
+  begin
+    perform public.approve_platform_subscription_payment(
+      '50000000-0000-4000-8000-000000000008',
+      '40000000-0000-4000-8000-000000000001','basic',1200,'easypaisa',' jz-test-002 ',15,
+      '40000000-0000-4000-8000-000000000001'
+    );
+    raise exception 'Cross-shop duplicate Easypaisa reference was accepted';
+  exception when unique_violation then null; end;
+
+  perform public.approve_platform_subscription_payment(
+    '50000000-0000-4000-8000-000000000009',
+    '40000000-0000-4000-8000-000000000001','basic',1200,'bank_transfer','BNK-REF-777',15,
+    '40000000-0000-4000-8000-000000000001'
+  );
+  begin
+    perform public.approve_platform_subscription_payment(
+      '50000000-0000-4000-8000-000000000010',
+      '40000000-0000-4000-8000-000000000002','basic',1200,'bank_transfer','bnk-ref-777',15,
+      '40000000-0000-4000-8000-000000000001'
+    );
+    raise exception 'Cross-shop duplicate bank reference was accepted';
+  exception when unique_violation then null; end;
   begin
     perform public.approve_platform_subscription_payment(
       '50000000-0000-4000-8000-000000000003',
