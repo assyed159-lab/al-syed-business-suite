@@ -1653,3 +1653,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - All 10 distinct PR workflows passed on the exact PR #253 head, including full application build #2275, the dedicated PostgreSQL ACL migration/privilege test, business-settings RLS, branch-scoped financial-read RLS, inventory permission PostgreSQL integration, cloud stock transfer, offline POS reconciliation, support-ticket RLS, cloud backup export and Pakistan voucher-expiry migration. The dedicated push ACL workflow #21 also passed.
 - The proposed migration restricts `public.create_business(text)` and `public.create_business_group(text)` to `service_role`, removing EXECUTE from PUBLIC/anon/authenticated. This is test-verified only in disposable PostgreSQL. No production ACL/migration was applied. Confirm external legacy-client dependencies, reconcile/stage against exact live schema, and obtain explicit owner approval before any production rollout.
 - No production database, Auth, RLS, stock, sales, cash, payment, subscription, customer or business data was changed. No paid resource was created.
+
+## Latest legacy business-creation RPC security review — 2026-12-30
+
+- Current security candidate is Draft PR #254: https://github.com/assyed159-lab/al-syed-business-suite/pull/254 (supersedes earlier stale-main #252/#253 attempts for this ACL change).
+- Reviewed PR head: `b90e170d42a556a1f7504860509973ec1b816613`; base: `27594910dac660adfb8e98372900f0345df14de2`. GitHub reports mergeable=true and clean.
+- Exact-head pull-request workflows: 10/10 completed successfully, including the dedicated disposable-PostgreSQL ACL migration test and application build #2277.
+- Migration is narrowly scoped to `public.create_business(text)` and `public.create_business_group(text)`: revoke EXECUTE from PUBLIC/anon/authenticated and retain it for service_role. Disposable PostgreSQL tests verify denied client execution, retained server-role execution, and no unauthorized tenant rows created.
+- Frontend inspection of `src/supabase.js`, `src/App.jsx`, `src/Login.jsx`, and `src/BusinessAgent.jsx` found no call to either legacy RPC; `createBusinessBranch` writes only to the branches REST endpoint. External/old clients remain unverified.
+- Read-only production verification on 2026-12-30: latest migration remains `20261224104622`; authenticated currently has EXECUTE on both legacy RPCs. No production migration or ACL was changed.
+- Decision: keep PR #254 Draft/unmerged pending explicit owner approval for this production security/permission change and external-client dependency confirmation. No paid resource was created.
