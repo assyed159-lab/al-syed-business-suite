@@ -2073,3 +2073,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added the Super Admin UI form, client helper, restricted Edge Function, disposable PostgreSQL test and Deno authorization/input tests. The UI clarifies which form to use for new versus existing owner accounts.
 - Exact code head before this documentation update: `4a8a645686a8640896b801519c08da36e8ad1c10`; all **13/13 exact-head checks passed**, including the complete owner/trial/device/shop-status/existing-owner PostgreSQL chain, Edge Function Deno checks, app regression suite and production build.
 - PR #266 remains Draft and unmerged. The migration and Edge Function are not deployed; production Auth, users, subscriptions, payments, device licenses and database schema remain unchanged. Production rollout still requires owner approval and the one-time trusted platform-admin App Metadata bootstrap described in `supabase/docs/PLATFORM_ADMIN_BOOTSTRAP.md`.
+
+
+## Main synchronization checkpoint — 2026-12-30
+
+- Synchronized this candidate branch with the documentation-only main checkpoint `28dd0a2d2f7ebc5c39267c5dd872b6404b7954a7` using a two-parent merge commit. Application, migration and Edge Function content from the candidate branch was preserved; only `PROJECT_STATUS.md` received the latest shared checkpoint.
+- Previous candidate exact-head checks remain historical evidence only. GitHub Actions must complete again on the new merge head before this branch can be described as fully green.
+- This synchronization did not merge the feature PR into main and did not change production Supabase, live data, Auth, secrets, payments, subscriptions, inventory or sales.
