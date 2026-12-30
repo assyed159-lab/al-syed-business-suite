@@ -5,13 +5,14 @@ import {
   LayoutDashboard, ShoppingCart, Package,
   Users, Truck, FileText, ReceiptText, Wallet,
   Settings as SettingsIcon, TrendingUp, Bell, ShoppingBag,
-  Menu, X, LogOut, Database, Store, RotateCcw, Mail, Sparkles
+  Menu, X, LogOut, Database, Store, RotateCcw, Mail, Sparkles, ShieldCheck
 } from "lucide-react";
 
 import Login from "./Login.jsx";
 import ContactUs from "./ContactUs.jsx";
 import BusinessAgent from "./BusinessAgent.jsx";
 import SupportInbox from "./SupportInbox.jsx";
+import PlatformAdmin from "./PlatformAdmin.jsx";
 import MessageCenter, { publishAppMessage, readAppMessages } from "./MessageCenter.jsx";
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
@@ -402,7 +403,9 @@ export default function App() {
   const allowedMenu = isAdmin
     ? menu
     : menu.filter(([, name]) => staffPages.includes(name) || (name === "Reports" && canViewReports));
-  const visibleMenu = isPlatformAdmin ? [...allowedMenu, [Mail, "Support Inbox"]] : allowedMenu;
+  const visibleMenu = isPlatformAdmin
+    ? [...allowedMenu, [ShieldCheck, "Platform Admin"], [Mail, "Support Inbox"]]
+    : allowedMenu;
   const navigationMenu = viewMode === "pos"
     ? visibleMenu.filter(([, name]) => name === "Sales & POS")
     : visibleMenu.filter(([, name]) => name !== "Sales & POS");
@@ -423,7 +426,7 @@ export default function App() {
   };
 
   const selectPage = name => {
-    if (!isAdmin && !(isPlatformAdmin && name === "Support Inbox") && !staffPages.includes(name) && !(name === "Reports" && canViewReports)) {
+    if (!isAdmin && !(isPlatformAdmin && ["Platform Admin", "Support Inbox"].includes(name)) && !staffPages.includes(name) && !(name === "Reports" && canViewReports)) {
       setPage("Dashboard");
       return;
     }
@@ -789,6 +792,8 @@ export default function App() {
           <SettingsPage />
         ) : page === "Contact Us" ? (
           <ContactUs authenticated={Boolean(user && !user.offline)} />
+        ) : page === "Platform Admin" && isPlatformAdmin ? (
+          <PlatformAdmin online={networkOnline && !user?.offline} />
         ) : page === "Support Inbox" && isPlatformAdmin ? (
           <SupportInbox />
         ) : page === "AI Agent" ? (

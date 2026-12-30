@@ -1834,3 +1834,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added disposable PostgreSQL tests for both thresholds and authenticated-role denial; extended the owner-registration CI workflow to apply and test this migration after the trial migration.
 - This remains draft-only. The test fixture is synthetic and does not establish compatibility with the exact production schema, Supabase Auth invitation confirmation lifecycle, or operational monitoring. No production migrations, secrets, Auth settings, invitations, or functions were changed.
 - Next gates: execute exact-head PostgreSQL and Deno checks; inspect function grants and RLS against production catalog; run full migration-chain integration; verify invite confirmation/idempotency; add operational alerting/retention policy and an owner-controlled process to provision platform-admin claims.
+
+
+## Super Admin owner invitation UI candidate — 2026-12-29
+
+- Added a Platform Admin page visible only when the restored session carries the trusted server-issued `app_metadata.platform_admin === true` claim. It does not read or accept user_metadata/client role flags.
+- The page collects owner name, business name and email only, then calls the protected `admin-invite-business-owner` Edge Function using the current authenticated session. Server-side JWT verification, invitation rate limits and email-confirmation-gated 14-day trial provisioning remain authoritative.
+- No browser-side service-role key, direct Auth admin API, client-side tenant creation, manual paid activation, subscription duration editing, or device licensing was added.
+- UI is draft-only and the Edge Function is not deployed; this page is not usable on the live app until the migration and function are separately reviewed and owner-approved for production. Exact-head build and regression checks are pending.
