@@ -1929,3 +1929,46 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - This uses a random per-installation browser/PWA identifier, not hardware fingerprinting. Cryptographic device-session token binding, rotation/revocation, and automatic app login/restore wiring are still required before device licensing is considered complete.
 - Added disposable PostgreSQL coverage for device limits, owner/admin-only activation/deactivation, staff reuse of an active device, expired trial/paid denial, legacy-grandfathered access and post-expiry device deactivation. Exact-head checks pending.
 - Draft only. No production schema, sessions, device records or secrets changed.
+
+
+
+## Production release preflight — read-only verification (2026-12-30)
+
+- Supabase project `aislofgcolnmkredddab` is `ACTIVE_HEALTHY` (Postgres 17). Read-only migration-history inspection shows the latest applied version is `20261224104622`; the candidate owner/subscription/device, POS tax and offline replay migrations are not applied.
+- Live schema checks confirm `public.business_subscriptions` is missing, device licensing tables are missing, and the expected POS tax columns are absent from `sales`, `sale_items`, and `sale_payments`. Therefore owner trial/licensing, POS tax/split tender, and offline replay must not be presented as live features or enabled against production yet.
+- Live function ACL inspection confirms authenticated users can execute SECURITY DEFINER `create_business(text)` and `create_business_group(text)`; this matches the known legacy tenant-creation security blocker. The live Store Credit issue/redeem RPCs are also SECURITY DEFINER and callable by authenticated users; their exact customer-module permission enforcement remains a release gate. Do not bulk-revoke SECURITY DEFINER functions: the existing POS RPCs also require authenticated execution and must be individually reviewed.
+- Supabase security checks currently report leaked-password protection disabled and 35 authenticated-callable SECURITY DEFINER functions. These are findings for scoped review, not permission to change production Auth settings or bulk-revoke RPC grants.
+- Exact candidate workflow checkpoints independently re-queried on 2026-12-30: owner/Super Admin `ef09a3e3517758c573fd698918b10d26f936358e` — 11/11 success; offline POS atomic replay `c75c13d2507cc60c74442afa73730d6fe4460ae5` — 11/11 success; POS tax/Store Credit integration `679ebfe08b9515a05dd8d1c917e8dd546a9bd398` — 13/13 success. These are disposable-test/code checks only, not production rollout approval.
+- No production SQL writes, migrations, RLS/grant changes, Auth settings, Edge Function deployments, secrets, sales, stock, payments, subscriptions, devices, or paid resources were changed during this preflight. Keep all sensitive rollout work gated on exact ordered-schema staging, real Supabase Auth/Edge lifecycle acceptance, and explicit owner approval.
+
+
+
+## Latest exact-head integration and owner/device review — 2026-12-30
+
+- Rechecked the live open PR heads against current main `c9c1b7a1028240cc842bcac62e6e894ce4e19c16`.
+- PR #264 POS tax + customer Store Credit integration: head `679ebfe08b9515a05dd8d1c917e8dd546a9bd398`; all **13/13** exact-head pull-request workflows completed successfully (including build, customer financial visibility Deno, Store Credit permissions PostgreSQL, POS tax/split tender unit + migration checks, inventory permissions, offline reconciliation, stock transfer, cloud backup and RLS checks). It is open and no longer Draft, but is **3 commits behind current main**. It contains customer financial permissions and POS/returns/tax financial migrations; do not merge/apply to production until reconciled, exact-head checks rerun, ordered live-schema compatibility reviewed, and owner explicitly approves the financial rollout.
+- PR #265 offline POS integration: head `11570cc3f7dc4ce255d9663fbc9502580f523a50`; all **11/11** exact-head workflows passed. It remains Draft and is **3 commits behind current main**. It depends on PR #264 tax foundation and still requires the documented complete ordered-schema, crash/restart, uncertain-commit, stock-conflict, and real-browser recovery acceptance gates. Offline checkout remains disabled in production.
+- PR #266 owner registration / Super Admin / manual subscription / device licensing: head `d27d0e453627e5fa3f30f344cf0a4ab602ffd2d4`; all **12/12** exact-head workflows passed. It remains Draft and is **3 commits behind current main**. Its code includes verified-email owner provisioning, trusted platform-admin invitation and manual payment approval Edge Functions, subscription entitlement enforcement, device activation and per-user device session-token enforcement. The first trusted platform-admin App Metadata claim and required Edge Function secrets are manual release dependencies; no live Auth user, secret, Edge Function, migration, subscription or device has been changed.
+- Scoped code review note for PR #266: device session tokens are keyed by (business_id, device_id) and additionally bound to one user_id. The browser enrolls on authentication and stores the token per business. Add/confirm an explicit shared-browser staff account-switch regression and verify token refresh/revocation behavior before considering this a production licensing boundary. Do not treat the synthetic PostgreSQL checks as a real Supabase Auth/Edge lifecycle test.
+- All three candidate branches compare as diverged and **3 commits behind** current main. Reconcile onto current main and rerun checks at the resulting exact heads before review/merge. Do not merge stale heads based solely on earlier green workflows.
+- Production remains unchanged: no migrations, Auth settings/claims, Edge Functions, secrets, financial records, sales, stock, payment, subscription, device licensing, or paid resources were changed during this review.
+
+
+## Shared-browser device account-switch regression — 2026-12-30
+
+- Added a focused PostgreSQL regression scenario to PR #266 branch `feature/owner-trial-rbac-hardening-20261230`.
+- New test commit: `c3d18b9a77d0b3dac445288b8aaa1b18ac30aa58`.
+- Test sequence covers: staff reuses an already activated shared browser; staff receives a user-bound token and can write; the previous owner's token is rejected after account switch; owner re-enrolls the same licensed browser and regains write access.
+- PR #266 now points to this exact head and remains Draft. The commit currently has **no GitHub Actions runs/checks visible yet** (status API reports pending with zero statuses); do not mark the added test passed until its PostgreSQL workflow actually executes.
+- This test-only change does not touch production database, app deployment, secrets, Auth settings, financial records, or live device licensing.
+
+
+## Follow-up verification — device account-switch test and workflow wiring — 2026-12-30
+
+- Rechecked PR #266 after the new test commit. Exact head remains `c3d18b9a77d0b3dac445288b8aaa1b18ac30aa58`; it is still Draft.
+- Confirmed `.github/workflows/owner-registration-trial-postgres-check.yml` explicitly applies the device licensing and device session-token migrations, then executes `supabase/tests/business_device_session_tokens.test.sql`. The added shared-browser regression is therefore included in the existing disposable PostgreSQL workflow; no extra workflow file is required.
+- GitHub Actions currently shows the previous run at `d27d0e453627e5fa3f30f344cf0a4ab602ffd2d4` (12/12 success), but no run/check result is yet visible for the new head `c3d18b9a77d0b3dac445288b8aaa1b18ac30aa58`. Do not claim the new test passed until a run tied to that exact SHA completes.
+- Current main is now `693bc55e4e5c6d8213f82c7243e7f0dd04a63fbd`. PR #266 base is still `62a174ef82660b1ffd4d8efaab888d5ffc56d719`; comparing its head with current main shows a diverged branch, 64 commits ahead and **5 commits behind**. Earlier 3-behind notes are superseded. Reconcile before any merge/release.
+- Reviewed client token plumbing: the browser stores one token per business and the REST wrapper attaches the token associated with the current session's business. Enrollment derives the token from the authenticated user ID, so a second user signing into the same browser replaces the business token with that user's proof; signing back in re-enrolls and restores the original user's proof.
+- The new SQL test covers staff reuse, staff write success, rejection of the previous user's token after switch, and owner re-enrollment. It is still a synthetic PostgreSQL test; real Supabase Auth/Edge/browser account-switch acceptance remains a separate release gate.
+- No production migrations, Auth settings, secrets, Edge Functions, live licensing, financial data, or paid resources were changed.
