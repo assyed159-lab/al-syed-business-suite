@@ -1931,3 +1931,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - PR #264 final documentation-reconciled head `2bd4cbc284dade4379954606cb660f93e072082e` completed **14/14 exact-head checks successfully** after the main-only status updates were merged. This includes POS tax/split tender and Store Credit PostgreSQL tests, UI/build, return/exchange accounting, inventory/financial RLS and shared regression suites. PR is not merged or deployed; financial migration rollout still requires owner approval.
+
+
+## Exact-head revalidation and release gates — 2026-12-30
+
+- Current main baseline verified: `eb1b477f58b1d76514e07d25b2e00e37fdb0d5b0`.
+- PR #264 POS tax/split tender + Store Credit: exact head `ed312b71236884a1fe33532f9aa408cd35659b19`; **13/13** exact-head workflows PASS; 51 commits ahead / 0 behind main; open, not merged. Financial/stock/returns/customer-credit rollout still requires exact production schema review, isolated acceptance and explicit owner approval.
+- PR #265 offline POS replay: exact head `24b74e6cbb2c4d9c28c6a9d29ead21de0b435f9a`; **11/11** exact-head workflows PASS; 95 commits ahead / 0 behind main; Draft. Offline checkout remains default-off; do not enable until matching production migration and real-shop acceptance are approved.
+- PR #266 owner trial, licensing and Platform Admin: exact head `647d57b15d12c82bd0f2950d39a131f0bcae69ef`; **12/12** exact-head workflows PASS; 104 commits ahead / 0 behind main; Draft. Includes guarded shop suspend/reactivate controls and audited server-only RPC; no expiry extension on reactivation. First trusted platform-admin claim, device secret, ordered migration reconciliation, real Auth/Edge/browser lifecycle acceptance and commercial release gates remain incomplete.
+- PR #254 legacy tenant-creation RPC ACL hardening remains Draft and diverged from current main; do not merge until it is ported/retested and external-client compatibility is confirmed.
+- All green checks above are isolated candidate verification, not production release approval. No production schema/RLS/Auth/Edge Function/secrets/financial/stock/payment/subscription/device data was changed. No paid services or compute resources were created. Laptop webcam scanning remains disabled; mobile POS and Inventory scanning must remain preserved. Shop-ready status is **not yet declared**.
