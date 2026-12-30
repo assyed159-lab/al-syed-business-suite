@@ -143,7 +143,15 @@ test("safe logout cleanup removes user snapshots and synced rows but preserves e
   );
   await updateOfflineSaleStatus(
     { id: conflictId, businessId: "business-1", branchId: "branch-3", userId: "user-1" },
+    { status: "syncing" }
+  );
+  await updateOfflineSaleStatus(
+    { id: conflictId, businessId: "business-1", branchId: "branch-3", userId: "user-1" },
     { status: "conflict" }
+  );
+  await updateOfflineSaleStatus(
+    { id: syncedId, businessId: "business-1", branchId: "branch-4", userId: "user-1" },
+    { status: "syncing" }
   );
   await updateOfflineSaleStatus(
     { id: syncedId, businessId: "business-1", branchId: "branch-4", userId: "user-1" },
