@@ -132,6 +132,26 @@ export function createOfflineSaleEnvelope(input, options = {}) {
   };
 }
 
+export function getOfflineSalePaymentSummary(sale = {}) {
+  try {
+    const total = roundMoney(Number(sale.total || 0));
+    const received = Number(sale.received || 0);
+    const legacyMethod = sale.paymentMethod || "cash";
+    const hasExplicitAllocations = Array.isArray(sale.paymentAllocations);
+    const allocations = hasExplicitAllocations
+      ? sale.paymentAllocations
+      : received > 0
+        ? [{ method: legacyMethod, amount: Math.min(received, total) }]
+        : [];
+    const cashReceived = sale.cashReceived === undefined
+      ? (legacyMethod === "cash" ? received : 0)
+      : Number(sale.cashReceived);
+    return calculateSplitTender({ total, allocations, cashReceived });
+  } catch {
+    return null;
+  }
+}
+
 export function isRetryableOfflineSyncError(error) {
   const status = Number(error?.status || error?.statusCode || 0);
   if (status === 0 || status === 408 || status === 425 || status === 429 || status >= 500) return true;
