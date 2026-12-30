@@ -25,6 +25,26 @@ export async function cacheVerifiedOfflinePosSnapshot({
     return { saved: false, reason: "identity-changed-or-data-invalid" };
   }
 
+  // POS only needs a small, explicit catalogue contract. The cloud product
+  // loader returns select=* for online inventory screens; never persist its
+  // purchase cost, supplier, margin, or unrelated product metadata offline.
+  const safeProducts = products.map(product => ({
+    id: String(product.id || product.cloud_id || "").trim(),
+    cloud_id: String(product.cloud_id || product.id || "").trim(),
+    name: String(product.name || "").trim(),
+    sale: Number(product.sale ?? product.sale_price ?? 0),
+    quantity: Number(product.quantity || 0),
+    code: String(product.code || ""),
+    barcode: String(product.barcode || ""),
+    sku: String(product.sku || ""),
+    category: String(product.category || "")
+  })).filter(product =>
+    product.id &&
+    product.name &&
+    Number.isFinite(product.sale) && product.sale >= 0 &&
+    Number.isFinite(product.quantity) && product.quantity >= 0
+  );
+
   const safeCustomers = customers.map(customer => ({
     id: String(customer.id || customer.cloud_id || ""),
     cloud_id: String(customer.cloud_id || customer.id || ""),
@@ -37,7 +57,7 @@ export async function cacheVerifiedOfflinePosSnapshot({
     businessId: currentContext.businessId,
     branchId,
     userId: currentContext.userId,
-    products,
+    products: safeProducts,
     customers: safeCustomers,
     ...(cachedAt ? { cachedAt } : {})
   });
