@@ -1,3 +1,5 @@
+import { calculateSplitTender } from "./posTaxSplitTenderUtils.js";
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const toMinorUnits = value => Math.round((value + Number.EPSILON) * 100);
@@ -63,6 +65,23 @@ export function createOfflineSaleEnvelope(input, options = {}) {
     throw new Error("Offline sale ka payment method supported nahi.");
   }
 
+  const paymentAllocationsInput = Array.isArray(input.paymentAllocations)
+    ? input.paymentAllocations
+    : received > 0
+      ? [{ method: paymentMethod, amount: Math.min(received, total) }]
+      : [];
+  const cashReceivedInput = input.cashReceived === undefined
+    ? (paymentMethod === "cash" ? received : 0)
+    : input.cashReceived;
+  const splitTender = calculateSplitTender({
+    total,
+    allocations: paymentAllocationsInput,
+    cashReceived: cashReceivedInput
+  });
+  const normalizedPaymentMethod = splitTender.allocations.length === 1
+    ? splitTender.allocations[0].method
+    : splitTender.allocations.length > 1 ? "other" : paymentMethod;
+
   const tax = input.expectedTaxSettings || { enabled: false, rate: 0, label: "Tax", mode: "exclusive" };
   const expectedTaxSettings = {
     enabled: tax.enabled === true,
@@ -102,8 +121,10 @@ export function createOfflineSaleEnvelope(input, options = {}) {
       subtotal,
       discount,
       total,
-      received,
-      paymentMethod,
+      received: splitTender.applied,
+      paymentMethod: normalizedPaymentMethod,
+      paymentAllocations: splitTender.allocations.map(({ method, amount }) => ({ method, amount })),
+      cashReceived: splitTender.cashReceived,
       expectedTaxSettings
     }
   };
@@ -157,6 +178,15 @@ export function buildOfflinePosReplayPayload(envelope) {
       subtotal < 0 || discount < 0 || discount > subtotal || received < 0) {
     throw new Error("Offline sale amounts are invalid.");
   }
+  const allocations = Array.isArray(sale.paymentAllocations) ? sale.paymentAllocations : [];
+  const tender = calculateSplitTender({
+    total: roundMoney(subtotal - discount),
+    allocations,
+    cashReceived: Number(sale.cashReceived || 0)
+  });
+  if (roundMoney(tender.applied) !== roundMoney(received)) {
+    throw new Error("Offline sale payment allocations do not match the captured received amount.");
+  }
   return {
     branch_id: envelope.branchId,
     customer_id: sale.customerId || null,
@@ -167,6 +197,8 @@ export function buildOfflinePosReplayPayload(envelope) {
     voucher_code: null,
     received,
     payment_method: sale.paymentMethod || "cash",
+    payment_allocations: tender.allocations,
+    cash_received: tender.cashReceived,
     expected_tax_settings: sale.expectedTaxSettings || { enabled: false, rate: 0, label: "Tax", mode: "exclusive" },
     items
   };
