@@ -28,6 +28,9 @@ export function createOfflineSaleEnvelope(input, options = {}) {
   if (!Array.isArray(input?.items) || input.items.length === 0) {
     throw new Error("Offline sale mein kam az kam aik product zaroori hai.");
   }
+  if (String(input.voucherCode || input.voucher_code || "").trim()) {
+    throw new Error("Offline voucher redemption supported nahi; internet reconnect karke voucher apply karein.");
+  }
 
   const items = input.items.map(item => {
     const productId = String(item?.productId || "").trim();
