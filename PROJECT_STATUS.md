@@ -2009,3 +2009,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #265 latest-head CI at `13967c4`: Build, full atomic RPC, backup export, business settings RLS, offline reconciliation, branch financial RLS, voucher expiry and inventory permissions are PASS; Cloud Stock Transfer, Support Tickets RLS and Offline Snapshot Privacy are still in progress at this checkpoint.
 - PR #264 latest exact head `ed312b71236884a1fe33532f9aa408cd35659b19`: 13/13 checks PASS.
 - No source-code integration, production rollout, or feature-flag change was made in this checkpoint. Offline checkout remains default-off.
+
+
+## Main synchronization checkpoint — 2026-12-30
+
+- Synchronized this candidate branch with the documentation-only main checkpoint `28dd0a2d2f7ebc5c39267c5dd872b6404b7954a7` using a two-parent merge commit. Application, migration and Edge Function content from the candidate branch was preserved; only `PROJECT_STATUS.md` received the latest shared checkpoint.
+- Previous candidate exact-head checks remain historical evidence only. GitHub Actions must complete again on the new merge head before this branch can be described as fully green.
+- This synchronization did not merge the feature PR into main and did not change production Supabase, live data, Auth, secrets, payments, subscriptions, inventory or sales.
