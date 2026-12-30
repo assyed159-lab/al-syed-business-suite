@@ -1822,3 +1822,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added input/claim unit tests. The endpoint intentionally does not accept subscription duration, active/paid status, device count, or payment status. Manual cash activation, audited payment approval, expiry enforcement, device licensing, and invitation rate limiting/audit logging remain incomplete.
 - This function is draft-only and is not deployed or wired to the frontend. Required Auth redirect allowlist and platform-admin claim provisioning must be reviewed. Production schema/Auth/secrets remain unchanged.
 - Exact-head verification is pending for the new endpoint commit; do not treat it as deployable until Deno tests, type-check, full PR checks, disposable Supabase integration, and security review pass.
+
+
+- First full regression run after adding the Edge Function exposed a repository-wide test-discovery collision: the Node test runner attempted to execute a Deno-native `.test.ts` file and reported `Deno is not defined`. Renamed the Deno-only test file to `security.deno.ts` and kept it explicitly invoked by the dedicated Deno workflow; rerun exact-head regression checks before considering the candidate verified.
