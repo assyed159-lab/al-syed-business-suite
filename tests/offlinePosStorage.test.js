@@ -277,3 +277,27 @@ test("atomic offline reservation aggregates repeated product lines in one checko
     businessId: "business-1", branchId: "branch-1", userId: "user-1"
   }), 0);
 });
+
+
+test("simultaneous offline checkouts cannot reserve the same cached stock twice", async () => {
+  await resetDatabase();
+  const outcomes = await Promise.allSettled([
+    enqueueOfflineSale(saleInput(), {
+      id: uuid,
+      stockLimits: { "product-1": 3 }
+    }),
+    enqueueOfflineSale(saleInput(), {
+      id: "8f14e45f-ea3d-4b4a-9f2d-123456789006",
+      stockLimits: { "product-1": 3 }
+    })
+  ]);
+  assert.equal(outcomes.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(outcomes.filter(result => result.status === "rejected").length, 1);
+  assert.equal(await getOfflineOutboxCount({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  }), 1);
+  const rows = await listOfflineSales({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  });
+  assert.equal(rows.reduce((sum, row) => sum + row.sale.items[0].quantity, 0), 2);
+});
