@@ -97,9 +97,9 @@ export function createOfflineSaleEnvelope(input, options = {}) {
 
 export function isRetryableOfflineSyncError(error) {
   const status = Number(error?.status || error?.statusCode || 0);
-  if (status === 0 || status === 408 || status === 425 || status === 429 || status >= 500) return true;
+  if (status === 0 || status === 401 || status === 408 || status === 425 || status === 429 || status >= 500) return true;
   const message = String(error?.message || error || "").toLowerCase();
-  return /network|fetch|connection|timeout|temporar/.test(message);
+  return /network|fetch|connection|timeout|temporar|session.{0,12}expir|sign in again|subscription.{0,20}(expired|not active)|renew.{0,20}(subscription|plan)/.test(message);
 }
 
 /**
