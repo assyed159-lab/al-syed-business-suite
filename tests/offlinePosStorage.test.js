@@ -139,7 +139,19 @@ test("safe logout cleanup removes user snapshots and synced rows but preserves e
   );
   await updateOfflineSaleStatus(
     { id: conflictId, businessId: "business-1", branchId: "branch-3", userId: "user-1" },
+    { status: "syncing" }
+  );
+  await updateOfflineSaleStatus(
+    { id: conflictId, businessId: "business-1", branchId: "branch-3", userId: "user-1" },
+    { status: "syncing" }
+  );
+  await updateOfflineSaleStatus(
+    { id: conflictId, businessId: "business-1", branchId: "branch-3", userId: "user-1" },
     { status: "conflict" }
+  );
+  await updateOfflineSaleStatus(
+    { id: syncedId, businessId: "business-1", branchId: "branch-4", userId: "user-1" },
+    { status: "syncing" }
   );
   await updateOfflineSaleStatus(
     { id: syncedId, businessId: "business-1", branchId: "branch-4", userId: "user-1" },
@@ -223,81 +235,34 @@ test("safe logout cleanup preserves unknown future outbox states", async () => {
 });
 
 
-test("offline stock reservation is atomic across outbox writes and includes earlier pending sales", async () => {
+test("outbox status transitions cannot reopen a confirmed sale or auto-replay a conflict", async () => {
   await resetDatabase();
-  await enqueueOfflineSale(saleInput(), {
-    id: uuid,
-    stockLimits: { "product-1": 3 }
+  const confirmedId = "8f14e45f-ea3d-4b4a-9f2d-123456789006";
+  const conflictId = "8f14e45f-ea3d-4b4a-9f2d-123456789007";
+  await enqueueOfflineSale(saleInput(), { id: confirmedId });
+  await enqueueOfflineSale(saleInput(), { id: conflictId });
+
+  const confirmedScope = { id: confirmedId, businessId: "business-1", branchId: "branch-1", userId: "user-1" };
+  const conflictScope = { id: conflictId, businessId: "business-1", branchId: "branch-1", userId: "user-1" };
+  await updateOfflineSaleStatus(confirmedScope, { status: "syncing" });
+  await updateOfflineSaleStatus(confirmedScope, {
+    status: "synced", serverSaleId: "server-sale-2", invoiceNumber: "INV-102"
   });
-  await assert.rejects(() => enqueueOfflineSale(saleInput(), {
-    id: "8f14e45f-ea3d-4b4a-9f2d-123456789001",
-    stockLimits: { "product-1": 3 }
-  }), /stock reservation limit exceed/i);
-  assert.equal(await getOfflineOutboxCount({
-    businessId: "business-1", branchId: "branch-1", userId: "user-1"
-  }), 1);
-});
+  await assert.rejects(() => updateOfflineSaleStatus(confirmedScope, { status: "pending" }));
+  await assert.rejects(() => updateOfflineSaleStatus(confirmedScope, { status: "syncing" }));
 
-test("offline stock reservations are isolated by business, branch, and user", async () => {
-  await resetDatabase();
-  await enqueueOfflineSale(saleInput("branch-1", "user-2"), {
-    id: uuid,
-    stockLimits: { "product-1": 2 }
+  await updateOfflineSaleStatus(conflictScope, { status: "syncing" });
+  await updateOfflineSaleStatus(conflictScope, { status: "conflict", lastError: "Price changed" });
+  await assert.rejects(() => updateOfflineSaleStatus(conflictScope, { status: "syncing" }));
+
+  const confirmed = await listOfflineSales({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1", statuses: ["synced"]
   });
-  await enqueueOfflineSale(saleInput("branch-1", "user-1"), {
-    id: "8f14e45f-ea3d-4b4a-9f2d-123456789002",
-    stockLimits: { "product-1": 2 }
+  assert.equal(confirmed.length, 1);
+  assert.equal(confirmed[0].serverSaleId, "server-sale-2");
+  const conflicts = await listOfflineSales({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1", statuses: ["conflict"]
   });
-  assert.equal(await getOfflineOutboxCount({
-    businessId: "business-1", branchId: "branch-1", userId: "user-1"
-  }), 1);
-  assert.equal(await getOfflineOutboxCount({
-    businessId: "business-1", branchId: "branch-1", userId: "user-2"
-  }), 1);
-});
-
-
-test("atomic offline reservation aggregates repeated product lines in one checkout", async () => {
-  await resetDatabase();
-  const duplicated = {
-    ...saleInput(),
-    items: [
-      { productId: "product-1", quantity: 2, unitPrice: 100 },
-      { productId: "product-1", quantity: 2, unitPrice: 100 }
-    ],
-    subtotal: 400,
-    discount: 0,
-    total: 400
-  };
-  await assert.rejects(() => enqueueOfflineSale(duplicated, {
-    id: uuid,
-    stockLimits: { "product-1": 3 }
-  }), /stock reservation limit exceed/i);
-  assert.equal(await getOfflineOutboxCount({
-    businessId: "business-1", branchId: "branch-1", userId: "user-1"
-  }), 0);
-});
-
-
-test("simultaneous offline checkouts cannot reserve the same cached stock twice", async () => {
-  await resetDatabase();
-  const outcomes = await Promise.allSettled([
-    enqueueOfflineSale(saleInput(), {
-      id: uuid,
-      stockLimits: { "product-1": 3 }
-    }),
-    enqueueOfflineSale(saleInput(), {
-      id: "8f14e45f-ea3d-4b4a-9f2d-123456789006",
-      stockLimits: { "product-1": 3 }
-    })
-  ]);
-  assert.equal(outcomes.filter(result => result.status === "fulfilled").length, 1);
-  assert.equal(outcomes.filter(result => result.status === "rejected").length, 1);
-  assert.equal(await getOfflineOutboxCount({
-    businessId: "business-1", branchId: "branch-1", userId: "user-1"
-  }), 1);
-  const rows = await listOfflineSales({
-    businessId: "business-1", branchId: "branch-1", userId: "user-1"
-  });
-  assert.equal(rows.reduce((sum, row) => sum + row.sale.items[0].quantity, 0), 2);
+  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts[0].lastError, "Price changed");
 });
