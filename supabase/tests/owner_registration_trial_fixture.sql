@@ -12,9 +12,13 @@ create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;
 
-create function auth.role() returns text language sql stable as $$
+create function auth.role() returns text language sql stable as $
   select nullif(current_setting('request.jwt.claim.role', true), '')
-$$;
+$;
+
+create function auth.jwt() returns jsonb language sql stable as $
+  select jsonb_build_object('role', nullif(current_setting('request.jwt.claim.role', true), ''))
+$;
 create table public.business_groups (
   id uuid primary key default gen_random_uuid(), name text not null
 );
