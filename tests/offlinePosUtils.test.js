@@ -231,3 +231,66 @@ test("legacy offline envelopes replay with an explicit tax-free configuration", 
     enabled: false, rate: 0, label: "Tax", mode: "exclusive"
   });
 });
+
+
+test("offline split tender stores exact allocations and physical cash separately", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const sale = createOfflineSaleEnvelope({
+    ...validSale,
+    received: 190,
+    paymentAllocations: [
+      { method: "cash", amount: 100 },
+      { method: "jazzcash", amount: 90 }
+    ],
+    cashReceived: 110
+  }, { id: uuid });
+  assert.deepEqual(sale.sale.paymentAllocations, [
+    { method: "cash", amount: 100 },
+    { method: "jazzcash", amount: 90 }
+  ]);
+  assert.equal(sale.sale.received, 190);
+  assert.equal(sale.sale.cashReceived, 110);
+  const payload = buildOfflinePosReplayPayload(sale);
+  assert.deepEqual(payload.payment_allocations, sale.sale.paymentAllocations);
+  assert.equal(payload.cash_received, 110);
+  assert.equal(payload.received, 190);
+  assert.equal(payload.payment_method, "other");
+});
+
+test("offline split tender rejects overpayment, underfunded cash, and unsupported methods", () => {
+  assert.throws(() => createOfflineSaleEnvelope({
+    ...validSale,
+    paymentAllocations: [
+      { method: "cash", amount: 150 },
+      { method: "jazzcash", amount: 50 }
+    ],
+    cashReceived: 150
+  }, { id: uuid }), /cannot exceed/i);
+  assert.throws(() => createOfflineSaleEnvelope({
+    ...validSale,
+    paymentAllocations: [{ method: "cash", amount: 100 }],
+    cashReceived: 90
+  }, { id: uuid }), /cannot be less/i);
+  assert.throws(() => createOfflineSaleEnvelope({
+    ...validSale,
+    paymentAllocations: [{ method: "crypto", amount: 190 }],
+    cashReceived: 0
+  }, { id: uuid }), /supported method/i);
+});
+
+test("offline split tender preserves unpaid balance for later customer collection", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const sale = createOfflineSaleEnvelope({
+    ...validSale,
+    received: 120,
+    paymentAllocations: [
+      { method: "cash", amount: 70 },
+      { method: "easypaisa", amount: 50 }
+    ],
+    cashReceived: 70
+  }, { id: uuid });
+  const payload = buildOfflinePosReplayPayload(sale);
+  assert.equal(payload.received, 120);
+  assert.equal(payload.payment_allocations.reduce((sum, entry) => sum + entry.amount, 0), 120);
+  assert.equal(payload.cash_received, 70);
+});
