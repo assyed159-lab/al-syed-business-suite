@@ -11,6 +11,7 @@ export async function cacheVerifiedOfflinePosSnapshot({
   branchId,
   products,
   customers,
+  posTaxSettings,
   cachedAt
 }) {
   if (
@@ -39,6 +40,7 @@ export async function cacheVerifiedOfflinePosSnapshot({
     userId: currentContext.userId,
     products,
     customers: safeCustomers,
+    ...(posTaxSettings ? { posTaxSettings } : {}),
     ...(cachedAt ? { cachedAt } : {})
   });
 
