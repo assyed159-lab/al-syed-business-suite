@@ -94,6 +94,7 @@ test("rejects empty carts, invalid timestamps, metadata, and unsupported payment
     { ...sale, sale: { ...sale.sale, items: [] } },
     { ...sale, createdAt: "not-a-date" },
     { ...sale, schemaVersion: 1.5 },
+    { ...sale, schemaVersion: 3 },
     { ...sale, attempts: -1 },
     { ...sale, attempts: 1.25 },
     { ...sale, sale: { ...sale.sale, paymentMethod: "crypto" } }
