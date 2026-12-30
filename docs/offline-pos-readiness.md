@@ -7,12 +7,12 @@ Scope: current-main offline replay candidate, schema-v2 hardening and POS tax in
 
 - The Vite PWA shell is precached, but this does not make live Supabase business data available offline.
 - Online POS remains authoritative through the server-side atomic `commit_pos_sale` RPC and a stable idempotency key.
-- The candidate offline POS flow is wired behind `VITE_OFFLINE_POS_CHECKOUT_ENABLED`. The flag is opt-in; missing/false values keep offline checkout and background replay disabled.
+- The offline replay backend, schema-v2 envelope, IndexedDB outbox and replay runner are present in this draft integration branch. The active `src/Sales.jsx` screen is not yet wired to enqueue offline sales or invoke the replay runner; offline checkout therefore remains unavailable in this branch.
 - Offline branch snapshots are scoped by business, branch and user. Product records use a POS-only allowlist (ID, name, sale price, quantity, code, barcode, SKU and category); purchase cost, supplier identifiers, wholesale price, margin and internal notes are not persisted in the offline catalogue.
 - Offline sale envelope schema v2 preserves the original UUID, customer identity/contact/address, line items, tax settings and calculated tax base/amount, split payment allocations, and physical cash received.
 - The v2 replay adapter validates the saved tax and tender arithmetic before submission. It sends the original sale UUID as the server idempotency key and the captured price/tax quote as expected values.
 - The isolated replay runner checks business/branch/user identity before and immediately before submission, replays queued sales in order, marks a row synced only after the server returns a sale ID and invoice number, returns transient network failures to pending, and retains permanent price/stock/permission failures as conflicts.
-- The candidate server RPC validates the authenticated actor and branch Sales-create permission, checks product/branch identity and expected prices, locks and compares the captured tax settings for new replay, and delegates final totals, stock, receipts, ledger and idempotency writes to the canonical atomic POS RPC.
+- The candidate server RPC migration validates the authenticated actor and branch Sales-create permission, checks product/branch identity and expected prices, locks and compares the captured tax settings for new replay, and delegates final totals, stock, receipts, ledger and idempotency writes to the canonical atomic POS RPC. It is not deployed to production.
 - Offline voucher redemption is intentionally unsupported. It is rejected rather than being converted to a manual discount.
 - Recovery export format v2 preserves tax, split tender, physical cash and customer contact/address details while excluding session secrets. Legacy v1 rows remain exportable under their legacy validation rules, but v1 rows are not automatically replayed by the v2 adapter.
 - The POS currently blocks offline checkout when tax is enabled. Tax-aware v2 envelope/replay validation exists, but tax-enabled offline sale acceptance has not been completed.
@@ -23,7 +23,7 @@ Scope: current-main offline replay candidate, schema-v2 hardening and POS tax in
 
 ## Required release gates
 
-1. Port the v2 offline storage, envelope, replay and recovery changes onto the exact integrated POS Tax/Returns/Store Credit source without replacing its online checkout behavior.
+1. Port the offline-only queue/replay UI handlers into the existing POS Tax/Returns/Store Credit `src/Sales.jsx` while preserving its online checkout, tax, returns, exchange and customer-credit behavior.
 2. Run the full build, Node regression, PostgreSQL atomic replay, RLS, tax/split-tender, store-credit, stock transfer, backup and recovery test matrix on the exact combined head.
 3. Review the ordered migration chain and replay RPC permissions against the live schema in an isolated environment. Do not apply candidate migrations to production without explicit owner approval.
 4. Browser-test airplane mode, stale snapshots, price drift, stock conflicts, duplicate clicks, server commit followed by network timeout, app restart, quota failure, branch/account switching, logout and session expiry.
