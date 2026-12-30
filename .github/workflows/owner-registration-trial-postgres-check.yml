@@ -64,3 +64,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230190000_platform_shop_status_controls.sql
       - name: Verify audited shop suspension and safe reactivation
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/platform_shop_status_controls.test.sql
+      - name: Apply existing-owner shop provisioning migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230200000_platform_provision_existing_owner_shop.sql
+      - name: Verify manual shop provisioning, idempotency and no-trial policy
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/platform_provision_existing_owner_shop.test.sql
