@@ -104,7 +104,7 @@ set status='active', current_period_ends_at=now()-interval '1 second'
 where business_id='80000000-0000-4000-8000-000000000001';
 select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000001',true);
 set local role authenticated;
-do $
+do $$
 declare v_result jsonb; v_blocked boolean;
 begin
   v_result := public.activate_business_device(
@@ -125,7 +125,7 @@ begin
   exception when sqlstate 'P0001' then v_blocked := true;
   end;
   if not v_blocked then raise exception 'Expired subscription allowed a new device slot'; end if;
-end $;
+end $$;
 reset role;
 
 select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000001',true);
@@ -144,9 +144,9 @@ begin
   exception when sqlstate 'P0001' then v_blocked := true;
   end;
   if not v_blocked then raise exception 'Revoked device was still allowed to write'; end if;
-end $;
+end $$;
 
-do $
+do $$
 declare v_blocked boolean;
 begin
   v_blocked := false;
@@ -159,6 +159,6 @@ begin
   exception when sqlstate 'P0001' then v_blocked := true;
   end;
   if not v_blocked then raise exception 'Revoked installation silently reactivated on login'; end if;
-end $;
+end $$;
 reset role;
 rollback;
