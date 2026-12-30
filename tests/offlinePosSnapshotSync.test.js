@@ -51,6 +51,23 @@ test("verified online POS data is cached with branch and user scope", async () =
   assert.equal("address" in snapshot.customers[0], false);
 });
 
+test("invalid POS tax settings prevent a verified offline snapshot write", async () => {
+  await resetDatabase();
+  const result = await cacheVerifiedOfflinePosSnapshot({
+    expectedContext: context,
+    currentContext: { ...context },
+    branchId: "branch-1",
+    products: [{ id: "product-1", name: "Ring", sale: 500, quantity: 4 }],
+    customers: [],
+    posTaxSettings: { enabled: false, rate: 5, label: "GST", mode: "invalid" }
+  });
+  assert.deepEqual(result, { saved: false, reason: "tax-settings-invalid" });
+  const snapshot = await getFreshOfflineBranchSnapshot({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  });
+  assert.equal(snapshot, null);
+});
+
 test("business, user, or online-session changes prevent snapshot writes", async () => {
   await resetDatabase();
   const base = {
