@@ -754,7 +754,7 @@ export default function App() {
           </div>
         )}
 
-        {isAdmin && <SubscriptionStatus businessId={user?.business_id} online={networkOnline && !user?.offline} onContact={() => selectPage("Contact Us")} />}
+        {isAdmin && <SubscriptionStatus key={user?.business_id || "none"} businessId={user?.business_id} online={networkOnline && !user?.offline} onContact={() => selectPage("Contact Us")} />}
 
         <PageErrorBoundary key={page} pageName={page}>
         {page === "Messages" ? (
