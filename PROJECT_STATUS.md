@@ -1,3 +1,10 @@
+## Latest continuation checkpoint — Owner subscription visibility UI (2026-12-30)
+
+- Added an owner/admin-only subscription status panel to the signed-in business workspace. It reads subscription and payment history through the authenticated Supabase client; database RLS remains the authorization boundary and staff do not see billing details.
+- The panel distinguishes active 14-day trials, trials/subscriptions expiring within seven days, expired/suspended/missing subscription records, and pre-subscription grandfathered businesses. It shows the recorded plan/device limit and up to five recent approved payment records, with a Contact Us route for renewal/support.
+- Added deterministic status utility tests for trial/paid expiry, near-expiry warnings, missing/suspended records, and grandfathered legacy access.
+- This is a dependent draft change based on PR #266. No production migration, Edge Function, Auth setting, subscription, payment, device, or live data was changed. It adds no paid service/resource.
+
 ## Latest continuation checkpoint — Super Admin, subscription enforcement and device licensing (2026-12-30)
 
 - PR #266 remains Draft and unmerged. Latest code/documentation head: `ef09a3e3517758c573fd698918b10d26f936358e`; full exact-head CI is running after device-token integration.
