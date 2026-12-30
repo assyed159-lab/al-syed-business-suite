@@ -20,6 +20,14 @@ declare
   v_product_id uuid;
   v_expected_price numeric;
   v_current_price numeric(14,2);
+  v_tax_enabled boolean := false;
+  v_tax_rate numeric(7,4) := 0;
+  v_tax_label text := 'Tax';
+  v_tax_mode text := 'exclusive';
+  v_expected_tax_enabled boolean;
+  v_expected_tax_rate numeric(7,4);
+  v_expected_tax_label text;
+  v_expected_tax_mode text;
 begin
   if v_user_id is null then
     raise exception 'Authentication required';
@@ -45,6 +53,51 @@ begin
 
   if nullif(pg_catalog.btrim(coalesce(p_payload->>'voucher_code', '')), '') is not null then
     raise exception 'Offline checkout does not support voucher redemption; reconnect and retry online';
+  end if;
+
+  -- The online atomic POS RPC reads the current business tax settings.
+  -- Offline replay must prove that the settings used for the local quote still
+  -- match; otherwise the server could silently charge a different total.
+  if coalesce(jsonb_typeof(p_payload->'expected_tax_settings'), '') <> 'object'
+     or coalesce(jsonb_typeof(p_payload->'expected_tax_settings'->'enabled'), '') <> 'boolean'
+     or coalesce(jsonb_typeof(p_payload->'expected_tax_settings'->'rate'), '') <> 'number'
+     or coalesce(jsonb_typeof(p_payload->'expected_tax_settings'->'label'), '') <> 'string'
+     or coalesce(jsonb_typeof(p_payload->'expected_tax_settings'->'mode'), '') <> 'string' then
+    raise exception 'Offline sale must include the tax settings used for its quote';
+  end if;
+
+  v_expected_tax_enabled := (p_payload->'expected_tax_settings'->>'enabled')::boolean;
+  v_expected_tax_rate := (p_payload->'expected_tax_settings'->>'rate')::numeric;
+  v_expected_tax_label := p_payload->'expected_tax_settings'->>'label';
+  v_expected_tax_mode := p_payload->'expected_tax_settings'->>'mode';
+
+  if v_expected_tax_rate < 0 or v_expected_tax_rate > 100
+     or v_expected_tax_label is null or pg_catalog.length(v_expected_tax_label) > 40
+     or v_expected_tax_mode not in ('inclusive','exclusive') then
+    raise exception 'Offline tax quote settings are invalid';
+  end if;
+
+  select coalesce(bs.pos_tax_enabled, false),
+         coalesce(bs.pos_tax_rate, 0),
+         coalesce(bs.pos_tax_label, 'Tax'),
+         coalesce(bs.pos_tax_mode, 'exclusive')
+    into v_tax_enabled, v_tax_rate, v_tax_label, v_tax_mode
+  from public.business_settings bs
+  where bs.business_id = p_business_id
+  for update;
+
+  if not found then
+    v_tax_enabled := false;
+    v_tax_rate := 0;
+    v_tax_label := 'Tax';
+    v_tax_mode := 'exclusive';
+  end if;
+
+  if v_expected_tax_enabled is distinct from v_tax_enabled
+     or round(v_expected_tax_rate, 4) is distinct from round(v_tax_rate, 4)
+     or v_expected_tax_label is distinct from v_tax_label
+     or v_expected_tax_mode is distinct from v_tax_mode then
+    raise exception 'Offline tax settings changed; reconnect and review the sale';
   end if;
 
   if exists (
