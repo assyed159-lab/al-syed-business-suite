@@ -1820,3 +1820,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Scoped code review note for PR #266: device session tokens are keyed by (business_id, device_id) and additionally bound to one user_id. The browser enrolls on authentication and stores the token per business. Add/confirm an explicit shared-browser staff account-switch regression and verify token refresh/revocation behavior before considering this a production licensing boundary. Do not treat the synthetic PostgreSQL checks as a real Supabase Auth/Edge lifecycle test.
 - All three candidate branches compare as diverged and **3 commits behind** current main. Reconcile onto current main and rerun checks at the resulting exact heads before review/merge. Do not merge stale heads based solely on earlier green workflows.
 - Production remains unchanged: no migrations, Auth settings/claims, Edge Functions, secrets, financial records, sales, stock, payment, subscription, device licensing, or paid resources were changed during this review.
+
+
+## Shared-browser device account-switch regression — 2026-12-30
+
+- Added a focused PostgreSQL regression scenario to PR #266 branch `feature/owner-trial-rbac-hardening-20261230`.
+- New test commit: `c3d18b9a77d0b3dac445288b8aaa1b18ac30aa58`.
+- Test sequence covers: staff reuses an already activated shared browser; staff receives a user-bound token and can write; the previous owner's token is rejected after account switch; owner re-enrolls the same licensed browser and regains write access.
+- PR #266 now points to this exact head and remains Draft. The commit currently has **no GitHub Actions runs/checks visible yet** (status API reports pending with zero statuses); do not mark the added test passed until its PostgreSQL workflow actually executes.
+- This test-only change does not touch production database, app deployment, secrets, Auth settings, financial records, or live device licensing.
