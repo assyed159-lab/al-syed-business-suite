@@ -1988,3 +1988,6 @@ POS tax accounting review checkpoint — 2026-12-30
 - Reconnect replay uses the original UUID and only marks rows synced after the server returns a sale ID and invoice number. Transient failures stay pending; permanent conflicts remain available for recovery.
 - Live feature flag remains default-off. No production migration, deployment, stock, financial, Auth/RLS, payment or customer-credit data was changed.
 - PR #269 draft description updated to reflect the current integrated UI. Exact latest code head `c28f0a0ebe5c871715a077a6c1ebe6b0a8a674c1` has 16/16 GitHub checks queued at this checkpoint; results are not yet verified. Browser acceptance remains pending.
+
+
+- Final UI follow-up: when POS business tax settings change while the online catalogue is loaded, the verified offline snapshot is refreshed with the normalized settings. This prevents the cache from retaining stale tax metadata after a settings update. Latest source checkpoint: `5def81321d3033f67ffee0498d99caa4203b095b`; latest exact-head CI is pending.
