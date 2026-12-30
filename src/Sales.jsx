@@ -374,7 +374,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   }, [branchId, branchIsDefault]);
 
   useEffect(() => {
-    if (cloudStatus !== "ready" || !branchId || !Array.isArray(products) || products.length === 0) return;
+    if (!businessTaxSettingsVerified || cloudStatus !== "ready" || !branchId || !Array.isArray(products) || products.length === 0) return;
     const session = getCloudSessionContext();
     if (!session.online || !session.businessId || !session.userId) return;
     const posTaxSettings = {
@@ -391,7 +391,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       customers,
       posTaxSettings
     }).catch(error => console.warn("Updated POS tax settings could not be cached for offline use:", error));
-  }, [businessTaxSettings, cloudStatus, branchId, products, customers]);
+  }, [businessTaxSettings, businessTaxSettingsVerified, cloudStatus, branchId, products, customers]);
 
   useEffect(() => {
     let active = true;
