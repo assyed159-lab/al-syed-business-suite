@@ -59,7 +59,7 @@ create trigger enforce_business_device_session_token
   for each row execute function public.enforce_business_device_session_token();
 
 select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000001',true);
-select set_config('request.headers','{"x-device-token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}',true);
+select set_config('request.headers','{"x-client-info":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}',true);
 set local role authenticated;
 do $$
 declare v_blocked boolean;
@@ -77,7 +77,7 @@ begin
   if not v_blocked then raise exception 'Write without device token was accepted'; end if;
 
   v_blocked := false;
-  perform set_config('request.headers','{"x-device-token":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}',true);
+  perform set_config('request.headers','{"x-client-info":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}',true);
   begin
     insert into public.device_session_token_probe(business_id)
     values ('80000000-0000-4000-8000-000000000001');
@@ -87,7 +87,7 @@ begin
 
   v_blocked := false;
   perform set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000002',true);
-  perform set_config('request.headers','{"x-device-token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}',true);
+  perform set_config('request.headers','{"x-client-info":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}',true);
   begin
     insert into public.device_session_token_probe(business_id)
     values ('80000000-0000-4000-8000-000000000001');
