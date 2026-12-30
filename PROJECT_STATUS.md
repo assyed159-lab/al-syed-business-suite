@@ -1891,3 +1891,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Final documentation-only reconciliation commit: `da1f0d60d849238aa610c88933ccd2c720472d8f` (PR #266 branch now includes all main-only status updates; GitHub reports the PR mergeable and clean).
 - All 13 exact-head checks on `da1f0d60d849238aa610c88933ccd2c720472d8f` have completed successfully, including the full PostgreSQL lifecycle chain and Edge Function/UI/build checks. The previous code-only head `104f6008dc8d72dda48e9a361356277f18248541` also passed the same full set before the docs-only merge.
 - PR #266 intentionally remains Draft pending isolated release review and owner approval. Production migration, Edge Function deployment, Auth metadata/secrets and live subscription changes have not been applied.
+
+
+## POS tax, split tender and Store Credit integration branch reconciliation — 2026-12-30
+
+- PR #264 branch `integration/customer-credit-pos-tax-latest-main-20261229` was reconciled with current main using merge commit `092769f133a747a42a0efdf8cb7cc9081cc5f21e`. The main-only changes since its previous base were confined to `PROJECT_STATUS.md`; application code and financial migrations on the PR branch were preserved.
+- PR #264 now targets current main `39e614e4a70c5c3010d8df523564e3a114b89a85`; GitHub reports mergeable=true and clean.
+- All 14 exact-head checks passed: POS tax/split tender PostgreSQL integration, Store Credit permissions PostgreSQL, POS UI/build regression, staff invitation Deno, offline POS regression, build, inventory permissions, financial RLS, business settings, support tickets, backup, supplier payments, vouchers, and stock transfers.
+- The branch contains working POS tax (inclusive/exclusive), split tender/cash-change accounting, tax-aware invoices/returns/exchanges, customer financial visibility and Store Credit permission/UI integration. It remains unmerged because applying its financial/stock migrations and exposing the new checkout RPCs to production requires isolated release review and explicit owner approval.
+- Production database, sales, stock, cash ledgers, customer credit balances, and payment data remain unchanged. PR #264 is code-ready in its isolated branch, not yet shop-live.
