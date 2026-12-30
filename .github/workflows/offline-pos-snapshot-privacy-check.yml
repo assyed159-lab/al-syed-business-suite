@@ -8,6 +8,8 @@ on:
     paths:
       - "src/offlinePosSnapshotSync.js"
       - "tests/offlinePosSnapshotSync.test.js"
+      - "src/offlinePosSync.js"
+      - "tests/offlinePosSync.test.js"
       - ".github/workflows/offline-pos-snapshot-privacy-check.yml"
   workflow_dispatch:
 
