@@ -1925,3 +1925,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - Final exact-head verification after replacing the deprecated auth.role() guard with auth.jwt()->>'role' and repairing the disposable fixture: PR #266 head 3d2d4c7f7a8ed010cf62ef6da22274f20fcc005a completed **13/13 checks successfully**, including the full owner/trial/device/shop-status PostgreSQL migration chain, Edge Function Deno check, UI regression and build. PR remains Draft; production is unchanged pending owner approval.
+
+
+- Additional read-only production ACL check: live commit_pos_sale, commit_sales_return and commit_sales_exchange are SECURITY DEFINER, executable by authenticated, not executable by anon. Their function bodies require auth.uid() and branch-module permission checks. No grants were changed; generic security-advisor warnings are being reviewed individually, not bulk-revoked.
