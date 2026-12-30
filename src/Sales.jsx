@@ -2347,6 +2347,15 @@ export default function Sales(props) {
   const switchDisabled = !canSwitchPosDesign(cartCount);
 
   useEffect(() => {
+    const preferOfflineCapableLayout = () => {
+      if (navigator.onLine === false && cartCount === 0) setDesign("screenshot");
+    };
+    preferOfflineCapableLayout();
+    window.addEventListener("offline", preferOfflineCapableLayout);
+    return () => window.removeEventListener("offline", preferOfflineCapableLayout);
+  }, [cartCount]);
+
+  useEffect(() => {
     writePosDesign(() => window.localStorage, design);
   }, [design]);
 
