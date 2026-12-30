@@ -12,7 +12,8 @@ const validSale = {
   total: 190,
   received: 200,
   paymentMethod: "cash",
-  customerName: "Walk-in"
+  customerName: "Walk-in",
+  customerAddress: "Shop 12, Main Market"
 };
 const uuid = "8f14e45f-ea3d-4b4a-9f2d-123456789abc";
 
@@ -24,6 +25,7 @@ test("offline sale envelope is versioned, branch-scoped, and starts pending", ()
   assert.equal(sale.businessId, "business-1");
   assert.equal(sale.branchId, "branch-1");
   assert.equal(sale.sale.items[0].quantity, 2);
+  assert.equal(sale.sale.customerAddress, "Shop 12, Main Market");
   assert.equal(sale.serverSaleId, null);
 });
 
@@ -268,6 +270,7 @@ test("offline replay payload includes captured tax settings and split tenders", 
   ]);
   assert.equal(payload.cash_received, 100);
   assert.equal(payload.received, 210);
+  assert.equal(payload.customer_address, "Shop 12, Main Market");
 });
 
 
