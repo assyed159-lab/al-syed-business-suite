@@ -15,7 +15,7 @@ import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.
 import { calculatePosTaxTotals, calculateSplitTender } from "./posTaxSplitTenderUtils.js";
 import { enqueueOfflineSale, listOfflineSales, updateOfflineSaleStatus } from "./offlinePosStorage.js";
 import { syncOfflinePosOutbox } from "./offlinePosSync.js";
-import { getOfflineSalePaymentSummary, isOfflinePosCheckoutEnabled } from "./offlinePosUtils.js";
+import { isOfflinePosCheckoutEnabled } from "./offlinePosUtils.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
