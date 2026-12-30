@@ -1998,3 +1998,6 @@ POS tax accounting review checkpoint — 2026-12-30
 - Added explicit `businessTaxSettingsVerified` state. Offline tax settings are cached only after a successful business-settings read; a failed read now stores no usable tax snapshot, so offline checkout rejects it instead of assuming tax is disabled.
 - Reconnect refresh preserves the last verified settings when the settings endpoint is temporarily unavailable, and still records the confirmed offline sale/recovery state.
 - Added a PostgreSQL-independent regression test proving invalid tax mode prevents an offline snapshot write. Exact-head CI remains pending for this additional hardening.
+
+
+- Offline split-payment validation now skips the single-payment input requirement when the separate offline split-tender controls are active. This preserves independent online/offline tender state. Latest POS UI code checkpoint: `de63c6c6493acb833ee38f7f3acc84bf0f7562cc`; its 16 combined checks are queued.
