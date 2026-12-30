@@ -1833,3 +1833,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Renamed the offline POS candidate migration to `20261230120000_offline_pos_reconciliation_rpc.sql` and updated its dedicated PostgreSQL workflow to apply the renamed file. This places it after the PR #264 customer visibility and POS tax migrations when the PRs are integrated.
 - PR #265 remains Draft and unmerged; exact-head checks must be rerun on the corrected commit. The shared permission fixture is byte-for-byte identical to PR #264's copy and should exist only once after integration.
 - No production migration or application was performed; offline checkout remains disabled pending complete ordered migration-chain and security review plus explicit owner approval.
+
+
+## Offline POS account-switch replay regression — 2026-12-30
+
+- Added a deterministic regression test for an account/business/branch switch while a server replay request is already in flight.
+- The test proves a successful response is recorded only against the original outbox row identity, and the runner stops before submitting the next queued sale under the newly active account.
+- This complements the existing pre-submit identity-switch guard and IndexedDB business/branch/user scoping tests.
+- The test change is committed on the PR #265 draft branch as `c75c13d2507cc60c74442afa73730d6fe4460ae5`; exact-head GitHub Actions verification is pending.
+- Latest previously verified head `39d872192f0c3e6c39f51ba1cd05ca531447cd82` passed 11/11 workflows. This result does not yet apply to the new test commit.
+- Offline tax-enabled checkout remains deliberately blocked. Do not remove this guard until the tax-inclusive/exclusive calculations, receipt/invoice totals, split tender, server replay, returns and recovery path are integrated and independently accepted.
+- PR #265 remains Draft and unmerged; no production database, financial data, Auth/RLS, payment, stock or paid service was changed.
