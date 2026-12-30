@@ -1981,3 +1981,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - This prevents the PWA from exposing local checkout before the matching server migration is deployed and approved. The flag must not be enabled solely because tests/build pass.
 - Added unit coverage for default-off and explicit true values. Exact-head workflow verification is pending.
 - PR #265 remains Draft. Its tax/returns foundation is duplicated from the separate PR #264 branch and the branches still require deliberate integration after the POS financial branch is approved. No production changes.
+
+
+- Mainline documentation reconciliation: merge commit `55f4df25534e3a0692238c9c8f961cbc22c57685` now includes current main as a parent and preserves the latest offline POS review notes. Compare against main reports **0 behind**; the only shared changed path was `PROJECT_STATUS.md`, so no POS application or migration files were overwritten. Fresh exact-head checks are required for this merged history.
