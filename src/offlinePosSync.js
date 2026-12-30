@@ -92,6 +92,10 @@ export async function syncOfflinePosOutbox({
         lastError: error?.message || String(error)
       });
       summary[retryable ? "retryable" : "conflicts"] += 1;
+      if (retryable) {
+        summary.stopped = "retryable-error";
+        break;
+      }
     }
   }
   return summary;
