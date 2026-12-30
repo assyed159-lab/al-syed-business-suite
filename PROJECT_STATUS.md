@@ -1972,3 +1972,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Reviewed client token plumbing: the browser stores one token per business and the REST wrapper attaches the token associated with the current session's business. Enrollment derives the token from the authenticated user ID, so a second user signing into the same browser replaces the business token with that user's proof; signing back in re-enrolls and restores the original user's proof.
 - The new SQL test covers staff reuse, staff write success, rejection of the previous user's token after switch, and owner re-enrollment. It is still a synthetic PostgreSQL test; real Supabase Auth/Edge/browser account-switch acceptance remains a separate release gate.
 - No production migrations, Auth settings, secrets, Edge Functions, live licensing, financial data, or paid resources were changed.
+
+
+
+## PR #266 branch reconciliation — 2026-12-30
+
+- Safely reconciled PR #266 branch `feature/owner-trial-rbac-hardening-20261230` with current `main` using merge commit `919c9ccdd4ebe37d7a91865a3735ea508d86f048`.
+- The only file changed on main since PR #266's base was `PROJECT_STATUS.md`. Its main-only appended release-preflight/device review entries were preserved alongside the PR branch's owner/subscription/device implementation notes; no application or migration files were overwritten.
+- PR #266 now has a clean ancestry relationship with current main: **65 commits ahead, 0 behind**; GitHub reports mergeable=true. It remains Draft and unmerged.
+- Exact merge-head checks have started and are queued (13 checks visible, including build, owner registration/trial PostgreSQL, owner-admin Edge Function, subscription UI, inventory/financial RLS, offline POS, stock transfer and backup). No PASS claim until each exact-head check completes.
+- No production deployment, production database change, secrets/Auth change, financial operation, or paid service was performed. This is branch reconciliation only; production rollout remains owner-approval gated.
