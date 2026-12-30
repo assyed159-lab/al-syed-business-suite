@@ -4,6 +4,12 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 
 const toMinorUnits = value => Math.round((value + Number.EPSILON) * 100);
 
+// Offline checkout is deliberately opt-in. Only the literal string "true"
+// enables it; undefined, empty, false, or malformed build values fail closed.
+export function isOfflinePosCheckoutEnabled(value) {
+  return String(value ?? "").trim().toLowerCase() === "true";
+}
+
 export const DEFAULT_OFFLINE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export function isOfflineSnapshotFresh(snapshot, { maxAgeMs = DEFAULT_OFFLINE_SNAPSHOT_MAX_AGE_MS, now = Date.now() } = {}) {
