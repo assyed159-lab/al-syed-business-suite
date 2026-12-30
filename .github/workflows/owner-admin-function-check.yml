@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - "supabase/functions/admin-invite-business-owner/**"
+      - "supabase/functions/admin-activate-business-subscription/**"
+      - "supabase/functions/admin-list-businesses/**"
       - ".github/workflows/owner-admin-function-check.yml"
   workflow_dispatch:
 

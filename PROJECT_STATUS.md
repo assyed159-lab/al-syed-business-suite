@@ -1877,3 +1877,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - The owner-invitation Edge Function now measures the actual UTF-8 request body before JSON parsing instead of relying on the optional `Content-Length` header. This also enforces the 16 KiB limit for chunked requests.
 - Draft-only. Re-run Deno, build and all regression checks. No production function or secret changed.
+
+
+## Platform admin CI path coverage — 2026-12-29
+
+- Expanded the dedicated Deno workflow path filters to include the manual subscription activation and platform business-directory Edge Functions. Changes to these security-sensitive endpoints will now trigger the Deno tests/type-checks even when the owner-invitation function itself is untouched.
+- Draft-only. Exact-head workflow and shared regression checks pending.
