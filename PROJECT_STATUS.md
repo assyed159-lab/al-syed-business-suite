@@ -1877,3 +1877,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - The corrected PostgreSQL run passed the fixture and migration setup but exposed a test-fixture omission: the paid-shop row was marked active without a future `current_period_ends_at`. Added an explicit 15-day paid period to the test data; this is a fixture correction, not a change to entitlement logic. Latest rerun must verify paid reactivation and unchanged expiry on the exact new head.
+
+
+## Platform shop lifecycle feature — exact-head verification complete
+
+- Latest PR #266 code head: `104f6008dc8d72dda48e9a361356277f18248541`.
+- The disposable Owner Registration/Trial PostgreSQL workflow passed end-to-end on this exact head, including all preceding owner registration, invitation guard, payment approval, entitlement enforcement, device activation, device session-token tests, and the new platform shop status migration + lifecycle test.
+- New suspend/reactivate coverage now verifies: live trial suspension and reactivation without extending trial dates; paid subscription suspension and reactivation without extending paid expiry; expired shop remains expired after reactivation; audit event creation; authenticated shop owner cannot call the service-role-only RPC or directly alter subscription state.
+- Exact-head GitHub checks: all 13 completed successfully (build, owner/trial PostgreSQL, owner-admin Edge Function type-check, subscription UI, offline POS reconciliation, stock transfers, backup, supplier payments, inventory permissions, business settings, support tickets, voucher expiry, and branch financial RLS).
+- This confirms the candidate code and disposable test integration only. PR #266 remains Draft; the new migration and Edge Function are not deployed, and production Supabase schema/Auth/secrets/users/payments remain unchanged pending explicit owner approval.
