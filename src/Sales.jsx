@@ -765,6 +765,20 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const change = tenderTotals.change;
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
   const loyaltyPointsEarned = calculateLoyaltyPoints(taxTotals.taxableBase, selectedCustomer?.id ?? selectedCustomer?._id);
+  const offlineSplitTenderSummary = (() => {
+    if (!offlineSplitTenderEnabled) return null;
+    try {
+      return calculateSplitTender({
+        total,
+        allocations: offlineSplitTenderRows
+          .filter(row => String(row.amount).trim() !== "")
+          .map(row => ({ method: row.method, amount: Number(row.amount) })),
+        cashReceived: Number(offlineSplitCashReceived || 0)
+      });
+    } catch {
+      return null;
+    }
+  })();
 
   function setCartItemQuantity(id, requestedQuantity) {
     const item = items.find(i => i.id === id);
