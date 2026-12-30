@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - integration/customer-credit-pos-tax-latest-main-20261229
   push:
     branches:
       - fix/voucher-pakistan-expiry-and-normalization
