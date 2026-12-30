@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createOfflineSaleEnvelope, isOfflinePosCheckoutEnabled, isRetryableOfflineSyncError } from "../src/offlinePosUtils.js";
+import { calculateOfflinePosQuote, createOfflineSaleEnvelope, isOfflinePosCheckoutEnabled, isRetryableOfflineSyncError } from "../src/offlinePosUtils.js";
 
 test("offline POS checkout is disabled by default and requires literal true opt-in", () => {
   assert.equal(isOfflinePosCheckoutEnabled(undefined), false);
@@ -9,6 +9,24 @@ test("offline POS checkout is disabled by default and requires literal true opt-
   assert.equal(isOfflinePosCheckoutEnabled("TRUE"), true);
   assert.equal(isOfflinePosCheckoutEnabled("true "), true);
   assert.equal(isOfflinePosCheckoutEnabled("1"), false);
+});
+
+test("offline POS quote applies verified inclusive and exclusive tax settings", () => {
+  const exclusive = calculateOfflinePosQuote({
+    subtotal: 200, discount: 10,
+    taxSettings: { enabled: true, rate: 5, label: "GST", mode: "exclusive" }
+  });
+  assert.equal(exclusive.taxableBase, 190);
+  assert.equal(exclusive.taxAmount, 9.5);
+  assert.equal(exclusive.total, 199.5);
+
+  const inclusive = calculateOfflinePosQuote({
+    subtotal: 210, discount: 0,
+    taxSettings: { enabled: true, rate: 5, label: "GST", mode: "inclusive" }
+  });
+  assert.equal(inclusive.total, 210);
+  assert.equal(inclusive.taxAmount, 10);
+  assert.throws(() => calculateOfflinePosQuote({ subtotal: 200, discount: 0, taxSettings: null }));
 });
 
 const validSale = {
