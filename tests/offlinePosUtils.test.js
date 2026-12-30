@@ -359,3 +359,20 @@ test("server success followed by local confirmation failure safely replays the s
   assert.equal(savedRow.serverSaleId, "server-sale-once");
   assert.equal(savedRow.invoiceNumber, "INV-ONCE");
 });
+
+
+test("offline outbox preserves customer identity and address for the cloud invoice", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const envelope = createOfflineSaleEnvelope({
+    ...validSale,
+    customerId: "customer-123",
+    customerName: "Customer Name",
+    customerPhone: "03001234567",
+    customerAddress: "Shop 4, Main Market"
+  }, { id: uuid });
+  const payload = buildOfflinePosReplayPayload(envelope);
+  assert.equal(payload.customer_id, "customer-123");
+  assert.equal(payload.customer_name, "Customer Name");
+  assert.equal(payload.customer_phone, "03001234567");
+  assert.equal(payload.customer_address, "Shop 4, Main Market");
+});
