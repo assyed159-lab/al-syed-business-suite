@@ -60,3 +60,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230180000_business_device_session_tokens.sql
       - name: Verify device token enforcement and revocation
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/business_device_session_tokens.test.sql
+      - name: Apply platform shop status controls
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230190000_platform_shop_status_controls.sql
+      - name: Verify audited shop suspension and safe reactivation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/platform_shop_status_controls.test.sql
