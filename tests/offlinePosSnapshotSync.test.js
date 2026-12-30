@@ -25,6 +25,7 @@ test("verified online POS data is cached with branch and user scope", async () =
     branchId: "branch-1",
     products,
     customers,
+    posTaxSettings: { enabled: false, rate: 5, label: "GST", mode: "inclusive" },
     cachedAt: "2026-12-25T12:00:00.000Z"
   });
 
@@ -36,6 +37,9 @@ test("verified online POS data is cached with branch and user scope", async () =
     now: Date.parse("2026-12-25T12:01:00.000Z")
   });
   assert.equal(snapshot.products[0].id, "product-1");
+  assert.deepEqual(snapshot.posTaxSettings, {
+    enabled: false, rate: 5, label: "GST", mode: "inclusive"
+  });
   assert.deepEqual(snapshot.customers[0], {
     id: "customer-1",
     cloud_id: "customer-1",
