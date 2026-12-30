@@ -1798,3 +1798,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - `supabase/tests/subscription_review_postgres.test.sql` is a synthetic test script that says it must run after subscription fixture/migrations 045–048, but those migrations/fixtures are not present in the current repository tree. Therefore this file is not evidence that subscription onboarding, payment review, device licensing, or trial enforcement is implemented or currently passing. Treat it as a future/stale test artifact until its dependencies are restored and reconciled.
 - Login currently supports sign-in only; no customer self-registration flow or secure platform-admin shop-creation endpoint is wired into the frontend. The session reads the trusted `app_metadata.platform_admin` claim, but the app does not expose a Super Admin workspace. No service-role credential is present in the frontend and none will be added.
 - Safe next step: design and implement the owner/admin workflow only after a verified server-side admin endpoint and tenant bootstrap model are available. Do not add client-side direct Auth user creation, trust browser-supplied platform-admin flags, or expose a service-role key. Production schema/Auth remain unchanged.
+
+
+## Offline POS full atomic replay integration — 2026-12-30
+- Ported the isolated PR #250 replay migration, disposable PostgreSQL fixture, full atomic RPC assertions, current POS-permission fixture, and dedicated GitHub workflow onto the latest main snapshot without carrying its stale branch history.
+- Source PR #250 exact head `02361c1a756071ad255d3f7fc9769db5e93598c1` had 10/10 checks passing in its isolated branch. The ported current-main branch must run its own exact-head checks; source-branch results are not treated as port verification.
+- This is a testable candidate only. Offline checkout remains disabled; do not apply the migration or wire replay into the POS UI until exact-main checks, full migration-chain/staging review, crash/retry/session isolation acceptance and explicit owner approval pass.
+- No production database, Auth, financial records, stock, payments, secrets, or paid services changed.
