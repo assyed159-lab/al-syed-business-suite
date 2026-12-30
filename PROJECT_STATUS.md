@@ -1991,3 +1991,10 @@ POS tax accounting review checkpoint — 2026-12-30
 
 
 - Final UI follow-up: when POS business tax settings change while the online catalogue is loaded, the verified offline snapshot is refreshed with the normalized settings. This prevents the cache from retaining stale tax metadata after a settings update. Latest source checkpoint: `5def81321d3033f67ffee0498d99caa4203b095b`; latest exact-head CI is pending.
+
+
+## Offline POS tax snapshot fail-closed hardening — 2026-12-30
+
+- Added explicit `businessTaxSettingsVerified` state. Offline tax settings are cached only after a successful business-settings read; a failed read now stores no usable tax snapshot, so offline checkout rejects it instead of assuming tax is disabled.
+- Reconnect refresh preserves the last verified settings when the settings endpoint is temporarily unavailable, and still records the confirmed offline sale/recovery state.
+- Added a PostgreSQL-independent regression test proving invalid tax mode prevents an offline snapshot write. Exact-head CI remains pending for this additional hardening.
