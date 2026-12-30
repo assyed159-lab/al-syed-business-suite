@@ -25,6 +25,7 @@ test("verified online POS data is cached with branch and user scope", async () =
     branchId: "branch-1",
     products,
     customers,
+    posTaxSettings: { enabled: false, rate: 0, label: "GST", mode: "exclusive" },
     cachedAt: "2026-12-25T12:00:00.000Z"
   });
 
@@ -45,6 +46,7 @@ test("verified online POS data is cached with branch and user scope", async () =
   });
   assert.equal("email" in snapshot.customers[0], false);
   assert.equal("address" in snapshot.customers[0], false);
+  assert.deepEqual(snapshot.posTaxSettings, { enabled: false, rate: 0, label: "GST", mode: "exclusive" });
 });
 
 test("business, user, or online-session changes prevent snapshot writes", async () => {
