@@ -2533,3 +2533,25 @@ export async function askBusinessAgent({ message, branchId, context = {} }) {
     session.access_token
   );
 }
+
+export async function getBusinessSubscriptionSummary() {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || !session.business_id) {
+    throw new Error("Subscription details ke liye online shop login zaroori hai.");
+  }
+  requireBusinessAdminSession(session, "Subscription details");
+  const businessId = encodeURIComponent(session.business_id);
+  const subscriptions = await request(
+    `/rest/v1/business_subscriptions?select=business_id,plan_code,status,trial_ends_at,current_period_ends_at,max_devices,legacy_grandfathered&business_id=eq.${businessId}&limit=1`,
+    {},
+    session.access_token
+  );
+  const subscription = Array.isArray(subscriptions) ? (subscriptions[0] || null) : null;
+  if (!subscription) return { subscription: null, payments: [] };
+  const payments = await request(
+    `/rest/v1/business_subscription_payments?select=id,amount_pkr,payment_method,payment_reference,duration_days,period_starts_at,period_ends_at,approved_at&business_id=eq.${businessId}&order=approved_at.desc&limit=5`,
+    {},
+    session.access_token
+  );
+  return { subscription, payments: Array.isArray(payments) ? payments : [] };
+}
