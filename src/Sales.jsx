@@ -15,6 +15,7 @@ import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
 import { calculatePosCheckoutTotals } from "./posCheckoutUtils.js";
+import { calculateSplitTender } from "./posTaxSplitTenderUtils.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
@@ -91,6 +92,12 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const [discount, setDiscount] = useState(0);
   const [received, setReceived] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [offlineSplitTenderEnabled, setOfflineSplitTenderEnabled] = useState(false);
+  const [offlineSplitTenderRows, setOfflineSplitTenderRows] = useState([
+    { id: "offline-cash", method: "cash", amount: "" },
+    { id: "offline-jazzcash", method: "jazzcash", amount: "" }
+  ]);
+  const [offlineSplitCashReceived, setOfflineSplitCashReceived] = useState("0");
   const [voucherCode, setVoucherCode] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherMessage, setVoucherMessage] = useState("");
@@ -703,6 +710,20 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     discount: discountAmount,
     received: receivedAmount
   });
+  const offlineSplitTenderSummary = (() => {
+    if (!offlineSplitTenderEnabled) return null;
+    try {
+      return calculateSplitTender({
+        total,
+        allocations: offlineSplitTenderRows
+          .filter(row => String(row.amount).trim() !== "")
+          .map(row => ({ method: row.method, amount: Number(row.amount) })),
+        cashReceived: Number(offlineSplitCashReceived || 0)
+      });
+    } catch {
+      return null;
+    }
+  })();
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
   const loyaltyPointsEarned = calculateLoyaltyPoints(total, selectedCustomer?.id ?? selectedCustomer?._id);
 
@@ -833,7 +854,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       alert("Discount valid enter karein.");
       return;
     }
-    if (!retrySnapshot && (!Number.isFinite(receivedAmount) || receivedAmount < 0)) {
+    if (!retrySnapshot && !offlineSplitTenderEnabled && (!Number.isFinite(receivedAmount) || receivedAmount < 0)) {
       alert("Payment amount valid enter karein.");
       return;
     }
@@ -846,8 +867,12 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       }
       if (!items.length) { alert("Pehle Inventory se product select karein."); return; }
       if (!Number.isFinite(discountAmount) || discountAmount < 0 || discountAmount > subtotal ||
-          !Number.isFinite(receivedAmount) || receivedAmount < 0) {
+          (!offlineSplitTenderEnabled && (!Number.isFinite(receivedAmount) || receivedAmount < 0))) {
         alert("Discount ya received payment valid nahi."); return;
+      }
+      if (offlineSplitTenderEnabled && !offlineSplitTenderSummary) {
+        alert("Split payment amounts check karein. Cash received cash allocation se kam nahi ho sakta aur total invoice se zyada nahi ho sakta.");
+        return;
       }
       if (appliedVoucher) {
         alert("Voucher redemption offline supported nahi. Voucher remove karein ya internet reconnect karein.");
@@ -910,8 +935,12 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           subtotal: Number(subtotal.toFixed(2)),
           discount: Number(manualDiscountAmount.toFixed(2)),
           total: Number((subtotal - manualDiscountAmount).toFixed(2)),
-          received: Number(receivedAmount.toFixed(2)),
+          received: Number((offlineSplitTenderEnabled ? offlineSplitTenderSummary.applied : receivedAmount).toFixed(2)),
           paymentMethod: normalizePosPaymentMethod(paymentMethod),
+          ...(offlineSplitTenderEnabled ? {
+            paymentAllocations: offlineSplitTenderSummary.allocations,
+            cashReceived: offlineSplitTenderSummary.cashReceived
+          } : {}),
           expectedTaxSettings: tax
         }, {
           stockLimits: Object.fromEntries((snapshot.products || []).map(product => [
@@ -926,6 +955,12 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         setDiscount(0);
         setReceived(0);
         setPaymentMethod("Cash");
+        setOfflineSplitTenderEnabled(false);
+        setOfflineSplitTenderRows([
+          { id: "offline-cash", method: "cash", amount: "" },
+          { id: "offline-jazzcash", method: "jazzcash", amount: "" }
+        ]);
+        setOfflineSplitCashReceived("0");
         setVoucherCode("");
         setAppliedVoucher(null);
         setVoucherMessage("");
@@ -2105,35 +2140,84 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 
             {selectedCustomer && <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 9, background: "#ecfeff", color: "#155e75", fontSize: 13 }}><strong>Estimated loyalty points:</strong> {loyaltyPointsEarned} pts <span style={{ color: "#64748b" }}>(1 point per Rs. 100 sale total)</span></div>}
 
-            <label style={{ display: "block", fontSize: 13, fontWeight: 650 }}>
-              Payment Received (Rs.)
-            </label>
-            <input
-              type="number"
-              min="0"
-              value={received}
-              onChange={e => setReceived(e.target.value)}
-              style={{ ...inputStyle, marginTop: 6 }}
-            />
+            {navigator.onLine === false && (
+              <button
+                type="button"
+                onClick={() => setOfflineSplitTenderEnabled(value => !value)}
+                aria-pressed={offlineSplitTenderEnabled}
+                style={{ ...buttonStyle, width: "100%", marginBottom: 12, background: offlineSplitTenderEnabled ? "#eff6ff" : "#fff" }}
+              >
+                {offlineSplitTenderEnabled ? "Use single payment instead" : "Use split payment (offline)"}
+              </button>
+            )}
 
-            <div style={{ marginTop: 14 }}>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
-                Payment Method
-              </label>
-              <div className="pos-payment-methods">
-                {["Cash", "JazzCash", "Easypaisa", "Card", "Bank Transfer"].map(method => (
-                  <button
-                    key={method}
-                    type="button"
-                    aria-pressed={paymentMethod === method}
-                    onClick={() => setPaymentMethod(method)}
-                    className={paymentMethod === method ? "is-selected" : ""}
-                  >
-                    {method}
-                  </button>
+            {offlineSplitTenderEnabled && navigator.onLine === false ? (
+              <div style={{ border: "1px solid #bfdbfe", borderRadius: 10, padding: 12, marginTop: 8 }}>
+                <strong style={{ display: "block", fontSize: 13, marginBottom: 8 }}>Split payment allocations</strong>
+                {offlineSplitTenderRows.map((row, index) => (
+                  <div key={row.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) auto", gap: 7, marginBottom: 8 }}>
+                    <select
+                      aria-label={"Payment method " + (index + 1)}
+                      value={row.method}
+                      onChange={event => setOfflineSplitTenderRows(rows => rows.map(item => item.id === row.id ? { ...item, method: event.target.value } : item))}
+                      style={inputStyle}
+                    >
+                      {["cash", "jazzcash", "easypaisa", "bank", "card"].map(method => <option key={method} value={method}>{method === "bank" ? "Bank Transfer" : method[0].toUpperCase() + method.slice(1)}</option>)}
+                    </select>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      aria-label={"Allocated amount " + (index + 1)}
+                      placeholder="Amount (Rs.)"
+                      value={row.amount}
+                      onChange={event => setOfflineSplitTenderRows(rows => rows.map(item => item.id === row.id ? { ...item, amount: event.target.value } : item))}
+                      style={inputStyle}
+                    />
+                    <button type="button" aria-label="Remove payment allocation" disabled={offlineSplitTenderRows.length <= 1} onClick={() => setOfflineSplitTenderRows(rows => rows.filter(item => item.id !== row.id))} style={{ ...buttonStyle, padding: "7px 9px" }}>×</button>
+                  </div>
                 ))}
+                <button type="button" onClick={() => setOfflineSplitTenderRows(rows => rows.length >= 10 ? rows : [...rows, { id: globalThis.crypto?.randomUUID?.() || String(Date.now()), method: "easypaisa", amount: "" }])} disabled={offlineSplitTenderRows.length >= 10} style={buttonStyle}>+ Add payment method</button>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 650, marginTop: 12 }}>Physical cash received (Rs.)</label>
+                <input type="number" min="0" step="0.01" value={offlineSplitCashReceived} onChange={event => setOfflineSplitCashReceived(event.target.value)} style={{ ...inputStyle, marginTop: 6 }} />
+                <div role="status" style={{ marginTop: 8, fontSize: 12, color: offlineSplitTenderSummary ? "#166534" : "#b91c1c" }}>
+                  {offlineSplitTenderSummary
+                    ? "Applied: Rs. " + money(offlineSplitTenderSummary.applied) + " · Due: Rs. " + money(offlineSplitTenderSummary.remaining) + " · Cash change: Rs. " + money(offlineSplitTenderSummary.change)
+                    : "Amounts durust karein: allocations invoice total se zyada na hon aur physical cash cash allocation se kam na ho."}
+                </div>
               </div>
-            </div>
+            ) : (
+              <>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 650 }}>
+                  Payment Received (Rs.)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={received}
+                  onChange={e => setReceived(e.target.value)}
+                  style={{ ...inputStyle, marginTop: 6 }}
+                />
+                <div style={{ marginTop: 14 }}>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
+                    Payment Method
+                  </label>
+                  <div className="pos-payment-methods">
+                    {["Cash", "JazzCash", "Easypaisa", "Card", "Bank Transfer"].map(method => (
+                      <button
+                        key={method}
+                        type="button"
+                        aria-pressed={paymentMethod === method}
+                        onClick={() => setPaymentMethod(method)}
+                        className={paymentMethod === method ? "is-selected" : ""}
+                      >
+                        {method}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
 
             <div style={{
               display: "grid",
