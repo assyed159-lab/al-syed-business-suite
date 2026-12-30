@@ -384,7 +384,6 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   }
 
   function offlineReservedQuantity(product) {
-    if (navigator.onLine !== false) return 0;
     const productId = typeof product === "object" ? product?.id : product;
     return offlineRecoverySales
       .filter(sale => sale.status !== "synced")
