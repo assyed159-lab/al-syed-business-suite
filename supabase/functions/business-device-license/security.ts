@@ -29,3 +29,18 @@ export function hasTrustedPlatformAdminClaim(user: unknown): boolean {
   return Boolean(metadata && typeof metadata === "object" &&
     (metadata as Record<string, unknown>).platform_admin === true);
 }
+
+export async function deriveDeviceToken(secret: string, businessId: string, deviceId: string, userId: string): Promise<string> {
+  if (secret.length < 32) throw new Error("Device token secret must contain at least 32 characters.");
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const message = new TextEncoder().encode(`${businessId}:${deviceId}:${userId}`);
+  const signature = await crypto.subtle.sign("HMAC", key, message);
+  return Array.from(new Uint8Array(signature))
+    .map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
