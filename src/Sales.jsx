@@ -8,12 +8,14 @@ import {
   Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudBusinessSettings, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
+import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudBusinessSettings, getCloudSessionContext, commitPosSale, commitOfflinePosSale, createCloudIdempotencyKey } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
 import { calculatePosTaxTotals, calculateSplitTender } from "./posTaxSplitTenderUtils.js";
-import { listOfflineSales } from "./offlinePosStorage.js";
+import { enqueueOfflineSale, listOfflineSales, updateOfflineSaleStatus } from "./offlinePosStorage.js";
+import { syncOfflinePosOutbox } from "./offlinePosSync.js";
+import { getOfflineSalePaymentSummary, isOfflinePosCheckoutEnabled } from "./offlinePosUtils.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
@@ -21,6 +23,7 @@ import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.j
 import { getPosCameraDecoderConfig } from "./posCameraConfig.js";
 import { isMobileScannerDevice } from "./scannerDevice.js";
 
+const OFFLINE_POS_CHECKOUT_ENABLED = isOfflinePosCheckoutEnabled(import.meta.env?.VITE_OFFLINE_POS_CHECKOUT_ENABLED);
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
   maximumFractionDigits: 2
@@ -93,6 +96,12 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const [splitTenderEnabled, setSplitTenderEnabled] = useState(false);
   const [splitPayments, setSplitPayments] = useState([{ id: "split-1", method: "cash", amount: "" }, { id: "split-2", method: "jazzcash", amount: "" }]);
   const [splitCashReceived, setSplitCashReceived] = useState("");
+  const [offlineSplitTenderEnabled, setOfflineSplitTenderEnabled] = useState(false);
+  const [offlineSplitTenderRows, setOfflineSplitTenderRows] = useState([
+    { id: "offline-cash", method: "cash", amount: "" },
+    { id: "offline-jazzcash", method: "jazzcash", amount: "" }
+  ]);
+  const [offlineSplitCashReceived, setOfflineSplitCashReceived] = useState("0");
   const [voucherCode, setVoucherCode] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherMessage, setVoucherMessage] = useState("");
@@ -141,6 +150,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const scannerElementId = "alsyed-pos-camera-reader";
   const searchTimerRef = useRef(null);
   const lastScanRef = useRef({ value: "", time: 0, lastSeenAt: 0 });
+  const offlineSyncInFlightRef = useRef(false);
+  const offlineEnqueueInFlightRef = useRef(false);
+  const activeBranchIdRef = useRef(branchId);
+  activeBranchIdRef.current = branchId;
 
   useEffect(() => {
     let active = true;
