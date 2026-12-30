@@ -6,7 +6,7 @@ on:
       - main
   push:
     branches:
-      - security/revoke-legacy-create-rpc-mainline-20261229
+      - security/revoke-legacy-create-rpc-latest-main-20261229
   workflow_dispatch:
 
 permissions:
