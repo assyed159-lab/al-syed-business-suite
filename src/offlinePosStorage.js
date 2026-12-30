@@ -144,6 +144,17 @@ export async function updateOfflineSaleStatus({ id, businessId, branchId, userId
         tx.abort();
         return;
       }
+      // A confirmed cloud sale is terminal. Reopening it in the outbox could
+      // create a second sale after a later replay. Conflicts require explicit
+      // human review and are never automatically transitioned by this API.
+      const allowedTransitions = {
+        pending: ["syncing"],
+        syncing: ["syncing", "pending", "conflict", "synced"]
+      };
+      if (!(allowedTransitions[current.status] || []).includes(update.status)) {
+        tx.abort();
+        return;
+      }
       store.put({
         ...current,
         status: update.status,
