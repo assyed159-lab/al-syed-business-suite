@@ -207,7 +207,7 @@ export function buildOfflinePosReplayPayload(envelope) {
     voucher_code: null,
     received: tender.applied,
     payment_method: sale.paymentMethod || "cash",
-    payment_allocations: tender.allocations,
+    payment_allocations: tender.allocations.map(({ method, amount }) => ({ method, amount })),
     cash_received: tender.cashReceived,
     expected_tax_settings: sale.expectedTaxSettings || { enabled: false, rate: 0, label: "Tax", mode: "exclusive" },
     items
