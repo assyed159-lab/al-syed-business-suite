@@ -255,3 +255,25 @@ test("offline stock reservations are isolated by business, branch, and user", as
     businessId: "business-1", branchId: "branch-1", userId: "user-2"
   }), 1);
 });
+
+
+test("atomic offline reservation aggregates repeated product lines in one checkout", async () => {
+  await resetDatabase();
+  const duplicated = {
+    ...saleInput(),
+    items: [
+      { productId: "product-1", quantity: 2, unitPrice: 100 },
+      { productId: "product-1", quantity: 2, unitPrice: 100 }
+    ],
+    subtotal: 400,
+    discount: 0,
+    total: 400
+  };
+  await assert.rejects(() => enqueueOfflineSale(duplicated, {
+    id: uuid,
+    stockLimits: { "product-1": 3 }
+  }), /stock reservation limit exceed/i);
+  assert.equal(await getOfflineOutboxCount({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  }), 0);
+});
