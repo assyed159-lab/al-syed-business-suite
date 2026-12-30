@@ -1,7 +1,7 @@
 import { calculatePosTaxTotals, calculateSplitTender } from "./posTaxSplitTenderUtils.js";
 
 const EXPORT_FORMAT = "al-syed-offline-pos-recovery";
-const EXPORT_VERSION = 1;
+const EXPORT_VERSION = 2;
 const PAYMENT_METHODS = new Set(["cash", "card", "jazzcash", "easypaisa", "bank", "other"]);
 
 export function createOfflineRecoveryExport({
