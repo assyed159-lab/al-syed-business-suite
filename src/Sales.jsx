@@ -192,7 +192,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
 
   useEffect(() => {
     let active = true;
-    const handleOnline = () => { if (active) syncPendingOfflineSales({ refreshCatalog: true }); };
+    const handleOnline = () => { if (active) { setOfflineSplitTenderEnabled(false); syncPendingOfflineSales({ refreshCatalog: true }); } };
     const handleOffline = () => setCloudStatus(current => current === "ready" ? "offline-ready" : current);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
