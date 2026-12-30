@@ -85,7 +85,7 @@ function snapshotKey(businessId, branchId, userId) {
   return businessId + ":" + branchId + ":" + userId;
 }
 
-export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, products, customers = [], cachedAt = new Date().toISOString() }) {
+export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, products, customers = [], posTaxSettings = null, cachedAt = new Date().toISOString() }) {
   const key = snapshotKey(businessId, branchId, userId);
   if (!Array.isArray(products) || !Array.isArray(customers) || !Number.isFinite(Date.parse(cachedAt))) {
     throw new Error("Offline inventory/customer snapshot durust nahi.");
@@ -93,7 +93,8 @@ export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, 
   const record = {
     key, businessId, branchId, userId, cachedAt,
     products: structuredClone(products),
-    customers: structuredClone(customers)
+    customers: structuredClone(customers),
+    posTaxSettings: posTaxSettings ? structuredClone(posTaxSettings) : null
   };
   await runTransaction([SNAPSHOTS], "readwrite", tx => tx.objectStore(SNAPSHOTS).put(record));
   return { key, cachedAt, productCount: products.length, customerCount: customers.length };
