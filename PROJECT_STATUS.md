@@ -1755,6 +1755,30 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - No paid services/resources used.
 
 
+## Production Supabase read-only security/performance review — 2026-12-29
+
+- Read-only production audit only; no schema, data, RLS, grants, RPC, Auth, or business records were changed.
+- Confirmed current production RLS still allows generic branch-view SELECT on `customer_store_credits` and `customer_store_credit_transactions`; PR #264's proposed `customers.view_financials` policies specifically close this visibility gap. Customer table column grants currently include `loyalty_points` and `idempotency_key`; PR #264 explicitly revokes those two column privileges and grants the intended profile fields. The migration remains unapplied.
+- Production security advisor baseline: 35 authenticated-callable SECURITY DEFINER functions (includes existing financial/inventory RPC endpoints, including customer credit and POS); 2 RLS-enabled tables without direct policies (`business_transaction_requests`, `supplier_payments`); 1 Auth leaked-password-protection warning; 5 multiple-permissive-policy notices. These are audit findings, not evidence by themselves of an exploitable issue; each RPC and RPC-only table must be reviewed against its internal authorization and intended access model before remediation.
+- Performance advisor baseline: 46 unindexed foreign-key notices and 22 unused-index notices. No indexes were dropped or added; unused-index observations are not sufficient reason to remove indexes, especially on a low-traffic project.
+- PR #264's disposable PostgreSQL checks remain green (13/13 at its verified head). Production rollout remains gated pending explicit owner approval. No paid services/resources used.
+
+
+### Follow-up verification: RPC-only legacy tables and customer column access — 2026-12-29
+
+- Confirmed `business_transaction_requests` and legacy `supplier_payments` have no direct table privileges for `anon`, `authenticated`, or `PUBLIC`; their RLS-without-policy advisor findings are consistent with a deny-by-default/RPC-only access design. The authenticated legacy supplier-payment backup RPC separately checks `auth.uid()`, `is_business_admin(p_business_id)`, and bounded pagination.
+- Confirmed integrated `getCloudBranchCustomers()` explicitly selects only `id,business_id,branch_id,name,phone,address,membership,notes,created_at`; it does not request restricted `loyalty_points` or `idempotency_key` columns. Customer loyalty points shown in the UI are derived from sale records.
+- No production access grants or policies were changed. Continue to keep the production rollout behind explicit owner approval.
+
+
+## Follow-up production RPC authorization review — 2026-12-29
+
+- Read-only live catalog inspection confirms `public.create_business(text)` and `public.create_business_group(text)` are both `SECURITY DEFINER` functions with an empty search path and internal `auth.uid()` checks, but both currently grant `EXECUTE` to `authenticated`; neither grants `EXECUTE` to `service_role`. These are legacy tenant/group creation entry points without subscription or trial entitlement enforcement, so authenticated users can still invoke unmetered creation paths unless an additional application/business policy blocks them.
+- No first-party call to either RPC was found in the current `src/App.jsx` or `src/supabase.js` source. This is not proof that no external/legacy client depends on them. Live `auth.users` catalog inspection returned no non-internal signup triggers, so the older PR #254 migration comment claiming that a verified Auth trigger already provisions first businesses is not supported by the live schema. Do not revoke these RPCs until the intended owner-onboarding replacement path and external-client dependency are verified, then obtain explicit owner approval for the production ACL change.
+- The current PR #254 port is stale relative to main (the pre-checkpoint comparison showed 14 commits behind) and remains Draft; it must be reconciled and its comments/tests corrected before review. No ACL or migration was applied.
+- Separate live review confirms `issue_customer_store_credit` and `redeem_customer_store_credit` still use broad `has_branch_access(...,'create')` authorization in production. Integrated PR #264 replaces these guards with independent `customers.issue_store_credit` and `customers.redeem_store_credit` checks and adds cross-business/inactive-branch/default-deny PostgreSQL tests. Its latest tested merge commit `b03d7e56d30bd41d58d75b4a10f5a348e1a522c5` passed **13/13** workflows. At the time of this audit it was 2 documentation commits behind main and GitHub reported it non-mergeable; this checkpoint adds another main-only documentation commit, so synchronize the documentation tail and rerun exact-head checks before review. Production Store Credit policies/RPCs remain unchanged.
+- Supabase project was inspected read-only and remains healthy. No production migrations, RPC definitions, grants, RLS/Auth settings, business/customer/stock/sales/cash/ledger/payment/subscription data were changed. No paid resources were created.
+- This documentation-only main commit completed GitHub Actions Build #2335 and Pages Deploy #964 successfully; the live app deployment was verified. No application source or production configuration changed.
 Integrated Customer Store Credit + POS Tax feature branch — 2026-12-29
 
 - Created a fresh integration branch from current main and three-way reconciled shared `src/supabase.js` and `src/App.jsx` against their common ancestor, preserving current root/page error boundaries.
