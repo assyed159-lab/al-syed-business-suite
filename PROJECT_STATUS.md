@@ -1,23 +1,3 @@
-## Offline POS browser checkout and reconnect replay — 2026-12-30
-
-- Added a draft browser POS path that queues eligible offline sales in the existing IndexedDB outbox using a cryptographically random UUID and the original business/branch/user identity.
-- Offline queueing requires a verified POS snapshot no older than 24 hours, unique product IDs, unchanged cached unit prices, valid cart arithmetic, and sufficient cached stock. IndexedDB performs the stock-reservation check and outbox insert in one read/write transaction, counting all earlier unsynced quantities for the same business/branch/user; this also serializes simultaneous tabs. Repeated product lines are aggregated before the limit check.
-- The queue stores captured tax settings and sends them to the guarded server RPC. To prevent under/overcharging before the POS tax UI integration is complete, offline checkout remains blocked for shops with POS tax enabled. Voucher redemption is also blocked offline. Offline split tender is now wired into the browser POS: up to 10 cash/JazzCash/Easypaisa/bank/card allocations, separate physical cash received, exact applied amount, remaining due and change. Reconnect resets the offline-only tender draft. If the user is on Classic POS during an outage, the app switches to Modern POS when the cart is empty; it does not discard an active cart, and Classic POS selection is disabled while offline.
-- On reconnect, pending outbox rows replay sequentially through `commit_offline_pos_sale`; successful server sale ID/invoice confirmation is required before a row is marked synced. Price/stock/tax/authorization conflicts remain in the local recovery queue; transient network failures remain pending. A manual sync action is available as well.
-- Local queue success is clearly described as **not yet a cloud-confirmed invoice**. Existing online checkout retry snapshots remain separate and cannot be converted into new offline sales while their result is uncertain. Split allocations are validated locally, persisted in IndexedDB, replayed as `payment_allocations` plus `cash_received`, and committed through the same server-side atomic POS RPC; existing pre-upgrade single-tender outbox rows retain replay compatibility.
-- Exact latest recovery-UI checkpoint `33f814cf5eaee2088aeafbfff6dc59820482995f`: **11/11 workflows PASS**. Includes Modern POS offline split-tender UI/payload, legacy single-tender outbox compatibility, customer ID/phone/address preservation, Classic-to-Modern outage fallback, atomic concurrent stock reservation, and failure-injection replay after a server commit/local confirmation write failure. Recovery cards now show payment allocations, cash received, due, change, customer contact/address, and the stored conflict reason. Full app build, Node regression suite, snapshot privacy, full disposable PostgreSQL offline RPC, reconciliation, inventory permissions, branch financial RLS, business settings RLS, stock transfer, backup, support-ticket RLS and voucher expiry all passed.
-- Draft branch is based on PR #265. Production RPC/migrations are not deployed, so this workflow must not be enabled in production until PR #264/#265 migration order, tax-enabled checkout, and real-browser crash/reconnect/duplicate tests are accepted. No production data or paid resources changed.
-- Exact browser-integration code checkpoint `a347cbbd198dfc492818a896ff1ff824bc1e1205` passed 11/11 workflows: full npm test, Vite/PWA builds, offline snapshot privacy, full disposable PostgreSQL offline RPC, offline reconciliation, inventory permissions, branch financial RLS, stock transfer, backup and shared regressions. A documentation-only checkpoint update follows this verified code commit.
-
-## Offline POS continuation — server tax lock and split-tender integration (2026-12-30)
-
-- The offline replay guard now compares the captured POS tax settings with the current business settings under a row lock before any new offline transaction is accepted.
-- Existing completed idempotent requests are returned before current tax settings are checked, preserving correct retries after later product-price or tax-setting changes.
-- Disposable PostgreSQL full-RPC tests now cover tax-setting drift rejection with no stock/idempotency side effects, same-key replay after settings change, and split cash/JazzCash allocation with physical cash change.
-- The full RPC fixture applies the POS tax/split-tender foundation migrations from PR #264 before the offline replay guard, matching the intended migration order.
-- Exact-head offline full-RPC test passed on commit `8af24943`; shared build and regression checks were also green on that checkpoint. Remaining branch checks were still running at the time of this status entry.
-- No production database, live sales, stock, payment records, or secrets were changed. Checkout remains disabled pending owner acceptance and the complete browser workflow.
-
 ## Latest continuation checkpoint — Store Credit permissions and POS tax/split tender (2026-12-29)
 
 - **Customer Store Credit / financial visibility:** Draft PR #255 https://github.com/assyed159-lab/al-syed-business-suite/pull/255, exact head `235437a43cfb93b5391873d1a94768c7f6c35cb7`, current-main base `8be18b7999e6ac8000ee0bc338cc1d887851b7f4`, GitHub mergeable=true. All 11/11 exact-head workflows passed: app Build #2301; Customer Store Credit PostgreSQL #161; Customer Financial Visibility Deno #114; Business Settings RLS #1025; Branch Financial Read RLS #585; Inventory Permissions #646; Support Tickets RLS #591; Offline POS Reconciliation #317; Cloud Stock Transfers #1087; Cloud Backup #1049; Voucher Pakistan Expiry #436. Separate default-deny grants: `customers.view_financials`, `customers.issue_store_credit`, `customers.redeem_store_credit`. No production migration or customer ledger/balance change applied.
@@ -1818,6 +1798,139 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - `supabase/tests/subscription_review_postgres.test.sql` is a synthetic test script that says it must run after subscription fixture/migrations 045–048, but those migrations/fixtures are not present in the current repository tree. Therefore this file is not evidence that subscription onboarding, payment review, device licensing, or trial enforcement is implemented or currently passing. Treat it as a future/stale test artifact until its dependencies are restored and reconciled.
 - Login currently supports sign-in only; no customer self-registration flow or secure platform-admin shop-creation endpoint is wired into the frontend. The session reads the trusted `app_metadata.platform_admin` claim, but the app does not expose a Super Admin workspace. No service-role credential is present in the frontend and none will be added.
 - Safe next step: design and implement the owner/admin workflow only after a verified server-side admin endpoint and tenant bootstrap model are available. Do not add client-side direct Auth user creation, trust browser-supplied platform-admin flags, or expose a service-role key. Production schema/Auth remain unchanged.
+
+
+## Production release preflight — read-only verification (2026-12-30)
+
+- Supabase project `aislofgcolnmkredddab` is `ACTIVE_HEALTHY` (Postgres 17). Read-only migration-history inspection shows the latest applied version is `20261224104622`; the candidate owner/subscription/device, POS tax and offline replay migrations are not applied.
+- Live schema checks confirm `public.business_subscriptions` is missing, device licensing tables are missing, and the expected POS tax columns are absent from `sales`, `sale_items`, and `sale_payments`. Therefore owner trial/licensing, POS tax/split tender, and offline replay must not be presented as live features or enabled against production yet.
+- Live function ACL inspection confirms authenticated users can execute SECURITY DEFINER `create_business(text)` and `create_business_group(text)`; this matches the known legacy tenant-creation security blocker. The live Store Credit issue/redeem RPCs are also SECURITY DEFINER and callable by authenticated users; their exact customer-module permission enforcement remains a release gate. Do not bulk-revoke SECURITY DEFINER functions: the existing POS RPCs also require authenticated execution and must be individually reviewed.
+- Supabase security checks currently report leaked-password protection disabled and 35 authenticated-callable SECURITY DEFINER functions. These are findings for scoped review, not permission to change production Auth settings or bulk-revoke RPC grants.
+- Exact candidate workflow checkpoints independently re-queried on 2026-12-30: owner/Super Admin `ef09a3e3517758c573fd698918b10d26f936358e` — 11/11 success; offline POS atomic replay `c75c13d2507cc60c74442afa73730d6fe4460ae5` — 11/11 success; POS tax/Store Credit integration `679ebfe08b9515a05dd8d1c917e8dd546a9bd398` — 13/13 success. These are disposable-test/code checks only, not production rollout approval.
+- No production SQL writes, migrations, RLS/grant changes, Auth settings, Edge Function deployments, secrets, sales, stock, payments, subscriptions, devices, or paid resources were changed during this preflight. Keep all sensitive rollout work gated on exact ordered-schema staging, real Supabase Auth/Edge lifecycle acceptance, and explicit owner approval.
+
+
+
+## Latest exact-head integration and owner/device review — 2026-12-30
+
+- Rechecked the live open PR heads against current main `c9c1b7a1028240cc842bcac62e6e894ce4e19c16`.
+- PR #264 POS tax + customer Store Credit integration: head `679ebfe08b9515a05dd8d1c917e8dd546a9bd398`; all **13/13** exact-head pull-request workflows completed successfully (including build, customer financial visibility Deno, Store Credit permissions PostgreSQL, POS tax/split tender unit + migration checks, inventory permissions, offline reconciliation, stock transfer, cloud backup and RLS checks). It is open and no longer Draft, but is **3 commits behind current main**. It contains customer financial permissions and POS/returns/tax financial migrations; do not merge/apply to production until reconciled, exact-head checks rerun, ordered live-schema compatibility reviewed, and owner explicitly approves the financial rollout.
+- PR #265 offline POS integration: head `11570cc3f7dc4ce255d9663fbc9502580f523a50`; all **11/11** exact-head workflows passed. It remains Draft and is **3 commits behind current main**. It depends on PR #264 tax foundation and still requires the documented complete ordered-schema, crash/restart, uncertain-commit, stock-conflict, and real-browser recovery acceptance gates. Offline checkout remains disabled in production.
+- PR #266 owner registration / Super Admin / manual subscription / device licensing: head `d27d0e453627e5fa3f30f344cf0a4ab602ffd2d4`; all **12/12** exact-head workflows passed. It remains Draft and is **3 commits behind current main**. Its code includes verified-email owner provisioning, trusted platform-admin invitation and manual payment approval Edge Functions, subscription entitlement enforcement, device activation and per-user device session-token enforcement. The first trusted platform-admin App Metadata claim and required Edge Function secrets are manual release dependencies; no live Auth user, secret, Edge Function, migration, subscription or device has been changed.
+- Scoped code review note for PR #266: device session tokens are keyed by (business_id, device_id) and additionally bound to one user_id. The browser enrolls on authentication and stores the token per business. Add/confirm an explicit shared-browser staff account-switch regression and verify token refresh/revocation behavior before considering this a production licensing boundary. Do not treat the synthetic PostgreSQL checks as a real Supabase Auth/Edge lifecycle test.
+- All three candidate branches compare as diverged and **3 commits behind** current main. Reconcile onto current main and rerun checks at the resulting exact heads before review/merge. Do not merge stale heads based solely on earlier green workflows.
+- Production remains unchanged: no migrations, Auth settings/claims, Edge Functions, secrets, financial records, sales, stock, payment, subscription, device licensing, or paid resources were changed during this review.
+
+
+## Shared-browser device account-switch regression — 2026-12-30
+
+- Added a focused PostgreSQL regression scenario to PR #266 branch `feature/owner-trial-rbac-hardening-20261230`.
+- New test commit: `c3d18b9a77d0b3dac445288b8aaa1b18ac30aa58`.
+- Test sequence covers: staff reuses an already activated shared browser; staff receives a user-bound token and can write; the previous owner's token is rejected after account switch; owner re-enrolls the same licensed browser and regains write access.
+- PR #266 now points to this exact head and remains Draft. The commit currently has **no GitHub Actions runs/checks visible yet** (status API reports pending with zero statuses); do not mark the added test passed until its PostgreSQL workflow actually executes.
+- This test-only change does not touch production database, app deployment, secrets, Auth settings, financial records, or live device licensing.
+
+
+## Follow-up verification — device account-switch test and workflow wiring — 2026-12-30
+
+- Rechecked PR #266 after the new test commit. Exact head remains `c3d18b9a77d0b3dac445288b8aaa1b18ac30aa58`; it is still Draft.
+- Confirmed `.github/workflows/owner-registration-trial-postgres-check.yml` explicitly applies the device licensing and device session-token migrations, then executes `supabase/tests/business_device_session_tokens.test.sql`. The added shared-browser regression is therefore included in the existing disposable PostgreSQL workflow; no extra workflow file is required.
+- GitHub Actions currently shows the previous run at `d27d0e453627e5fa3f30f344cf0a4ab602ffd2d4` (12/12 success), but no run/check result is yet visible for the new head `c3d18b9a77d0b3dac445288b8aaa1b18ac30aa58`. Do not claim the new test passed until a run tied to that exact SHA completes.
+- Current main is now `693bc55e4e5c6d8213f82c7243e7f0dd04a63fbd`. PR #266 base is still `62a174ef82660b1ffd4d8efaab888d5ffc56d719`; comparing its head with current main shows a diverged branch, 64 commits ahead and **5 commits behind**. Earlier 3-behind notes are superseded. Reconcile before any merge/release.
+- Reviewed client token plumbing: the browser stores one token per business and the REST wrapper attaches the token associated with the current session's business. Enrollment derives the token from the authenticated user ID, so a second user signing into the same browser replaces the business token with that user's proof; signing back in re-enrolls and restores the original user's proof.
+- The new SQL test covers staff reuse, staff write success, rejection of the previous user's token after switch, and owner re-enrollment. It is still a synthetic PostgreSQL test; real Supabase Auth/Edge/browser account-switch acceptance remains a separate release gate.
+- No production migrations, Auth settings, secrets, Edge Functions, live licensing, financial data, or paid resources were changed.
+
+
+## PR #266 branch reconciliation — 2026-12-30
+
+- Safely reconciled PR #266 branch `feature/owner-trial-rbac-hardening-20261230` with current `main` using merge commit `919c9ccdd4ebe37d7a91865a3735ea508d86f048`.
+- The only file changed on main since PR #266's base was `PROJECT_STATUS.md`. Its main-only appended release-preflight/device review entries were preserved alongside the PR branch's owner/subscription/device implementation notes; no application or migration files were overwritten.
+- PR #266 now has a clean ancestry relationship with current main: **65 commits ahead, 0 behind**; GitHub reports mergeable=true. It remains Draft and unmerged.
+- Exact merge-head checks have started and are queued (13 checks visible, including build, owner registration/trial PostgreSQL, owner-admin Edge Function, subscription UI, inventory/financial RLS, offline POS, stock transfer and backup). No PASS claim until each exact-head check completes.
+- No production deployment, production database change, secrets/Auth change, financial operation, or paid service was performed. This is branch reconciliation only; production rollout remains owner-approval gated.
+
+
+## Working feature implementation — platform shop suspend/reactivate — 2026-12-30
+
+- Implemented a new Super Admin shop lifecycle control in PR #266 branch `feature/owner-trial-rbac-hardening-20261230`: suspend an operational shop and reactivate a suspended shop.
+- Added UI controls in `src/PlatformAdmin.jsx`, a guarded frontend call in `src/supabase.js`, and a server-side Edge Function candidate at `supabase/functions/admin-set-business-status/index.ts`. The endpoint validates the real Supabase session and trusted `app_metadata.platform_admin` claim before invoking a service-role-only database RPC.
+- Added candidate migration `20261230190000_platform_shop_status_controls.sql`. It creates an admin audit log and a service-role-only status RPC. Reactivation restores only a still-valid trial/paid period (or an explicitly grandfathered entitlement); it does not extend dates or grant a fresh trial. Expired subscriptions remain expired.
+- Added disposable PostgreSQL test `supabase/tests/platform_shop_status_controls.test.sql` covering suspension, audit record, trial reactivation without date extension, expired-shop reactivation denial, missing admin identity and authenticated-owner denial. Added it to the owner/trial workflow.
+- Added the new Edge Function path and type-check step to `.github/workflows/owner-admin-function-check.yml`.
+- Exact current PR head at time of this entry: `9271dc5eaea3936d4ff3eacde2e9858a0b324e05`; a previous workflow run on earlier head `5dfc1c22c956a7554bc49a974b60b1df87a5e274` exposed a missing `auth.role()` helper in the disposable fixture. The fixture and test now define/set the role claim, but the corrected exact-head PostgreSQL run is still in progress and must be inspected before calling this feature verified.
+- The new Edge Function is not deployed, the migration is not applied to production, and no live shop, user, subscription, or payment was changed. Production rollout remains approval-gated.
+
+
+### Platform shop lifecycle implementation — verification update
+
+- Latest PR #266 code head after implementation: `8d1dea905a9d12f8343232c48443db3072b24e14`.
+- Exact-head Owner Admin Edge Function workflow: **success**. This includes Deno type-check of `admin-set-business-status/index.ts`.
+- Exact-head Owner Subscription Status UI workflow: **success**. Existing UI regression and application build within that workflow completed successfully.
+- Exact-head main application build and owner/trial PostgreSQL workflow were still in progress at this checkpoint; do not call the full feature green until the latter completes.
+- Earlier PostgreSQL failure at `5dfc1c22c956a7554bc49a974b60b1df87a5e274` was diagnosed from the job log: the disposable fixture lacked `auth.role()`. Added the helper and explicit service_role/authenticated JWT role claims to the fixture/test; corrected rerun is tied to the later PR head.
+- Production remains unchanged. Candidate migration and Edge Function must not be applied/deployed until complete verification and explicit owner approval.
+
+
+- Follow-up correction: the first attempt to add the fixture's JWT-role helper accidentally altered SQL dollar-quoting and the next disposable fixture run failed before migrations. Restored both `auth.uid()` and `auth.role()` function dollar quotes, then expanded the shop-status test to cover a still-paid shop as well as a live trial and expired subscription.
+- Latest code/test head is now `1d5e96c730d28d01eff499812f352fb34d1aa50b`. A fresh full workflow set has been queued for this exact head; results are pending. Earlier build, UI, and Deno checks were green on the immediately preceding head, not a substitute for this exact-head run.
+
+
+- The corrected PostgreSQL run passed the fixture and migration setup but exposed a test-fixture omission: the paid-shop row was marked active without a future `current_period_ends_at`. Added an explicit 15-day paid period to the test data; this is a fixture correction, not a change to entitlement logic. Latest rerun must verify paid reactivation and unchanged expiry on the exact new head.
+
+
+## Platform shop lifecycle feature — exact-head verification complete
+
+- Latest PR #266 code head: `104f6008dc8d72dda48e9a361356277f18248541`.
+- The disposable Owner Registration/Trial PostgreSQL workflow passed end-to-end on this exact head, including all preceding owner registration, invitation guard, payment approval, entitlement enforcement, device activation, device session-token tests, and the new platform shop status migration + lifecycle test.
+- New suspend/reactivate coverage now verifies: live trial suspension and reactivation without extending trial dates; paid subscription suspension and reactivation without extending paid expiry; expired shop remains expired after reactivation; audit event creation; authenticated shop owner cannot call the service-role-only RPC or directly alter subscription state.
+- Exact-head GitHub checks: all 13 completed successfully (build, owner/trial PostgreSQL, owner-admin Edge Function type-check, subscription UI, offline POS reconciliation, stock transfers, backup, supplier payments, inventory permissions, business settings, support tickets, voucher expiry, and branch financial RLS).
+- This confirms the candidate code and disposable test integration only. PR #266 remains Draft; the new migration and Edge Function are not deployed, and production Supabase schema/Auth/secrets/users/payments remain unchanged pending explicit owner approval.
+
+
+- Final documentation-only reconciliation commit: `da1f0d60d849238aa610c88933ccd2c720472d8f` (PR #266 branch now includes all main-only status updates; GitHub reports the PR mergeable and clean).
+- All 13 exact-head checks on `da1f0d60d849238aa610c88933ccd2c720472d8f` have completed successfully, including the full PostgreSQL lifecycle chain and Edge Function/UI/build checks. The previous code-only head `104f6008dc8d72dda48e9a361356277f18248541` also passed the same full set before the docs-only merge.
+- PR #266 intentionally remains Draft pending isolated release review and owner approval. Production migration, Edge Function deployment, Auth metadata/secrets and live subscription changes have not been applied.
+
+
+## POS tax, split tender and Store Credit integration branch reconciliation — 2026-12-30
+
+- PR #264 branch `integration/customer-credit-pos-tax-latest-main-20261229` was reconciled with current main using merge commit `092769f133a747a42a0efdf8cb7cc9081cc5f21e`. The main-only changes since its previous base were confined to `PROJECT_STATUS.md`; application code and financial migrations on the PR branch were preserved.
+- PR #264 now targets current main `39e614e4a70c5c3010d8df523564e3a114b89a85`; GitHub reports mergeable=true and clean.
+- All 14 exact-head checks passed: POS tax/split tender PostgreSQL integration, Store Credit permissions PostgreSQL, POS UI/build regression, staff invitation Deno, offline POS regression, build, inventory permissions, financial RLS, business settings, support tickets, backup, supplier payments, vouchers, and stock transfers.
+- The branch contains working POS tax (inclusive/exclusive), split tender/cash-change accounting, tax-aware invoices/returns/exchanges, customer financial visibility and Store Credit permission/UI integration. It remains unmerged because applying its financial/stock migrations and exposing the new checkout RPCs to production requires isolated release review and explicit owner approval.
+- Production database, sales, stock, cash ledgers, customer credit balances, and payment data remain unchanged. PR #264 is code-ready in its isolated branch, not yet shop-live.
+
+
+## Offline POS replay safety work — 2026-12-30
+
+- PR #265 branch `integration/offline-pos-atomic-replay-main-20261230` now has an explicit default-off gate: `VITE_OFFLINE_POS_CHECKOUT_ENABLED`. Without the exact `true` value, offline POS can use its verified cached catalogue but cannot enqueue offline sales, show offline split-tender controls, or replay pending records.
+- Added a unit test for the flag's default-off behavior and release documentation. The flag is intended to be enabled only after the matching replay migration is deployed and real-shop acceptance is approved.
+- Latest PR #265 head: `4d7fbc38aa6cd1e44443499fd9e8dbf2cd5c1efe`. This latest flag change has not yet received exact-head CI confirmation.
+- PR #265 remains Draft and has a branch-integration conflict with current main/PR #264 because it carries an earlier copy of the POS tax/returns foundation and overlapping `Sales.jsx`, `supabase.js`, and `PROJECT_STATUS.md` changes. It must be reconciled against the now-tested PR #264 code before any merge; do not enable offline checkout in production.
+- Production offline checkout remains disabled. No live offline sales, stock, cash ledger, or database changes.
+
+
+## Production POS tax/return migration compatibility preflight — read-only — 2026-12-30
+
+- Queried the live Supabase pg_get_functiondef for commit_pos_sale, commit_sales_return, and commit_sales_exchange. Every required old-code anchor used by PR #264's guarded text-replacement migrations was present (18/18 anchor checks true). This reduces the risk of migration abort due to production function drift.
+- Queried information_schema.columns: all candidate POS tax columns on business_settings, sales, sale_items, sales_returns, sales_return_items, sales_exchanges, and sales_exchange_items are currently absent. This confirms the production project has not yet received these migrations.
+- No migration was applied and no sales, returns, exchanges, inventory, cash ledger, customer credits, or payment rows were modified. The read-only compatibility check is not production rollout approval.
+
+
+- Supabase security review follow-up: replaced the new shop-status RPC's deprecated auth.role() check with the current auth.jwt()->>'role' claim and extended the disposable fixture accordingly. This keeps the server-only service_role guard aligned with current Supabase guidance. Exact-head rerun is pending; no production change.
+
+
+- The first auth.jwt() fixture rerun exposed a second dollar-quoting defect in the test helper (the migration itself type-checks). Corrected both helper definitions using literal-safe replacement and removed the now-unused deprecated auth.role() fixture helper. Latest exact-head PostgreSQL verification is pending; no production change.
+
+
+- Final exact-head verification after replacing the deprecated auth.role() guard with auth.jwt()->>'role' and repairing the disposable fixture: PR #266 head 3d2d4c7f7a8ed010cf62ef6da22274f20fcc005a completed **13/13 checks successfully**, including the full owner/trial/device/shop-status PostgreSQL migration chain, Edge Function Deno check, UI regression and build. PR remains Draft; production is unchanged pending owner approval.
+
+
+- Additional read-only production ACL check: live commit_pos_sale, commit_sales_return and commit_sales_exchange are SECURITY DEFINER, executable by authenticated, not executable by anon. Their function bodies require auth.uid() and branch-module permission checks. No grants were changed; generic security-advisor warnings are being reviewed individually, not bulk-revoked.
+
+
+- PR #264 final documentation-reconciled head `2bd4cbc284dade4379954606cb660f93e072082e` completed **14/14 exact-head checks successfully** after the main-only status updates were merged. This includes POS tax/split tender and Store Credit PostgreSQL tests, UI/build, return/exchange accounting, inventory/financial RLS and shared regression suites. PR is not merged or deployed; financial migration rollout still requires owner approval.
 
 
 ## Offline POS full atomic replay integration — 2026-12-30
