@@ -1,3 +1,10 @@
+## Offline POS continuation — replay runner regression coverage (2026-12-30)
+
+- Added focused tests for the isolated offline replay runner: refuses offline or mismatched sessions, uses each queued sale UUID as the idempotency key, marks rows synced only after server confirmation, returns transient network failures to pending, retains permanent price/stock failures as conflicts, and pauses before submission if the active business/branch/user changes.
+- The new tests use injected storage/network dependencies and do not call Supabase or alter production records.
+- Extended the PR #265 base branch's offline snapshot privacy workflow to run these replay tests as part of the complete test suite and build.
+- Checkout/replay remains unwired in the POS until the full migration-chain, crash/retry and real-browser acceptance review is complete.
+
 ## Offline POS continuation — local catalogue data minimization (2026-12-30)
 
 - Updated `cacheVerifiedOfflinePosSnapshot` to store only POS-required product fields: ID, name, sale price, quantity, code, barcode, SKU and category.
