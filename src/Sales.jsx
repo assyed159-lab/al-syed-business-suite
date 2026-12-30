@@ -415,6 +415,15 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, online = true
       .reduce((sum, item) => sum + item.quantity, 0);
   }
 
+  function pendingOfflineQuantity(productId) {
+    if (!productId) return 0;
+    return offlineRecoverySales
+      .filter(sale => ["pending", "syncing"].includes(sale.status))
+      .reduce((sum, sale) => sum + (sale.sale?.items || [])
+        .filter(item => String(item.productId || "") === String(productId))
+        .reduce((itemSum, item) => itemSum + Number(item.quantity || 0), 0), 0);
+  }
+
   function addItem(product, requestedQuantity = quantity, playFeedback = true) {
     const qty = parsePosQuantity(requestedQuantity);
     const latestProducts = products;
@@ -435,7 +444,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, online = true
       return false;
     }
 
-    const available = Number(currentProduct.quantity || 0);
+    const available = Math.max(0, Number(currentProduct.quantity || 0) - pendingOfflineQuantity(currentProduct.id));
     const alreadyAdded = quantityInCart(currentProduct);
 
     if (qty + alreadyAdded > available) {
@@ -724,8 +733,9 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, online = true
         : (!i.productId && String(i.code || "") === String(item.code || ""))))
       .reduce((sum, i) => sum + i.quantity, 0);
 
-    if (nextQuantity + otherCartQuantity > Number(product.quantity || 0)) {
-      alert(`Available stock sirf ${Math.max(0, Number(product.quantity || 0) - otherCartQuantity)} hai.`);
+    const availableStock = Math.max(0, Number(product.quantity || 0) - pendingOfflineQuantity(product.id));
+    if (nextQuantity + otherCartQuantity > availableStock) {
+      alert(`Available stock sirf ${Math.max(0, availableStock - otherCartQuantity)} hai (pending offline sales minus kar ke).`);
       return false;
     }
 
