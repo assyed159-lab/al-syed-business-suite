@@ -1,3 +1,12 @@
+## Offline POS browser checkout and reconnect replay — 2026-12-30
+
+- Added a draft browser POS path that queues eligible offline sales in the existing IndexedDB outbox using a cryptographically random UUID and the original business/branch/user identity.
+- Offline queueing requires a verified POS snapshot no older than 24 hours, unique product IDs, unchanged cached unit prices, valid cart arithmetic, and sufficient cached stock after reserving earlier unsynced local quantities.
+- The queue stores the captured tax settings and sends them to the guarded server RPC. To prevent under/overcharging before the POS tax UI integration is complete, offline checkout is explicitly blocked for shops with POS tax enabled. Voucher redemption is also blocked offline.
+- On reconnect, pending outbox rows replay sequentially through `commit_offline_pos_sale`; successful server sale ID/invoice confirmation is required before a row is marked synced. Price/stock/tax/authorization conflicts remain in the local recovery queue; transient network failures remain pending. A manual sync action is available as well.
+- Local queue success is clearly described as **not yet a cloud-confirmed invoice**. Existing online checkout retry snapshots remain separate and cannot be converted into new offline sales while their result is uncertain.
+- Draft branch is based on PR #265. Production RPC/migrations are not deployed, so this workflow must not be enabled in production until PR #264/#265 migration order, tax-enabled checkout, and real-browser crash/reconnect/duplicate tests are accepted. No production data or paid resources changed.
+
 ## Offline POS continuation — server tax lock and split-tender integration (2026-12-30)
 
 - The offline replay guard now compares the captured POS tax settings with the current business settings under a row lock before any new offline transaction is accepted.
