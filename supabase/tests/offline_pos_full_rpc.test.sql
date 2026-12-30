@@ -7,6 +7,8 @@ insert into public.business_admins(business_id,user_id) values
  ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 insert into public.products(id,business_id,branch_id,name,sale_price,purchase_price,quantity) values
  ('44444444-4444-4444-8444-444444444444','11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','Ring',100,40,10);
+insert into public.business_settings(business_id,pos_tax_enabled,pos_tax_rate,pos_tax_label,pos_tax_mode)
+values ('11111111-1111-4111-8111-111111111111',false,0,'Tax','exclusive');
 
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 
@@ -76,6 +78,33 @@ begin
   select count(*) into v_count from public.business_transaction_requests
     where idempotency_key='66666666-6666-4666-8666-666666666666';
   if v_count <> 0 then raise exception 'Price conflict created an idempotency row'; end if;
+
+
+  -- Tax settings are locked and compared with the local quote before replay.
+  update public.business_settings
+  set pos_tax_enabled=true, pos_tax_rate=5, pos_tax_label='Sales Tax', pos_tax_mode='exclusive'
+  where business_id=v_business;
+  -- A completed idempotent retry must still return its original committed sale.
+  v_retry := public.commit_offline_pos_sale(v_business, v_key, v_payload);
+  if v_retry->>'sale_id' is distinct from v_result->>'sale_id' then
+    raise exception 'Completed offline retry must return its original sale after tax settings change';
+  end if;
+  begin
+    perform public.commit_offline_pos_sale(
+      v_business, '12121212-1212-4121-8121-121212121212', v_payload
+    );
+    raise exception 'Expected changed tax settings to be rejected';
+  exception when others then
+    if sqlerrm not like 'Offline tax settings changed%' then raise; end if;
+  end;
+  select count(*) into v_count from public.business_transaction_requests
+    where idempotency_key='12121212-1212-4121-8121-121212121212';
+  if v_count <> 0 then raise exception 'Tax settings conflict created an idempotency row'; end if;
+  select quantity into v_quantity from public.products where id=v_product;
+  if v_quantity <> 8 then raise exception 'Tax settings conflict changed stock'; end if;
+  update public.business_settings
+  set pos_tax_enabled=false, pos_tax_rate=0, pos_tax_label='Tax', pos_tax_mode='exclusive'
+  where business_id=v_business;
 
   -- Missing expected price is rejected.
   begin
@@ -178,6 +207,38 @@ begin
   if v_quantity <> 7.75 then
     raise exception 'Fractional offline sale should deduct 0.25 stock, got %',v_quantity;
   end if;
+
+  -- Split tender replay preserves every payment allocation and physical cash/change.
+  v_payload := jsonb_build_object(
+    'branch_id', v_branch,
+    'expected_tax_settings', jsonb_build_object('enabled',false,'rate',0,'label','Tax','mode','exclusive'),
+    'received', 120,
+    'payment_method', 'other',
+    'payment_allocations', jsonb_build_array(
+      jsonb_build_object('method','cash','amount',50),
+      jsonb_build_object('method','jazzcash','amount',70)
+    ),
+    'cash_received', 55,
+    'items', jsonb_build_array(jsonb_build_object(
+      'product_id', v_product, 'quantity', 1, 'expected_unit_price', 120
+    ))
+  );
+  v_result := public.commit_offline_pos_sale(
+    v_business, '13131313-1313-4131-8131-131313131313', v_payload
+  );
+  if coalesce((v_result->>'success')::boolean,false) is not true then
+    raise exception 'Split-tender offline replay did not succeed';
+  end if;
+  select count(*) into v_count from public.sale_payments
+    where sale_id=(v_result->>'sale_id')::uuid;
+  if v_count <> 2 then raise exception 'Split-tender replay must preserve both payment allocations'; end if;
+  select count(*) into v_count from public.cash_ledger_entries
+    where source_id=(v_result->>'sale_id')::uuid and entry_type='sale_receipt';
+  if v_count <> 2 then raise exception 'Split-tender replay must create one ledger entry per tender'; end if;
+  if (select change_amount from public.sales where id=(v_result->>'sale_id')::uuid) <> 5 then
+    raise exception 'Split-tender replay did not preserve physical cash change';
+  end if;
+
 end;
 $tests$;
 
