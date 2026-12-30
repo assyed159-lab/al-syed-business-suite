@@ -176,7 +176,10 @@ test("offline snapshot excludes products with invalid catalogue data", async () 
       { id: "valid", name: "Valid item", sale: 10, quantity: 2 },
       { id: "missing-name", sale: 10, quantity: 2 },
       { id: "invalid-price", name: "Bad price", sale: -1, quantity: 2 },
-      { id: "invalid-stock", name: "Bad stock", sale: 10, quantity: "unknown" }
+      { id: "invalid-stock", name: "Bad stock", sale: 10, quantity: "unknown" },
+      { id: "missing-price", name: "Missing price", quantity: 2 },
+      { id: "missing-stock", name: "Missing stock", sale: 10, quantity: null },
+      { id: "blank-price", name: "Blank price", sale: "", quantity: 2 }
     ],
     customers: []
   });
