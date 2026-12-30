@@ -1,3 +1,12 @@
+## Offline POS continuation — tax and split-tender replay contract (2026-12-30)
+
+- Versioned the offline sale envelope to schema v2. It now records the captured tax enabled/rate/label/mode, taxable base and tax amount, normalized payment allocations, physical cash received, and the stable transaction UUID.
+- Replay payload construction validates the saved tax and tender totals before network submission, includes `expected_tax_settings`, `payment_allocations`, and `cash_received`, and refuses legacy v1 envelopes for automatic replay rather than guessing missing fields.
+- Offline voucher redemption is explicitly rejected so voucher discounts cannot be silently converted into manual discounts.
+- Recovery export is now format v2 and preserves/validates tax and split-tender details. Older schema-v1 recovery rows remain exportable using their legacy validation rules.
+- Dependent PR #265 adds a server-side tax-settings lock/compare before new replay, while completed idempotent retries return their original sale even after tax settings change. Its disposable PostgreSQL suite now includes tax-drift and split-tender/cash-change cases.
+- Checkout remains disabled in the live POS until tax settings are reliably cached, POS capture is wired, and browser crash/retry/session acceptance is complete.
+
 ## Offline POS continuation — durable outbox state-machine hardening (2026-12-30)
 
 - Hardened IndexedDB outbox transitions: pending rows can only enter syncing; syncing rows can remain syncing or resolve to pending, conflict, or server-confirmed synced.
