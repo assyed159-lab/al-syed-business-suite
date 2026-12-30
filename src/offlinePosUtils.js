@@ -180,7 +180,8 @@ export function buildOfflinePosReplayPayload(envelope) {
     throw new Error("Offline sale amounts are invalid.");
   }
   const legacyPaymentMethod = sale.paymentMethod || "cash";
-  const allocations = Array.isArray(sale.paymentAllocations)
+  const hasExplicitAllocations = Array.isArray(sale.paymentAllocations);
+  const allocations = hasExplicitAllocations
     ? sale.paymentAllocations
     : received > 0
       ? [{ method: legacyPaymentMethod, amount: Math.min(received, roundMoney(subtotal - discount)) }]
@@ -193,7 +194,7 @@ export function buildOfflinePosReplayPayload(envelope) {
     allocations,
     cashReceived
   });
-  if (roundMoney(tender.applied) !== roundMoney(received)) {
+  if (hasExplicitAllocations && roundMoney(tender.applied) !== roundMoney(received)) {
     throw new Error("Offline sale payment allocations do not match the captured received amount.");
   }
   return {
@@ -204,7 +205,7 @@ export function buildOfflinePosReplayPayload(envelope) {
     discount,
     manual_discount: discount,
     voucher_code: null,
-    received,
+    received: tender.applied,
     payment_method: sale.paymentMethod || "cash",
     payment_allocations: tender.allocations,
     cash_received: tender.cashReceived,
