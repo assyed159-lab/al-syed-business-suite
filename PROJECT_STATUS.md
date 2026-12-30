@@ -1959,3 +1959,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The replay envelope and server payload continue to carry the exact verified tax settings; the server RPC remains authoritative and rejects tax-settings drift before creating a new sale.
 - Corrected the offline replay review document: the persisted sale envelope is schema version **2**, not version 1.
 - These are candidate-branch changes only. Exact-head CI has not yet run for the new commits; no production migration, feature flag, offline checkout, financial data or stock data was changed. PR #269 remains Draft and not shop-ready.
+
+
+- Follow-up validation hardening: `calculateOfflinePosQuote` now rejects malformed cached tax mode/rate/label and invalid subtotal/discount values instead of silently normalizing them. Added regression cases for invalid tax mode and discount greater than subtotal. Latest source/test commits: `e41f2f1790a43a2fdba993163d92f89045775ca9` and `a7797f104f67b305559f216d99eea0b6fed78b2b`. CI remains unavailable for API-created commits; do not treat these tests as executed until a workflow reports against the exact final head.
