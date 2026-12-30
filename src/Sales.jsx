@@ -913,6 +913,11 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           received: Number(receivedAmount.toFixed(2)),
           paymentMethod: normalizePosPaymentMethod(paymentMethod),
           expectedTaxSettings: tax
+        }, {
+          stockLimits: Object.fromEntries((snapshot.products || []).map(product => [
+            String(product.id || ""),
+            Number(product.quantity || 0)
+          ]))
         });
         const rows = await listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId });
         setOfflineRecoverySales(rows);
