@@ -16,7 +16,7 @@ import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
 import { calculatePosCheckoutTotals } from "./posCheckoutUtils.js";
 import { calculateSplitTender } from "./posTaxSplitTenderUtils.js";
-import { getOfflineSalePaymentSummary } from "./offlinePosUtils.js";
+import { getOfflineSalePaymentSummary, isOfflinePosCheckoutEnabled } from "./offlinePosUtils.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
@@ -24,6 +24,7 @@ import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.j
 import { getPosCameraDecoderConfig } from "./posCameraConfig.js";
 import { isMobileScannerDevice } from "./scannerDevice.js";
 
+const OFFLINE_POS_CHECKOUT_ENABLED = isOfflinePosCheckoutEnabled(import.meta.env?.VITE_OFFLINE_POS_CHECKOUT_ENABLED);
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
   maximumFractionDigits: 2
@@ -125,6 +126,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   activeBranchIdRef.current = branchId;
 
   async function syncPendingOfflineSales({ refreshCatalog = false } = {}) {
+    if (!OFFLINE_POS_CHECKOUT_ENABLED) return null;
     if (offlineSyncInFlightRef.current) return null;
     const session = getCloudSessionContext();
     if (!navigator.onLine || !session.online || !session.businessId || !session.userId || !branchId) return null;
@@ -836,6 +838,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     if (savingSale) return;
     const retrySnapshot = pendingCheckoutRef.current;
     const offlineNow = navigator.onLine === false;
+    if (offlineNow && !OFFLINE_POS_CHECKOUT_ENABLED) {
+      alert("Offline checkout abhi disabled hai. Server replay migration deploy aur shop acceptance approve hone ke baad enable ki jayegi. Aap cart prepare kar sakte hain; sale save nahi hogi.");
+      return;
+    }
     if (offlineSplitTenderEnabled && !offlineNow) {
       alert("Offline split-payment draft hai. Internet reconnect ho gaya hai; online payment method dobara enter karke checkout karein.");
       return;
@@ -1179,7 +1185,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         </div>
       </header>
       <div role="status" style={{ margin: "0 0 14px", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : cloudStatus === "offline-ready" ? "#eff6ff" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : cloudStatus === "offline-ready" ? "#1e40af" : "#9a3412", border: "1px solid " + (cloudStatus === "ready" ? "#a7f3d0" : cloudStatus === "offline-ready" ? "#bfdbfe" : "#fed7aa"), fontSize: 13 }}>
-        {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "offline-ready" ? "Offline catalogue loaded • Eligible tax-free sales can be queued on this device and replayed after reconnect. " + (scanMessage || "") : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
+        {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "offline-ready" ? (OFFLINE_POS_CHECKOUT_ENABLED ? "Offline catalogue loaded • Eligible tax-free sales can be queued on this device and replayed after reconnect. " : "Offline catalogue loaded • Checkout disabled until the server replay migration is deployed and shop acceptance is approved. ") + (scanMessage || "") : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
       </div>
       {offlineRecoverySales.length > 0 && (
         <section style={{ ...cardStyle, marginBottom: 16, borderColor: "#fbbf24", background: "#fffbeb" }} aria-label="Offline sale recovery">
@@ -2269,7 +2275,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               type="button"
               className="pos-desktop-save"
               onClick={saveSale}
-              disabled={!items.length || (cloudStatus !== "ready" && cloudStatus !== "offline-ready") || savingSale}
+              disabled={!items.length || (cloudStatus !== "ready" && cloudStatus !== "offline-ready") || (navigator.onLine === false && !OFFLINE_POS_CHECKOUT_ENABLED) || savingSale}
               style={{
                 width: "100%",
                 marginTop: 16,
@@ -2287,7 +2293,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
                 gap: 9
               }}
             >
-              <Receipt size={19} /> {savingSale ? "Saving Sale..." : navigator.onLine ? "Save Cloud Sale" : "Save Offline Sale"}
+              <Receipt size={19} /> {savingSale ? "Saving Sale..." : navigator.onLine ? "Save Cloud Sale" : OFFLINE_POS_CHECKOUT_ENABLED ? "Save Offline Sale" : "Offline Checkout Disabled"}
             </button>
 
             <p style={{
@@ -2333,7 +2339,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             onClick={saveSale}
             disabled={!items.length || (cloudStatus !== "ready" && cloudStatus !== "offline-ready") || savingSale}
           >
-            <Receipt size={18} /> {savingSale ? "Saving..." : navigator.onLine ? "Save Cloud Sale" : "Save Offline Sale"}
+            <Receipt size={18} /> {savingSale ? "Saving..." : navigator.onLine ? "Save Cloud Sale" : OFFLINE_POS_CHECKOUT_ENABLED ? "Save Offline Sale" : "Offline Checkout Disabled"}
           </button>
         </div>
       </div>
