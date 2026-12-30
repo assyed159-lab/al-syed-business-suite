@@ -50,7 +50,7 @@ const buttonStyle = {
   fontSize: 13
 };
 
-function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChange = () => {} }) {
+function ClassicSales({ branchId = "", branchIsDefault = false, canRedeemVoucher = false, onCartStateChange = () => {} }) {
   const cameraScanningSupported = isMobileScannerDevice();
   // Unlock browser audio synchronously from real POS interaction events.
   // Barcode scanners commonly send keyboard events; camera scans need audio
@@ -136,10 +136,9 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
           throw new Error("POS checkout ke liye active internet aur Supabase login zaroori hai. Local checkout band hai taa-ke stock mismatch na ho.");
         }
         if (!branchId) throw new Error("Pehle active business branch select karein.");
-        const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
+        const [cloudProducts, cloudCustomers] = await Promise.all([
           getCloudBranchProducts(branchId),
-          getCloudBranchCustomers(branchId),
-          getCloudBranchVouchers(branchId)
+          getCloudBranchCustomers(branchId)
         ]);
         if (!active) return;
         try {
@@ -158,7 +157,6 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
         if (!active) return;
         setProducts(cloudProducts);
         setCustomers(cloudCustomers);
-        setCloudVouchers(vouchers);
         setCloudStatus("ready");
       } catch (error) {
         if (!active) return;
@@ -194,6 +192,21 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
 
     return () => { active = false; };
   }, [branchId, branchIsDefault]);
+
+  useEffect(() => {
+    let active = true;
+    setCloudVouchers([]);
+    if (!canRedeemVoucher) {
+      setVoucherCode("");
+      setAppliedVoucher(null);
+      setVoucherMessage("");
+    }
+    if (!canRedeemVoucher || !branchId) return () => { active = false; };
+    getCloudBranchVouchers(branchId)
+      .then(rows => { if (active) setCloudVouchers(Array.isArray(rows) ? rows : []); })
+      .catch(error => { if (active) console.warn("POS voucher catalogue unavailable:", error); });
+    return () => { active = false; };
+  }, [branchId, canRedeemVoucher]);
 
   useEffect(() => {
     let active = true;
@@ -654,6 +667,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   }
 
   function applyVoucher() {
+    if (!canRedeemVoucher) { setAppliedVoucher(null); setVoucherMessage("Is staff account ko voucher redeem karne ki permission nahi hai."); return; }
     const code = voucherCode.trim().toUpperCase().replace(/\s+/g, "");
     if (!code) { setVoucherMessage("Voucher code enter karein."); return; }
     const list = cloudVouchers;
@@ -784,7 +798,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
         const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
           getCloudBranchProducts(submittedCheckout.payload.branch_id),
           getCloudBranchCustomers(submittedCheckout.payload.branch_id),
-          getCloudBranchVouchers(submittedCheckout.payload.branch_id)
+          canRedeemVoucher ? getCloudBranchVouchers(submittedCheckout.payload.branch_id) : Promise.resolve([])
         ]);
         setProducts(cloudProducts);
         setCustomers(cloudCustomers);
@@ -1676,12 +1690,14 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
               style={{ ...inputStyle, marginTop: 6 }}
             />
 
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
-              <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
-              <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
-            </div>
-            {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
-            {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
+            {canRedeemVoucher && <>
+                          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
+                            <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
+                            <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
+                          </div>
+                          {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
+                          {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
+            </>}
 
             <div style={{
               display: "flex",

@@ -394,6 +394,10 @@ export default function App() {
   const isPlatformAdmin = user?.platform_admin === true;
   const canViewReports = isAdmin || branchPermissions.reports?.view === true;
   const canExportReports = isAdmin || branchPermissions.reports?.export === true;
+  const canViewVouchers = isAdmin || branchPermissions.vouchers?.view === true;
+  const canCreateVouchers = isAdmin || branchPermissions.vouchers?.create === true;
+  const canEditVouchers = isAdmin || branchPermissions.vouchers?.edit === true;
+  const canDeleteVouchers = isAdmin || branchPermissions.vouchers?.delete === true;
   const canCreateExpense = isAdmin || branchPermissions.expenses?.create === true;
   const canCreatePurchase = isAdmin || branchPermissions.purchases?.create === true;
   const canCreateSupplierPayment = isAdmin || branchPermissions.supplier_payments?.create === true;
@@ -401,7 +405,7 @@ export default function App() {
 
   const allowedMenu = isAdmin
     ? menu
-    : menu.filter(([, name]) => staffPages.includes(name) || (name === "Reports" && canViewReports));
+    : menu.filter(([, name]) => staffPages.includes(name) || (name === "Reports" && canViewReports) || (name === "Vouchers & Coupons" && canViewVouchers));
   const visibleMenu = isPlatformAdmin ? [...allowedMenu, [Mail, "Support Inbox"]] : allowedMenu;
   const navigationMenu = viewMode === "pos"
     ? visibleMenu.filter(([, name]) => name === "Sales & POS")
@@ -423,7 +427,7 @@ export default function App() {
   };
 
   const selectPage = name => {
-    if (!isAdmin && !(isPlatformAdmin && name === "Support Inbox") && !staffPages.includes(name) && !(name === "Reports" && canViewReports)) {
+    if (!isAdmin && !(isPlatformAdmin && name === "Support Inbox") && !staffPages.includes(name) && !(name === "Reports" && canViewReports) && !(name === "Vouchers & Coupons" && canViewVouchers)) {
       setPage("Dashboard");
       return;
     }
@@ -760,7 +764,7 @@ export default function App() {
         ) : page === "Inventory" ? (
           <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Sales & POS" ? (
-          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canRedeemVoucher={isAdmin || branchPermissions.vouchers?.redeem === true} />
         ) : page === "Expenses" ? (
           <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreate={canCreateExpense} />
         ) : page === "Purchases" ? (
@@ -771,8 +775,8 @@ export default function App() {
           <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Customers" ? (
           <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePayment={canCreateCustomerPayment} />
-        ) : page === "Vouchers & Coupons" && isAdmin ? (
-          <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+        ) : page === "Vouchers & Coupons" && canViewVouchers ? (
+          <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canView={canViewVouchers} canCreate={canCreateVouchers} canEdit={canEditVouchers} canDelete={canDeleteVouchers} />
         ) : page === "Suppliers" ? (
           <Suppliers branchId={selectedBranchId} canCreatePayment={canCreateSupplierPayment} />
         ) : page === "Cash Register" ? (
