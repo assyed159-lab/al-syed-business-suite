@@ -10,6 +10,23 @@ export function isOfflinePosCheckoutEnabled(value) {
   return String(value ?? "").trim().toLowerCase() === "true";
 }
 
+
+
+/** Calculate the offline quote from the last cloud-verified tax settings. */
+export function calculateOfflinePosQuote({ subtotal, discount = 0, taxSettings }) {
+  if (!taxSettings || typeof taxSettings.enabled !== "boolean") {
+    throw new Error("Cached POS tax settings are missing or unverified.");
+  }
+  return calculatePosTaxTotals({
+    subtotal: Number(subtotal),
+    discount: Number(discount),
+    enabled: taxSettings.enabled,
+    rate: Number(taxSettings.rate),
+    label: String(taxSettings.label || "Tax"),
+    mode: taxSettings.mode
+  });
+}
+
 export const DEFAULT_OFFLINE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export function isOfflineSnapshotFresh(snapshot, { maxAgeMs = DEFAULT_OFFLINE_SNAPSHOT_MAX_AGE_MS, now = Date.now() } = {}) {
