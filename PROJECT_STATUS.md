@@ -1860,3 +1860,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added the new Edge Function path and type-check step to `.github/workflows/owner-admin-function-check.yml`.
 - Exact current PR head at time of this entry: `9271dc5eaea3936d4ff3eacde2e9858a0b324e05`; a previous workflow run on earlier head `5dfc1c22c956a7554bc49a974b60b1df87a5e274` exposed a missing `auth.role()` helper in the disposable fixture. The fixture and test now define/set the role claim, but the corrected exact-head PostgreSQL run is still in progress and must be inspected before calling this feature verified.
 - The new Edge Function is not deployed, the migration is not applied to production, and no live shop, user, subscription, or payment was changed. Production rollout remains approval-gated.
+
+
+### Platform shop lifecycle implementation — verification update
+
+- Latest PR #266 code head after implementation: `8d1dea905a9d12f8343232c48443db3072b24e14`.
+- Exact-head Owner Admin Edge Function workflow: **success**. This includes Deno type-check of `admin-set-business-status/index.ts`.
+- Exact-head Owner Subscription Status UI workflow: **success**. Existing UI regression and application build within that workflow completed successfully.
+- Exact-head main application build and owner/trial PostgreSQL workflow were still in progress at this checkpoint; do not call the full feature green until the latter completes.
+- Earlier PostgreSQL failure at `5dfc1c22c956a7554bc49a974b60b1df87a5e274` was diagnosed from the job log: the disposable fixture lacked `auth.role()`. Added the helper and explicit service_role/authenticated JWT role claims to the fixture/test; corrected rerun is tied to the later PR head.
+- Production remains unchanged. Candidate migration and Edge Function must not be applied/deployed until complete verification and explicit owner approval.
