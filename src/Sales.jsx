@@ -298,22 +298,27 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           getCloudBranchVouchers(branchId),
           getCloudBusinessSettings().catch(error => {
             console.warn("POS tax snapshot could not be refreshed:", error);
-            return { taxEnabled: false, taxRate: 0, taxLabel: "Tax", taxMode: "exclusive" };
+            return null;
           })
         ]);
         if (!active) return;
-        const verifiedTaxSettings = {
-          enabled: cloudSettings?.taxEnabled === true,
-          rate: Number(cloudSettings?.taxRate || 0),
-          label: String(cloudSettings?.taxLabel || "Tax"),
-          mode: cloudSettings?.taxMode === "inclusive" ? "inclusive" : "exclusive"
-        };
-        setBusinessTaxSettings({
-          taxEnabled: verifiedTaxSettings.enabled,
-          taxRate: verifiedTaxSettings.rate,
-          taxLabel: verifiedTaxSettings.label,
-          taxMode: verifiedTaxSettings.mode
-        });
+        const verifiedTaxSettings = cloudSettings ? {
+          enabled: cloudSettings.taxEnabled === true,
+          rate: Number(cloudSettings.taxRate || 0),
+          label: String(cloudSettings.taxLabel || "Tax"),
+          mode: cloudSettings.taxMode === "inclusive" ? "inclusive" : "exclusive"
+        } : null;
+        if (verifiedTaxSettings) {
+          setBusinessTaxSettings({
+            taxEnabled: verifiedTaxSettings.enabled,
+            taxRate: verifiedTaxSettings.rate,
+            taxLabel: verifiedTaxSettings.label,
+            taxMode: verifiedTaxSettings.mode
+          });
+          setBusinessTaxSettingsVerified(true);
+        } else {
+          setBusinessTaxSettingsVerified(false);
+        }
         try {
           const currentSession = getCloudSessionContext();
           await cacheVerifiedOfflinePosSnapshot({
