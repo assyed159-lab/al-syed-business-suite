@@ -1859,3 +1859,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Exact-head workflow result: **11/11 PASS**, zero failures, zero pending.
 - This confirms the current PR #265 head remains build- and regression-green after the latest status update.
 - PR #265 remains Draft/unmerged; this is not a production deployment or a shop-ready declaration.
+
+
+## Offline POS default-off release gate — 2026-12-30
+
+- Added explicit opt-in `VITE_OFFLINE_POS_CHECKOUT_ENABLED`. Undefined, blank, or false keeps offline checkout disabled.
+- With the flag off, the POS may use its verified cached catalogue for viewing/cart preparation, but it cannot enqueue offline sales, show offline split-tender controls, or call the offline replay RPC in the background.
+- This prevents the PWA from exposing local checkout before the matching server migration is deployed and approved. The flag must not be enabled solely because tests/build pass.
+- Added unit coverage for default-off and explicit true values. Exact-head workflow verification is pending.
+- PR #265 remains Draft. Its tax/returns foundation is duplicated from the separate PR #264 branch and the branches still require deliberate integration after the POS financial branch is approved. No production changes.
