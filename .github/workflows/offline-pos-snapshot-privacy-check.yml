@@ -13,6 +13,10 @@ on:
       - "tests/offlinePosSync.test.js"
       - "src/offlinePosStorage.js"
       - "tests/offlinePosStorage.test.js"
+      - "src/offlinePosUtils.js"
+      - "tests/offlinePosUtils.test.js"
+      - "src/offlineRecoveryExport.js"
+      - "tests/offlineRecoveryExport.test.js"
       - ".github/workflows/offline-pos-snapshot-privacy-check.yml"
   workflow_dispatch:
 
