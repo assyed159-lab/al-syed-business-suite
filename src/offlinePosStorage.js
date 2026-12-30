@@ -126,17 +126,21 @@ export async function enqueueOfflineSale(input, options = {}) {
               row.userId === envelope.userId &&
               row.status !== "synced"
             );
-            for (const item of envelope.sale.items) {
-              const limit = Number(stockLimits[item.productId]);
+            const productIds = [...new Set(envelope.sale.items.map(item => item.productId))];
+            for (const productId of productIds) {
+              const limit = Number(stockLimits[productId]);
               if (!Number.isFinite(limit) || limit < 0) {
                 throw new Error("Offline stock snapshot mein product quantity missing hai.");
               }
               const reserved = scopedRows.reduce((sum, row) =>
                 sum + (row.sale?.items || [])
-                  .filter(saved => String(saved.productId || "") === item.productId)
+                  .filter(saved => String(saved.productId || "") === productId)
                   .reduce((itemSum, saved) => itemSum + Number(saved.quantity || 0), 0), 0
               );
-              if (reserved + item.quantity > limit) {
+              const requested = envelope.sale.items
+                .filter(item => item.productId === productId)
+                .reduce((sum, item) => sum + item.quantity, 0);
+              if (reserved + requested > limit) {
                 throw new Error("Offline stock reservation limit exceed ho gayi. Is product ki pending local sales bhi count hoti hain.");
               }
             }
