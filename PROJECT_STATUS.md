@@ -1800,17 +1800,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Safe next step: design and implement the owner/admin workflow only after a verified server-side admin endpoint and tenant bootstrap model are available. Do not add client-side direct Auth user creation, trust browser-supplied platform-admin flags, or expose a service-role key. Production schema/Auth remain unchanged.
 
 
-Integrated Customer Store Credit + POS Tax feature branch — 2026-12-29
-
-- Created a fresh integration branch from current main and three-way reconciled shared `src/supabase.js` and `src/App.jsx` against their common ancestor, preserving current root/page error boundaries.
-- Integrated customer financial visibility, Store Credit module permissions, POS tax, split tender, and tax-aware return/exchange UI/RPC/test changes into one review branch.
-- Resolved a migration version collision: the two POS migrations were assigned unique ordered versions `20261229130000` and `20261229130001`; the customer prerequisite and financial visibility migrations remain `202612260001` and `20261228120000`.
-- Verified the integration branch is based on current main with no behind commits; all source/test/workflow/migration files from PRs #255 and #256 are present. Current page and root recovery boundaries remain present.
-- This is a review/CI branch only. No production database migration, RLS/grant change, RPC, sales, stock, payment, cash, ledger, or customer balance was applied. The financial and tax changes remain gated pending exact-head disposable PostgreSQL integration checks and explicit owner approval for production migration.
-- No paid resources or services used.
-
-
-
 ## Production release preflight — read-only verification (2026-12-30)
 
 - Supabase project `aislofgcolnmkredddab` is `ACTIVE_HEALTHY` (Postgres 17). Read-only migration-history inspection shows the latest applied version is `20261224104622`; the candidate owner/subscription/device, POS tax and offline replay migrations are not applied.
@@ -1904,7 +1893,6 @@ Integrated Customer Store Credit + POS Tax feature branch — 2026-12-29
 - PR #266 intentionally remains Draft pending isolated release review and owner approval. Production migration, Edge Function deployment, Auth metadata/secrets and live subscription changes have not been applied.
 
 
-
 ## POS tax, split tender and Store Credit integration branch reconciliation — 2026-12-30
 
 - PR #264 branch `integration/customer-credit-pos-tax-latest-main-20261229` was reconciled with current main using merge commit `092769f133a747a42a0efdf8cb7cc9081cc5f21e`. The main-only changes since its previous base were confined to `PROJECT_STATUS.md`; application code and financial migrations on the PR branch were preserved.
@@ -1937,6 +1925,12 @@ Integrated Customer Store Credit + POS Tax feature branch — 2026-12-29
 
 
 - Final exact-head verification after replacing the deprecated auth.role() guard with auth.jwt()->>'role' and repairing the disposable fixture: PR #266 head 3d2d4c7f7a8ed010cf62ef6da22274f20fcc005a completed **13/13 checks successfully**, including the full owner/trial/device/shop-status PostgreSQL migration chain, Edge Function Deno check, UI regression and build. PR remains Draft; production is unchanged pending owner approval.
+
+
+- Additional read-only production ACL check: live commit_pos_sale, commit_sales_return and commit_sales_exchange are SECURITY DEFINER, executable by authenticated, not executable by anon. Their function bodies require auth.uid() and branch-module permission checks. No grants were changed; generic security-advisor warnings are being reviewed individually, not bulk-revoked.
+
+
+- PR #264 final documentation-reconciled head `2bd4cbc284dade4379954606cb660f93e072082e` completed **14/14 exact-head checks successfully** after the main-only status updates were merged. This includes POS tax/split tender and Store Credit PostgreSQL tests, UI/build, return/exchange accounting, inventory/financial RLS and shared regression suites. PR is not merged or deployed; financial migration rollout still requires owner approval.
 
 
 POS tax accounting review checkpoint — 2026-12-30
