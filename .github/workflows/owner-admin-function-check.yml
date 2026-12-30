@@ -26,3 +26,10 @@ jobs:
         run: deno test supabase/functions/admin-invite-business-owner/security.deno.ts
       - name: Type-check Edge Function
         run: deno check supabase/functions/admin-invite-business-owner/index.ts
+
+      - name: Test manual subscription approval validation and admin claim checks
+        run: deno test supabase/functions/admin-activate-business-subscription/security.deno.ts
+      - name: Type-check manual subscription approval endpoint
+        run: deno check supabase/functions/admin-activate-business-subscription/index.ts
+      - name: Type-check platform business directory endpoint
+        run: deno check supabase/functions/admin-list-businesses/index.ts

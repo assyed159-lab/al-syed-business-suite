@@ -1853,3 +1853,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - A single service-role-only SECURITY DEFINER RPC atomically records payment and updates subscription status/plan/period. Direct browser INSERT/UPDATE/DELETE are denied; business owners/admins can read their own payment history only.
 - Added disposable PostgreSQL tests for cash approval, JazzCash reference validation, 30-day renewal extension, payment audit and direct-write denial. CI applies this after the owner/trial and invitation-guard migrations.
 - This is a backend candidate only. It does not yet provide a UI/business selector or payment evidence review, and it does not implement automatic expiry enforcement, refunds, disputes or reconciliation. The Edge Function must verify the trusted platform-admin claim before calling this RPC. No production schema or subscriptions changed.
+
+
+## Super Admin manual subscription approval endpoints — 2026-12-29
+
+- Added draft Edge Function `admin-activate-business-subscription`, which verifies the caller with Supabase Auth `getUser` and accepts only trusted `app_metadata.platform_admin === true`. It never trusts browser role flags.
+- The endpoint validates business UUID, plan, PKR amount, payment method/reference, duration (1–3650 days) and a request UUID, then calls a service-role-only SQL RPC. Cash can be approved without a digital reference; JazzCash, Easypaisa and bank transfer require a reference.
+- Added idempotency to payment approval: the same request UUID and same payload returns the original payment record without extending the paid period twice; conflicting payload reuse is rejected. Renewal extends from the existing paid expiry when still active.
+- Added a protected `admin-list-businesses` endpoint that returns only business identifiers/names and limited subscription status/period fields to a verified platform administrator.
+- Added Deno input/claim tests and type-check workflows. Manual cash/digital payment approval remains draft and is not deployed; UI integration, evidence review, expiry enforcement, refunds/reconciliation, exact production schema integration and explicit owner approval remain gates.
