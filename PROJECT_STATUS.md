@@ -1840,7 +1840,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a deterministic regression test for an account/business/branch switch while a server replay request is already in flight.
 - The test proves a successful response is recorded only against the original outbox row identity, and the runner stops before submitting the next queued sale under the newly active account.
 - This complements the existing pre-submit identity-switch guard and IndexedDB business/branch/user scoping tests.
-- The test change is committed on the PR #265 draft branch as `c75c13d2507cc60c74442afa73730d6fe4460ae5`; exact-head GitHub Actions verification is pending.
-- Latest previously verified head `39d872192f0c3e6c39f51ba1cd05ca531447cd82` passed 11/11 workflows. This result does not yet apply to the new test commit.
+- The test change is committed on the PR #265 draft branch as `c75c13d2507cc60c74442afa73730d6fe4460ae5`; its exact-head GitHub Actions run passed **11/11 workflows**, including full Node regression/build and disposable PostgreSQL offline replay, reconciliation and permissions checks.
+- Follow-up documentation checkpoint `4ad23ec413cd4a7842dff83f59e3ed9bdaa767ba` also passed **11/11 exact-head workflows**. The code test itself is included in the passing full Node regression and snapshot privacy workflow.
 - Offline tax-enabled checkout remains deliberately blocked. Do not remove this guard until the tax-inclusive/exclusive calculations, receipt/invoice totals, split tender, server replay, returns and recovery path are integrated and independently accepted.
 - PR #265 remains Draft and unmerged; no production database, financial data, Auth/RLS, payment, stock or paid service was changed.
