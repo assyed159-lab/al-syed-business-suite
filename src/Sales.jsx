@@ -198,12 +198,12 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             rate: Number(settings.taxRate || 0),
             label: String(settings.taxLabel || "Tax"),
             mode: settings.taxMode === "inclusive" ? "inclusive" : "exclusive"
-          } : {
+          } : businessTaxSettingsVerified ? {
             enabled: businessTaxSettings.taxEnabled === true,
             rate: Number(businessTaxSettings.taxRate || 0),
             label: String(businessTaxSettings.taxLabel || "Tax"),
             mode: businessTaxSettings.taxMode === "inclusive" ? "inclusive" : "exclusive"
-          };
+          } : null;
           setProducts(cloudProducts);
           setCustomers(cloudCustomers);
           setCloudVouchers(vouchers);
@@ -214,6 +214,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               taxLabel: posTaxSettings.label,
               taxMode: posTaxSettings.mode
             });
+            setBusinessTaxSettingsVerified(true);
           }
           setCloudStatus("ready");
           await cacheVerifiedOfflinePosSnapshot({
