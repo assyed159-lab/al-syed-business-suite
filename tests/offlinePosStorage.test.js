@@ -139,6 +139,10 @@ test("safe logout cleanup removes user snapshots and synced rows but preserves e
   );
   await updateOfflineSaleStatus(
     { id: conflictId, businessId: "business-1", branchId: "branch-3", userId: "user-1" },
+    { status: "syncing" }
+  );
+  await updateOfflineSaleStatus(
+    { id: conflictId, businessId: "business-1", branchId: "branch-3", userId: "user-1" },
     { status: "conflict" }
   );
   await updateOfflineSaleStatus(
@@ -220,4 +224,37 @@ test("safe logout cleanup preserves unknown future outbox states", async () => {
   });
   db.close();
   assert.equal(saved.status, "review_required");
+});
+
+
+test("outbox status transitions cannot reopen a confirmed sale or auto-replay a conflict", async () => {
+  await resetDatabase();
+  const confirmedId = "8f14e45f-ea3d-4b4a-9f2d-123456789006";
+  const conflictId = "8f14e45f-ea3d-4b4a-9f2d-123456789007";
+  await enqueueOfflineSale(saleInput(), { id: confirmedId });
+  await enqueueOfflineSale(saleInput(), { id: conflictId });
+
+  const confirmedScope = { id: confirmedId, businessId: "business-1", branchId: "branch-1", userId: "user-1" };
+  const conflictScope = { id: conflictId, businessId: "business-1", branchId: "branch-1", userId: "user-1" };
+  await updateOfflineSaleStatus(confirmedScope, { status: "syncing" });
+  await updateOfflineSaleStatus(confirmedScope, {
+    status: "synced", serverSaleId: "server-sale-2", invoiceNumber: "INV-102"
+  });
+  await assert.rejects(() => updateOfflineSaleStatus(confirmedScope, { status: "pending" }));
+  await assert.rejects(() => updateOfflineSaleStatus(confirmedScope, { status: "syncing" }));
+
+  await updateOfflineSaleStatus(conflictScope, { status: "syncing" });
+  await updateOfflineSaleStatus(conflictScope, { status: "conflict", lastError: "Price changed" });
+  await assert.rejects(() => updateOfflineSaleStatus(conflictScope, { status: "syncing" }));
+
+  const confirmed = await listOfflineSales({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1", statuses: ["synced"]
+  });
+  assert.equal(confirmed.length, 1);
+  assert.equal(confirmed[0].serverSaleId, "server-sale-2");
+  const conflicts = await listOfflineSales({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1", statuses: ["conflict"]
+  });
+  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts[0].lastError, "Price changed");
 });
