@@ -444,3 +444,15 @@ test("offline replay confirms an in-flight sale only against its original shop a
     }
   });
 });
+
+
+test("offline checkout feature flag defaults to disabled until server replay is released", async () => {
+  const { isOfflinePosCheckoutEnabled } = await import("../src/offlinePosUtils.js");
+  assert.equal(isOfflinePosCheckoutEnabled(undefined), false);
+  assert.equal(isOfflinePosCheckoutEnabled(null), false);
+  assert.equal(isOfflinePosCheckoutEnabled(false), false);
+  assert.equal(isOfflinePosCheckoutEnabled("false"), false);
+  assert.equal(isOfflinePosCheckoutEnabled(""), false);
+  assert.equal(isOfflinePosCheckoutEnabled("true"), true);
+  assert.equal(isOfflinePosCheckoutEnabled(true), true);
+});
