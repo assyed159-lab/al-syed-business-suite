@@ -6,6 +6,7 @@ import {
   getBusinessDeviceLicenses,
   revokeBusinessDeviceLicense,
   inviteBusinessOwner,
+  setPlatformBusinessStatus,
 } from "./supabase.js";
 
 const fieldStyle = {
@@ -143,6 +144,9 @@ export default function PlatformAdmin({ online = true }) {
   const [paymentSuccess, setPaymentSuccess] = useState("");
   const [paymentRequestId, setPaymentRequestId] = useState("");
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [shopStatusBusy, setShopStatusBusy] = useState(false);
+  const [shopStatusError, setShopStatusError] = useState("");
+  const [shopStatusNotice, setShopStatusNotice] = useState("");
 
   async function refreshBusinesses() {
     if (!online) return;
@@ -195,6 +199,29 @@ export default function PlatformAdmin({ online = true }) {
       setInviteError(error?.message || "Owner invitation nahi bheji ja saki.");
     } finally {
       setInviteBusy(false);
+    }
+  }
+
+  async function handleShopStatusChange(action) {
+    const selected = businesses.find(item => item.id === selectedBusinessId);
+    if (!selected || shopStatusBusy || !online) return;
+    const confirmed = window.confirm(
+      action === "suspend"
+        ? `Kya aap ${selected.name} ko suspend karna chahte hain? Is shop ki operational writes band ho jayengi.`
+        : `Kya aap ${selected.name} ko reactivate karna chahte hain? Sirf remaining valid trial/paid period restore hoga; expired plan ko free access nahi milega.`
+    );
+    if (!confirmed) return;
+    setShopStatusBusy(true);
+    setShopStatusError("");
+    setShopStatusNotice("");
+    try {
+      const result = await setPlatformBusinessStatus({ businessId: selectedBusinessId, action });
+      setShopStatusNotice(action === "suspend" ? "Shop suspend ho gayi hai." : `Shop status update ho gaya: ${result?.result?.status || "updated"}.`);
+      await refreshBusinesses();
+    } catch (error) {
+      setShopStatusError(error?.message || "Shop status update nahi ho saka.");
+    } finally {
+      setShopStatusBusy(false);
     }
   }
 
@@ -324,6 +351,33 @@ export default function PlatformAdmin({ online = true }) {
               Current status: {selected.subscription?.status || "No subscription record"} · Paid expiry: {dateLabel(selected.subscription?.current_period_ends_at)}
             </p>
           ) : null;
+        })() : null}
+
+        {selectedBusinessId ? (() => {
+          const selected = businesses.find(item => item.id === selectedBusinessId);
+          if (!selected) return null;
+          const status = selected.subscription?.status || "missing";
+          const canSuspend = !["suspended", "cancelled", "missing"].includes(status);
+          return (
+            <section style={{ ...cardStyle, padding: 15 }}>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                {canSuspend ? (
+                  <button type="button" onClick={() => handleShopStatusChange("suspend")} disabled={!online || shopStatusBusy}
+                    style={{ border: "1px solid #fda29b", borderRadius: 9, padding: "9px 12px", color: "#b42318", background: "transparent" }}>
+                    {shopStatusBusy ? "Updating…" : "Suspend shop"}
+                  </button>
+                ) : null}
+                {status === "suspended" ? (
+                  <button type="button" onClick={() => handleShopStatusChange("reactivate")} disabled={!online || shopStatusBusy}
+                    style={{ border: 0, borderRadius: 9, padding: "9px 12px", color: "#fff", background: "var(--primary-color, #155eef)" }}>
+                    {shopStatusBusy ? "Updating…" : "Reactivate shop"}
+                  </button>
+                ) : null}
+              </div>
+              {shopStatusError ? <p role="alert" style={{ margin: 0, color: "#b42318" }}>{shopStatusError}</p> : null}
+              {shopStatusNotice ? <p role="status" style={{ margin: 0, color: "#067647" }}>{shopStatusNotice}</p> : null}
+            </section>
+          );
         })() : null}
 
         {selectedBusinessId ? (() => {
