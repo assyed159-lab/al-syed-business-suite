@@ -950,7 +950,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       alert("Discount valid enter karein.");
       return;
     }
-    if (!retrySnapshot && !splitTenderEnabled && (!Number.isFinite(receivedAmount) || receivedAmount < 0)) {
+    if (!retrySnapshot && !splitTenderEnabled && !offlineSplitTenderEnabled && (!Number.isFinite(receivedAmount) || receivedAmount < 0)) {
       alert("Payment amount valid enter karein.");
       return;
     }
