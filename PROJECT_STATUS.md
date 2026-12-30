@@ -6,6 +6,7 @@
 - On reconnect, pending outbox rows replay sequentially through `commit_offline_pos_sale`; successful server sale ID/invoice confirmation is required before a row is marked synced. Price/stock/tax/authorization conflicts remain in the local recovery queue; transient network failures remain pending. A manual sync action is available as well.
 - Local queue success is clearly described as **not yet a cloud-confirmed invoice**. Existing online checkout retry snapshots remain separate and cannot be converted into new offline sales while their result is uncertain.
 - Draft branch is based on PR #265. Production RPC/migrations are not deployed, so this workflow must not be enabled in production until PR #264/#265 migration order, tax-enabled checkout, and real-browser crash/reconnect/duplicate tests are accepted. No production data or paid resources changed.
+- Exact browser-integration code checkpoint `a347cbbd198dfc492818a896ff1ff824bc1e1205` passed 11/11 workflows: full npm test, Vite/PWA builds, offline snapshot privacy, full disposable PostgreSQL offline RPC, offline reconciliation, inventory permissions, branch financial RLS, stock transfer, backup and shared regressions. A documentation-only checkpoint update follows this verified code commit.
 
 ## Offline POS continuation — server tax lock and split-tender integration (2026-12-30)
 
