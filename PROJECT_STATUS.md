@@ -1861,3 +1861,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Source review found that the schema-v2 offline envelope and recovery export omitted the optional customer address even though the preceding offline replay contract and online POS invoice flow support customer address data.
 - Restored `customerAddress` in the v2 local envelope, mapped it to server replay payload `customer_address`, and retained it in recovery JSON. Added regression assertions for envelope creation, replay payload and recovery export.
 - Code commits: `e056e44`, `6aed3c8`, `d139d31`, `fa4e2e3`. No production data or runtime deployment changed. Full exact-head CI is running for the updated dependent PR.
+
+
+## Offline POS caller compatibility fixes — 2026-12-30
+
+- Integration review against PR #265's actual `src/Sales.jsx` found its queue caller supplies tax settings as `expectedTaxSettings`, not as separate `taxEnabled/taxRate/taxLabel/taxMode` properties. The schema-v2 envelope now accepts the canonical object first and preserves the exact enabled/rate/label/mode values for server replay, including disabled tax configurations with non-default metadata.
+- Added a focused regression test that builds the envelope from the real caller's `expectedTaxSettings` shape and verifies the same values in `expected_tax_settings` replay payload.
+- Also preserved the optional customer address from the actual POS caller through local envelope, server replay `customer_address`, and recovery export, with regression assertions.
+- This addresses two concrete compatibility gaps found before porting schema-v2 hardening onto the current PR #265 branch. Full CI must pass before considering the port complete. No production change or feature-flag activation.
