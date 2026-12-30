@@ -143,3 +143,5 @@ $fn$;
 \i supabase/migrations/202612210027_pos_retry_ledger_evidence_guard.sql
 \i supabase/migrations/202612210029_pos_retry_branch_evidence_guard.sql
 \i supabase/tests/apply_current_pos_permissions_fixture.sql
+\i supabase/migrations/20261229130000_pos_tax_split_tender_foundation.sql
+\i supabase/migrations/20261229130001_pos_tax_return_exchange_accounting.sql
