@@ -2350,7 +2350,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               type="button"
               className="pos-desktop-save"
               onClick={saveSale}
-              disabled={!items.length || cloudStatus !== "ready" || savingSale}
+              disabled={!items.length || (cloudStatus !== "ready" && !(OFFLINE_POS_CHECKOUT_ENABLED && navigator.onLine === false && cloudStatus === "offline-ready")) || savingSale}
               style={{
                 width: "100%",
                 marginTop: 16,
@@ -2412,7 +2412,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             type="button"
             className="pos-mobile-save"
             onClick={saveSale}
-            disabled={!items.length || cloudStatus !== "ready" || savingSale}
+            disabled={!items.length || (cloudStatus !== "ready" && !(OFFLINE_POS_CHECKOUT_ENABLED && navigator.onLine === false && cloudStatus === "offline-ready")) || savingSale}
           >
             <Receipt size={18} /> {savingSale ? "Saving..." : "Save Cloud Sale"}
           </button>
