@@ -48,3 +48,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230150000_manual_subscription_payment_approval.sql
       - name: Verify payment approval, renewal and audit isolation
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manual_subscription_payment_approval.test.sql
+      - name: Apply database subscription entitlement guards
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230160000_enforce_active_business_entitlements.sql
+      - name: Verify staff-safe expiry enforcement and legacy backfill
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/subscription_entitlement_enforcement.test.sql

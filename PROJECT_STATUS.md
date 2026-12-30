@@ -1894,3 +1894,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a global unique index on `(payment_method, lower(trim(payment_reference)))`, excluding cash receipts. Case and leading/trailing whitespace variants collide; identical text under a different payment method remains allowed.
 - Expanded disposable PostgreSQL integration tests to reject cross-shop duplicates independently for JazzCash, Easypaisa and bank transfer, and to verify cross-method namespace separation. Exact-head CI pending.
 - Draft only; no production payment or schema change.
+
+
+## Database-level subscription expiry enforcement candidate — 2026-12-29
+
+- Added migration `20261230160000_enforce_active_business_entitlements.sql`. It blocks operational INSERT/UPDATE/DELETE after trial or paid expiry using database triggers, not only a browser warning.
+- The trigger is explicitly SECURITY DEFINER with an empty search path. This is required because ordinary staff cannot SELECT subscription metadata under RLS; the write guard must still see the real row and reject expired writes instead of accidentally treating hidden rows as legacy.
+- Existing businesses with no subscription row at migration time are backfilled as explicitly grandfathered. New businesses missing a subscription row are denied operational writes, closing the legacy-RPC bypass. Grandfathering is automatically cleared when a paid period is recorded or a subscription leaves active status.
+- Security/membership recovery, branch administration, billing, device management and support tables are deliberately excluded from operational expiry triggers so owners can recover access, revoke staff and renew after expiry. Operational sales, inventory, purchases, customers, cash, expenses, supplier payments, returns and vouchers are guarded where the table has a `business_id` column.
+- Added a disposable PostgreSQL test that proves staff cannot read subscription rows but expired trial/paid writes are still blocked, active trial/paid writes work, existing legacy shops remain available, and newly created businesses without a subscription row are blocked.
+- Draft-only. Exact production schema/table inventory, RPC/trigger interactions, device-session binding and full regression checks remain required. No production schema or data changed.

@@ -62,3 +62,11 @@ grant select on public.businesses, public.business_group_members, public.busines
 
 -- Supabase service-role boundary used by the owner invitation guard test.
 create role service_role nologin bypassrls;
+
+
+-- A pre-subscription legacy shop is seeded before migrations; the entitlement
+-- migration must grandfather this existing row, but not later-created businesses.
+insert into public.business_groups(id,name)
+values ('60000000-0000-4000-8000-000000000001','Legacy Fixture Group');
+insert into public.businesses(id,name,group_id)
+values ('60000000-0000-4000-8000-000000000001','Legacy Fixture Shop','60000000-0000-4000-8000-000000000001');
