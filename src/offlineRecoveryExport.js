@@ -147,6 +147,7 @@ export function createOfflineRecoveryExport({
         customerId: sale.sale.customerId || null,
         customerName: sale.sale.customerName || null,
         customerPhone: sale.sale.customerPhone || null,
+        customerAddress: sale.sale.customerAddress || null,
         items,
         ...amounts,
         ...versionTwoDetails,
