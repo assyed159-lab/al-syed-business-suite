@@ -326,7 +326,7 @@ export default function PlatformAdmin({ online = true }) {
         <div>
           <h2 style={{ margin: 0, color: "var(--text-primary, #172033)" }}>New shop owner invitation</h2>
           <p style={{ margin: "6px 0 0", color: "var(--text-muted, #667085)", lineHeight: 1.5, fontSize: 13 }}>
-            Owner email confirm karega; phir server business aur 14-day trial provision karega.
+            Naye customer ko email invitation bhejein; owner email confirm karega aur server 14-day trial banayega. Agar customer ka account pehle se hai, neeche existing-owner registration use karein.
           </p>
         </div>
         <label style={labelStyle}>
