@@ -37,7 +37,7 @@ test("exports scoped pending sales in a versioned recovery file without session 
   });
   const result = JSON.parse(json);
   assert.equal(result.format, "al-syed-offline-pos-recovery");
-  assert.equal(result.version, 1);
+  assert.equal(result.version, 2);
   assert.equal(result.businessId, scope.businessId);
   assert.equal(result.branchId, scope.branchId);
   assert.equal(result.exportedAt, "2026-12-24T04:00:00.000Z");
@@ -94,6 +94,7 @@ test("rejects empty carts, invalid timestamps, metadata, and unsupported payment
     { ...sale, sale: { ...sale.sale, items: [] } },
     { ...sale, createdAt: "not-a-date" },
     { ...sale, schemaVersion: 1.5 },
+    { ...sale, schemaVersion: 3 },
     { ...sale, attempts: -1 },
     { ...sale, attempts: 1.25 },
     { ...sale, sale: { ...sale.sale, paymentMethod: "crypto" } }
@@ -131,4 +132,72 @@ test("accepts supported payment methods and fractional jewelry quantities", () =
   const result = JSON.parse(json);
   assert.equal(result.sales[0].sale.items[0].quantity, 1.25);
   assert.equal(result.sales[0].sale.paymentMethod, "jazzcash");
+});
+
+
+test("exports version-two tax and split-tender details without losing the original quote", () => {
+  const versionTwoSale = {
+    ...sale,
+    schemaVersion: 2,
+    sale: {
+      ...sale.sale,
+      subtotal: 200,
+      discount: 0,
+      total: 210,
+      received: 210,
+      paymentMethod: "other",
+      taxableBase: 200,
+      taxAmount: 10,
+      taxSettings: { enabled: true, rate: 5, label: "GST", mode: "exclusive" },
+      paymentAllocations: [
+        { method: "cash", amount: 100 },
+        { method: "easypaisa", amount: 110 }
+      ],
+      cashReceived: 105
+    }
+  };
+  const result = JSON.parse(createOfflineRecoveryExport({
+    ...scope,
+    sales: [versionTwoSale]
+  }));
+  assert.equal(result.sales[0].schemaVersion, 2);
+  assert.equal(result.sales[0].sale.taxAmount, 10);
+  assert.deepEqual(result.sales[0].sale.taxSettings, versionTwoSale.sale.taxSettings);
+  assert.deepEqual(result.sales[0].sale.paymentAllocations, versionTwoSale.sale.paymentAllocations);
+  assert.equal(result.sales[0].sale.cashReceived, 105);
+});
+
+test("rejects version-two recovery files when tax quote or tender allocations are inconsistent", () => {
+  const versionTwoSale = {
+    ...sale,
+    schemaVersion: 2,
+    sale: {
+      ...sale.sale,
+      subtotal: 200,
+      discount: 0,
+      total: 210,
+      received: 210,
+      paymentMethod: "other",
+      taxableBase: 200,
+      taxAmount: 10,
+      taxSettings: { enabled: true, rate: 5, label: "GST", mode: "exclusive" },
+      paymentAllocations: [
+        { method: "cash", amount: 100 },
+        { method: "easypaisa", amount: 110 }
+      ],
+      cashReceived: 100
+    }
+  };
+  assert.throws(() => createOfflineRecoveryExport({
+    ...scope,
+    sales: [{ ...versionTwoSale, sale: { ...versionTwoSale.sale, taxAmount: 9 } }]
+  }), /tax total/i);
+  assert.throws(() => createOfflineRecoveryExport({
+    ...scope,
+    sales: [{ ...versionTwoSale, sale: { ...versionTwoSale.sale, received: 200 } }]
+  }), /payment allocations/i);
+  assert.throws(() => createOfflineRecoveryExport({
+    ...scope,
+    sales: [{ ...versionTwoSale, sale: { ...versionTwoSale.sale, cashReceived: 0 } }]
+  }), /cash received/i);
 });

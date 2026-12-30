@@ -1,3 +1,35 @@
+## Offline POS continuation — tax and split-tender replay contract (2026-12-30)
+
+- Versioned the offline sale envelope to schema v2. It now records the captured tax enabled/rate/label/mode, taxable base and tax amount, normalized payment allocations, physical cash received, and the stable transaction UUID.
+- Replay payload construction validates the saved tax and tender totals before network submission, includes `expected_tax_settings`, `payment_allocations`, and `cash_received`, and refuses legacy v1 envelopes for automatic replay rather than guessing missing fields.
+- Offline voucher redemption is explicitly rejected so voucher discounts cannot be silently converted into manual discounts.
+- Recovery export is now format v2 and preserves/validates tax and split-tender details. Older schema-v1 recovery rows remain exportable using their legacy validation rules.
+- Dependent PR #265 adds a server-side tax-settings lock/compare before new replay, while completed idempotent retries return their original sale even after tax settings change. Its disposable PostgreSQL suite now includes tax-drift and split-tender/cash-change cases.
+- Checkout remains disabled in the live POS until tax settings are reliably cached, POS capture is wired, and browser crash/retry/session acceptance is complete.
+
+## Offline POS continuation — durable outbox state-machine hardening (2026-12-30)
+
+- Hardened IndexedDB outbox transitions: pending rows can only enter syncing; syncing rows can remain syncing or resolve to pending, conflict, or server-confirmed synced.
+- A synced row is terminal and cannot be reopened for replay. A conflict row cannot be automatically replayed; it remains retained for manual review.
+- Added regression coverage for attempts to reopen a cloud-confirmed sale or automatically resubmit a conflict, while preserving the existing safe logout behavior.
+- Expanded the exact-head offline POS workflow to run the storage state-machine tests alongside snapshot privacy and replay-runner tests.
+- This remains draft code only; no live outbox, production sales, stock or database records were touched.
+
+## Offline POS continuation — replay runner regression coverage (2026-12-30)
+
+- Added focused tests for the isolated offline replay runner: refuses offline or mismatched sessions, uses each queued sale UUID as the idempotency key, marks rows synced only after server confirmation, returns transient network failures to pending, retains permanent price/stock failures as conflicts, and pauses before submission if the active business/branch/user changes.
+- The new tests use injected storage/network dependencies and do not call Supabase or alter production records.
+- Extended the PR #265 base branch's offline snapshot privacy workflow to run these replay tests as part of the complete test suite and build.
+- Checkout/replay remains unwired in the POS until the full migration-chain, crash/retry and real-browser acceptance review is complete.
+
+## Offline POS continuation — local catalogue data minimization (2026-12-30)
+
+- Updated `cacheVerifiedOfflinePosSnapshot` to store only POS-required product fields: ID, name, sale price, quantity, code, barcode, SKU and category.
+- Removed accidental persistence of unrelated `select=*` product columns such as purchase price, supplier identifiers, wholesale price, margin and internal notes. Existing customer snapshot minimization remains intact.
+- Invalid product records (missing identity/name, negative/non-finite price or stock) are excluded from the offline snapshot instead of being cached as usable POS catalogue entries.
+- Added focused tests proving sensitive/back-office product columns are not persisted and invalid rows are excluded.
+- This is a draft dependent on offline POS PR #265. No checkout/replay is enabled, no production migration or live data changed, and no paid resources used.
+
 ## Offline POS continuation — server tax lock and split-tender integration (2026-12-30)
 
 - The offline replay guard now compares the captured POS tax settings with the current business settings under a row lock before any new offline transaction is accepted.
