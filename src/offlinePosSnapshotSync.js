@@ -11,6 +11,7 @@ export async function cacheVerifiedOfflinePosSnapshot({
   branchId,
   products,
   customers,
+  posTaxSettings = null,
   cachedAt
 }) {
   if (
@@ -23,6 +24,24 @@ export async function cacheVerifiedOfflinePosSnapshot({
     !Array.isArray(customers)
   ) {
     return { saved: false, reason: "identity-changed-or-data-invalid" };
+  }
+
+  let safeTaxSettings = null;
+  if (posTaxSettings !== null && posTaxSettings !== undefined) {
+    const rate = Number(posTaxSettings.rate);
+    const label = String(posTaxSettings.label || "Tax").trim();
+    if (typeof posTaxSettings.enabled !== "boolean" ||
+        !Number.isFinite(rate) || rate < 0 || rate > 100 ||
+        !label || label.length > 40 ||
+        !["inclusive", "exclusive"].includes(posTaxSettings.mode)) {
+      return { saved: false, reason: "tax-settings-invalid" };
+    }
+    safeTaxSettings = {
+      enabled: posTaxSettings.enabled,
+      rate,
+      label,
+      mode: posTaxSettings.mode
+    };
   }
 
   // POS only needs a small, explicit catalogue contract. The cloud product
@@ -67,6 +86,7 @@ export async function cacheVerifiedOfflinePosSnapshot({
     userId: currentContext.userId,
     products: safeProducts,
     customers: safeCustomers,
+    posTaxSettings: safeTaxSettings,
     ...(cachedAt ? { cachedAt } : {})
   });
 
