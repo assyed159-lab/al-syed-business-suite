@@ -55,7 +55,7 @@ begin
   from public.business_subscriptions where business_id='40000000-0000-4000-8000-000000000001';
   if v_second_start is distinct from v_first_end then raise exception 'Renewal must extend from the current paid expiry'; end if;
   if v_second_end < v_first_end + interval '29 days 23 hours' then raise exception 'Renewal duration was not applied'; end if;
-  if (select count(*) from public.business_subscription_payments where business_id='40000000-0000-4000-8000-000000000001')<>3 then
+  if (select count(*) from public.business_subscription_payments where business_id='40000000-0000-4000-8000-000000000001')<>2 then
     raise exception 'Payment audit rows are missing';
   end if;
 
@@ -135,7 +135,7 @@ select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001'
 set local role authenticated;
 do $$
 begin
-  if (select count(*) from public.business_subscription_payments where business_id='40000000-0000-4000-8000-000000000001')<>2 then
+  if (select count(*) from public.business_subscription_payments where business_id='40000000-0000-4000-8000-000000000001')<>3 then
     raise exception 'Business owner cannot read approved payment history';
   end if;
   begin
