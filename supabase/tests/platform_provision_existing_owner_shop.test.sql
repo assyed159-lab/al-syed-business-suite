@@ -18,8 +18,7 @@ select public.provision_existing_business_owner(
   '10000000-0000-4000-8000-000000000099'
 );
 reset role;
-do $
-declare
+do $1
   v_business_id uuid;
   v_group_id uuid;
 begin
