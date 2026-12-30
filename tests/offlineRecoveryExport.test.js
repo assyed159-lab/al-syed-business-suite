@@ -132,3 +132,71 @@ test("accepts supported payment methods and fractional jewelry quantities", () =
   assert.equal(result.sales[0].sale.items[0].quantity, 1.25);
   assert.equal(result.sales[0].sale.paymentMethod, "jazzcash");
 });
+
+
+test("exports version-two tax and split-tender details without losing the original quote", () => {
+  const versionTwoSale = {
+    ...sale,
+    schemaVersion: 2,
+    sale: {
+      ...sale.sale,
+      subtotal: 200,
+      discount: 0,
+      total: 210,
+      received: 210,
+      paymentMethod: "other",
+      taxableBase: 200,
+      taxAmount: 10,
+      taxSettings: { enabled: true, rate: 5, label: "GST", mode: "exclusive" },
+      paymentAllocations: [
+        { method: "cash", amount: 100 },
+        { method: "easypaisa", amount: 110 }
+      ],
+      cashReceived: 105
+    }
+  };
+  const result = JSON.parse(createOfflineRecoveryExport({
+    ...scope,
+    sales: [versionTwoSale]
+  }));
+  assert.equal(result.sales[0].schemaVersion, 2);
+  assert.equal(result.sales[0].sale.taxAmount, 10);
+  assert.deepEqual(result.sales[0].sale.taxSettings, versionTwoSale.sale.taxSettings);
+  assert.deepEqual(result.sales[0].sale.paymentAllocations, versionTwoSale.sale.paymentAllocations);
+  assert.equal(result.sales[0].sale.cashReceived, 105);
+});
+
+test("rejects version-two recovery files when tax quote or tender allocations are inconsistent", () => {
+  const versionTwoSale = {
+    ...sale,
+    schemaVersion: 2,
+    sale: {
+      ...sale.sale,
+      subtotal: 200,
+      discount: 0,
+      total: 210,
+      received: 210,
+      paymentMethod: "other",
+      taxableBase: 200,
+      taxAmount: 10,
+      taxSettings: { enabled: true, rate: 5, label: "GST", mode: "exclusive" },
+      paymentAllocations: [
+        { method: "cash", amount: 100 },
+        { method: "easypaisa", amount: 110 }
+      ],
+      cashReceived: 100
+    }
+  };
+  assert.throws(() => createOfflineRecoveryExport({
+    ...scope,
+    sales: [{ ...versionTwoSale, sale: { ...versionTwoSale.sale, taxAmount: 9 } }]
+  }), /tax total/i);
+  assert.throws(() => createOfflineRecoveryExport({
+    ...scope,
+    sales: [{ ...versionTwoSale, sale: { ...versionTwoSale.sale, received: 200 } }]
+  }), /payment allocations/i);
+  assert.throws(() => createOfflineRecoveryExport({
+    ...scope,
+    sales: [{ ...versionTwoSale, sale: { ...versionTwoSale.sale, cashReceived: 0 } }]
+  }), /cash received/i);
+});
