@@ -56,3 +56,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230170000_business_device_licensing.sql
       - name: Verify device limits, staff access and expiry recovery
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/business_device_licensing.test.sql
+      - name: Apply device session-token binding migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230180000_business_device_session_tokens.sql
+      - name: Verify device token enforcement and revocation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/business_device_session_tokens.test.sql
