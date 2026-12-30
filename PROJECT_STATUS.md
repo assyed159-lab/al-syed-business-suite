@@ -1982,3 +1982,41 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #266 now has a clean ancestry relationship with current main: **65 commits ahead, 0 behind**; GitHub reports mergeable=true. It remains Draft and unmerged.
 - Exact merge-head checks have started and are queued (13 checks visible, including build, owner registration/trial PostgreSQL, owner-admin Edge Function, subscription UI, inventory/financial RLS, offline POS, stock transfer and backup). No PASS claim until each exact-head check completes.
 - No production deployment, production database change, secrets/Auth change, financial operation, or paid service was performed. This is branch reconciliation only; production rollout remains owner-approval gated.
+
+
+
+## Working feature implementation — platform shop suspend/reactivate — 2026-12-30
+
+- Implemented a new Super Admin shop lifecycle control in PR #266 branch `feature/owner-trial-rbac-hardening-20261230`: suspend an operational shop and reactivate a suspended shop.
+- Added UI controls in `src/PlatformAdmin.jsx`, a guarded frontend call in `src/supabase.js`, and a server-side Edge Function candidate at `supabase/functions/admin-set-business-status/index.ts`. The endpoint validates the real Supabase session and trusted `app_metadata.platform_admin` claim before invoking a service-role-only database RPC.
+- Added candidate migration `20261230190000_platform_shop_status_controls.sql`. It creates an admin audit log and a service-role-only status RPC. Reactivation restores only a still-valid trial/paid period (or an explicitly grandfathered entitlement); it does not extend dates or grant a fresh trial. Expired subscriptions remain expired.
+- Added disposable PostgreSQL test `supabase/tests/platform_shop_status_controls.test.sql` covering suspension, audit record, trial reactivation without date extension, expired-shop reactivation denial, missing admin identity and authenticated-owner denial. Added it to the owner/trial workflow.
+- Added the new Edge Function path and type-check step to `.github/workflows/owner-admin-function-check.yml`.
+- Exact current PR head at time of this entry: `9271dc5eaea3936d4ff3eacde2e9858a0b324e05`; a previous workflow run on earlier head `5dfc1c22c956a7554bc49a974b60b1df87a5e274` exposed a missing `auth.role()` helper in the disposable fixture. The fixture and test now define/set the role claim, but the corrected exact-head PostgreSQL run is still in progress and must be inspected before calling this feature verified.
+- The new Edge Function is not deployed, the migration is not applied to production, and no live shop, user, subscription, or payment was changed. Production rollout remains approval-gated.
+
+
+### Platform shop lifecycle implementation — verification update
+
+- Latest PR #266 code head after implementation: `8d1dea905a9d12f8343232c48443db3072b24e14`.
+- Exact-head Owner Admin Edge Function workflow: **success**. This includes Deno type-check of `admin-set-business-status/index.ts`.
+- Exact-head Owner Subscription Status UI workflow: **success**. Existing UI regression and application build within that workflow completed successfully.
+- Exact-head main application build and owner/trial PostgreSQL workflow were still in progress at this checkpoint; do not call the full feature green until the latter completes.
+- Earlier PostgreSQL failure at `5dfc1c22c956a7554bc49a974b60b1df87a5e274` was diagnosed from the job log: the disposable fixture lacked `auth.role()`. Added the helper and explicit service_role/authenticated JWT role claims to the fixture/test; corrected rerun is tied to the later PR head.
+- Production remains unchanged. Candidate migration and Edge Function must not be applied/deployed until complete verification and explicit owner approval.
+
+
+- Follow-up correction: the first attempt to add the fixture's JWT-role helper accidentally altered SQL dollar-quoting and the next disposable fixture run failed before migrations. Restored both `auth.uid()` and `auth.role()` function dollar quotes, then expanded the shop-status test to cover a still-paid shop as well as a live trial and expired subscription.
+- Latest code/test head is now `1d5e96c730d28d01eff499812f352fb34d1aa50b`. A fresh full workflow set has been queued for this exact head; results are pending. Earlier build, UI, and Deno checks were green on the immediately preceding head, not a substitute for this exact-head run.
+
+
+- The corrected PostgreSQL run passed the fixture and migration setup but exposed a test-fixture omission: the paid-shop row was marked active without a future `current_period_ends_at`. Added an explicit 15-day paid period to the test data; this is a fixture correction, not a change to entitlement logic. Latest rerun must verify paid reactivation and unchanged expiry on the exact new head.
+
+
+## Platform shop lifecycle feature — exact-head verification complete
+
+- Latest PR #266 code head: `104f6008dc8d72dda48e9a361356277f18248541`.
+- The disposable Owner Registration/Trial PostgreSQL workflow passed end-to-end on this exact head, including all preceding owner registration, invitation guard, payment approval, entitlement enforcement, device activation, device session-token tests, and the new platform shop status migration + lifecycle test.
+- New suspend/reactivate coverage now verifies: live trial suspension and reactivation without extending trial dates; paid subscription suspension and reactivation without extending paid expiry; expired shop remains expired after reactivation; audit event creation; authenticated shop owner cannot call the service-role-only RPC or directly alter subscription state.
+- Exact-head GitHub checks: all 13 completed successfully (build, owner/trial PostgreSQL, owner-admin Edge Function type-check, subscription UI, offline POS reconciliation, stock transfers, backup, supplier payments, inventory permissions, business settings, support tickets, voucher expiry, and branch financial RLS).
+- This confirms the candidate code and disposable test integration only. PR #266 remains Draft; the new migration and Edge Function are not deployed, and production Supabase schema/Auth/secrets/users/payments remain unchanged pending explicit owner approval.
