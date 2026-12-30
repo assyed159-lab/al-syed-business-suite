@@ -72,6 +72,18 @@ Deno.serve(async (req: Request) => {
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  const { data: invitationAllowed, error: guardError } = await adminClient.rpc(
+    "consume_platform_admin_invitation_slot",
+    { p_admin_user_id: callerData.user.id, p_target_email: input.email },
+  );
+  if (guardError) {
+    console.error("Owner invitation guard failed:", guardError.message);
+    return json(503, { error: "Owner invitation protection is temporarily unavailable." }, origin);
+  }
+  if (invitationAllowed !== true) {
+    return json(429, { error: "Invitation limit reached. Try again later." }, origin);
+  }
+
   const redirectTo = Deno.env.get("OWNER_INVITE_REDIRECT_URL");
   const inviteOptions = {
     data: {

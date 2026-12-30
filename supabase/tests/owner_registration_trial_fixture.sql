@@ -59,3 +59,6 @@ $$;
 
 -- Match the authenticated read privileges used by the production membership model.
 grant select on public.businesses, public.business_group_members, public.business_members to authenticated;
+
+-- Supabase service-role boundary used by the owner invitation guard test.
+create role service_role nologin bypassrls;

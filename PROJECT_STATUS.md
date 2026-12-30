@@ -1825,3 +1825,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - First full regression run after adding the Edge Function exposed a repository-wide test-discovery collision: the Node test runner attempted to execute a Deno-native `.test.ts` file and reported `Deno is not defined`. Renamed the Deno-only test file to `security.deno.ts` and kept it explicitly invoked by the dedicated Deno workflow; rerun exact-head regression checks before considering the candidate verified.
+
+
+## Owner invitation rate limiting and audit guard candidate — 2026-12-29
+
+- Added additive migration `20261230140000_platform_admin_invitation_guard.sql` with a service-role-only RPC and RLS-protected invitation event table. The RPC serializes concurrent requests and limits each trusted platform admin to 10 invitations/hour and each normalized target email to 3 attempts/24 hours.
+- Audit records store only the admin UUID, one-way hash of the normalized target email, and timestamp; browser roles cannot read the table or execute the RPC. The Edge Function now fails closed if the guard errors and returns HTTP 429 when the limit is reached.
+- Added disposable PostgreSQL tests for both thresholds and authenticated-role denial; extended the owner-registration CI workflow to apply and test this migration after the trial migration.
+- This remains draft-only. The test fixture is synthetic and does not establish compatibility with the exact production schema, Supabase Auth invitation confirmation lifecycle, or operational monitoring. No production migrations, secrets, Auth settings, invitations, or functions were changed.
+- Next gates: execute exact-head PostgreSQL and Deno checks; inspect function grants and RLS against production catalog; run full migration-chain integration; verify invite confirmation/idempotency; add operational alerting/retention policy and an owner-controlled process to provision platform-admin claims.
