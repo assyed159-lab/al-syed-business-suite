@@ -8,12 +8,13 @@ import {
   Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
+import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudPosTaxSettings, getCloudSessionContext, commitPosSale, commitOfflinePosSale, createCloudIdempotencyKey } from "./supabase.js";
+import { enqueueOfflineSale, listOfflineSales, updateOfflineSaleStatus } from "./offlinePosStorage.js";
+import { syncOfflinePosOutbox } from "./offlinePosSync.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
 import { calculatePosCheckoutTotals } from "./posCheckoutUtils.js";
-import { listOfflineSales } from "./offlinePosStorage.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
@@ -78,6 +79,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
   const [cloudVouchers, setCloudVouchers] = useState([]);
+  const [posTaxSettings, setPosTaxSettings] = useState({ enabled: false, rate: 0, label: "Tax", mode: "exclusive" });
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [savingSale, setSavingSale] = useState(false);
   const [checkoutRetryPending, setCheckoutRetryPending] = useState(false);
@@ -109,6 +111,84 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const scannerElementId = "alsyed-pos-camera-reader";
   const searchTimerRef = useRef(null);
   const lastScanRef = useRef({ value: "", time: 0, lastSeenAt: 0 });
+  const offlineSyncInFlightRef = useRef(false);
+
+  async function syncPendingOfflineSales({ refreshCatalog = false } = {}) {
+    if (offlineSyncInFlightRef.current) return null;
+    const session = getCloudSessionContext();
+    if (!navigator.onLine || !session.online || !session.businessId || !session.userId || !branchId) return null;
+    offlineSyncInFlightRef.current = true;
+    try {
+      const expectedContext = { businessId: session.businessId, branchId, userId: session.userId };
+      const summary = await syncOfflinePosOutbox({
+        expectedContext,
+        getCurrentContext: () => {
+          const current = getCloudSessionContext();
+          return { ...current, branchId, online: navigator.onLine === true && current.online === true };
+        },
+        isOnline: navigator.onLine === true,
+        listSales: listOfflineSales,
+        updateSaleStatus: updateOfflineSaleStatus,
+        commitSale: commitOfflinePosSale
+      });
+      const rows = await listOfflineSales(expectedContext);
+      setOfflineRecoverySales(rows);
+      setOfflineRecoveryStatus("ready");
+      if (summary.synced > 0 || refreshCatalog) {
+        const [cloudProducts, cloudCustomers, vouchers, taxSettings] = await Promise.all([
+          getCloudBranchProducts(branchId),
+          getCloudBranchCustomers(branchId),
+          getCloudBranchVouchers(branchId),
+          getCloudPosTaxSettings()
+        ]);
+        const current = getCloudSessionContext();
+        if (current.businessId === session.businessId && current.userId === session.userId && navigator.onLine) {
+          setProducts(cloudProducts);
+          setCustomers(cloudCustomers);
+          setCloudVouchers(vouchers);
+          setPosTaxSettings(taxSettings);
+          setCloudStatus("ready");
+          await cacheVerifiedOfflinePosSnapshot({
+            expectedContext: session,
+            currentContext: current,
+            branchId,
+            products: cloudProducts,
+            customers: cloudCustomers,
+            posTaxSettings: taxSettings
+          });
+        }
+      }
+      if (summary.synced > 0) {
+        window.dispatchEvent(new Event("salesUpdated"));
+        setScanMessage(summary.synced + " offline sale(s) cloud mein confirm ho gayi hain.");
+      } else if (summary.conflicts > 0) {
+        setScanMessage(summary.conflicts + " offline sale(s) ko review chahiye. Conflict record delete nahi hua.");
+      } else if (summary.retryable > 0) {
+        setScanMessage("Internet request temporary fail hui. Offline sales queue mein safe hain; reconnect par retry hoga.");
+      }
+      return summary;
+    } catch (error) {
+      console.warn("Offline POS replay paused:", error);
+      setScanMessage(error?.message || "Offline sales sync abhi complete nahi hui.");
+      return null;
+    } finally {
+      offlineSyncInFlightRef.current = false;
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    const handleOnline = () => { if (active) syncPendingOfflineSales({ refreshCatalog: true }); };
+    const handleOffline = () => setCloudStatus(current => current === "ready" ? "offline-ready" : current);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    if (cloudStatus === "ready") syncPendingOfflineSales();
+    return () => {
+      active = false;
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [branchId, branchIsDefault, cloudStatus]);
 
   useEffect(() => {
     let active = true;
@@ -138,10 +218,11 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           throw new Error("POS checkout ke liye active internet aur Supabase login zaroori hai. Local checkout band hai taa-ke stock mismatch na ho.");
         }
         if (!branchId) throw new Error("Pehle active business branch select karein.");
-        const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
+        const [cloudProducts, cloudCustomers, vouchers, taxSettings] = await Promise.all([
           getCloudBranchProducts(branchId),
           getCloudBranchCustomers(branchId),
-          getCloudBranchVouchers(branchId)
+          getCloudBranchVouchers(branchId),
+          getCloudPosTaxSettings()
         ]);
         if (!active) return;
         try {
@@ -151,7 +232,8 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             currentContext: currentSession,
             branchId,
             products: cloudProducts,
-            customers: cloudCustomers
+            customers: cloudCustomers,
+            posTaxSettings: taxSettings
           });
         } catch (cacheError) {
           // Snapshot caching is best-effort; it must never block online checkout.
@@ -161,6 +243,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         setProducts(cloudProducts);
         setCustomers(cloudCustomers);
         setCloudVouchers(vouchers);
+        setPosTaxSettings(taxSettings);
         setCloudStatus("ready");
       } catch (error) {
         if (!active) return;
@@ -178,10 +261,11 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               setProducts(snapshot.products);
               setCustomers(snapshot.customers);
               setCloudVouchers([]);
+              setPosTaxSettings(snapshot.posTaxSettings || { enabled: false, rate: 0, label: "Tax", mode: "exclusive" });
               setCloudStatus("offline-ready");
               setScanMessage(
                 "Cached catalogue from " + new Date(snapshot.cachedAt).toLocaleString("en-PK") +
-                ". Offline checkout is not enabled yet; reconnect before saving a sale."
+                ". Offline checkout available hai for tax-free, voucher-free single-tender sales. Internet par reconnect hote hi replay hoga."
               );
               return;
             }
@@ -292,6 +376,16 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     ) || latest.find(p => normalize(p.name) === value);
   }
 
+  function offlineReservedQuantity(product) {
+    if (navigator.onLine !== false) return 0;
+    const productId = typeof product === "object" ? product?.id : product;
+    return offlineRecoverySales
+      .filter(sale => sale.status !== "synced")
+      .reduce((sum, sale) => sum + (sale.sale?.items || [])
+        .filter(item => String(item.productId || "") === String(productId || ""))
+        .reduce((itemSum, item) => itemSum + Number(item.quantity || 0), 0), 0);
+  }
+
   function quantityInCart(product) {
     const productId = typeof product === "object" ? product?.id : null;
     const code = typeof product === "object" ? product?.code : product;
@@ -322,7 +416,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       return false;
     }
 
-    const available = Number(currentProduct.quantity || 0);
+    const available = Math.max(0, Number(currentProduct.quantity || 0) - offlineReservedQuantity(currentProduct));
     const alreadyAdded = quantityInCart(currentProduct);
 
     if (qty + alreadyAdded > available) {
@@ -611,8 +705,9 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         : (!i.productId && String(i.code || "") === String(item.code || ""))))
       .reduce((sum, i) => sum + i.quantity, 0);
 
-    if (nextQuantity + otherCartQuantity > Number(product.quantity || 0)) {
-      alert(`Available stock sirf ${Math.max(0, Number(product.quantity || 0) - otherCartQuantity)} hai.`);
+    const availableAfterOfflineReservations = Math.max(0, Number(product.quantity || 0) - offlineReservedQuantity(product));
+    if (nextQuantity + otherCartQuantity > availableAfterOfflineReservations) {
+      alert(`Available stock sirf ${Math.max(0, availableAfterOfflineReservations - otherCartQuantity)} hai.`);
       return false;
     }
 
@@ -690,11 +785,16 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   async function saveSale() {
     if (savingSale) return;
     const retrySnapshot = pendingCheckoutRef.current;
-    if (!retrySnapshot && cloudStatus === "offline-ready") {
-      alert("Cached inventory sirf offline viewing aur cart preparation ke liye hai. Offline checkout abhi activate nahi; sale save nahi hui. Internet reconnect karein.");
+    const offlineNow = navigator.onLine === false;
+    if (retrySnapshot && offlineNow) {
+      alert("Pichla cloud checkout confirmation pending hai. Internet reconnect karke original request retry karein; isay nayi offline sale na banayein.");
       return;
     }
-    if (!retrySnapshot && cloudStatus !== "ready") {
+    if (!retrySnapshot && offlineNow && cloudStatus !== "offline-ready" && cloudStatus !== "ready") {
+      alert("Offline POS ke liye verified recent cloud snapshot zaroori hai. Internet reconnect karke stock refresh karein.");
+      return;
+    }
+    if (!retrySnapshot && !offlineNow && cloudStatus !== "ready") {
       alert("Cloud POS abhi ready nahi. Internet aur branch connection check karein.");
       return;
     }
@@ -712,6 +812,93 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     }
 
     const session = getCloudSessionContext();
+    if (offlineNow && !retrySnapshot) {
+      if (!session.businessId || !session.userId || !branchId) {
+        alert("Offline sale ke liye pehle online login aur branch snapshot zaroori hai.");
+        return;
+      }
+      if (!items.length) { alert("Pehle Inventory se product select karein."); return; }
+      if (!Number.isFinite(discountAmount) || discountAmount < 0 || discountAmount > subtotal ||
+          !Number.isFinite(receivedAmount) || receivedAmount < 0) {
+        alert("Discount ya received payment valid nahi."); return;
+      }
+      if (appliedVoucher) {
+        alert("Voucher redemption offline supported nahi. Voucher remove karein ya internet reconnect karein.");
+        return;
+      }
+      setSavingSale(true);
+      try {
+        const snapshot = await loadVerifiedOfflinePosSnapshot({
+          expectedContext: session,
+          currentContext: getCloudSessionContext(),
+          branchId,
+          networkOnline: false
+        });
+        if (!snapshot) throw new Error("Offline stock snapshot 24 ghantay se purana hai ya available nahi. Internet reconnect karein.");
+        const tax = snapshot.posTaxSettings || { enabled: false, rate: 0, label: "Tax", mode: "exclusive" };
+        if (tax.enabled === true) {
+          throw new Error("Is shop par POS tax enabled hai. Tax-aware offline checkout tab tak band rahega jab tak tax settings aur POS tax workflow ki live acceptance complete na ho.");
+        }
+        for (const item of items) {
+          const matches = (snapshot.products || []).filter(product => String(product.id || "") === String(item.productId || ""));
+          if (matches.length !== 1) throw new Error(item.name + " cached branch stock mein uniquely identify nahi hua.");
+          const cachedPrice = Number(matches[0].sale || 0);
+          if (!Number.isFinite(cachedPrice) || Number(cachedPrice.toFixed(2)) !== Number(Number(item.price).toFixed(2))) {
+            throw new Error(item.name + " ki cached price cart se match nahi karti. Online stock refresh karein.");
+          }
+        }
+        const reserved = offlineRecoverySales.filter(sale => sale.status !== "synced")
+          .flatMap(sale => sale.sale?.items || []);
+        for (const item of items) {
+          const product = snapshot.products.find(row => String(row.id || "") === String(item.productId || ""));
+          const alreadyReserved = reserved.filter(row => String(row.productId || "") === String(item.productId || ""))
+            .reduce((sum, row) => sum + Number(row.quantity || 0), 0);
+          const stock = Number(product?.quantity || 0);
+          if (alreadyReserved + Number(item.quantity) > stock) {
+            throw new Error(item.name + " ke cached stock mein pehle se pending offline quantity reserve hai. Sale save nahi hui.");
+          }
+        }
+        const queued = await enqueueOfflineSale({
+          businessId: session.businessId,
+          branchId,
+          userId: session.userId,
+          customerId: selectedCustomer?.id || null,
+          customerName: selectedCustomer?.name || customer.trim() || null,
+          customerPhone: selectedCustomer?.phone || customerPhone.trim() || null,
+          items: items.map(item => ({
+            productId: item.productId,
+            quantity: Number(item.quantity),
+            unitPrice: Number(Number(item.price).toFixed(2))
+          })),
+          subtotal: Number(subtotal.toFixed(2)),
+          discount: Number(manualDiscountAmount.toFixed(2)),
+          total: Number((subtotal - manualDiscountAmount).toFixed(2)),
+          received: Number(receivedAmount.toFixed(2)),
+          paymentMethod: normalizePosPaymentMethod(paymentMethod),
+          expectedTaxSettings: tax
+        });
+        const rows = await listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId });
+        setOfflineRecoverySales(rows);
+        setOfflineRecoveryStatus("ready");
+        setItems([]);
+        setDiscount(0);
+        setReceived(0);
+        setPaymentMethod("Cash");
+        setVoucherCode("");
+        setAppliedVoucher(null);
+        setVoucherMessage("");
+        setSearch("");
+        setQuantity(1);
+        setCloudStatus("offline-ready");
+        setScanMessage("Sale is device par securely queue ho gayi hai. Abhi invoice/cloud stock confirmation nahi hui. Reconnect par automatic replay hoga.");
+        alert("Offline sale device par save ho gayi.\nLocal reference: " + queued.id + "\nCloud invoice abhi issue nahi hui. Internet reconnect rakhein taa-ke sale verify aur sync ho.");
+      } catch (error) {
+        alert(error?.message || "Offline sale local queue mein save nahi ho saki.");
+      } finally {
+        setSavingSale(false);
+      }
+      return;
+    }
     if (!session.online || !session.businessId || !branchId) {
       alert("Cloud login expire/offline hai. Dobara login karein; local sale save nahi ki jayegi.");
       setCloudStatus("error");
@@ -919,14 +1106,19 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             </span>
           </div>
           <p style={{ margin: "0 0 12px", color: "#78350f", fontSize: 13 }}>
-            These sales are saved on this device but are not confirmed by the cloud. Automatic upload and deletion are disabled. Download a private recovery copy before clearing browser data or changing devices.
+            These sales are saved on this device but are not confirmed by the cloud. Pending sales replay automatically after reconnect; stock/price/tax conflicts stay here for review. Download a private recovery copy before clearing browser data or changing devices.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 12 }}>
             <button type="button" style={buttonStyle} onClick={downloadOfflineRecoveryFile}>
               <Download size={15} /> Download Recovery File
             </button>
+            {navigator.onLine && cloudStatus === "ready" && offlineRecoverySales.some(sale => ["pending", "syncing"].includes(sale.status)) && (
+              <button type="button" style={{ ...buttonStyle, background: "#15803d", color: "#fff", borderColor: "#15803d" }} onClick={() => syncPendingOfflineSales({ refreshCatalog: true })}>
+                <RefreshCw size={15} /> Sync Pending Sales
+              </button>
+            )}
             <span style={{ color: "#92400e", fontSize: 11 }}>
-              Contains customer and sale details. Store it securely; it is not uploaded to the cloud.
+              Recovery file contains customer and sale details. Store it securely; it is not uploaded to the cloud.
             </span>
           </div>
           <div style={{ display: "grid", gap: 8 }}>
@@ -1924,7 +2116,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               type="button"
               className="pos-desktop-save"
               onClick={saveSale}
-              disabled={!items.length || cloudStatus !== "ready" || savingSale}
+              disabled={!items.length || (cloudStatus !== "ready" && cloudStatus !== "offline-ready") || savingSale}
               style={{
                 width: "100%",
                 marginTop: 16,
@@ -1942,7 +2134,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
                 gap: 9
               }}
             >
-              <Receipt size={19} /> {savingSale ? "Saving Cloud Sale..." : "Save Cloud Sale"}
+              <Receipt size={19} /> {savingSale ? "Saving Sale..." : navigator.onLine ? "Save Cloud Sale" : "Save Offline Sale"}
             </button>
 
             <p style={{
@@ -1986,7 +2178,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             type="button"
             className="pos-mobile-save"
             onClick={saveSale}
-            disabled={!items.length || cloudStatus !== "ready" || savingSale}
+            disabled={!items.length || (cloudStatus !== "ready" && cloudStatus !== "offline-ready") || savingSale}
           >
             <Receipt size={18} /> {savingSale ? "Saving..." : "Save Cloud Sale"}
           </button>
