@@ -307,3 +307,55 @@ test("legacy pending offline rows without allocation fields replay as their orig
   assert.equal(payload.cash_received, 200);
   assert.equal(payload.received, 190);
 });
+
+
+test("server success followed by local confirmation failure safely replays the same idempotency key", async () => {
+  const { syncOfflinePosOutbox } = await import("../src/offlinePosSync.js");
+  const original = createOfflineSaleEnvelope(validSale, { id: uuid });
+  let savedRow = { ...original };
+  const serverSales = new Map();
+  let commitAttempts = 0;
+  let localSyncedWriteFailsOnce = true;
+  const dependencies = {
+    expectedContext: { businessId: "business-1", branchId: "branch-1", userId: "user-1" },
+    getCurrentContext: () => ({ businessId: "business-1", branchId: "branch-1", userId: "user-1", online: true }),
+    isOnline: true,
+    listSales: async () => savedRow.status === "synced" ? [] : [savedRow],
+    updateSaleStatus: async (_scope, update) => {
+      if (update.status === "synced" && localSyncedWriteFailsOnce) {
+        localSyncedWriteFailsOnce = false;
+        throw new Error("IndexedDB transaction failed after server confirmation");
+      }
+      savedRow = {
+        ...savedRow,
+        status: update.status,
+        serverSaleId: update.serverSaleId || savedRow.serverSaleId,
+        invoiceNumber: update.invoiceNumber || savedRow.invoiceNumber
+      };
+    },
+    commitSale: async args => {
+      commitAttempts += 1;
+      if (!serverSales.has(args.idempotencyKey)) {
+        serverSales.set(args.idempotencyKey, {
+          success: true,
+          sale_id: "server-sale-once",
+          invoice_number: "INV-ONCE"
+        });
+      }
+      return serverSales.get(args.idempotencyKey);
+    }
+  };
+
+  const first = await syncOfflinePosOutbox(dependencies);
+  assert.equal(first.retryable, 1);
+  assert.equal(savedRow.status, "pending");
+  assert.equal(serverSales.size, 1);
+
+  const second = await syncOfflinePosOutbox(dependencies);
+  assert.equal(second.synced, 1);
+  assert.equal(commitAttempts, 2);
+  assert.equal(serverSales.size, 1);
+  assert.equal(savedRow.status, "synced");
+  assert.equal(savedRow.serverSaleId, "server-sale-once");
+  assert.equal(savedRow.invoiceNumber, "INV-ONCE");
+});
