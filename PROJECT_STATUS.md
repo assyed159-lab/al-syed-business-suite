@@ -1968,3 +1968,6 @@ POS tax accounting review checkpoint — 2026-12-30
 - Ported the verified tax settings into the existing PR #264 POS snapshot refresh path in `src/Sales.jsx`. The online product/customer/voucher refresh now also obtains the business tax settings and passes a normalized `posTaxSettings` object into `cacheVerifiedOfflinePosSnapshot`.
 - The tax-settings fetch has a safe fallback so a settings-read failure does not block the existing online POS catalogue load; offline checkout will still fail closed because a valid tax snapshot is required.
 - The existing online POS tax/returns/store-credit calculations and checkout RPC path were not replaced. Offline queue/replay UI is still not wired into this file.
+
+
+- Updated the readiness audit wording to distinguish backend/replay primitives from the still-unwired POS screen. This branch's `src/Sales.jsx` retains PR #264's online tax/returns/store-credit flow and caches verified tax settings, but does not yet enqueue offline sales or invoke the replay runner.
