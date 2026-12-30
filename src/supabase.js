@@ -2441,6 +2441,21 @@ export async function getPlatformBusinesses() {
   return Array.isArray(result?.businesses) ? result.businesses : [];
 }
 
+export async function setPlatformBusinessStatus({ businessId, action }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Shop status change sirf verified platform admin kar sakta hai.");
+  }
+  if (!businessId || !["suspend", "reactivate"].includes(action)) {
+    throw new Error("Shop aur valid status action select karein.");
+  }
+  return request(
+    "/functions/v1/admin-set-business-status",
+    { method: "POST", body: JSON.stringify({ businessId, action }) },
+    session.access_token
+  );
+}
+
 export async function approvePlatformSubscriptionPayment(input) {
   const session = getCurrentSession();
   if (!session?.access_token || session.offline || session.platform_admin !== true) {
