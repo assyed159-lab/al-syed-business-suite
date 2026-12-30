@@ -294,3 +294,15 @@ test("offline split tender preserves unpaid balance for later customer collectio
   assert.equal(payload.payment_allocations.reduce((sum, entry) => sum + entry.amount, 0), 120);
   assert.equal(payload.cash_received, 70);
 });
+
+
+test("legacy pending offline rows without allocation fields replay as their original single tender", async () => {
+  const { buildOfflinePosReplayPayload } = await import("../src/offlinePosUtils.js");
+  const envelope = createOfflineSaleEnvelope(validSale, { id: uuid });
+  delete envelope.sale.paymentAllocations;
+  delete envelope.sale.cashReceived;
+  const payload = buildOfflinePosReplayPayload(envelope);
+  assert.deepEqual(payload.payment_allocations, [{ method: "cash", amount: 190 }]);
+  assert.equal(payload.cash_received, 200);
+  assert.equal(payload.received, 200);
+});
