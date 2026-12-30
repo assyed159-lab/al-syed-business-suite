@@ -1902,3 +1902,38 @@ Integrated Customer Store Credit + POS Tax feature branch — 2026-12-29
 - Final documentation-only reconciliation commit: `da1f0d60d849238aa610c88933ccd2c720472d8f` (PR #266 branch now includes all main-only status updates; GitHub reports the PR mergeable and clean).
 - All 13 exact-head checks on `da1f0d60d849238aa610c88933ccd2c720472d8f` have completed successfully, including the full PostgreSQL lifecycle chain and Edge Function/UI/build checks. The previous code-only head `104f6008dc8d72dda48e9a361356277f18248541` also passed the same full set before the docs-only merge.
 - PR #266 intentionally remains Draft pending isolated release review and owner approval. Production migration, Edge Function deployment, Auth metadata/secrets and live subscription changes have not been applied.
+
+
+
+## POS tax, split tender and Store Credit integration branch reconciliation — 2026-12-30
+
+- PR #264 branch `integration/customer-credit-pos-tax-latest-main-20261229` was reconciled with current main using merge commit `092769f133a747a42a0efdf8cb7cc9081cc5f21e`. The main-only changes since its previous base were confined to `PROJECT_STATUS.md`; application code and financial migrations on the PR branch were preserved.
+- PR #264 now targets current main `39e614e4a70c5c3010d8df523564e3a114b89a85`; GitHub reports mergeable=true and clean.
+- All 14 exact-head checks passed: POS tax/split tender PostgreSQL integration, Store Credit permissions PostgreSQL, POS UI/build regression, staff invitation Deno, offline POS regression, build, inventory permissions, financial RLS, business settings, support tickets, backup, supplier payments, vouchers, and stock transfers.
+- The branch contains working POS tax (inclusive/exclusive), split tender/cash-change accounting, tax-aware invoices/returns/exchanges, customer financial visibility and Store Credit permission/UI integration. It remains unmerged because applying its financial/stock migrations and exposing the new checkout RPCs to production requires isolated release review and explicit owner approval.
+- Production database, sales, stock, cash ledgers, customer credit balances, and payment data remain unchanged. PR #264 is code-ready in its isolated branch, not yet shop-live.
+
+
+## Offline POS replay safety work — 2026-12-30
+
+- PR #265 branch `integration/offline-pos-atomic-replay-main-20261230` now has an explicit default-off gate: `VITE_OFFLINE_POS_CHECKOUT_ENABLED`. Without the exact `true` value, offline POS can use its verified cached catalogue but cannot enqueue offline sales, show offline split-tender controls, or replay pending records.
+- Added a unit test for the flag's default-off behavior and release documentation. The flag is intended to be enabled only after the matching replay migration is deployed and real-shop acceptance is approved.
+- Latest PR #265 head: `4d7fbc38aa6cd1e44443499fd9e8dbf2cd5c1efe`. This latest flag change has not yet received exact-head CI confirmation.
+- PR #265 remains Draft and has a branch-integration conflict with current main/PR #264 because it carries an earlier copy of the POS tax/returns foundation and overlapping `Sales.jsx`, `supabase.js`, and `PROJECT_STATUS.md` changes. It must be reconciled against the now-tested PR #264 code before any merge; do not enable offline checkout in production.
+- Production offline checkout remains disabled. No live offline sales, stock, cash ledger, or database changes.
+
+
+## Production POS tax/return migration compatibility preflight — read-only — 2026-12-30
+
+- Queried the live Supabase pg_get_functiondef for commit_pos_sale, commit_sales_return, and commit_sales_exchange. Every required old-code anchor used by PR #264's guarded text-replacement migrations was present (18/18 anchor checks true). This reduces the risk of migration abort due to production function drift.
+- Queried information_schema.columns: all candidate POS tax columns on business_settings, sales, sale_items, sales_returns, sales_return_items, sales_exchanges, and sales_exchange_items are currently absent. This confirms the production project has not yet received these migrations.
+- No migration was applied and no sales, returns, exchanges, inventory, cash ledger, customer credits, or payment rows were modified. The read-only compatibility check is not production rollout approval.
+
+
+- Supabase security review follow-up: replaced the new shop-status RPC's deprecated auth.role() check with the current auth.jwt()->>'role' claim and extended the disposable fixture accordingly. This keeps the server-only service_role guard aligned with current Supabase guidance. Exact-head rerun is pending; no production change.
+
+
+- The first auth.jwt() fixture rerun exposed a second dollar-quoting defect in the test helper (the migration itself type-checks). Corrected both helper definitions using literal-safe replacement and removed the now-unused deprecated auth.role() fixture helper. Latest exact-head PostgreSQL verification is pending; no production change.
+
+
+- Final exact-head verification after replacing the deprecated auth.role() guard with auth.jwt()->>'role' and repairing the disposable fixture: PR #266 head 3d2d4c7f7a8ed010cf62ef6da22274f20fcc005a completed **13/13 checks successfully**, including the full owner/trial/device/shop-status PostgreSQL migration chain, Edge Function Deno check, UI regression and build. PR remains Draft; production is unchanged pending owner approval.
