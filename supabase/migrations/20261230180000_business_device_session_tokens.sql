@@ -254,7 +254,7 @@ begin
 
   update public.business_device_tokens
   set revoked_at = pg_catalog.now(),
-      token_hash = public.hash_business_device_token(pg_catalog.gen_random_uuid()::text || pg_catalog.gen_random_uuid()::text)
+      token_hash = public.hash_business_device_token(pg_catalog.md5(pg_catalog.gen_random_uuid()::text) || pg_catalog.md5(pg_catalog.gen_random_uuid()::text))
   where business_id = p_business_id and device_id = p_device_id and revoked_at is null;
 
   return jsonb_build_object('success', true, 'deactivated', v_changed > 0);
