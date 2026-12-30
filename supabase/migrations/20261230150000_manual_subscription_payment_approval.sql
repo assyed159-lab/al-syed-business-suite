@@ -3,6 +3,8 @@
 alter table public.business_subscriptions
   add column if not exists current_period_starts_at timestamptz,
   add column if not exists current_period_ends_at timestamptz;
+-- The service-role Edge Function reads the period after the atomic approval RPC.
+grant select on public.business_subscriptions to service_role;
 
 create table if not exists public.business_subscription_payments (
   id uuid primary key default gen_random_uuid(),
