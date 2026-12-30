@@ -17,6 +17,9 @@ from public.businesses b where b.group_id='70000000-0000-4000-8000-000000000001'
 insert into public.business_members(business_id,user_id,role)
 select b.id,'70000000-0000-4000-8000-000000000002','staff'
 from public.businesses b where b.group_id='70000000-0000-4000-8000-000000000001';
+insert into public.business_members(business_id,user_id,role)
+values ('60000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001','admin');
+
 insert into public.business_subscriptions(
  business_id,plan_code,status,trial_started_at,trial_ends_at,max_devices,current_period_ends_at
 ) values
