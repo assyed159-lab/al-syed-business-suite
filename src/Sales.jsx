@@ -15,7 +15,7 @@ import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.
 import { calculatePosTaxTotals, calculateSplitTender } from "./posTaxSplitTenderUtils.js";
 import { enqueueOfflineSale, listOfflineSales, updateOfflineSaleStatus } from "./offlinePosStorage.js";
 import { syncOfflinePosOutbox } from "./offlinePosSync.js";
-import { isOfflinePosCheckoutEnabled } from "./offlinePosUtils.js";
+import { calculateOfflinePosQuote, isOfflinePosCheckoutEnabled } from "./offlinePosUtils.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
@@ -991,10 +991,12 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         if (!tax || typeof tax.enabled !== "boolean") {
           throw new Error("Cached POS tax settings missing hain. Online reconnect karke stock aur tax settings refresh karein.");
         }
-        if (tax.enabled === true) {
-          throw new Error("Is shop par POS tax enabled hai. Tax-aware offline checkout abhi blocked hai; internet reconnect karein.");
-        }
-        const offlineTotal = Number((subtotal - manualDiscountAmount).toFixed(2));
+        const offlineTaxTotals = calculateOfflinePosQuote({
+          subtotal,
+          discount: manualDiscountAmount,
+          taxSettings: tax
+        });
+        const offlineTotal = Number(offlineTaxTotals.total.toFixed(2));
         const offlineAllocations = offlineSplitTenderEnabled
           ? offlineSplitTenderSummary.allocations
           : receivedAmount > 0
