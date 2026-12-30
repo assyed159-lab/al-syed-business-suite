@@ -20,6 +20,7 @@ insert into public.business_subscriptions(
  ('41000000-0000-4000-8000-000000000001','trial','trialing',now(),now()+interval '5 days',1,false),
  ('41000000-0000-4000-8000-000000000002','basic','expired',now()-interval '40 days',now()-interval '26 days',1,false);
 
+select set_config('request.jwt.claim.role','service_role',true);
 set local role service_role;
 do $$
 declare
@@ -57,6 +58,7 @@ begin
  exception when invalid_parameter_value then null; end;
 end $$;
 reset role;
+select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','41000000-0000-4000-8000-000000000001',true);
 set local role authenticated;
 do $$
