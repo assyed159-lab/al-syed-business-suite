@@ -61,8 +61,8 @@ function runTransaction(storeNames, mode, operation) {
     let result;
     const tx = db.transaction(storeNames, mode);
     tx.oncomplete = () => { db.close(); resolve(result); };
-    tx.onerror = () => { const error = tx.error; db.close(); reject(error || new Error("Offline database transaction fail ho gayi.")); };
-    tx.onabort = () => { const error = tx.error; db.close(); reject(error || new Error("Offline database transaction cancel ho gayi.")); };
+    tx.onerror = () => { const error = tx.__offlineOperationError || tx.error; db.close(); reject(error || new Error("Offline database transaction fail ho gayi.")); };
+    tx.onabort = () => { const error = tx.__offlineOperationError || tx.error; db.close(); reject(error || new Error("Offline database transaction cancel ho gayi.")); };
     try {
       result = operation(tx);
     } catch (error) {
@@ -85,7 +85,7 @@ function snapshotKey(businessId, branchId, userId) {
   return businessId + ":" + branchId + ":" + userId;
 }
 
-export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, products, customers = [], cachedAt = new Date().toISOString() }) {
+export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, products, customers = [], posTaxSettings = { enabled: false, rate: 0, label: "Tax", mode: "exclusive" }, cachedAt = new Date().toISOString() }) {
   const key = snapshotKey(businessId, branchId, userId);
   if (!Array.isArray(products) || !Array.isArray(customers) || !Number.isFinite(Date.parse(cachedAt))) {
     throw new Error("Offline inventory/customer snapshot durust nahi.");
@@ -93,7 +93,8 @@ export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, 
   const record = {
     key, businessId, branchId, userId, cachedAt,
     products: structuredClone(products),
-    customers: structuredClone(customers)
+    customers: structuredClone(customers),
+    posTaxSettings: structuredClone(posTaxSettings)
   };
   await runTransaction([SNAPSHOTS], "readwrite", tx => tx.objectStore(SNAPSHOTS).put(record));
   return { key, cachedAt, productCount: products.length, customerCount: customers.length };
@@ -109,10 +110,48 @@ export async function getFreshOfflineBranchSnapshot({ businessId, branchId, user
   return isOfflineSnapshotFresh(snapshot, { maxAgeMs, now }) ? snapshot : null;
 }
 
-export async function enqueueOfflineSale(input, options) {
+export async function enqueueOfflineSale(input, options = {}) {
   const envelope = createOfflineSaleEnvelope(input, options);
-  await runTransaction([OUTBOX], "readwrite", tx => tx.objectStore(OUTBOX).add(envelope));
-  return envelope;
+  const stockLimits = options.stockLimits || null;
+  return runTransaction([OUTBOX], "readwrite", tx => {
+    const store = tx.objectStore(OUTBOX);
+    const request = store.getAll();
+    request.onsuccess = () => {
+      try {
+        if (stockLimits) {
+          const scopedRows = request.result.filter(row =>
+            row.businessId === envelope.businessId &&
+            row.branchId === envelope.branchId &&
+            row.userId === envelope.userId &&
+            row.status !== "synced"
+          );
+          const productIds = [...new Set(envelope.sale.items.map(item => item.productId))];
+          for (const productId of productIds) {
+            const limit = Number(stockLimits[productId]);
+            if (!Number.isFinite(limit) || limit < 0) {
+              throw new Error("Offline stock snapshot mein product quantity missing hai.");
+            }
+            const reserved = scopedRows.reduce((sum, row) =>
+              sum + (row.sale?.items || [])
+                .filter(saved => String(saved.productId || "") === productId)
+                .reduce((itemSum, saved) => itemSum + Number(saved.quantity || 0), 0), 0
+            );
+            const requested = envelope.sale.items
+              .filter(item => item.productId === productId)
+              .reduce((sum, item) => sum + item.quantity, 0);
+            if (reserved + requested > limit) {
+              throw new Error("Offline stock reservation limit exceed ho gayi. Is product ki pending local sales bhi count hoti hain.");
+            }
+          }
+        }
+        store.add(envelope);
+      } catch (error) {
+        tx.__offlineOperationError = error;
+        try { tx.abort(); } catch {}
+      }
+    };
+    return envelope;
+  });
 }
 
 export async function listOfflineSales({ businessId, branchId, userId, statuses = null }) {

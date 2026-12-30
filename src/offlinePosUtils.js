@@ -1,6 +1,13 @@
+export function isOfflinePosCheckoutEnabled(value) {
+  return value === true || String(value ?? "").trim().toLowerCase() === "true";
+}
+
+import { calculateSplitTender } from "./posTaxSplitTenderUtils.js";
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const toMinorUnits = value => Math.round((value + Number.EPSILON) * 100);
+const roundMoney = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
 export const DEFAULT_OFFLINE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -63,6 +70,36 @@ export function createOfflineSaleEnvelope(input, options = {}) {
     throw new Error("Offline sale ka payment method supported nahi.");
   }
 
+  const paymentAllocationsInput = Array.isArray(input.paymentAllocations)
+    ? input.paymentAllocations
+    : received > 0
+      ? [{ method: paymentMethod, amount: Math.min(received, total) }]
+      : [];
+  const cashReceivedInput = input.cashReceived === undefined
+    ? (paymentMethod === "cash" ? received : 0)
+    : input.cashReceived;
+  const splitTender = calculateSplitTender({
+    total,
+    allocations: paymentAllocationsInput,
+    cashReceived: cashReceivedInput
+  });
+  const normalizedPaymentMethod = splitTender.allocations.length === 1
+    ? splitTender.allocations[0].method
+    : splitTender.allocations.length > 1 ? "other" : paymentMethod;
+
+  const tax = input.expectedTaxSettings || { enabled: false, rate: 0, label: "Tax", mode: "exclusive" };
+  const expectedTaxSettings = {
+    enabled: tax.enabled === true,
+    rate: Number(tax.rate ?? 0),
+    label: String(tax.label || "Tax").trim(),
+    mode: tax.mode === "inclusive" ? "inclusive" : "exclusive"
+  };
+  if (!Number.isFinite(expectedTaxSettings.rate) || expectedTaxSettings.rate < 0 ||
+      expectedTaxSettings.rate > 100 || !expectedTaxSettings.label || expectedTaxSettings.label.length > 40 ||
+      !["inclusive", "exclusive"].includes(expectedTaxSettings.mode)) {
+    throw new Error("Offline sale ke captured tax settings durust nahi.");
+  }
+
   const createdAt = options.createdAt || new Date().toISOString();
   if (!Number.isFinite(Date.parse(createdAt))) {
     throw new Error("Offline sale ka creation time durust nahi.");
@@ -85,14 +122,38 @@ export function createOfflineSaleEnvelope(input, options = {}) {
       customerId: input.customerId ? String(input.customerId) : null,
       customerName: String(input.customerName || "").trim() || null,
       customerPhone: String(input.customerPhone || "").trim() || null,
+      customerAddress: String(input.customerAddress || "").trim() || null,
       items,
       subtotal,
       discount,
       total,
-      received,
-      paymentMethod
+      received: splitTender.applied,
+      paymentMethod: normalizedPaymentMethod,
+      paymentAllocations: splitTender.allocations.map(({ method, amount }) => ({ method, amount })),
+      cashReceived: splitTender.cashReceived,
+      expectedTaxSettings
     }
   };
+}
+
+export function getOfflineSalePaymentSummary(sale = {}) {
+  try {
+    const total = roundMoney(Number(sale.total || 0));
+    const received = Number(sale.received || 0);
+    const legacyMethod = sale.paymentMethod || "cash";
+    const hasExplicitAllocations = Array.isArray(sale.paymentAllocations);
+    const allocations = hasExplicitAllocations
+      ? sale.paymentAllocations
+      : received > 0
+        ? [{ method: legacyMethod, amount: Math.min(received, total) }]
+        : [];
+    const cashReceived = sale.cashReceived === undefined
+      ? (legacyMethod === "cash" ? received : 0)
+      : Number(sale.cashReceived);
+    return calculateSplitTender({ total, allocations, cashReceived });
+  } catch {
+    return null;
+  }
 }
 
 export function isRetryableOfflineSyncError(error) {
@@ -143,16 +204,38 @@ export function buildOfflinePosReplayPayload(envelope) {
       subtotal < 0 || discount < 0 || discount > subtotal || received < 0) {
     throw new Error("Offline sale amounts are invalid.");
   }
+  const legacyPaymentMethod = sale.paymentMethod || "cash";
+  const hasExplicitAllocations = Array.isArray(sale.paymentAllocations);
+  const allocations = hasExplicitAllocations
+    ? sale.paymentAllocations
+    : received > 0
+      ? [{ method: legacyPaymentMethod, amount: Math.min(received, roundMoney(subtotal - discount)) }]
+      : [];
+  const cashReceived = sale.cashReceived === undefined
+    ? (legacyPaymentMethod === "cash" ? received : 0)
+    : Number(sale.cashReceived);
+  const tender = calculateSplitTender({
+    total: roundMoney(subtotal - discount),
+    allocations,
+    cashReceived
+  });
+  if (hasExplicitAllocations && roundMoney(tender.applied) !== roundMoney(received)) {
+    throw new Error("Offline sale payment allocations do not match the captured received amount.");
+  }
   return {
     branch_id: envelope.branchId,
     customer_id: sale.customerId || null,
     customer_name: sale.customerName || null,
     customer_phone: sale.customerPhone || null,
+    customer_address: sale.customerAddress || null,
     discount,
     manual_discount: discount,
     voucher_code: null,
-    received,
+    received: tender.applied,
     payment_method: sale.paymentMethod || "cash",
+    payment_allocations: tender.allocations.map(({ method, amount }) => ({ method, amount })),
+    cash_received: tender.cashReceived,
+    expected_tax_settings: sale.expectedTaxSettings || { enabled: false, rate: 0, label: "Tax", mode: "exclusive" },
     items
   };
 }

@@ -1,0 +1,45 @@
+name: Offline POS Full Atomic RPC Integration Check
+
+on:
+  pull_request:
+    branches:
+      - main
+      - integration/customer-credit-pos-tax-latest-main-20261229
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-pos-full-rpc:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: suite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d suite_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: suite_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Generate canonical POS RPC fixture from current migration source
+        run: node supabase/tests/prepare_pos_tax_rpc_fixture.mjs
+      - name: Prepare disposable canonical POS database fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_full_rpc_fixture.sql
+      - name: Apply candidate offline replay guard migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230120000_offline_pos_reconciliation_rpc.sql
+      - name: Run offline replay against the canonical atomic POS RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_full_rpc.test.sql

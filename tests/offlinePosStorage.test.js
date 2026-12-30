@@ -221,3 +221,83 @@ test("safe logout cleanup preserves unknown future outbox states", async () => {
   db.close();
   assert.equal(saved.status, "review_required");
 });
+
+
+test("offline stock reservation is atomic across outbox writes and includes earlier pending sales", async () => {
+  await resetDatabase();
+  await enqueueOfflineSale(saleInput(), {
+    id: uuid,
+    stockLimits: { "product-1": 3 }
+  });
+  await assert.rejects(() => enqueueOfflineSale(saleInput(), {
+    id: "8f14e45f-ea3d-4b4a-9f2d-123456789001",
+    stockLimits: { "product-1": 3 }
+  }), /stock reservation limit exceed/i);
+  assert.equal(await getOfflineOutboxCount({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  }), 1);
+});
+
+test("offline stock reservations are isolated by business, branch, and user", async () => {
+  await resetDatabase();
+  await enqueueOfflineSale(saleInput("branch-1", "user-2"), {
+    id: uuid,
+    stockLimits: { "product-1": 2 }
+  });
+  await enqueueOfflineSale(saleInput("branch-1", "user-1"), {
+    id: "8f14e45f-ea3d-4b4a-9f2d-123456789002",
+    stockLimits: { "product-1": 2 }
+  });
+  assert.equal(await getOfflineOutboxCount({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  }), 1);
+  assert.equal(await getOfflineOutboxCount({
+    businessId: "business-1", branchId: "branch-1", userId: "user-2"
+  }), 1);
+});
+
+
+test("atomic offline reservation aggregates repeated product lines in one checkout", async () => {
+  await resetDatabase();
+  const duplicated = {
+    ...saleInput(),
+    items: [
+      { productId: "product-1", quantity: 2, unitPrice: 100 },
+      { productId: "product-1", quantity: 2, unitPrice: 100 }
+    ],
+    subtotal: 400,
+    discount: 0,
+    total: 400
+  };
+  await assert.rejects(() => enqueueOfflineSale(duplicated, {
+    id: uuid,
+    stockLimits: { "product-1": 3 }
+  }), /stock reservation limit exceed/i);
+  assert.equal(await getOfflineOutboxCount({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  }), 0);
+});
+
+
+test("simultaneous offline checkouts cannot reserve the same cached stock twice", async () => {
+  await resetDatabase();
+  const outcomes = await Promise.allSettled([
+    enqueueOfflineSale(saleInput(), {
+      id: uuid,
+      stockLimits: { "product-1": 3 }
+    }),
+    enqueueOfflineSale(saleInput(), {
+      id: "8f14e45f-ea3d-4b4a-9f2d-123456789006",
+      stockLimits: { "product-1": 3 }
+    })
+  ]);
+  assert.equal(outcomes.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(outcomes.filter(result => result.status === "rejected").length, 1);
+  assert.equal(await getOfflineOutboxCount({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  }), 1);
+  const rows = await listOfflineSales({
+    businessId: "business-1", branchId: "branch-1", userId: "user-1"
+  });
+  assert.equal(rows.reduce((sum, row) => sum + row.sale.items[0].quantity, 0), 2);
+});

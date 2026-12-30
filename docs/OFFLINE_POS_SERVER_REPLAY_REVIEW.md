@@ -41,3 +41,23 @@ The current `public.commit_pos_sale(p_business_id uuid, p_idempotency_key uuid, 
 ## Decision
 
 Offline checkout and reconnect replay remain disabled. The IndexedDB layer is storage-only until the server replay contract and real-browser acceptance tests are complete. Existing online checkout remains unchanged.
+
+
+## POS tax and split-tender compatibility addendum — 2026-12-30
+
+- The current offline sale envelope is explicitly `schemaVersion: 1` (see `src/offlinePosUtils.js`); its replay payload includes the exact tax settings captured for the local quote: enabled flag, configured rate, label and inclusive/exclusive mode. The earlier `schema-v2` wording was inaccurate and is corrected here.
+- The candidate `commit_offline_pos_sale` locks the business settings row and compares all four captured values before accepting a **new** replay. If settings changed while the device was offline, the request is rejected before product stock or the idempotency registry is changed.
+- Completed same-key retries are checked before the current tax settings comparison. A sale that already committed therefore returns its original server result even if tax settings or product price later change.
+- Payment allocations are preserved as the original per-method amounts, with physical `cash_received` kept separately so the server computes cash change correctly. The existing tax-aware `commit_pos_sale` RPC remains authoritative for payment records and ledger entries.
+- Offline vouchers remain unsupported. The client rejects voucher redemption rather than turning voucher discounts into manual discounts.
+- Disposable PostgreSQL full-RPC coverage now verifies tax-settings drift rejection without stock/idempotency side effects, completed retry after tax settings change, and a cash + JazzCash split tender with correct physical cash change.
+- The test fixture applies the same POS tax foundation migrations as PR #264 before the offline replay migration. The mirrored migration files are identical integration dependencies; production migration rollout remains gated.
+
+
+
+## Offline checkout release gate — explicit default-off feature flag — 2026-12-30
+
+- Added `VITE_OFFLINE_POS_CHECKOUT_ENABLED` as an explicit opt-in. Missing/false values keep offline checkout disabled by default.
+- When disabled, POS can still show the verified cached catalogue, but it cannot enqueue offline sales, show offline split-tender controls, or attempt background replay against an RPC that may not yet exist in production.
+- Enable the flag only after the offline replay migration and Edge/database contract are deployed, security review is complete, and shop acceptance has passed. Do not enable the flag merely because the client build succeeds.
+- This protects a future GitHub Pages deployment from exposing offline checkout before its matching server migration is live.

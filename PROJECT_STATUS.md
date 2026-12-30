@@ -1933,11 +1933,86 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #264 final documentation-reconciled head `2bd4cbc284dade4379954606cb660f93e072082e` completed **14/14 exact-head checks successfully** after the main-only status updates were merged. This includes POS tax/split tender and Store Credit PostgreSQL tests, UI/build, return/exchange accounting, inventory/financial RLS and shared regression suites. PR is not merged or deployed; financial migration rollout still requires owner approval.
 
 
-## Exact-head revalidation and release gates — 2026-12-30
+## Offline POS full atomic replay integration — 2026-12-30
+- Ported the isolated PR #250 replay migration, disposable PostgreSQL fixture, full atomic RPC assertions, current POS-permission fixture, and dedicated GitHub workflow onto the latest main snapshot without carrying its stale branch history.
+- Source PR #250 exact head `02361c1a756071ad255d3f7fc9769db5e93598c1` had 10/10 checks passing in its isolated branch. The ported current-main branch must run its own exact-head checks; source-branch results are not treated as port verification.
+- This is a testable candidate only. Offline checkout remains disabled; do not apply the migration or wire replay into the POS UI until exact-main checks, full migration-chain/staging review, crash/retry/session isolation acceptance and explicit owner approval pass.
+- No production database, Auth, financial records, stock, payments, secrets, or paid services changed.
 
-- Current main baseline verified: `eb1b477f58b1d76514e07d25b2e00e37fdb0d5b0`.
-- PR #264 POS tax/split tender + Store Credit: exact head `ed312b71236884a1fe33532f9aa408cd35659b19`; **13/13** exact-head workflows PASS; 51 commits ahead / 0 behind main; open, not merged. Financial/stock/returns/customer-credit rollout still requires exact production schema review, isolated acceptance and explicit owner approval.
-- PR #265 offline POS replay: exact head `24b74e6cbb2c4d9c28c6a9d29ead21de0b435f9a`; **11/11** exact-head workflows PASS; 95 commits ahead / 0 behind main; Draft. Offline checkout remains default-off; do not enable until matching production migration and real-shop acceptance are approved.
-- PR #266 owner trial, licensing and Platform Admin: exact head `647d57b15d12c82bd0f2950d39a131f0bcae69ef`; **12/12** exact-head workflows PASS; 104 commits ahead / 0 behind main; Draft. Includes guarded shop suspend/reactivate controls and audited server-only RPC; no expiry extension on reactivation. First trusted platform-admin claim, device secret, ordered migration reconciliation, real Auth/Edge/browser lifecycle acceptance and commercial release gates remain incomplete.
-- PR #254 legacy tenant-creation RPC ACL hardening remains Draft and diverged from current main; do not merge until it is ported/retested and external-client compatibility is confirmed.
-- All green checks above are isolated candidate verification, not production release approval. No production schema/RLS/Auth/Edge Function/secrets/financial/stock/payment/subscription/device data was changed. No paid services or compute resources were created. Laptop webcam scanning remains disabled; mobile POS and Inventory scanning must remain preserved. Shop-ready status is **not yet declared**.
+
+## Offline POS migration ordering correction — 2026-12-30
+
+- Reconciliation review identified a version-prefix collision with PR #264's customer financial visibility migration: both candidates used `20261228120000`.
+- Renamed the offline POS candidate migration to `20261230120000_offline_pos_reconciliation_rpc.sql` and updated its dedicated PostgreSQL workflow to apply the renamed file. This places it after the PR #264 customer visibility and POS tax migrations when the PRs are integrated.
+- PR #265 remains Draft and unmerged; exact-head checks must be rerun on the corrected commit. The shared permission fixture is byte-for-byte identical to PR #264's copy and should exist only once after integration.
+- No production migration or application was performed; offline checkout remains disabled pending complete ordered migration-chain and security review plus explicit owner approval.
+
+
+## Offline POS account-switch replay regression — 2026-12-30
+
+- Added a deterministic regression test for an account/business/branch switch while a server replay request is already in flight.
+- The test proves a successful response is recorded only against the original outbox row identity, and the runner stops before submitting the next queued sale under the newly active account.
+- This complements the existing pre-submit identity-switch guard and IndexedDB business/branch/user scoping tests.
+- The test change is committed on the PR #265 draft branch as `c75c13d2507cc60c74442afa73730d6fe4460ae5`; its exact-head GitHub Actions run passed **11/11 workflows**, including full Node regression/build and disposable PostgreSQL offline replay, reconciliation and permissions checks.
+- Follow-up documentation checkpoint `4ad23ec413cd4a7842dff83f59e3ed9bdaa767ba` also passed **11/11 exact-head workflows**. The code test itself is included in the passing full Node regression and snapshot privacy workflow.
+- Offline tax-enabled checkout remains deliberately blocked. Do not remove this guard until the tax-inclusive/exclusive calculations, receipt/invoice totals, split tender, server replay, returns and recovery path are integrated and independently accepted.
+- PR #265 remains Draft and unmerged; no production database, financial data, Auth/RLS, payment, stock or paid service was changed.
+
+## PR #264 / #265 integration dependency review — 2026-12-30
+
+- Compared the changed-file sets: PR #264 changes 38 files; PR #265 changes 29 files; 9 paths overlap.
+- The shared POS tax/split-tender utility, both POS tax migrations, the permission fixture, and the POS RPC fixture generator are byte-for-byte identical across the two branches.
+- Shared `src/Sales.jsx`, `src/supabase.js`, `.github/workflows/build.yml`, and `PROJECT_STATUS.md` differ. These must be integrated deliberately so the online tax/returns/permissions work from PR #264 is not lost when offline POS is brought in.
+- Do not merge PR #264 and PR #265 in parallel or treat their separate green checks as proof of a combined integration. The intended order is to reconcile PR #264 first, then port/rebase the offline changes onto that combined code and rerun the full exact-head test matrix.
+- PR #264 exact code head `679ebfe08b9515a05dd8d1c917e8dd546a9bd398` currently has 13/13 passing workflows. PR #265 code checkpoint `c75c13d2507cc60c74442afa73730d6fe4460ae5` and documentation checkpoint `08f6efb2d169b0006a9ae942f7c26085e75d5fd9` each passed 11/11 workflows.
+- Both PRs remain unmerged. Financial, POS tax, returns, customer permissions, and offline replay production rollout still require ordered schema review and explicit owner approval. No live database or business data was changed.
+
+### Latest PR #265 exact-head verification
+- Latest branch head after integration-dependency documentation: `ae41fbf307d8975020eaf47fa966ad60df83948c`.
+- Exact-head workflow result: **11/11 PASS**, zero failures, zero pending.
+- This confirms the current PR #265 head remains build- and regression-green after the latest status update.
+- PR #265 remains Draft/unmerged; this is not a production deployment or a shop-ready declaration.
+
+
+## Offline POS default-off release gate — 2026-12-30
+
+- Added explicit opt-in `VITE_OFFLINE_POS_CHECKOUT_ENABLED`. Undefined, blank, or false keeps offline checkout disabled.
+- With the flag off, the POS may use its verified cached catalogue for viewing/cart preparation, but it cannot enqueue offline sales, show offline split-tender controls, or call the offline replay RPC in the background.
+- This prevents the PWA from exposing local checkout before the matching server migration is deployed and approved. The flag must not be enabled solely because tests/build pass.
+- Added unit coverage for default-off and explicit true values. Exact-head workflow verification is pending.
+- PR #265 remains Draft. Its tax/returns foundation is duplicated from the separate PR #264 branch and the branches still require deliberate integration after the POS financial branch is approved. No production changes.
+
+
+- Mainline documentation reconciliation: merge commit `55f4df25534e3a0692238c9c8f961cbc22c57685` now includes current main as a parent and preserves the latest offline POS review notes. Compare against main reports **0 behind**; the only shared changed path was `PROJECT_STATUS.md`, so no POS application or migration files were overwritten. Fresh exact-head checks are required for this merged history.
+
+
+## Exact-head CI and POS branch integration review — 2026-12-30
+
+- PR #265 exact latest head `ee721b85658e4f71df4097a4cbc3d69405828e3e`: **11/11 GitHub Actions workflows PASS**, including offline snapshot privacy, branch-scoped financial RLS, business-settings RLS, inventory permissions, full atomic replay RPC integration, reconciliation PostgreSQL, build, cloud backup, stock transfers, support tickets and voucher expiry.
+- PR #264 exact latest head `92df4e8423c5513346e1bc1f1b6276be45bd978c`: **13/13 workflows PASS** (recorded on the paired branch review); no workflow failures or pending jobs remain.
+- Combined-source review confirms `src/posTaxSplitTenderUtils.js` and both POS tax migrations are byte-identical across PR #264 and PR #265. However, `src/Sales.jsx` and `src/supabase.js` differ materially: PR #265 carries offline checkout/outbox/replay UI and tax-snapshot handling, while PR #264 carries the current online tax settings, tax-aware sale/return/exchange display and customer store-credit integration.
+- Therefore, separate green checks are not combined-integration proof. The safe next integration is to preserve PR #264's online tax/returns/store-credit implementation, then port PR #265's offline-only state, queue/replay and recovery behavior onto that source and rerun the complete combined test matrix. Do not merge these branches in parallel.
+- PR #265 remains Draft/unmerged; `VITE_OFFLINE_POS_CHECKOUT_ENABLED` remains default-off. No production migration, financial data, stock, Auth/RLS, Edge Function, payment, secret or paid service was changed.
+
+
+## Offline replay schema reference correction — 2026-12-30
+
+- Corrected `docs/OFFLINE_POS_SERVER_REPLAY_REVIEW.md`: the current client envelope in `src/offlinePosUtils.js` declares `schemaVersion: 1`; a prior addendum incorrectly called it schema-v2. The payload still carries the captured tax settings, and no runtime behavior was changed.
+- Documentation-only commit: `8b0e42a87c47e4ae43b1ba387653b7b3dbf9ddd0`.
+- Combined integration remains blocked on careful porting: keep PR #264's tax/returns/store-credit implementation intact and selectively port PR #265 offline queue/replay/recovery logic. No merges, production migrations, or feature-flag enablement performed.
+
+
+## Offline POS schema-v2 hardening dependency review — 2026-12-30
+
+- Dependent PR #268 (`feature/offline-pos-snapshot-data-minimization`, head `41a2d363bd36b369983035ddfe3b664c63ccc1d0`) contains the newer schema-v2 envelope and recovery-export validation, POS-only snapshot field allowlist, stricter IndexedDB outbox transitions, and isolated replay-runner tests. Its dedicated Offline POS Snapshot Privacy workflow passed; its PR description also records full Node regression and Vite build passing at that exact head.
+- PR #268 is based on an older PR #265 checkpoint (`d54977a977a52c3fcf13ace74d4d4e3e8bdc8141`). The current PR #265 head is `13967c4003d11c48737e4dde001eac795d27fe19`; GitHub compare reports PR #268's head as 31 commits ahead and 86 behind the current PR #265 branch. Do not merge or retarget blindly: reconcile the dependent branch first and rerun the complete matrix.
+- PR #265 latest-head CI at `13967c4`: Build, full atomic RPC, backup export, business settings RLS, offline reconciliation, branch financial RLS, voucher expiry and inventory permissions are PASS; Cloud Stock Transfer, Support Tickets RLS and Offline Snapshot Privacy are still in progress at this checkpoint.
+- PR #264 latest exact head `ed312b71236884a1fe33532f9aa408cd35659b19`: 13/13 checks PASS.
+- No source-code integration, production rollout, or feature-flag change was made in this checkpoint. Offline checkout remains default-off.
+
+
+## Main synchronization checkpoint — 2026-12-30
+
+- Synchronized this candidate branch with the documentation-only main checkpoint `28dd0a2d2f7ebc5c39267c5dd872b6404b7954a7` using a two-parent merge commit. Application, migration and Edge Function content from the candidate branch was preserved; only `PROJECT_STATUS.md` received the latest shared checkpoint.
+- Previous candidate exact-head checks remain historical evidence only. GitHub Actions must complete again on the new merge head before this branch can be described as fully green.
+- This synchronization did not merge the feature PR into main and did not change production Supabase, live data, Auth, secrets, payments, subscriptions, inventory or sales.
