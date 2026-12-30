@@ -1933,11 +1933,28 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #264 final documentation-reconciled head `2bd4cbc284dade4379954606cb660f93e072082e` completed **14/14 exact-head checks successfully** after the main-only status updates were merged. This includes POS tax/split tender and Store Credit PostgreSQL tests, UI/build, return/exchange accounting, inventory/financial RLS and shared regression suites. PR is not merged or deployed; financial migration rollout still requires owner approval.
 
 
-## Exact-head revalidation and release gates — 2026-12-30
+POS tax accounting review checkpoint — 2026-12-30
 
-- Current main baseline verified: `eb1b477f58b1d76514e07d25b2e00e37fdb0d5b0`.
-- PR #264 POS tax/split tender + Store Credit: exact head `ed312b71236884a1fe33532f9aa408cd35659b19`; **13/13** exact-head workflows PASS; 51 commits ahead / 0 behind main; open, not merged. Financial/stock/returns/customer-credit rollout still requires exact production schema review, isolated acceptance and explicit owner approval.
-- PR #265 offline POS replay: exact head `24b74e6cbb2c4d9c28c6a9d29ead21de0b435f9a`; **11/11** exact-head workflows PASS; 95 commits ahead / 0 behind main; Draft. Offline checkout remains default-off; do not enable until matching production migration and real-shop acceptance are approved.
-- PR #266 owner trial, licensing and Platform Admin: exact head `647d57b15d12c82bd0f2950d39a131f0bcae69ef`; **12/12** exact-head workflows PASS; 104 commits ahead / 0 behind main; Draft. Includes guarded shop suspend/reactivate controls and audited server-only RPC; no expiry extension on reactivation. First trusted platform-admin claim, device secret, ordered migration reconciliation, real Auth/Edge/browser lifecycle acceptance and commercial release gates remain incomplete.
-- PR #254 legacy tenant-creation RPC ACL hardening remains Draft and diverged from current main; do not merge until it is ported/retested and external-client compatibility is confirmed.
-- All green checks above are isolated candidate verification, not production release approval. No production schema/RLS/Auth/Edge Function/secrets/financial/stock/payment/subscription/device data was changed. No paid services or compute resources were created. Laptop webcam scanning remains disabled; mobile POS and Inventory scanning must remain preserved. Shop-ready status is **not yet declared**.
+- Reviewed the tax-aware return and exchange RPC rewrite, including gross line totals, per-line cumulative tax reversal, replacement tax allocation, invoice taxable base, pre-tax profit, loyalty points, and customer store-credit issuance.
+- Added a real PostgreSQL behavior scenario for inclusive-tax exchanges. It asserts gross return and replacement values, returned and replacement tax, tax-adjusted customer credit, remaining invoice tax/base, pre-tax profit, and persisted credit balance.
+- New test commit: `cc67b018b9eb65be400abacf077a8d83315379b9`.
+- Exact-head GitHub Actions run `52741421894` completed successfully on commit `cc67b018b9eb65be400abacf077a8d83315379b9`: disposable PostgreSQL fixture preparation, both tax migrations, migration/schema assertions, and the complete checkout/return/exchange transaction behavior suite all passed, including the new inclusive-tax exchange scenario.
+- No production migration, sales/stock/ledger data, RLS, Auth, or Edge Function was changed. Production release remains blocked pending fresh exact-head PostgreSQL behavior tests and explicit owner approval.
+
+
+- Mainline documentation reconciliation: merge commit `b176040751564bf15b09b5dbdfba3acbd1378179` includes current main as a parent and preserves the tax-accounting review checkpoint. The only mainline file changed since the previous branch base was `PROJECT_STATUS.md`; no application or migration code was overwritten. Fresh exact-head checks are required for this merged history.
+
+
+## Exact-head CI and inclusive-tax exchange verification — 2026-12-30
+
+- PR #264 exact latest head `92df4e8423c5513346e1bc1f1b6276be45bd978c`: **13/13 GitHub Actions workflows PASS**, including POS tax/split-tender PostgreSQL migration and behavior tests, Store Credit permissions, customer financial visibility Deno, inventory permissions, RLS, backup, stock transfers, vouchers, support tickets and build.
+- The inclusive-tax exchange behavior scenario added at code commit `cc67b018b9eb65be400abacf077a8d83315379b9` verifies gross return 100, replacement 50, returned included tax 9.09, replacement included tax 4.55, customer credit 50, updated invoice gross 50, taxable base 45.45, tax 4.55 and pre-tax profit 25.45; the resulting credit balance must persist as 50.
+- Combined-source review with PR #265 confirms shared tax utility and both POS tax migrations are byte-identical. PR #265's `src/Sales.jsx` and `src/supabase.js` contain offline replay additions but differ from this branch's current online tax/returns/store-credit implementation. Preserve this branch as the financial source of truth when integrating offline-only changes; do not merge PR #265's stale overlapping files wholesale.
+- PR #264 remains Draft/unmerged. Financial migrations and checkout RPC exposure remain isolated pending ordered integration/security review and explicit owner approval. Production sales, stock, cash, customer credit and payment records are unchanged.
+
+
+## Main synchronization checkpoint — 2026-12-30
+
+- Synchronized this candidate branch with the documentation-only main checkpoint `28dd0a2d2f7ebc5c39267c5dd872b6404b7954a7` using a two-parent merge commit. Application, migration and Edge Function content from the candidate branch was preserved; only `PROJECT_STATUS.md` received the latest shared checkpoint.
+- Previous candidate exact-head checks remain historical evidence only. GitHub Actions must complete again on the new merge head before this branch can be described as fully green.
+- This synchronization did not merge the feature PR into main and did not change production Supabase, live data, Auth, secrets, payments, subscriptions, inventory or sales.
