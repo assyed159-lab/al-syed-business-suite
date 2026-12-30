@@ -301,6 +301,7 @@ test("legacy pending offline rows without allocation fields replay as their orig
   const envelope = createOfflineSaleEnvelope(validSale, { id: uuid });
   delete envelope.sale.paymentAllocations;
   delete envelope.sale.cashReceived;
+  envelope.sale.received = 200;
   const payload = buildOfflinePosReplayPayload(envelope);
   assert.deepEqual(payload.payment_allocations, [{ method: "cash", amount: 190 }]);
   assert.equal(payload.cash_received, 200);
