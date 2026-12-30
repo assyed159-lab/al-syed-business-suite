@@ -86,12 +86,16 @@ begin
 
   -- Reuse an existing slot even after expiry so the owner can sign in, inspect
   -- billing status, and recover the shop. The entitlement trigger still blocks writes.
-  if found and v_activation.is_active then
-    update public.business_device_activations
-    set last_seen_at = pg_catalog.now(),
-        device_name = left(coalesce(nullif(pg_catalog.btrim(p_device_name), ''), 'Web browser'), 80)
-    where id = v_activation.id;
-    return jsonb_build_object('success', true, 'licensed', true, 'device_id', p_device_id, 'reused', true);
+  if found then
+    if v_activation.is_active then
+      update public.business_device_activations
+      set last_seen_at = pg_catalog.now(),
+          device_name = left(coalesce(nullif(pg_catalog.btrim(p_device_name), ''), 'Web browser'), 80)
+      where id = v_activation.id;
+      return jsonb_build_object('success', true, 'licensed', true, 'device_id', p_device_id, 'reused', true);
+    end if;
+    raise exception 'This installation was revoked. Use a new installation or contact Al Syed support.'
+      using errcode = 'P0001';
   end if;
 
   v_license_valid :=
