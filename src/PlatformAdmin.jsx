@@ -1,5 +1,10 @@
-import React, { useState } from "react";
-import { inviteBusinessOwner } from "./supabase.js";
+import React, { useEffect, useState } from "react";
+import {
+  approvePlatformSubscriptionPayment,
+  createCloudIdempotencyKey,
+  getPlatformBusinesses,
+  inviteBusinessOwner,
+} from "./supabase.js";
 
 const fieldStyle = {
   width: "100%",
@@ -11,89 +16,280 @@ const fieldStyle = {
   color: "var(--text-primary, #172033)",
   fontSize: 15
 };
+const labelStyle = {
+  display: "grid", gap: 7, color: "var(--text-primary, #172033)", fontWeight: 600
+};
+const cardStyle = {
+  display: "grid", gap: 15, padding: 20, borderRadius: 16,
+  border: "1px solid var(--border-color, #e1e6ee)",
+  background: "var(--card-bg, #fff)",
+  boxShadow: "0 8px 28px rgba(16,24,40,0.06)"
+};
+
+function dateLabel(value) {
+  if (!value) return "Not set";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Not set" : date.toLocaleDateString("en-PK");
+}
 
 export default function PlatformAdmin({ online = true }) {
   const [ownerName, setOwnerName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteError, setInviteError] = useState("");
+  const [inviteSuccess, setInviteSuccess] = useState("");
 
-  async function handleSubmit(event) {
+  const [businesses, setBusinesses] = useState([]);
+  const [businessLoading, setBusinessLoading] = useState(false);
+  const [businessError, setBusinessError] = useState("");
+  const [selectedBusinessId, setSelectedBusinessId] = useState("");
+  const [planCode, setPlanCode] = useState("basic");
+  const [amountPkr, setAmountPkr] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [durationDays, setDurationDays] = useState("30");
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const [paymentSuccess, setPaymentSuccess] = useState("");
+  const [paymentRequestId, setPaymentRequestId] = useState("");
+
+  async function refreshBusinesses() {
+    if (!online) return;
+    setBusinessLoading(true);
+    setBusinessError("");
+    try {
+      const rows = await getPlatformBusinesses();
+      setBusinesses(rows);
+      setSelectedBusinessId(current => rows.some(row => row.id === current) ? current : (rows[0]?.id || ""));
+    } catch (error) {
+      setBusinessError(error?.message || "Shop directory load nahi ho saki.");
+    } finally {
+      setBusinessLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    if (!online) return () => { active = false; };
+    setBusinessLoading(true);
+    getPlatformBusinesses().then(rows => {
+      if (!active) return;
+      setBusinesses(rows);
+      setSelectedBusinessId(current => rows.some(row => row.id === current) ? current : (rows[0]?.id || ""));
+      setBusinessError("");
+    }).catch(error => {
+      if (active) setBusinessError(error?.message || "Shop directory load nahi ho saki.");
+    }).finally(() => {
+      if (active) setBusinessLoading(false);
+    });
+    return () => { active = false; };
+  }, [online]);
+
+  async function handleInvite(event) {
     event.preventDefault();
-    setError("");
-    setSuccess("");
+    setInviteError("");
+    setInviteSuccess("");
     if (!online) {
-      setError("Owner invitation ke liye internet connection zaroori hai.");
+      setInviteError("Owner invitation ke liye internet connection zaroori hai.");
       return;
     }
-    setBusy(true);
+    setInviteBusy(true);
     try {
       const result = await inviteBusinessOwner({ ownerName, businessName, email });
-      setSuccess(result?.message || "Owner invitation bhej di gayi hai.");
+      setInviteSuccess(result?.message || "Owner invitation bhej di gayi hai.");
       setOwnerName("");
       setBusinessName("");
       setEmail("");
-    } catch (inviteError) {
-      setError(inviteError?.message || "Owner invitation nahi bheji ja saki.");
+    } catch (error) {
+      setInviteError(error?.message || "Owner invitation nahi bheji ja saki.");
     } finally {
-      setBusy(false);
+      setInviteBusy(false);
+    }
+  }
+
+  async function handlePaymentApproval(event) {
+    event.preventDefault();
+    setPaymentError("");
+    setPaymentSuccess("");
+    if (!online) {
+      setPaymentError("Payment approval ke liye internet connection zaroori hai.");
+      return;
+    }
+    if (!selectedBusinessId) {
+      setPaymentError("Pehle shop select karein.");
+      return;
+    }
+    setPaymentBusy(true);
+    const requestId = paymentRequestId || createCloudIdempotencyKey();
+    setPaymentRequestId(requestId);
+    try {
+      const result = await approvePlatformSubscriptionPayment({
+        requestId,
+        businessId: selectedBusinessId,
+        planCode,
+        amountPkr: Number(amountPkr),
+        paymentMethod,
+        paymentReference,
+        durationDays: Number(durationDays),
+      });
+      const expiry = result?.subscription?.current_period_ends_at;
+      setPaymentSuccess(
+        `Payment approved. Reference ID: ${result.paymentId || "saved"} · Active until: ${dateLabel(expiry)}`
+      );
+      setPaymentRequestId(createCloudIdempotencyKey());
+      await refreshBusinesses();
+    } catch (error) {
+      // Keep the same request ID after uncertain failures so retry cannot double-extend a subscription.
+      setPaymentError(error?.message || "Payment approval nahi ho saki. Same request ko safely retry kar sakte hain.");
+    } finally {
+      setPaymentBusy(false);
     }
   }
 
   return (
-    <section style={{ maxWidth: 760, margin: "0 auto", padding: "8px 4px 28px" }}>
-      <div style={{ marginBottom: 22 }}>
+    <section style={{ maxWidth: 860, margin: "0 auto", padding: "8px 4px 28px", display: "grid", gap: 22 }}>
+      <div>
         <span style={{ color: "var(--text-muted, #667085)", fontSize: 12, fontWeight: 700, letterSpacing: 1.1 }}>
           AL SYED GROUP · PLATFORM CONTROL
         </span>
         <h1 style={{ margin: "7px 0", color: "var(--text-primary, #172033)" }}>Super Admin</h1>
         <p style={{ margin: 0, color: "var(--text-muted, #667085)", lineHeight: 1.6 }}>
-          Naye shop owner ko secure email invitation bhejein. Owner email confirm karega; uske baad server business aur 14-day trial provision karega.
+          Shop owners ko invite karein aur verified cash/digital payments ke baad subscription activate ya renew karein.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} style={{
-        display: "grid", gap: 15, padding: 20, borderRadius: 16,
-        border: "1px solid var(--border-color, #e1e6ee)",
-        background: "var(--card-bg, #fff)",
-        boxShadow: "0 8px 28px rgba(16,24,40,0.06)"
-      }}>
-        <label style={{ display: "grid", gap: 7, color: "var(--text-primary, #172033)", fontWeight: 600 }}>
+      <form onSubmit={handleInvite} style={cardStyle}>
+        <div>
+          <h2 style={{ margin: 0, color: "var(--text-primary, #172033)" }}>New shop owner invitation</h2>
+          <p style={{ margin: "6px 0 0", color: "var(--text-muted, #667085)", lineHeight: 1.5, fontSize: 13 }}>
+            Owner email confirm karega; phir server business aur 14-day trial provision karega.
+          </p>
+        </div>
+        <label style={labelStyle}>
           Owner ka naam
           <input required minLength={2} maxLength={120} autoComplete="name"
             value={ownerName} onChange={event => setOwnerName(event.target.value)}
             placeholder="Owner full name" style={fieldStyle} />
         </label>
-        <label style={{ display: "grid", gap: 7, color: "var(--text-primary, #172033)", fontWeight: 600 }}>
+        <label style={labelStyle}>
           Shop / business ka naam
           <input required minLength={2} maxLength={120}
             value={businessName} onChange={event => setBusinessName(event.target.value)}
             placeholder="Business name" style={fieldStyle} />
         </label>
-        <label style={{ display: "grid", gap: 7, color: "var(--text-primary, #172033)", fontWeight: 600 }}>
+        <label style={labelStyle}>
           Owner email
           <input required type="email" maxLength={254} autoComplete="email"
             value={email} onChange={event => setEmail(event.target.value)}
             placeholder="owner@example.com" style={fieldStyle} />
         </label>
-
-        {error ? <p role="alert" style={{ margin: 0, color: "#b42318", lineHeight: 1.5 }}>{error}</p> : null}
-        {success ? <p role="status" style={{ margin: 0, color: "#067647", lineHeight: 1.5 }}>{success}</p> : null}
-
-        <button type="submit" disabled={busy || !online} style={{
+        {inviteError ? <p role="alert" style={{ margin: 0, color: "#b42318" }}>{inviteError}</p> : null}
+        {inviteSuccess ? <p role="status" style={{ margin: 0, color: "#067647" }}>{inviteSuccess}</p> : null}
+        <button type="submit" disabled={inviteBusy || !online} style={{
           border: 0, borderRadius: 10, padding: "13px 16px",
-          background: busy || !online ? "#98a2b3" : "var(--primary-color, #155eef)",
-          color: "#fff", fontWeight: 700, fontSize: 15,
-          cursor: busy || !online ? "not-allowed" : "pointer"
+          background: inviteBusy || !online ? "#98a2b3" : "var(--primary-color, #155eef)",
+          color: "#fff", fontWeight: 700, fontSize: 15, cursor: inviteBusy || !online ? "not-allowed" : "pointer"
         }}>
-          {busy ? "Invitation bheji ja rahi hai…" : "Send Owner Invitation"}
+          {inviteBusy ? "Invitation bheji ja rahi hai…" : "Send Owner Invitation"}
         </button>
       </form>
 
-      <div style={{ marginTop: 16, padding: 15, borderRadius: 12, background: "var(--surface-muted, #f5f7fa)", color: "var(--text-muted, #667085)", lineHeight: 1.6, fontSize: 13 }}>
-        <strong>Security:</strong> Browser se admin role, trial duration, payment status ya device limit set nahi hoti. Yeh screen sirf trusted platform-admin session ke liye hai. Manual cash subscription activation aur device licensing abhi available nahi.
+      <form onSubmit={handlePaymentApproval} style={cardStyle}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <h2 style={{ margin: 0, color: "var(--text-primary, #172033)" }}>Manual payment approval</h2>
+            <p style={{ margin: "6px 0 0", color: "var(--text-muted, #667085)", lineHeight: 1.5, fontSize: 13 }}>
+              Cash, JazzCash, Easypaisa ya bank payment record karein. Renewal current paid expiry ke baad add hogi.
+            </p>
+          </div>
+          <button type="button" onClick={refreshBusinesses} disabled={!online || businessLoading} style={{
+            border: "1px solid var(--border-color, #d8dee8)", borderRadius: 9,
+            padding: "9px 12px", background: "transparent", color: "var(--text-primary, #172033)",
+            cursor: businessLoading ? "wait" : "pointer"
+          }}>{businessLoading ? "Loading…" : "Refresh shops"}</button>
+        </div>
+
+        {businessError ? <p role="alert" style={{ margin: 0, color: "#b42318" }}>{businessError}</p> : null}
+        <label style={labelStyle}>
+          Shop
+          <select required value={selectedBusinessId} onChange={event => setSelectedBusinessId(event.target.value)} style={fieldStyle}>
+            <option value="">Select shop</option>
+            {businesses.map(business => (
+              <option key={business.id} value={business.id}>
+                {business.name} · {business.subscription?.status || "No subscription"}
+              </option>
+            ))}
+          </select>
+        </label>
+        {selectedBusinessId ? (() => {
+          const selected = businesses.find(item => item.id === selectedBusinessId);
+          return selected ? (
+            <p style={{ margin: "-6px 0 0", color: "var(--text-muted, #667085)", fontSize: 12 }}>
+              Current status: {selected.subscription?.status || "No subscription record"} · Paid expiry: {dateLabel(selected.subscription?.current_period_ends_at)}
+            </p>
+          ) : null;
+        })() : null}
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 14 }}>
+          <label style={labelStyle}>
+            Plan
+            <select value={planCode} onChange={event => setPlanCode(event.target.value)} style={fieldStyle}>
+              <option value="basic">Basic</option>
+              <option value="pro">Pro</option>
+            </select>
+          </label>
+          <label style={labelStyle}>
+            Amount (PKR)
+            <input required type="number" min="0.01" max="100000000" step="0.01"
+              value={amountPkr} onChange={event => setAmountPkr(event.target.value)}
+              placeholder="e.g. 2500" style={fieldStyle} />
+          </label>
+          <label style={labelStyle}>
+            Payment method
+            <select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)} style={fieldStyle}>
+              <option value="cash">Cash by hand</option>
+              <option value="jazzcash">JazzCash</option>
+              <option value="easypaisa">Easypaisa</option>
+              <option value="bank_transfer">Bank transfer</option>
+            </select>
+          </label>
+          <label style={labelStyle}>
+            Duration (days)
+            <input required type="number" min="1" max="3650" step="1"
+              value={durationDays} onChange={event => setDurationDays(event.target.value)}
+              style={fieldStyle} />
+          </label>
+        </div>
+        {paymentMethod !== "cash" ? (
+          <label style={labelStyle}>
+            Payment reference
+            <input required minLength={3} maxLength={160} value={paymentReference}
+              onChange={event => setPaymentReference(event.target.value)}
+              placeholder="Transaction / bank reference" style={fieldStyle} />
+          </label>
+        ) : (
+          <label style={labelStyle}>
+            Cash receipt reference (optional)
+            <input maxLength={160} value={paymentReference}
+              onChange={event => setPaymentReference(event.target.value)}
+              placeholder="Receipt number, if available" style={fieldStyle} />
+          </label>
+        )}
+        {paymentError ? <p role="alert" style={{ margin: 0, color: "#b42318" }}>{paymentError}</p> : null}
+        {paymentSuccess ? <p role="status" style={{ margin: 0, color: "#067647" }}>{paymentSuccess}</p> : null}
+        <button type="submit" disabled={paymentBusy || !online || !selectedBusinessId || !businesses.length} style={{
+          border: 0, borderRadius: 10, padding: "13px 16px",
+          background: paymentBusy || !online || !selectedBusinessId ? "#98a2b3" : "var(--primary-color, #155eef)",
+          color: "#fff", fontWeight: 700, fontSize: 15,
+          cursor: paymentBusy || !online || !selectedBusinessId ? "not-allowed" : "pointer"
+        }}>
+          {paymentBusy ? "Payment record ho rahi hai…" : "Approve Payment & Activate"}
+        </button>
+      </form>
+
+      <div style={{ padding: 15, borderRadius: 12, background: "var(--surface-muted, #f5f7fa)", color: "var(--text-muted, #667085)", lineHeight: 1.6, fontSize: 13 }}>
+        <strong>Security:</strong> Yeh screen sirf trusted platform-admin session ke liye hai. Har approval server-side audit hoti hai aur repeated request double renewal nahi karti. Automatic expiry enforcement, refunds aur digital payment reconciliation abhi alag development gates hain.
       </div>
     </section>
   );

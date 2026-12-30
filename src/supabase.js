@@ -2338,6 +2338,31 @@ export async function getMySupportTickets() {
   return rows.reverse();
 }
 
+export async function getPlatformBusinesses() {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Shop directory sirf verified platform admin ke liye available hai.");
+  }
+  const result = await request(
+    "/functions/v1/admin-list-businesses",
+    { method: "POST", body: JSON.stringify({}) },
+    session.access_token
+  );
+  return Array.isArray(result?.businesses) ? result.businesses : [];
+}
+
+export async function approvePlatformSubscriptionPayment(input) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Payment approval sirf verified platform admin kar sakta hai.");
+  }
+  return request(
+    "/functions/v1/admin-activate-business-subscription",
+    { method: "POST", body: JSON.stringify(input) },
+    session.access_token
+  );
+}
+
 export async function inviteBusinessOwner({ email, ownerName, businessName }) {
   const session = getCurrentSession();
   if (!session?.access_token || session.offline || session.platform_admin !== true) {

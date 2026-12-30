@@ -1862,3 +1862,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added idempotency to payment approval: the same request UUID and same payload returns the original payment record without extending the paid period twice; conflicting payload reuse is rejected. Renewal extends from the existing paid expiry when still active.
 - Added a protected `admin-list-businesses` endpoint that returns only business identifiers/names and limited subscription status/period fields to a verified platform administrator.
 - Added Deno input/claim tests and type-check workflows. Manual cash/digital payment approval remains draft and is not deployed; UI integration, evidence review, expiry enforcement, refunds/reconciliation, exact production schema integration and explicit owner approval remain gates.
+
+
+- Extended the draft Super Admin page with a protected business directory and manual payment approval form (cash/JazzCash/Easypaisa/bank transfer, PKR amount, plan and duration). The page uses only authenticated calls to the two server-side admin Edge Functions; no client-side subscription writes or service-role credentials.
+- Added client request helpers for the protected directory and payment approval endpoints. The payment request ID is retained after uncertain failures so retrying cannot double-extend a paid period.
+- Legacy businesses with no subscription row can be activated by a trusted admin payment: the SQL RPC creates an expired baseline (not a new free trial) before recording the approved paid period. The disposable PostgreSQL test covers this path.
+- All of this remains draft-only; manual activation is not live until exact-head tests, production schema/Auth review and explicit owner approval.
