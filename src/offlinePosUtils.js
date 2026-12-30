@@ -3,6 +3,7 @@ import { calculateSplitTender } from "./posTaxSplitTenderUtils.js";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const toMinorUnits = value => Math.round((value + Number.EPSILON) * 100);
+const roundMoney = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
 export const DEFAULT_OFFLINE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
