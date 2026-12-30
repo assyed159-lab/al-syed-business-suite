@@ -183,7 +183,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           getCloudBranchProducts(branchId),
           getCloudBranchCustomers(branchId),
           getCloudBranchVouchers(branchId),
-          getCloudBusinessSettings()
+          getCloudBusinessSettings().catch(error => {
+            console.warn("POS tax settings refresh after offline replay failed:", error);
+            return null;
+          })
         ]);
         const current = getCloudSessionContext();
         if (activeBranchIdRef.current === branchId && current.businessId === session.businessId && current.userId === session.userId && navigator.onLine) {
