@@ -1971,3 +1971,11 @@ POS tax accounting review checkpoint — 2026-12-30
 
 
 - Updated the readiness audit wording to distinguish backend/replay primitives from the still-unwired POS screen. This branch's `src/Sales.jsx` retains PR #264's online tax/returns/store-credit flow and caches verified tax settings, but does not yet enqueue offline sales or invoke the replay runner.
+
+
+## Offline POS queue/replay UI port — 2026-12-30
+
+- Ported the offline-only queue/replay flow into the POS Tax/Returns/Store Credit `src/Sales.jsx` without replacing the existing online tax-aware checkout path: guarded offline enqueue, cached branch/user identity and price/stock validation, pending stock reservations, customer/address capture, split tender allocation, reconnect replay, conflict retention and post-confirmation catalogue refresh.
+- Offline queue creation requires a verified cached tax-settings snapshot. Tax-enabled offline checkout remains blocked; voucher redemption remains unsupported offline. The feature flag `VITE_OFFLINE_POS_CHECKOUT_ENABLED` is opt-in and missing/false keeps enqueue and replay disabled.
+- Added separate offline split-payment controls so the existing online split-tender UI/state remains isolated. The reconnect handler resets online split-tender draft state and replays using each outbox row's original idempotency UUID.
+- This is an integration candidate only. Exact-head CI is pending after the UI port; no browser acceptance has been claimed. Production migration is not applied, flag is not enabled in the live app, and no production financial/stock/payment data changed.
