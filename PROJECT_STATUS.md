@@ -1937,3 +1937,12 @@ Integrated Customer Store Credit + POS Tax feature branch — 2026-12-29
 
 
 - Final exact-head verification after replacing the deprecated auth.role() guard with auth.jwt()->>'role' and repairing the disposable fixture: PR #266 head 3d2d4c7f7a8ed010cf62ef6da22274f20fcc005a completed **13/13 checks successfully**, including the full owner/trial/device/shop-status PostgreSQL migration chain, Edge Function Deno check, UI regression and build. PR remains Draft; production is unchanged pending owner approval.
+
+
+POS tax accounting review checkpoint — 2026-12-30
+
+- Reviewed the tax-aware return and exchange RPC rewrite, including gross line totals, per-line cumulative tax reversal, replacement tax allocation, invoice taxable base, pre-tax profit, loyalty points, and customer store-credit issuance.
+- Added a real PostgreSQL behavior scenario for inclusive-tax exchanges. It asserts gross return and replacement values, returned and replacement tax, tax-adjusted customer credit, remaining invoice tax/base, pre-tax profit, and persisted credit balance.
+- New test commit: `cc67b018b9eb65be400abacf077a8d83315379b9`.
+- The current integration branch does not yet show a new GitHub Actions run for this commit; the added scenario is therefore **not yet verified**. Existing green checks from the previous head do not certify this new test.
+- No production migration, sales/stock/ledger data, RLS, Auth, or Edge Function was changed. Production release remains blocked pending fresh exact-head PostgreSQL behavior tests and explicit owner approval.
