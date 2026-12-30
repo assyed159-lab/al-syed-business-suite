@@ -1979,3 +1979,12 @@ POS tax accounting review checkpoint — 2026-12-30
 - Offline queue creation requires a verified cached tax-settings snapshot. Tax-enabled offline checkout remains blocked; voucher redemption remains unsupported offline. The feature flag `VITE_OFFLINE_POS_CHECKOUT_ENABLED` is opt-in and missing/false keeps enqueue and replay disabled.
 - Added separate offline split-payment controls so the existing online split-tender UI/state remains isolated. The reconnect handler resets online split-tender draft state and replays using each outbox row's original idempotency UUID.
 - This is an integration candidate only. Exact-head CI is pending after the UI port; no browser acceptance has been claimed. Production migration is not applied, flag is not enabled in the live app, and no production financial/stock/payment data changed.
+
+
+## Combined offline POS UI integration CI checkpoint — 2026-12-30
+
+- Ported guarded offline queue creation and reconnect replay into `src/Sales.jsx` on top of the POS Tax/Returns/Store Credit baseline. Added offline split-tender controls, separate from the existing online split-tender state, plus due/change display based on the offline allocation summary.
+- Offline queue validates the 24-hour branch snapshot, required cached tax settings, disabled-tax condition, cached product price, pending local stock reservations, active business/branch/user identity and voucher exclusion before writing the v2 outbox record.
+- Reconnect replay uses the original UUID and only marks rows synced after the server returns a sale ID and invoice number. Transient failures stay pending; permanent conflicts remain available for recovery.
+- Live feature flag remains default-off. No production migration, deployment, stock, financial, Auth/RLS, payment or customer-credit data was changed.
+- PR #269 draft description updated to reflect the current integrated UI. Exact latest code head `c28f0a0ebe5c871715a077a6c1ebe6b0a8a674c1` has 16/16 GitHub checks queued at this checkpoint; results are not yet verified. Browser acceptance remains pending.
