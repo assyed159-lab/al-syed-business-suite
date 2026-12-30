@@ -43,6 +43,98 @@ alter table public.business_device_tokens enable row level security;
 revoke all on public.business_device_tokens from public, anon, authenticated;
 grant all on public.business_device_tokens to service_role;
 
+-- Keep an already licensed device usable for sign-in and renewal after expiry.
+-- Expiry blocks new device slots and all operational writes, not access to recovery.
+create or replace function public.activate_business_device(
+  p_business_id uuid,
+  p_device_id uuid,
+  p_device_name text default 'Web browser'
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_subscription public.business_subscriptions%rowtype;
+  v_activation public.business_device_activations%rowtype;
+  v_active_count integer;
+  v_license_valid boolean := false;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+  if p_business_id is null or p_device_id is null then
+    raise exception 'Business and device identifiers are required' using errcode = '22023';
+  end if;
+  if not public.is_business_member(p_business_id) then
+    raise exception 'Business membership required' using errcode = '42501';
+  end if;
+
+  select * into v_subscription
+  from public.business_subscriptions
+  where business_id = p_business_id
+  for update;
+  if not found then
+    raise exception 'Business subscription record is missing. Contact Al Syed support.'
+      using errcode = 'P0001';
+  end if;
+
+  select * into v_activation
+  from public.business_device_activations
+  where business_id = p_business_id and device_id = p_device_id;
+
+  -- Reuse an existing slot even after expiry so the owner can sign in, inspect
+  -- billing status, and recover the shop. The entitlement trigger still blocks writes.
+  if found and v_activation.is_active then
+    update public.business_device_activations
+    set last_seen_at = pg_catalog.now(),
+        device_name = left(coalesce(nullif(pg_catalog.btrim(p_device_name), ''), 'Web browser'), 80)
+    where id = v_activation.id;
+    return jsonb_build_object('success', true, 'licensed', true, 'device_id', p_device_id, 'reused', true);
+  end if;
+
+  v_license_valid :=
+    (v_subscription.legacy_grandfathered and v_subscription.status = 'active')
+    or (v_subscription.status = 'trialing' and v_subscription.trial_ends_at > pg_catalog.now())
+    or (v_subscription.status = 'active' and v_subscription.current_period_ends_at > pg_catalog.now());
+  if not v_license_valid then
+    raise exception 'Business subscription is not active. Renew the plan to activate a new device.'
+      using errcode = 'P0001';
+  end if;
+
+  if not public.is_business_admin(p_business_id) then
+    raise exception 'Only a business owner/admin can activate a new device' using errcode = '42501';
+  end if;
+
+  select count(*)::integer into v_active_count
+  from public.business_device_activations
+  where business_id = p_business_id and is_active = true;
+  if v_active_count >= v_subscription.max_devices then
+    raise exception 'Device limit reached. Deactivate an old device or add a license.'
+      using errcode = 'P0001';
+  end if;
+
+  insert into public.business_device_activations(
+    business_id, device_id, device_name, activated_by, activated_at, last_seen_at, is_active
+  ) values (
+    p_business_id, p_device_id,
+    left(coalesce(nullif(pg_catalog.btrim(p_device_name), ''), 'Web browser'), 80),
+    auth.uid(), pg_catalog.now(), pg_catalog.now(), true
+  )
+  on conflict (business_id, device_id) do update set
+    device_name = excluded.device_name,
+    activated_by = excluded.activated_by,
+    activated_at = pg_catalog.now(),
+    last_seen_at = pg_catalog.now(),
+    is_active = true;
+
+  return jsonb_build_object('success', true, 'licensed', true, 'device_id', p_device_id, 'reused', false);
+end;
+$function$;
+revoke all on function public.activate_business_device(uuid,uuid,text) from public, anon;
+grant execute on function public.activate_business_device(uuid,uuid,text) to authenticated;
+
 create or replace function public.enforce_business_device_session_token()
 returns trigger
 language plpgsql
