@@ -279,8 +279,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     setAppliedVoucher(null);
     setVoucherMessage("");
     (async () => {
+      // Keep the original identity in the outer async scope so the offline
+      // fallback can compare it after cloud loading fails.
+      const session = getCloudSessionContext();
       try {
-        const session = getCloudSessionContext();
         const restoredCheckout = restorePosCheckoutSnapshot(window.sessionStorage, session);
         if (restoredCheckout) {
           pendingCheckoutRef.current = restoredCheckout;
