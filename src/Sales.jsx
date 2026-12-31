@@ -359,8 +359,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               setCloudVouchers([]);
               setCloudStatus("offline-ready");
               setScanMessage(
-                "Cached catalogue from " + new Date(snapshot.cachedAt).toLocaleString("en-PK") +
-                ". Offline checkout is not enabled yet; reconnect before saving a sale."
+                "Cached catalogue from " + new Date(snapshot.cachedAt).toLocaleString("en-PK") + ". " +
+                (OFFLINE_POS_CHECKOUT_ENABLED
+                  ? "Offline sale queue is available; cloud invoice and stock confirmation will happen after reconnect."
+                  : "Offline checkout is disabled; reconnect before saving a sale.")
               );
               return;
             }
