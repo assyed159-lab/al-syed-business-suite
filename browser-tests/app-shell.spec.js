@@ -231,7 +231,11 @@ test("staff with Sales create permission can complete a mocked online POS checko
 
   const paymentLabel = page.getByText("Payment Received (Rs.)", { exact: true });
   await paymentLabel.locator("xpath=following-sibling::input[1]").fill("100");
-  await page.locator(".pos-desktop-save").click();
+  const desktopSaveButton = page.locator(".pos-desktop-save");
+  const saveButton = await desktopSaveButton.isVisible()
+    ? desktopSaveButton
+    : page.locator(".pos-mobile-save");
+  await saveButton.click();
 
   await expect.poll(() => mock.salePayload).toMatchObject({
     branch_id: staffBranchId,
