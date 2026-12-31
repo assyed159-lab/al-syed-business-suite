@@ -787,7 +787,7 @@ export default function App() {
         ) : page === "Suppliers" ? (
           <Suppliers branchId={selectedBranchId} canCreatePayment={canCreateSupplierPayment} />
         ) : page === "Cash Register" ? (
-          <CashRegister user={user} branchId={selectedBranchId} />
+          <CashRegister key={branchPermissionContextKey} user={user} branchId={selectedBranchId} />
         ) : page === "Accounts" && isAdmin ? (
           <Accounts user={user} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Reports" && canViewReports ? (
