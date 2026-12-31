@@ -20,9 +20,19 @@ test("device license list is isolated to the selected shop and latest request", 
 });
 
 test("uncertain manual payment approval retries the exact frozen request payload", () => {
-  assert.match(source, /const \[paymentRequestPayload, setPaymentRequestPayload\] = useState\(null\)/);
+  assert.match(source, /const \[paymentRequestPayload, setPaymentRequestPayload\] = useState\(restoredPayment\?\.payload \|\| null\)/);
   assert.match(source, /const requestPayload = paymentRequestPayload \|\| \{/);
   assert.match(source, /approvePlatformSubscriptionPayment\(\{ requestId, \.\.\.requestPayload \}\)/);
   assert.match(source, /disabled=\{Boolean\(paymentRequestId\) \|\| paymentBusy\}/);
   assert.match(source, /setPaymentRequestPayload\(null\)/);
+});
+
+test("uncertain payment approval survives a page reload only for the same platform admin", () => {
+  assert.match(source, /PENDING_PLATFORM_PAYMENT_KEY = "alsyed_suite_pending_platform_payment"/);
+  assert.match(source, /window\.sessionStorage\.setItem\(PENDING_PLATFORM_PAYMENT_KEY/);
+  assert.match(source, /window\.sessionStorage\.getItem\(PENDING_PLATFORM_PAYMENT_KEY/);
+  assert.match(source, /saved\.adminUserId === adminUserId/);
+  assert.match(source, /setPaymentRequestId\(restoredPayment\?\.requestId \|\| ""\)/);
+  assert.match(source, /setSelectedBusinessId\(restoredPayment\?\.payload\?\.businessId \|\| ""\)/);
+  assert.match(source, /clearPendingPlatformPayment\(\)/);
 });
