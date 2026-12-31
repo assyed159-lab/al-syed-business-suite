@@ -806,7 +806,7 @@ export default function App() {
         ) : page === "Backup & Restore" && isAdmin ? (
           <Backup user={user} />
         ) : page === "User Management" && isAdmin ? (
-          <UserManagement user={user} branches={branches} />
+          <UserManagement key={branchPermissionContextKey} user={user} branches={branches} selectedBranchId={selectedBranchId} />
         ) : page === "Settings" && isAdmin ? (
           <SettingsPage />
         ) : page === "Contact Us" ? (
