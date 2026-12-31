@@ -2122,3 +2122,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Relevant implementation commits: branch workspace context key `31882a51ea9b54c98c22a910d8593cffab1fa79f`; branch workspace regression test `a631643bd4f928adf06727465eedca066122f33d`; Dashboard reset `3d74732c3dfc0a7ebe3f7e38201375f87e7bf43a`; Dashboard regression tests `3800635b0d818e14c5a576c4aba6019cf793d835`; exact tested combined head `6ebb919107cc6f026e23c6a473da0feb7e9e92b2`.
 - PR #269 remains Draft/unmerged. Candidate migrations, POS tax, Store Credit and offline replay RPCs remain unapplied to production. Offline checkout remains disabled by default. No production deployment, database write, Auth/RLS/financial/stock/payment/subscription change, secret change or paid resource was made.
 - Shop-ready is **not declared**: real authenticated staff accounts and owner-approved production release are still required before live acceptance. Mobile POS and Inventory barcode scanning remain supported; laptop camera scanning remains disabled as requested.
+
+
+## Hamdan Shah branch-context isolation — 2026-12-31
+
+- Source review found that the AI assistant screen received the active branch ID and branch summary, but its local conversation state was not reset when the owner/staff switched branches. This could leave the previous branch's chat visible while the new branch context was active.
+- Added the existing user+branch context key to the `BusinessAgent` component. Switching user or branch now remounts Hamdan Shah and starts a fresh conversation; no previous branch chat is carried into the new branch view.
+- Added a regression test in `tests/dashboardBranchSwitch.test.js` for the assistant's branch-context key. This complements the existing tests for clearing dashboard sales, returns, expenses, product and customer counts on branch/business changes.
+- Implementation commit: `8a1d4bd31739ec7fa15a416c368d16560aa9e566`; regression-test commit: `ce6a51cf8de15919b2defc4bb5a02ef7db491958`.
+- Exact-head CI for the new code/test head is pending; do not claim it green until all checks finish. PR #269 remains Draft/unmerged; no production changes or migrations were applied. Real authenticated staff acceptance remains outstanding.
