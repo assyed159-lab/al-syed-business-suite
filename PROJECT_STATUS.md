@@ -2176,3 +2176,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added `tests/invoiceCloudLoad.test.js` regression coverage. No invoice, payment, tax, or accounting calculations were changed.
 - Code commit: `2f7c148160f4d0327367e68aa1766131a40b326e`; test commit: `cc9dc7261a1c2b6ca15241afaab83141400ec36d`.
 - Exact-head CI is pending. PR #269 remains Draft/unmerged; production untouched.
+
+
+## POS catalogue and tax refresh race protection — 2026-12-31
+
+- Reviewed both modern POS (`src/Sales.jsx`) and classic POS (`src/SalesClassic.jsx`). Manual product/customer refreshes could overlap initial catalogue loading or one another; older responses could replace newer catalogue rows. Business-settings events could also finish out of order and restore stale tax settings.
+- Added independent request sequences for products, customers, and tax settings in both POS implementations. Latest requests alone may update their respective state. Initial catalogue results now update each dataset only if its request remains current; verified offline snapshot caching is skipped when a newer manual catalogue refresh has superseded the initial snapshot.
+- Component cleanup invalidates pending catalogue and tax-settings requests. Checkout, payment, stock mutation, scanner, and offline-checkout enablement behavior were not changed.
+- Regression tests added in `tests/posRefreshRace.test.js` for both POS implementations.
+- Code commits: `5e5c0c4178a52a4253f4d0b06bf1d04b06584331`, `f95730124dcdbd201db1b7221f024893f10c5b1d`, `28282cc4bb4255c29bf29c81e069e10e17cc341f`, `26161e203dee03e2164570688acb7480586fe030`; test commit: `fa16301c77d9fe6fef195b91885b6c439742b3b1`.
+- Exact-head CI pending. PR #269 remains Draft/unmerged; production untouched.
