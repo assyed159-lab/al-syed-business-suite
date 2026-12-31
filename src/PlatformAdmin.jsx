@@ -495,7 +495,7 @@ export default function PlatformAdmin({ online = true }) {
             Amount (PKR)
             <input required type="number" min="0.01" max="100000000" step="0.01"
               value={amountPkr} onChange={event => setAmountPkr(event.target.value)}
-              placeholder="e.g. 2500" style={fieldStyle} />
+              disabled={Boolean(paymentRequestId) || paymentBusy} placeholder="e.g. 2500" style={fieldStyle} />
           </label>
           <label style={labelStyle}>
             Payment method
@@ -510,7 +510,7 @@ export default function PlatformAdmin({ online = true }) {
             Duration (days)
             <input required type="number" min="1" max="3650" step="1"
               value={durationDays} onChange={event => setDurationDays(event.target.value)}
-              style={fieldStyle} />
+              disabled={Boolean(paymentRequestId) || paymentBusy} style={fieldStyle} />
           </label>
         </div>
         {paymentMethod !== "cash" ? (
@@ -518,14 +518,14 @@ export default function PlatformAdmin({ online = true }) {
             Payment reference
             <input required minLength={3} maxLength={160} value={paymentReference}
               onChange={event => setPaymentReference(event.target.value)}
-              placeholder="Transaction / bank reference" style={fieldStyle} />
+              disabled={Boolean(paymentRequestId) || paymentBusy} placeholder="Transaction / bank reference" style={fieldStyle} />
           </label>
         ) : (
           <label style={labelStyle}>
             Cash receipt reference (optional)
             <input maxLength={160} value={paymentReference}
               onChange={event => setPaymentReference(event.target.value)}
-              placeholder="Receipt number, if available" style={fieldStyle} />
+              disabled={Boolean(paymentRequestId) || paymentBusy} placeholder="Receipt number, if available" style={fieldStyle} />
           </label>
         )}
         {paymentError ? <p role="alert" style={{ margin: 0, color: "#b42318" }}>{paymentError}</p> : null}
