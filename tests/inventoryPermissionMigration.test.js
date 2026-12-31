@@ -59,3 +59,11 @@ test("category controls match the live business-admin-only category RLS policies
  assert.ok(inventoryUi.includes("{canManageCategories && <button type=\"button\" onClick={() => editCategory(category)}"));
  assert.ok(inventoryUi.includes("{canManageCategories && <button type=\"button\" onClick={() => deleteCategory(category)}"));
 });
+
+
+test("inventory refresh ignores stale overlapping branch responses",()=>{
+ assert.match(inventoryUi,/const inventoryLoadSequence = useRef\(0\)/);
+ assert.match(inventoryUi,/const requestId = \+\+inventoryLoadSequence\.current/);
+ assert.match(inventoryUi,/if \(requestId !== inventoryLoadSequence\.current\) return false;/);
+ assert.match(inventoryUi,/inventoryLoadSequence\.current \+= 1;\s*window\.removeEventListener\("salesUpdated"/);
+});
