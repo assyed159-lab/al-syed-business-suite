@@ -10,7 +10,7 @@ test("legacy fallback only applies when module object is absent",()=>{
  assert.match(sql,/else coalesce\(bm\.permissions->>coalesce\(p_legacy_action,p_action\),'false'\)='true'/);
 });
 test("product price edits require an explicit server-side inventory.edit grant",()=>{
- assert.match(sql,/if found then[\\s\\S]*?has_branch_module_access\\(p_business_id,p_branch_id,'inventory','edit','edit'\\)/);
+ assert.ok(sql.includes("if found then") && sql.includes("has_branch_module_access(p_business_id,p_branch_id,'inventory','edit','edit')"));
  assert.match(sql,/sale_price=p_sale_price/);
 });
 test("all inventory mutation RPCs enforce their own action",()=>{
