@@ -2152,3 +2152,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - Follow-up confirms the same privilege pattern also applies to `businesses`: authenticated SELECT is granted and RLS is disabled. The existing client filters business rows by the IDs from its own membership lookup, but those query filters can be changed by a signed-in caller. This means the exposure includes cross-tenant business names/group IDs as well as membership rows.
 - The normal Staff & Access Management screen reads `branch_memberships`, not the two global membership tables; the core app membership resolver reads only rows filtered to the current user's ID. This supports a future self-row-only RLS policy design for `business_members` and `business_group_members`, but `businesses` needs an owner/member-scoped read path. A tested security change must preserve multi-business and group-owner selection. No live access policy was changed.
+
+
+## Supabase security advisor snapshot — 2026-12-31 (read-only)
+
+- Production security advisor reports 35 SECURITY DEFINER functions callable by `authenticated`. Many are intentional permission-checked RPC boundaries (POS, purchases, returns, stock, cash and branch permission helpers), but each must be reviewed for caller authorization and fixed `search_path`; do not blanket-revoke them because the application depends on these RPCs.
+- Advisor also reports RLS enabled with no policies on `business_transaction_requests` and `supplier_payments`. This appears consistent with RPC-only write/read boundaries but must be checked against actual app access paths.
+- Supabase Auth leaked-password protection is disabled. Enabling it is an Auth configuration change and remains a separate owner-approved release action.
+- Together with the directly confirmed SELECT-without-RLS exposure on `businesses`, `business_members` and `business_group_members`, this creates a required security-hardening review before commercial rollout. The advisor was read-only; no production grants, policies, functions, Auth settings or data were changed.
