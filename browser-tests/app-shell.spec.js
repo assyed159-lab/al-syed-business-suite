@@ -59,7 +59,9 @@ const staffBusinessId = "71000000-0000-4000-8000-000000000001";
 const staffBranchId = "72000000-0000-4000-8000-000000000001";
 const staffUserId = "73000000-0000-4000-8000-000000000001";
 
-async function mockStaffLogin(page, { activeBranch = true } = {}) {
+async function mockStaffLogin(page, { activeBranch = true, withPosFixture = false } = {}) {
+  let saleCommitted = false;
+  const captured = { salePayload: null };
   const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "apikey, authorization, content-type, x-client-info, prefer, range",
@@ -129,6 +131,41 @@ async function mockStaffLogin(page, { activeBranch = true } = {}) {
         inventory: { view: true, create: false, edit: false, delete: false, adjust_stock: false },
         sales: { create: true, discount: false, create_return: false, confirm_refund_payout: false, create_exchange: false }
       };
+    } else if (withPosFixture && path.endsWith("/business_settings")) {
+      result = [{
+        business_id: staffBusinessId,
+        pos_tax_enabled: false,
+        pos_tax_rate: 0,
+        pos_tax_label: "Tax",
+        pos_tax_mode: "exclusive"
+      }];
+    } else if (withPosFixture && path.endsWith("/products")) {
+      result = [{
+        id: "75000000-0000-4000-8000-000000000001",
+        business_id: staffBusinessId,
+        branch_id: staffBranchId,
+        name: "Synthetic Ring",
+        code: "RING-001",
+        barcode: "1234567890123",
+        sale_price: 100,
+        purchase_price: 40,
+        quantity: saleCommitted ? 9 : 10,
+        is_active: true,
+        created_at: "2026-01-01T00:00:00Z"
+      }];
+    } else if (withPosFixture && path.endsWith("/rpc/commit_pos_sale")) {
+      const body = request.postDataJSON();
+      captured.salePayload = body?.p_payload || null;
+      saleCommitted = true;
+      result = {
+        success: true,
+        sale_id: "76000000-0000-4000-8000-000000000001",
+        invoice_number: "SYN-0001",
+        total: 100,
+        profit: 60,
+        remaining: 0,
+        change_amount: 0
+      };
     }
 
     return route.fulfill({
@@ -137,6 +174,8 @@ async function mockStaffLogin(page, { activeBranch = true } = {}) {
       body: JSON.stringify(result)
     });
   });
+
+  return captured;
 }
 
 test("staff login is rejected when no active branch assignment exists", async ({ page }) => {
@@ -166,4 +205,40 @@ test("staff with an active branch reaches the restricted workspace", async ({ pa
   await expect(page.getByText("staff@example.test (Staff)")).toBeVisible();
   await expect(page.getByText("User Management")).toHaveCount(0);
   await expect(page.getByText("Settings")).toHaveCount(0);
+});
+
+test("staff with Sales create permission can complete a mocked online POS checkout", async ({ page }) => {
+  const mock = await mockStaffLogin(page, { activeBranch: true, withPosFixture: true });
+  const dialogs = [];
+  page.on("dialog", async dialog => {
+    dialogs.push(dialog.message());
+    await dialog.accept();
+  });
+
+  await page.goto("/al-syed-business-suite/");
+  await page.getByPlaceholder("Enter your email").fill("staff@example.test");
+  await page.getByPlaceholder("Enter password").fill("synthetic-password");
+  await page.getByRole("button", { name: "Login" }).click();
+
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Switch to point of sale" }).click();
+  await expect(page.getByText("Cloud POS connected • Stock, checkout, voucher and invoice sync active.")).toBeVisible();
+
+  await page.getByPlaceholder("Product name, item code, barcode or SKU...").fill("RING-001");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Synthetic Ring").first()).toBeVisible();
+  await expect(page.getByText("Cart is empty")).toHaveCount(0);
+
+  const paymentLabel = page.getByText("Payment Received (Rs.)", { exact: true });
+  await paymentLabel.locator("xpath=following-sibling::input[1]").fill("100");
+  await page.locator(".pos-desktop-save").click();
+
+  await expect.poll(() => mock.salePayload).toMatchObject({
+    branch_id: staffBranchId,
+    received: 100,
+    items: [{ product_id: "75000000-0000-4000-8000-000000000001", quantity: 1 }]
+  });
+  await expect(page.getByText("Cloud sale saved. Invoice history is synced.")).toBeVisible();
+  await expect(page.getByText("Cart is empty")).toBeVisible();
+  expect(dialogs.some(message => message.includes("Cloud sale successfully saved!") && message.includes("SYN-0001"))).toBe(true);
 });
