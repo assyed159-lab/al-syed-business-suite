@@ -2223,3 +2223,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a regression assertion in `tests/offlineRecoveryUi.test.js`.
 - Code commit: `43841043c57b62afcbc5f46cc18d6b4a80eea469`; test commit: `cae79a0d41e56bb02df00341336ec23ae2edf53e`.
 - Offline checkout remains disabled by default and production remains untouched.
+
+
+## Offline recovery feature-flag regression alignment — 2026-12-31
+
+- Exact-head CI on `19be729f2c4f725376a1e4d0a1d1ec12c5c8fa3e` exposed one shared full-suite regression: the existing offline snapshot UI test still expected the old unconditional auto-replay sentence. The same failure appeared in both Offline Snapshot Privacy and POS Tax/Split Tender workflows because both run the full Node regression suite.
+- Updated `tests/offlinePosSnapshotSync.test.js` to assert both accurate states: automatic replay copy when the feature flag is enabled, and the explicit disabled-pending-rollout message when it is off.
+- Test fix commit: `f28319f78ca4e8b299f995d0a3ca6c93e8149947`. No application or production behavior changed in this correction.
+- New exact-head CI is pending; prior failures were isolated to the stale test expectation, not the SQL migration checks.
