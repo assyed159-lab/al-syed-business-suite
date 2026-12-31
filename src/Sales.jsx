@@ -183,7 +183,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canDiscount =
       });
       const currentAfterReplay = getCloudSessionContext();
       if (activeBranchIdRef.current !== branchId || currentAfterReplay.businessId !== session.businessId || currentAfterReplay.userId !== session.userId) return summary;
-      const rows = await listOfflineSales(expectedContext);
+      const rows = await listOfflineSales({ ...expectedContext, statuses: ["pending", "syncing", "conflict"] });
       setOfflineRecoverySales(rows);
       setOfflineRecoveryStatus("ready");
       if (summary.synced > 0 || refreshCatalog) {
@@ -431,7 +431,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canDiscount =
       return () => { active = false; };
     }
     setOfflineRecoveryStatus("loading");
-    listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId })
+    listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId, statuses: ["pending", "syncing", "conflict"] })
       .then(rows => {
         if (!active) return;
         setOfflineRecoverySales(Array.isArray(rows) ? rows : []);
@@ -1364,9 +1364,14 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canDiscount =
                 </div>
                 <div style={{ textAlign: "right" }}>
                   <strong style={{ display: "block", color: "#172554", fontSize: 14 }}>Rs. {money(sale.sale?.total)}</strong>
-                  <span style={{ color: "#92400e", fontSize: 11, fontWeight: 700 }}>
+                  <span style={{ color: sale.status === "conflict" ? "#b42318" : "#92400e", fontSize: 11, fontWeight: 700 }}>
                     {String(sale.status || "unknown").replace(/_/g, " ").toUpperCase()}
                   </span>
+                  {sale.lastError ? (
+                    <span role="status" style={{ display: "block", maxWidth: 420, marginTop: 4, color: "#9a3412", fontSize: 11, textAlign: "right", overflowWrap: "anywhere" }}>
+                      {sale.lastError}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             ))}
