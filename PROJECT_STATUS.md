@@ -2092,3 +2092,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Implementation commit: `31882a51ea9b54c98c22a910d8593cffab1fa79f`; regression test commit: `a631643bd4f928adf06727465eedca066122f33d`.
 - This is a UI lifecycle/state-isolation change only. No database migration, production data, Auth/RLS, financial records, stock, sales, payments, subscriptions, secrets, feature flags or paid services were changed.
 - Exact-head CI for this change is pending; do not count the new regression test as passed until the complete workflow matrix finishes. PR #269 remains Draft/unmerged; candidate migrations remain unapplied and offline checkout remains default-off.
+
+
+## Branch workspace isolation — exact-head verification complete — 2026-12-31
+
+- Final combined integration head: `c619a2f5da778d8c08408ed9827edff7ca4df8b6`.
+- Exact-head GitHub Actions: **16/16 workflows PASS; 0 failures**. This includes build, desktop/mobile Chromium shell acceptance, POS tax/split-tender, PostgreSQL migration/integration checks, offline atomic RPC/reconciliation/snapshot privacy, Inventory permissions, Customer Store Credit permissions, branch financial RLS, support/business settings RLS, Cloud Stock Transfer, Cloud Backup Export, Voucher expiry and Customer Financial Visibility Edge Function Deno checks.
+- The branch/user context-key remount regression is included in this exact passing head. All 13 branch-scoped workspaces are now keyed to the active user/branch permission context, preventing previous-branch local rows, selections and drafts from persisting across a context switch.
+- PR #269 has no submitted review threads/reviews at this checkpoint. It remains Draft and unmerged.
+- Release boundary is unchanged: live Supabase still lacks the candidate POS tax columns, Store Credit/offline replay schema and business subscription/device licensing tables. Candidate migrations/RPCs are not deployed. Offline checkout remains default-off. No production data, Auth/RLS, stock, sales, refunds, customer credit, payments, subscriptions, secrets or paid services were changed.
+- Shop-ready is **not declared**. The green browser workflow covers the unauthenticated app/PWA shell, not real authenticated staff login or live online POS, return/exchange/refund and Cash Register acceptance. The production business currently has no separate staff Auth accounts; individual staff credentials and an owner-approved production rollout are still required.
