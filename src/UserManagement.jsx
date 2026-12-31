@@ -154,7 +154,7 @@ export default function UserManagement({ branches = [] }) {
           Staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
         <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af", fontSize: 13, lineHeight: 1.55 }}>
-          <strong>Permission status:</strong> Inventory, POS Sales, Purchases, Expenses, Payments, Cash Register aur Reports ke module actions alag control hote hain. Purane staff records ke legacy branch grants ko separately review karna zaroori hai.
+          <strong>Staff security:</strong> Har staff member ko apna individual invited email/login dein; Owner/Admin login share na karein, kyun ke Admin account staff restrictions bypass karta hai. POS ka <strong>Apply Discount</strong> aur Inventory ka <strong>Edit</strong> access sirf trusted staff ko dein. Sale creation aur har sensitive action ki permission alag control hoti hai.
         </div>
 
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
