@@ -2240,3 +2240,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a pre-migration partial-object fixture, a PostgreSQL regression script proving safe access is preserved while price edits/discounts remain denied, wired it into the Inventory Permission PostgreSQL workflow, and added Node regression assertions.
 - Code/migration commit: `6cfc5e137c3c246db71ac10c76c76669fffe0740`; fixture: `5ee8c2afde60710ef38bc7897ed7f1d6d6ea7622`; SQL test: `f0ea9ceeb71da06454f6a74823ca48ff61304e29`; workflow: `f09aac9a77557dab5c7ddf0b4f5e3fef45a03eed`; Node test: `ebd97ba70707fe80f1241d4a74e8703b8a60bddb`.
 - This remains a candidate migration in Draft PR #269. Production legacy permissions were not modified; no production SQL or data was changed.
+
+
+## Permission migration regression test alignment — 2026-12-31
+
+- Exact-head CI for `ca3e6040020e01e462b1dfdff1109acb15da74d4` reported one full-suite Node test failure in `tests/consolidatedStaffModulePermissions.test.js`: a pre-existing source-text assertion expected the older literal `'inventory', jsonb_build_object(` formatting. The migration's new merge expression intentionally places a line break and the `jsonb_build_object` value after the key; the SQL behavior was not the failure.
+- Updated the static assertion to validate the new inventory/sales default objects and deny values without depending on the old whitespace/layout. Commit: `a1ad2243626b479abddb05c05e1da5a003d23044`.
+- New exact-head CI is pending. PostgreSQL migration integration workflow now includes a pre-migration partial nested-permission fixture and explicit post-migration assertions.
