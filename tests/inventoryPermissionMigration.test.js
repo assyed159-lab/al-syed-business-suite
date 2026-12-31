@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const sql=readFileSync(new URL("../supabase/migrations/20261222140000_inventory_module_permission_enforcement.sql",import.meta.url),"utf8");
+const appUi=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
+const inventoryUi=readFileSync(new URL("../src/Inventory.jsx",import.meta.url),"utf8");
 test("nested inventory permissions are authoritative and literal true only",()=>{
  assert.match(sql,/jsonb_typeof\(bm\.permissions->p_module\)='object'/);
  assert.match(sql,/coalesce\(bm\.permissions #>> array\[p_module,p_action\],'false'\)='true'/);
@@ -30,4 +32,17 @@ test("product reads enforce the nested inventory.view permission",()=>{
 test("manual stock adjustment uses private transaction marker instead of client-settable GUC",()=>{
  assert.match(sql,/insert into private\.stock_movement_suppressions\(transaction_id,product_id\)[\s\S]*pg_catalog\.txid_current\(\)[\s\S]*update public\.products set quantity=target_new_quantity[\s\S]*insert into public\.stock_movements/);
  assert.doesNotMatch(sql,/set_config\(['"]al_syed\.skip_stock_movement/);
+});
+
+test("staff Inventory actions are hidden and guarded by their separate permissions",()=>{
+ assert.ok(appUi.includes("canCreateInventoryProducts = isAdmin || branchPermissions.inventory?.create === true"));
+ assert.ok(appUi.includes("canAdjustInventoryStock = isAdmin || branchPermissions.inventory?.adjust_stock === true"));
+ assert.ok(appUi.includes("canDeleteInventoryProducts = isAdmin || branchPermissions.inventory?.delete === true"));
+ assert.ok(appUi.includes("canCreateProducts={canCreateInventoryProducts}") && appUi.includes("canAdjustStock={canAdjustInventoryStock}") && appUi.includes("canDeleteProducts={canDeleteInventoryProducts}"));
+ assert.ok(inventoryUi.includes("if (!editingProductId && !canCreateProducts)"));
+ assert.ok(inventoryUi.includes("if (!canAdjustStock)"));
+ assert.ok(inventoryUi.includes("if (!canDeleteProducts)"));
+ assert.ok(inventoryUi.includes("{canCreateProducts && <button"));
+ assert.ok(inventoryUi.includes("{canAdjustStock && <button"));
+ assert.ok(inventoryUi.includes("{canDeleteProducts && <button"));
 });
