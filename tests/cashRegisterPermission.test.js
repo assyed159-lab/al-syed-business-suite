@@ -78,3 +78,11 @@ test("branch-scoped workspaces remount when the signed-in user or selected branc
     );
   }
 });
+
+test("Cash Register CSV export reuses the shared formula-injection-safe cell sanitizer", async () => {
+  const cash = await source("../src/CashRegister.jsx");
+  assert.ok(cash.includes('import { csvCell } from "./csvExportUtils.js";'));
+  assert.match(cash, /columns\.map\(\(\[label\]\) => csvCell\(label\)\)/);
+  assert.match(cash, /columns\.map\(\(\[, getValue\]\) => csvCell\(getValue\(row\)\)\)/);
+  assert.ok(!cash.includes("const escapeCsv = value =>"), "Cash Register must not reintroduce a weaker local CSV sanitizer");
+});
