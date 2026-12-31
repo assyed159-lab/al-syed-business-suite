@@ -125,7 +125,7 @@ test("staff login is rejected when no active branch assignment exists", async ({
 
   await expect(page.getByText("Is staff account ke liye koi active branch assignment nahi mili.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Secure Login" })).toBeVisible();
-  const savedSession = await page.evaluate(() => localStorage.getItem("alsyed_suite_session"));
+  const savedSession = await page.evaluate(() => localStorage.getItem("alsyed_suite_supabase_session"));
   expect(savedSession).toBeNull();
 });
 
