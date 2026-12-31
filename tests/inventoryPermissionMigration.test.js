@@ -45,7 +45,7 @@ test("staff Inventory actions are hidden and guarded by their separate permissio
  assert.ok(inventoryUi.includes("{canCreateProducts && <button"));
  assert.ok(inventoryUi.includes("{canAdjustStock && <button"));
  assert.ok(inventoryUi.includes("{canDeleteProducts && <button"));
- assert.ok(inventoryUi.includes("if (!canCreateProducts)"));
+ assert.ok(inventoryUi.includes("if (!editingProductId && !canCreateProducts)"));
  assert.ok(inventoryUi.includes("if (!canEditProducts)"));
  assert.ok(inventoryUi.includes("{canEditProducts && <button"));
 
