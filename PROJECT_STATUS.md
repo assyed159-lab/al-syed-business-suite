@@ -2336,3 +2336,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Returns now invalidates any in-flight cloud read when its branch workspace unmounts or changes. This prevents a delayed response from an old branch workspace from attempting to update retired component state after a branch/user context switch.
 - Added a focused regression test for the cleanup invalidation. Existing request-sequence checks continue to prevent older overlapping refreshes from overwriting newer results.
 - Source commit: `b594d6b0db0b4ed77ddf1ffc732713ade46e82c4`; regression-test commit: `16f2eba151901a96931b4d7a1442ab1cb400536b`. Exact-head CI is pending; this is a client lifecycle safety fix only. No financial calculations, RPC behavior, production data, migrations, permissions or deployments changed.
+
+## Repeated partial-refund settlement correction — 2026-12-31
+
+- Found a UI validation defect in repeated partial returns: after a prior refund, the server has already reduced `sales.received`, but the UI settlement helper could subtract the original checkout change amount again. This could incorrectly reject a valid later refund.
+- Updated return settlement to subtract checkout change only before any prior refund has been recorded; Returns now passes prior refund history into the calculation. Returns that only reduce invoice due do not disable the original change adjustment.
+- Added a focused regression test covering two partial refunds after checkout change. Application commits: `28eaa07785dcc862984a83a0af774e4e19d816cf`, `e657cfd6403d3b06c570a9950c059e4273518284`, `38bbdd3e37e025c6df434f4025d885be99b93a48`; test commit: `54ac0fac0c274ddaf90459044aa6fc218b5dd71d`.
+- Exact-head workflow results have not yet been returned for this latest change. No production migration, financial ledger, sales, stock, payment or deployment was changed.
