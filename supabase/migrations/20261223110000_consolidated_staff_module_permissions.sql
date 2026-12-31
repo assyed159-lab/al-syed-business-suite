@@ -1,5 +1,33 @@
 begin;
 
+-- Materialize safe module grants for legacy branch memberships before the
+-- helper stops falling back to ambiguous top-level permissions. Preserve only
+-- catalogue viewing and ordinary POS sale creation; never inherit legacy edit
+-- into product-price editing or legacy create into manual discounts.
+update public.branch_memberships bm
+set permissions = coalesce(bm.permissions, '{}'::jsonb) || jsonb_build_object(
+  'inventory', jsonb_build_object(
+    'view', coalesce(bm.permissions ->> 'view', 'false') = 'true',
+    'create', false,
+    'edit', false,
+    'delete', false,
+    'adjust_stock', false
+  )
+)
+where jsonb_typeof(coalesce(bm.permissions, '{}'::jsonb) -> 'inventory') is distinct from 'object';
+
+update public.branch_memberships bm
+set permissions = coalesce(bm.permissions, '{}'::jsonb) || jsonb_build_object(
+  'sales', jsonb_build_object(
+    'create', coalesce(bm.permissions ->> 'create', 'false') = 'true',
+    'discount', false,
+    'create_return', false,
+    'confirm_refund_payout', false,
+    'create_exchange', false
+  )
+)
+where jsonb_typeof(coalesce(bm.permissions, '{}'::jsonb) -> 'sales') is distinct from 'object';
+
 -- New modules must default-deny; legacy top-level create grants must not
 -- silently become Purchases/Expenses/Payments/Cash Register permissions.
 create or replace function public.has_branch_module_access(
