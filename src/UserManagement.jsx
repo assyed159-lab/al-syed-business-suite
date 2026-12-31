@@ -54,9 +54,9 @@ const initialPermissions = () => ({
   reports: { view: false, export: false }
 });
 
-export default function UserManagement({ branches = [] }) {
+export default function UserManagement({ branches = [], selectedBranchId = "" }) {
   const [cloudBranchId, setCloudBranchId] = useState(
-    branches.find(branch => branch.is_default)?.id || branches[0]?.id || ""
+    selectedBranchId || branches.find(branch => branch.is_default)?.id || branches[0]?.id || ""
   );
   const [cloudStaffEmail, setCloudStaffEmail] = useState("");
   const [cloudRole, setCloudRole] = useState("staff");
@@ -131,6 +131,14 @@ export default function UserManagement({ branches = [] }) {
   }
 
   useEffect(() => {
+    const preferredBranchId = selectedBranchId && branches.some(branch => branch.id === selectedBranchId)
+      ? selectedBranchId
+      : branches.find(branch => branch.is_default)?.id || branches[0]?.id || "";
+    setCloudBranchId(preferredBranchId);
+  }, [selectedBranchId, branches]);
+
+  useEffect(() => {
+    setCloudAssignments([]);
     if (cloudBranchId) loadCloudAssignments(cloudBranchId);
   }, [cloudBranchId]);
 
