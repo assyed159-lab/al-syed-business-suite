@@ -13,6 +13,7 @@ import ContactUs from "./ContactUs.jsx";
 import BusinessAgent from "./BusinessAgent.jsx";
 import SupportInbox from "./SupportInbox.jsx";
 import PlatformAdmin from "./PlatformAdmin.jsx";
+import SubscriptionStatus from "./SubscriptionStatus.jsx";
 import MessageCenter, { publishAppMessage, readAppMessages } from "./MessageCenter.jsx";
 import Inventory from "./Inventory.jsx";
 import Sales from "./Sales.jsx";
@@ -752,6 +753,8 @@ export default function App() {
             Browser mein saved local data available hai. Supabase inventory aur cloud features internet ke baghair update nahi honge; connection wapas aane par login session recheck hoga.
           </div>
         )}
+
+        {isAdmin && <SubscriptionStatus key={user?.business_id || "none"} businessId={user?.business_id} online={networkOnline && !user?.offline} onContact={() => selectPage("Contact Us")} />}
 
         <PageErrorBoundary key={page} pageName={page}>
         {page === "Messages" ? (
