@@ -238,6 +238,8 @@ test("offline POS status and recovery guidance match automatic replay behavior",
   const source = await readFile(new URL("../src/Sales.jsx", import.meta.url), "utf8");
   assert.match(source, /OFFLINE_POS_CHECKOUT_ENABLED \? "Offline sale queue is enabled/,
     "offline status banner must reflect the actual checkout feature flag");
-  assert.match(source, /Automatic replay starts after reconnect; records remain on this device until the server confirms them/,
-    "recovery guidance must not claim automatic replay is disabled");
+  assert.match(source, /Automatic replay starts after reconnect; records remain until the server confirms them/,
+    "enabled recovery guidance must describe replay after reconnect");
+  assert.match(source, /Automatic replay is currently disabled pending server rollout and shop acceptance/,
+    "disabled recovery guidance must not promise automatic replay");
 });
