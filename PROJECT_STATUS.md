@@ -2169,3 +2169,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - `business_transaction_requests` and `supplier_payments` also have RLS enabled with no policies, and authenticated users have no SELECT privilege on either table. This is consistent with the intended RPC-only access path; no direct read access was detected.
 - A fresh catalog inventory found 37 public SECURITY DEFINER functions; all 37 explicitly set an empty `search_path` (zero missing). 36 reference `auth.uid()`; the remaining function references `auth.role()` for service-role-only provisioning. The advisor's callable-function warning therefore needs function-by-function authorization review, not blanket revocation. The Auth leaked-password protection warning remains a genuine configuration hardening item.
 - No production data, RLS policies, grants, functions or Auth settings were changed during this audit. The earlier notes that described membership tables as RLS-disabled and exposed are superseded by this correction.
+
+
+## PR #266 current exact-head verification — 2026-12-31
+
+- Current branch head `388afc19d0fb821a649169493c26270360854ea2`: **12/12 GitHub Actions workflows PASS; 0 failures; 0 pending** after the security-audit documentation correction. Build, owner registration/trial PostgreSQL, Owner Admin Edge Function, subscription status UI, backup, stock transfer, inventory permissions, branch/business/support RLS, voucher expiry and offline reconciliation all passed.
+- PR #266 remains Draft/unmerged. No trusted platform-admin claim, Edge Function, device secret, invitation redirect, payment, subscription or shop status was activated in production.
+- The production membership RLS false-positive is formally corrected above: catalog confirms scoped policies and enabled RLS. The only outstanding Auth advisor warning in this audit is leaked-password protection being disabled; enabling it requires a separate owner-approved Auth configuration change.
