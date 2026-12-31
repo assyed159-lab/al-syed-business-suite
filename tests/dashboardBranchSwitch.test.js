@@ -61,3 +61,12 @@ test("staff access manager follows the active branch and resets stale assignment
   assert.match(userManagement, /const preferredBranchId = selectedBranchId && branches\.some\(branch => branch\.id === selectedBranchId\)/);
   assert.match(userManagement, /setCloudAssignments\(\[\]\);\s*if \(cloudBranchId\) loadCloudAssignments\(cloudBranchId\);/);
 });
+
+
+test("staff assignment loading ignores stale responses from a previous branch", async () => {
+  const userManagement = await readFile(new URL("../src/UserManagement.jsx", import.meta.url), "utf8");
+  assert.match(userManagement, /const assignmentLoadSequence = useRef\(0\)/);
+  assert.match(userManagement, /const requestId = \+\+assignmentLoadSequence\.current/);
+  assert.match(userManagement, /if \(requestId === assignmentLoadSequence\.current\)\s*\{\s*setCloudAssignments/);
+  assert.match(userManagement, /if \(requestId === assignmentLoadSequence\.current\) setCloudLoading\(false\)/);
+});
