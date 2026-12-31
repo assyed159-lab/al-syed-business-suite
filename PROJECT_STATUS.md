@@ -2149,3 +2149,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added regression coverage in `tests/dashboardBranchSwitch.test.js`.
 - Code commit: `3ceda34e68eb409d2bf139d27268c37d6efae854`; test commit: `c7a75a2c795d7463f8003cf69dd5b563f8d886a7`.
 - CI for this latest source/test update must be checked on the exact PR head before calling it verified. PR #269 remains Draft/unmerged; production untouched.
+
+
+## Returns refresh race protection — 2026-12-31
+
+- Source review found that overlapping Returns refreshes (initial load plus sales/returns update events) could complete out of order and let an older response replace newer return, exchange, sale, or product rows.
+- Added a request-sequence guard so only the newest Returns load can update rows, cloud status, or error message. This is a UI read-isolation fix only; no refund, stock, or ledger behavior was changed.
+- Added regression coverage in `tests/returnsCloudLoad.test.js`.
+- Code commit: `4a5bc3dcd6a6059e03fac7b8e69372f91ff10e5b`; test commit: `4466728fc97ceb7df612f880f6d923f80aebf7ad`.
+- Exact-head CI remains required before this update is considered verified. PR #269 remains Draft/unmerged; production untouched.
