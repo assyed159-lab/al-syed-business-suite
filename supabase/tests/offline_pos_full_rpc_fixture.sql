@@ -9,10 +9,10 @@ create role service_role nologin;
 create schema auth;
 create or replace function auth.uid()
 returns uuid language sql stable
-as $ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+as $auth$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $auth$;
 create or replace function auth.role()
 returns text language sql stable
-as $ select nullif(current_setting('request.jwt.claim.role', true), '') $;
+as $auth$ select nullif(current_setting('request.jwt.claim.role', true), '') $auth$;
 
 create table public.businesses (id uuid primary key);
 create table public.branches (
