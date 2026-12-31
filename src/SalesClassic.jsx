@@ -100,9 +100,10 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = fa
   useEffect(() => {
     let active = true;
     const loadTaxSettings = () => {
+      const requestId = ++taxSettingsLoadSequence.current;
       getCloudBusinessSettings()
         .then(settings => {
-          if (!active) return;
+          if (!active || requestId !== taxSettingsLoadSequence.current) return;
           setBusinessTaxSettings({
             taxEnabled: settings?.taxEnabled === true,
             taxRate: Number(settings?.taxRate || 0),
@@ -111,7 +112,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = fa
           });
         })
         .catch(error => {
-          if (!active) return;
+          if (!active || requestId !== taxSettingsLoadSequence.current) return;
           console.warn("POS tax settings could not be loaded; tax remains disabled:", error);
           setBusinessTaxSettings({ taxEnabled: false, taxRate: 0, taxLabel: "Tax", taxMode: "exclusive" });
         });
@@ -120,6 +121,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = fa
     window.addEventListener("businessSettingsUpdated", loadTaxSettings);
     return () => {
       active = false;
+      taxSettingsLoadSequence.current += 1;
       window.removeEventListener("businessSettingsUpdated", loadTaxSettings);
     };
   }, [branchId, branchIsDefault]);
@@ -132,6 +134,9 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = fa
   const [scanMessage, setScanMessage] = useState("");
   const [offlineRecoverySales, setOfflineRecoverySales] = useState([]);
   const [offlineRecoveryStatus, setOfflineRecoveryStatus] = useState("loading");
+  const productLoadSequence = useRef(0);
+  const customerLoadSequence = useRef(0);
+  const taxSettingsLoadSequence = useRef(0);
 
   const scannerRef = useRef(null);
   const scannerInputRef = useRef(null);
@@ -142,6 +147,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = fa
 
   useEffect(() => {
     let active = true;
+    const productRequestId = ++productLoadSequence.current;
+    const customerRequestId = ++customerLoadSequence.current;
     setCloudStatus("loading");
     setProducts([]);
     setCustomers([]);
@@ -174,6 +181,7 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = fa
           getCloudBranchVouchers(branchId)
         ]);
         if (!active) return;
+        if (productRequestId !== productLoadSequence.current || customerRequestId !== customerLoadSequence.current) return;
         try {
           const currentSession = getCloudSessionContext();
           await cacheVerifiedOfflinePosSnapshot({
@@ -188,8 +196,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = fa
           console.warn("Verified offline POS snapshot could not be cached:", cacheError);
         }
         if (!active) return;
-        setProducts(cloudProducts);
-        setCustomers(cloudCustomers);
+        if (productRequestId === productLoadSequence.current) setProducts(cloudProducts);
+        if (customerRequestId === customerLoadSequence.current) setCustomers(cloudCustomers);
         setCloudVouchers(vouchers);
         setCloudStatus("ready");
       } catch (error) {
@@ -205,8 +213,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = fa
             });
             if (!active) return;
             if (snapshot) {
-              setProducts(snapshot.products);
-              setCustomers(snapshot.customers);
+              if (productRequestId === productLoadSequence.current) setProducts(snapshot.products);
+              if (customerRequestId === customerLoadSequence.current) setCustomers(snapshot.customers);
               setCloudVouchers([]);
               setCloudStatus("offline-ready");
               setScanMessage(
@@ -224,7 +232,11 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = fa
       }
     })();
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+      productLoadSequence.current += 1;
+      customerLoadSequence.current += 1;
+    };
   }, [branchId, branchIsDefault]);
 
   useEffect(() => {
@@ -271,24 +283,36 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = fa
   );
 
   async function refreshProducts() {
+    const requestId = ++productLoadSequence.current;
+    if (!branchId) return false;
     try {
       const latest = await getCloudBranchProducts(branchId);
+      if (requestId !== productLoadSequence.current) return false;
       setProducts(latest);
       setCloudStatus("ready");
       setScanMessage("Cloud inventory refreshed.");
+      return true;
     } catch (error) {
+      if (requestId !== productLoadSequence.current) return false;
       setCloudStatus("error");
       setScanMessage(error?.message || "Cloud inventory refresh failed.");
+      return false;
     }
   }
 
   async function refreshCustomers() {
+    const requestId = ++customerLoadSequence.current;
+    if (!branchId) return false;
     try {
       const latest = await getCloudBranchCustomers(branchId);
+      if (requestId !== customerLoadSequence.current) return false;
       setCustomers(latest);
       setScanMessage(latest.length + " cloud customers loaded.");
+      return true;
     } catch (error) {
+      if (requestId !== customerLoadSequence.current) return false;
       setScanMessage(error?.message || "Cloud customers refresh failed.");
+      return false;
     }
   }
 
