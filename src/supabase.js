@@ -704,6 +704,10 @@ function getCurrentSession() {
   }
 }
 
+export function getCurrentUserId() {
+  return getCurrentSession()?.user?.id || null;
+}
+
 function mapCloudBusinessSettings(row) {
   if (!row) return null;
   return {
