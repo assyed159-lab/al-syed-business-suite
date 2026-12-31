@@ -2158,3 +2158,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added regression coverage in `tests/returnsCloudLoad.test.js`.
 - Code commit: `4a5bc3dcd6a6059e03fac7b8e69372f91ff10e5b`; test commit: `4466728fc97ceb7df612f880f6d923f80aebf7ad`.
 - Exact-head CI remains required before this update is considered verified. PR #269 remains Draft/unmerged; production untouched.
+
+
+## Inventory refresh race protection — 2026-12-31
+
+- Source review found that overlapping Inventory refreshes (sales/purchase/return events plus manual refresh) could complete out of order and let an older inventory snapshot overwrite newer product, category, or stock-movement rows.
+- Added a monotonically increasing request sequence. Only the latest request can update inventory rows, errors, loading state, or success alert; component cleanup invalidates in-flight requests.
+- Added regression coverage in `tests/inventoryPermissionMigration.test.js`. No stock mutation, purchase, sale, or database behavior was changed.
+- Code commit: `2658587dacfd97f5a889e761c24b2b035c7c5ce4`; test commit: `ea1c96e05cee69147d21cbdfe4941418dd05343b`.
+- Exact-head CI remains required before verification. PR #269 remains Draft/unmerged; production untouched.
