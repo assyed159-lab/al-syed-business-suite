@@ -2049,3 +2049,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Corrected the contact detail assertions to select the first matching visible text node in commit `b707f59bed6f59195feee655b9dbd109f9fb63d6`. The new exact-head browser workflow must pass before browser acceptance can be marked complete.
 - Earlier exact-head checks already completed successfully: build, POS tax/split-tender PostgreSQL migration, POS tax/split-tender integration, and offline full atomic RPC integration. Remaining workflows are still running/queued; do not infer full CI completion.
 - No production deployment, migration, or data changes were made. Offline checkout remains disabled by default.
+
+
+### Exact-head CI + real-browser acceptance — 2026-12-31
+- Browser acceptance fix commit: `b707f59bed6f59195feee655b9dbd109f9fb63d6`. Contact detail assertions now disambiguate repeated support text. Desktop Chromium and Pixel 7 mobile Chromium browser workflow completed successfully.
+- Exact commit `b707f59bed6f59195feee655b9dbd109f9fb63d6`: **16/16 GitHub Actions workflows PASS**, including production-preview browser shell checks, PWA manifest/base-path, password visibility, Contact Us navigation/contact details, no horizontal overflow, and no uncaught page errors; all PostgreSQL migration/integration, Edge Function, privacy, backup, stock-transfer, reconciliation and permission checks passed.
+- The latest branch tip after the test-fix and status documentation commits is `f24f3e7a4859fc7e8919ed826fb0512850493548`; the additional `PROJECT_STATUS.md` commits are documentation-only and do not change tested application code. The exact tested application/browser code is `b707f59...`.
+- Scope boundary remains: browser coverage is the unauthenticated application shell and PWA shell only; authenticated POS, returns/exchange, cash-register and live shop acceptance are not yet complete. Offline checkout remains default-off. Candidate migrations/security changes remain un-applied to production and require explicit owner approval.
+- No production deployment, database migration, Auth/RLS change, payment, inventory, sales or subscription data mutation was performed.
