@@ -394,7 +394,10 @@ export default function App() {
   const isPlatformAdmin = user?.platform_admin === true;
   const canViewReports = isAdmin || branchPermissions.reports?.view === true;
   const canExportReports = isAdmin || branchPermissions.reports?.export === true;
+  const canCreateInventoryProducts = isAdmin || branchPermissions.inventory?.create === true;
   const canEditInventoryProducts = isAdmin || branchPermissions.inventory?.edit === true;
+  const canAdjustInventoryStock = isAdmin || branchPermissions.inventory?.adjust_stock === true;
+  const canDeleteInventoryProducts = isAdmin || branchPermissions.inventory?.delete === true;
   const canCreateExpense = isAdmin || branchPermissions.expenses?.create === true;
   const canDiscountSales = isAdmin || branchPermissions.sales?.discount === true;
   const canCreatePurchase = isAdmin || branchPermissions.purchases?.create === true;
@@ -763,7 +766,7 @@ export default function App() {
         ) : page === "Stock Transfers" && isAdmin ? (
           <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
         ) : page === "Inventory" ? (
-          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canEditProducts={canEditInventoryProducts} />
+          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreateProducts={canCreateInventoryProducts} canEditProducts={canEditInventoryProducts} canAdjustStock={canAdjustInventoryStock} canDeleteProducts={canDeleteInventoryProducts} />
         ) : page === "Sales & POS" ? (
           <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canDiscount={canDiscountSales} />
         ) : page === "Expenses" ? (
