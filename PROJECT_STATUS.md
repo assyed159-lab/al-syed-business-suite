@@ -1989,3 +1989,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Five multiple-permissive-policy findings are performance warnings, not proof of an access bypass. No RLS policy was modified.
 - Live migration history currently ends at `20261224104622`; the candidate POS tax/split-tender, Store Credit and offline replay migrations in PR #269 are not applied to production. No schema, Auth setting, data, secret, payment, inventory, sales or subscription record was changed during this audit.
 - This was a read-only preflight, not production release approval. PR #269 remains Draft; offline checkout remains default-off; browser acceptance and explicit owner approval remain required. No paid resources were created.
+
+## Staff price and discount loss prevention — 2026-12-31
+
+- Added branch-permission-aware discount controls to both POS layouts. The manual discount and voucher controls are hidden unless the staff member has the explicit `sales.discount` grant; checkout also fails closed if a discount is present without that grant.
+- Wired `branchPermissions.sales.discount` from the authenticated App branch context into POS.
+- Added Inventory UI guard: staff cannot open or submit product-detail edits (including sale-price changes) unless the branch grants `inventory.edit`. Owner/Admin retains access.
+- Added regression tests covering App permission wiring, both POS layouts, Inventory edit guard, and the candidate database migration's server-side `sales.discount` check.
+- The candidate migration `20261223060000_sales_create_discount_permissions.sql` is still not applied to production. It enforces the discount grant in the server RPC; production activation remains a protected migration/release step requiring owner approval after isolated verification.
+- This is a candidate-branch change only. No live app deployment, production database change, inventory/sales data change, payment change, secret change, or paid service was made.
+- Exact-head workflow matrix is pending for the updated branch; do not mark this protection verified until build, tests, and PostgreSQL permission integration all pass.
