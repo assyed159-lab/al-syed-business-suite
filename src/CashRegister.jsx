@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { csvCell } from "./csvExportUtils.js";
+import { getRequiredCashRegisterClosingMethods, validateCashRegisterClosing } from "./cashRegisterClosingUtils.js";
 import {
   createCashRegisterRequest,
   getCashRegisterTransactions,
@@ -230,6 +231,13 @@ export default function CashRegister({ user, branchId = "" }) {
       setError("Daily closing sirf business admin save kar sakta hai.");
       return;
     }
+    const validationError = validateCashRegisterClosing({ closingDate, closingCounts, closingHistory, ledgerSummary });
+    if (validationError) {
+      setError(validationError);
+      setMessage("");
+      setClosingResult(null);
+      return;
+    }
     setBusy(true); setError(""); setMessage(""); setClosingResult(null);
     try {
       const result = await closeCashRegisterDay({
@@ -333,7 +341,7 @@ export default function CashRegister({ user, branchId = "" }) {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12, marginTop: 12 }}>
               {["cash", "jazzcash", "easypaisa", "bank", "card", "other"].map(method => (
                 <label key={method} style={{ textTransform: "capitalize" }}>{method === "cash" ? "Physical Cash Count" : method + " Count"}
-                  <input type="number" min="0" step="0.01" value={closingCounts[method]} onChange={e => setClosingCounts(old => ({ ...old, [method]: e.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Actual counted amount" />
+                  <input type="number" min="0" step="0.01" required={getRequiredCashRegisterClosingMethods(ledgerSummary).includes(method)} value={closingCounts[method]} onChange={e => setClosingCounts(old => ({ ...old, [method]: e.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Actual counted amount" />
                 </label>
               ))}
             </div>
