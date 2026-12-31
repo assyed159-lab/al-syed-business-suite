@@ -2072,3 +2072,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Latest exact application/test head: `05d4d7ac66915077f390d94de64364c2504cc32b`. **16/16 GitHub Actions workflows PASS, 0 failures**; **462/462 Node tests PASS**; production build/PWA manifest checks, desktop Chromium and Pixel 7 mobile Chromium browser acceptance, all PostgreSQL/Edge Function integration checks pass.
 - Documentation-only checkpoint `ac64125a0c86e52847a3f906bb346478a97cde0d` was superseded by this branch-switch remount and test checkpoint. PR #269 remains Draft/unmerged.
 - No production deploy, migration, data/security/Auth/payment/stock/financial change. Offline checkout remains default-off. Authenticated staff POS and real-shop acceptance are still outstanding; do not declare shop-ready until completed.
+
+## Cash Register branch-switch data isolation hardening — 2026-12-31
+
+- Fresh source review found that the Cash Register component retained its prior branch's transaction rows, ledger summary and closing history while the next branch's requests were loading. The backend still scoped each request, but the UI could briefly display stale data from the previous branch.
+- Fixed by keying the Cash Register workspace to the same user/branch permission context key used by the app. A user or branch change now remounts the component and clears its local transaction, ledger, closing-history and form state before the new context loads.
+- Added a regression assertion to `tests/cashRegisterPermission.test.js` proving the Cash Register workspace is keyed by `branchPermissionContextKey`.
+- Implementation commit: `3470cb581c2be3f5c5cf88904d3cda0fcf457c75`; test commit: `be3059659b64e16590b9a1dbc38996c6df0230a5`.
+- This is a frontend state-isolation fix only. No SQL, live Supabase data, Auth/RLS, financial records, stock, sales, payments, subscriptions, secrets or production deployment changed.
+- Exact-head CI for `be3059659b64e16590b9a1dbc38996c6df0230a5` is pending visibility; do not count the new test as passed until its workflows finish.
+- Remaining shop acceptance gate: authenticated individual staff login and live online POS / Returns / Exchange / Refund / Cash Register workflows. Production staff accounts do not yet exist; do not create a real staff account or change production security/financial migrations without the required owner-approved setup and release approval. Offline checkout remains disabled; mobile barcode scanning stays enabled and laptop camera scanning stays disabled.
