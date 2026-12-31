@@ -1999,3 +1999,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The candidate migration `20261223060000_sales_create_discount_permissions.sql` is still not applied to production. It enforces the discount grant in the server RPC; production activation remains a protected migration/release step requiring owner approval after isolated verification.
 - This is a candidate-branch change only. No live app deployment, production database change, inventory/sales data change, payment change, secret change, or paid service was made.
 - Exact-head workflow matrix is pending for the updated branch; do not mark this protection verified until build, tests, and PostgreSQL permission integration all pass.
+
+### Offline POS regression-test correction — 2026-12-31
+
+- Reviewed the prior failed exact-head workflow logs. The shared failure in the build, POS tax, stock-transfer and backup workflows was the same regression assertion: the JavaScript regex escaped the backslash rather than the literal question mark in the feature-flag conditional.
+- Corrected the assertion to match the actual `OFFLINE_POS_CHECKOUT_ENABLED ? "Offline sale queue is enabled"` source expression. This is a test correction; it does not change checkout behavior.
+- New exact-head workflow matrix is pending. Do not count this fix as passed until the full matrix completes.
