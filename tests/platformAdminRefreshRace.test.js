@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../src/PlatformAdmin.jsx", import.meta.url), "utf8");
+const clientSource = readFileSync(new URL("../src/supabase.js", import.meta.url), "utf8");
 
 test("platform shop directory refresh ignores stale responses and invalidates on unmount", () => {
   assert.match(source, /const businessLoadSequence = useRef\(0\)/);
@@ -35,4 +36,9 @@ test("uncertain payment approval survives a page reload only for the same platfo
   assert.match(source, /setPaymentRequestId\(restoredPayment\?\.requestId \|\| ""\)/);
   assert.match(source, /setSelectedBusinessId\(restoredPayment\?\.payload\?\.businessId \|\| ""\)/);
   assert.match(source, /clearPendingPlatformPayment\(\)/);
+});
+
+test("payment retry recovery binds the saved request to the current user without exposing session tokens", () => {
+  assert.match(source, /getCurrentUserId\(\)/);
+  assert.match(clientSource, /export function getCurrentUserId\(\)\s*\{\s*return getCurrentSession\(\)\?\.user\?\.id \|\| null;/);
 });
