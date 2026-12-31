@@ -52,9 +52,10 @@ function readPendingPlatformPayment() {
       && payload && uuid.test(String(payload.businessId || ""))
       && ["basic", "pro"].includes(payload.planCode)
       && typeof payload.amountPkr === "number" && Number.isFinite(payload.amountPkr)
-      && payload.amountPkr > 0
+      && payload.amountPkr > 0 && Number.isInteger(payload.amountPkr * 100)
       && ["cash", "jazzcash", "easypaisa", "bank_transfer"].includes(payload.paymentMethod)
-      && (payload.paymentReference === null || typeof payload.paymentReference === "string")
+      && (payload.paymentReference === null || (typeof payload.paymentReference === "string" && payload.paymentReference.length <= 160))
+      && (payload.paymentMethod === "cash" || (typeof payload.paymentReference === "string" && payload.paymentReference.trim().length >= 3))
       && Number.isInteger(payload.durationDays) && payload.durationDays >= 1 && payload.durationDays <= 3650;
     if (!valid) {
       window.sessionStorage.removeItem(PENDING_PLATFORM_PAYMENT_KEY);
