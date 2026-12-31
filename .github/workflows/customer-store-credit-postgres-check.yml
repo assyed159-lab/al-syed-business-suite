@@ -59,6 +59,9 @@ jobs:
       - name: Apply consolidated staff module permission migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223110000_consolidated_staff_module_permissions.sql
 
+      - name: Apply staff price and discount default-deny migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261231120000_staff_price_discount_default_deny.sql
+
       - name: Apply Customer Store Credit permission migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612260001_customer_store_credit_module_permissions.sql
 
