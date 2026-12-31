@@ -375,6 +375,9 @@ export default function App() {
       setViewMode("workspace");
       setCloudDashboardData(null);
       setCloudDashboardStatus("loading");
+      setCloudDashboardError("");
+      setCloudProductCount(null);
+      setCloudCustomerCount(null);
       setDashboardRefreshKey(value => value + 1);
     } catch (error) {
       setBusinessSwitchError(error.message || "Business switch nahi ho saka.");
@@ -385,6 +388,14 @@ export default function App() {
 
   function handleBranchChange(event) {
     const nextId = event.target.value;
+    if (nextId !== selectedBranchId) {
+      // Do not display the previous branch's dashboard totals while the next branch loads.
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("loading");
+      setCloudDashboardError("");
+      setCloudProductCount(null);
+      setCloudCustomerCount(null);
+    }
     setSelectedBranchId(nextId);
     if (nextId) localStorage.setItem("alsyed_suite_selected_branch", nextId);
     else localStorage.removeItem("alsyed_suite_selected_branch");
