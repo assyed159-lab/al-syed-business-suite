@@ -815,6 +815,7 @@ export default function App() {
           <SupportInbox />
         ) : page === "AI Agent" ? (
           <BusinessAgent
+            key={branchPermissionContextKey}
             user={user}
             branchId={selectedBranchId}
             online={networkOnline && !user?.offline}
