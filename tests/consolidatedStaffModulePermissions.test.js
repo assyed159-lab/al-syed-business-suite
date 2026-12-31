@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../supabase/migrations/20261223110000_consolidated_staff_module_permissions.sql", import.meta.url), "utf8");
+const pricePermissionsMigration = readFileSync(new URL("../supabase/migrations/20261231120000_staff_price_discount_default_deny.sql", import.meta.url), "utf8");
 const postgres = readFileSync(new URL("../supabase/tests/inventory_permissions_postgres.test.sql", import.meta.url), "utf8");
 const fixture = readFileSync(new URL("../supabase/tests/inventory_permissions_postgres_fixture.sql", import.meta.url), "utf8");
 
@@ -112,13 +113,15 @@ test("Reports navigation, viewing and export controls are independently gated", 
   assert.match(client, /get_current_branch_permissions/);
 });
 
-test("new module permissions do not inherit legacy branch create grants", () => {
-  assert.match(migration, /p_module in \('inventory','sales','purchases','expenses','supplier_payments','customer_payments','cash_register','reports'\)/);
-  assert.match(migration, /then jsonb_typeof\(bm\.permissions -> p_module\) = 'object'/);
-  assert.ok(migration.includes("'inventory', jsonb_build_object(") && migration.includes("'edit', false"));
-  assert.ok(migration.includes("'sales', jsonb_build_object(") && migration.includes("'discount', false"));
+test("legacy staff permissions cannot imply Inventory price edits or Sales discounts", () => {
+  assert.match(pricePermissionsMigration, /p_module in \\('inventory','sales','purchases','expenses','supplier_payments','customer_payments','cash_register','reports'\\)/);
+  assert.match(pricePermissionsMigration, /then jsonb_typeof\\(bm\\.permissions -> p_module\\) = 'object'/);
+  assert.ok(pricePermissionsMigration.includes("'inventory', jsonb_build_object(") && pricePermissionsMigration.includes("'edit', false"));
+  assert.ok(pricePermissionsMigration.includes("'sales', jsonb_build_object(") && pricePermissionsMigration.includes("'discount', false"));
   assert.match(postgres, /Legacy create permission leaked into a new staff module/);
   assert.match(postgres, /Legacy catalogue view and ordinary POS sale creation should remain available/);
+  assert.match(postgres, /Unexpected legacy staff product price edit after permission backfill/);
+  assert.match(postgres, /Unexpected legacy staff POS discount after permission backfill/);
 });
 
 const purchasesUi = readFileSync(new URL("../src/Purchases.jsx", import.meta.url), "utf8");
