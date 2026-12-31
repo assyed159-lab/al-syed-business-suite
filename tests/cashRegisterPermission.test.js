@@ -42,3 +42,20 @@ test("opening balance and daily closing remain business-admin-only UI features",
   assert.match(cash, /isAdmin && branchId \? getCashRegisterClosings/);
   assert.match(cash, /\{isAdmin && \(/);
 });
+
+test("Cash Register request and review RPCs enforce separate module grants on the server", async () => {
+  const migration = await source("../supabase/migrations/20261223110000_consolidated_staff_module_permissions.sql");
+  assert.match(migration, /case when p_transaction_type=''cash_in'' then ''request_cash_in'' else ''request_cash_out'' end/);
+  assert.match(migration, /case when p_status=''approved'' then ''approve'' else ''reject'' end/);
+  assert.match(migration, /Cash Register review permission required/);
+  assert.match(migration, /Cash Register request permission required/);
+});
+
+test("opening balance and daily closing are server-enforced Admin-only actions", async () => {
+  const opening = await source("../supabase/migrations/202612210010_cash_opening_balance.sql");
+  const closing = await source("../supabase/migrations/202612210011_cash_register_daily_closing.sql");
+  assert.match(opening, /if not public\.is_business_admin\(p_business_id\) then raise exception 'Only a business admin can record opening balances'/);
+  assert.match(closing, /if not public\.is_business_admin\(p_business_id\) then raise exception 'Only a business admin can close the register'/);
+  assert.match(opening, /revoke all on function public\.create_cash_opening_balance[\s\S]*?from public,anon/);
+  assert.match(closing, /revoke all on function public\.close_cash_register_day[\s\S]*?from public,anon/);
+});
