@@ -39,3 +39,9 @@ test("staff management warns owners not to share the unrestricted Admin login", 
   assert.match(staffUi, /Owner\/Admin login share na karein/);
   assert.match(staffUi, /Apply Discount/);
 });
+
+test("new staff can create fixed-price POS sales but cannot discount or edit product prices by default", async () => {
+  const staffUi = await source("../src/UserManagement.jsx");
+  assert.match(staffUi, /sales:\s*\{\s*create: true,\s*discount: false/);
+  assert.match(staffUi, /inventory:\s*\{\s*view: true,\s*create: false,\s*edit: false/);
+});
