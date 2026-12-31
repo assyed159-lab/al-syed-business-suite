@@ -6,6 +6,14 @@ insert into public.branches(id,business_id,name,is_active) values
  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Main',true);
 insert into public.products(id,business_id,branch_id,name,code,quantity)
  values ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Test Product','INV-001',10);
+
+create table public.product_categories (
+ id uuid primary key,
+ business_id uuid not null,
+ name text not null
+);
+insert into public.product_categories(id,business_id,name)
+ values ('70000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Test Category');
 insert into public.business_members(business_id,user_id,role)
  values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002','staff');
 insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions)
