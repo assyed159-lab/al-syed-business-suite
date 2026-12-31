@@ -50,3 +50,12 @@ test("staff Inventory actions are hidden and guarded by their separate permissio
  assert.ok(inventoryUi.includes("{canEditProducts && <button"));
 
 });
+
+test("category controls match the live business-admin-only category RLS policies",()=>{
+ assert.ok(appUi.includes("canManageCategories={isAdmin}"));
+ assert.ok(inventoryUi.includes("canManageCategories = false"));
+ assert.ok(inventoryUi.includes("if (!canManageCategories)"));
+ assert.ok(inventoryUi.includes("{canManageCategories && <form onSubmit={addCategory}"));
+ assert.ok(inventoryUi.includes("{canManageCategories && <button type=\"button\" onClick={() => editCategory(category)}"));
+ assert.ok(inventoryUi.includes("{canManageCategories && <button type=\"button\" onClick={() => deleteCategory(category)}"));
+});
