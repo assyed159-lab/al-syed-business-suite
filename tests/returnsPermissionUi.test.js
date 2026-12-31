@@ -9,6 +9,7 @@ test("App maps the three independent Sales lifecycle grants into Returns", async
   assert.match(app, /canCreateSalesReturn = isAdmin \|\| branchPermissions\.sales\?\.create_return === true/);
   assert.match(app, /canConfirmSalesRefundPayout = isAdmin \|\| branchPermissions\.sales\?\.confirm_refund_payout === true/);
   assert.match(app, /canCreateSalesExchange = isAdmin \|\| branchPermissions\.sales\?\.create_exchange === true/);
+  assert.ok(app.includes("<Returns key={branchPermissionContextKey}"));
   assert.ok(app.includes("canCreateReturn={canCreateSalesReturn}"));
   assert.ok(app.includes("canConfirmRefundPayout={canConfirmSalesRefundPayout}"));
   assert.ok(app.includes("canCreateExchange={canCreateSalesExchange}"));
