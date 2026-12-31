@@ -742,6 +742,36 @@ begin
      or not public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','sales','create','create') then
     raise exception 'Legacy catalogue view and ordinary POS sale creation should remain available after safe backfill';
   end if;
+
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  perform set_config('request.jwt.claim.role','authenticated',false);
+  begin
+    perform public.save_inventory_product(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001',
+      'Test Product','INV-001',null,null,
+      '70000000-0000-4000-8000-000000000001',50,1,5,0
+    );
+    raise exception 'Unexpected legacy staff product price edit after permission backfill';
+  exception when others then
+    if sqlerrm<>'Inventory edit permission required' then raise; end if;
+  end;
+
+  begin
+    perform public.commit_pos_sale(
+      '10000000-0000-4000-8000-000000000001',
+      gen_random_uuid(),
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000001',
+        'items',jsonb_build_array(jsonb_build_object('product_id','30000000-0000-4000-8000-000000000001','quantity',1)),
+        'manual_discount',1
+      )
+    );
+    raise exception 'Unexpected legacy staff POS discount after permission backfill';
+  exception when others then
+    if sqlerrm<>'Sales discount permission required' then raise; end if;
+  end;
 end;
 $new_module_default_deny$;
 
