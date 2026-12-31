@@ -77,6 +77,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, canC
   const [movementTo, setMovementTo] = useState("");
   const [movementSearch, setMovementSearch] = useState("");
   const [stockMovementVisible, setStockMovementVisible] = useState(200);
+  const inventoryLoadSequence = useRef(0);
 
   useEffect(() => {
     setStockMovementVisible(200);
@@ -122,6 +123,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, canC
   }
 
   async function refreshCloudInventory(showAlert = false) {
+    const requestId = ++inventoryLoadSequence.current;
     if (!branchId) {
       setProducts([]);
       setCategories([]);
@@ -134,6 +136,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, canC
     setInventoryError("");
     try {
       const result = await getCloudBranchInventory(branchId);
+      if (requestId !== inventoryLoadSequence.current) return false;
       setProducts(result.products);
       setCategories(result.categories);
       setStockMovements(result.stockMovements);
@@ -141,6 +144,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, canC
       if (showAlert) alert("Cloud inventory refreshed successfully!");
       return true;
     } catch (error) {
+      if (requestId !== inventoryLoadSequence.current) return false;
       setInventoryError(error?.message || "Cloud inventory load nahi ho saki.");
       setInventoryLoading(false);
       return false;
@@ -154,6 +158,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, canC
     window.addEventListener("purchaseUpdated", refreshAfterTransaction);
     window.addEventListener("returnsUpdated", refreshAfterTransaction);
     return () => {
+      inventoryLoadSequence.current += 1;
       window.removeEventListener("salesUpdated", refreshAfterTransaction);
       window.removeEventListener("purchaseUpdated", refreshAfterTransaction);
       window.removeEventListener("returnsUpdated", refreshAfterTransaction);
