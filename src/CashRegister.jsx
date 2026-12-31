@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { csvCell } from "./csvExportUtils.js";
 import {
   createCashRegisterRequest,
   getCashRegisterTransactions,
@@ -146,15 +147,11 @@ export default function CashRegister({ user, branchId = "" }) {
       ["Review Note", row => row.review_note || ""],
       ["Request ID", row => row.id || ""]
     ];
-    const escapeCsv = value => {
-      let text = String(value ?? "");
-      // Prevent spreadsheet formula execution from user-controlled CSV fields.
-      if (/^[\\s]*[=+@-]/.test(text)) text = "'" + text;
-      return /[",\\r\\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
-    };
+    // Use the shared, tested CSV sanitizer so leading spaces/control characters
+    // cannot hide spreadsheet formula prefixes in user-entered fields.
     const csv = [
-      columns.map(([label]) => escapeCsv(label)).join(","),
-      ...visibleRows.map(row => columns.map(([, getValue]) => escapeCsv(getValue(row))).join(","))
+      columns.map(([label]) => csvCell(label)).join(","),
+      ...visibleRows.map(row => columns.map(([, getValue]) => csvCell(getValue(row))).join(","))
     ].join("\r\n");
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
