@@ -216,7 +216,8 @@ begin
  if exists(select 1 from jsonb_each(coalesce(p_permissions,'{}'::jsonb)) e where e.key not in ('view','create','edit','delete','inventory','sales','purchases','expenses','supplier_payments','customer_payments','cash_register','reports')) then
   raise exception 'Invalid staff permission';
  end if;
- if jsonb_typeof(p_permissions->'reports') is not null and jsonb_typeof(p_permissions->'reports')<>'object' then raise exception 'Reports permissions must be an object'; end if; if exists(select 1 from jsonb_each(coalesce(p_permissions->'reports','{}'::jsonb)) e where e.key not in ('view','export') or jsonb_typeof(e.value)<>'boolean') then raise exception 'Invalid Reports permission'; end if;
+ if jsonb_typeof(p_permissions->'reports') is not null and jsonb_typeof(p_permissions->'reports')<>'object' then raise exception 'Reports permissions must be an object'; end if;
+ if exists(select 1 from jsonb_each(coalesce(p_permissions->'reports','{}'::jsonb)) e where e.key not in ('view','export') or jsonb_typeof(e.value)<>'boolean') then raise exception 'Invalid Reports permission'; end if;
  v_permissions:=coalesce(p_permissions,'{}'::jsonb);
  insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions)
  values(p_business_id,p_branch_id,p_user_id,p_role,v_permissions)
