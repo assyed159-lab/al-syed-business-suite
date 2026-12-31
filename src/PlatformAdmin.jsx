@@ -3,7 +3,7 @@ import {
   approvePlatformSubscriptionPayment,
   createCloudIdempotencyKey,
   getPlatformBusinesses,
-  getCurrentSession,
+  getCurrentUserId,
   getBusinessDeviceLicenses,
   revokeBusinessDeviceLicense,
   inviteBusinessOwner,
@@ -44,7 +44,7 @@ function readPendingPlatformPayment() {
   try {
     if (!window.sessionStorage) return null;
     const saved = JSON.parse(window.sessionStorage.getItem(PENDING_PLATFORM_PAYMENT_KEY) || "null");
-    const adminUserId = getCurrentSession()?.user?.id;
+    const adminUserId = getCurrentUserId();
     const payload = saved?.payload;
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     const valid = saved && uuid.test(String(saved.requestId || ""))
