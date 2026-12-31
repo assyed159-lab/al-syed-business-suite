@@ -661,6 +661,10 @@ begin
      or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','sales','discount','create') then
     raise exception 'Legacy create permission leaked into a new staff module';
   end if;
+  if not public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','inventory','view','view')
+     or not public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','sales','create','create') then
+    raise exception 'Legacy catalogue view and ordinary POS sale creation should remain available after safe backfill';
+  end if;
 end;
 $new_module_default_deny$;
 
