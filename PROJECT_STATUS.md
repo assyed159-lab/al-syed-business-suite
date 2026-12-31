@@ -2378,3 +2378,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Scanner acceptance confirms the POS camera control is hidden on desktop Chromium and visible on Pixel 7 mobile Chromium. Unit coverage includes Windows/macOS desktop even with mobile-emulation hints, iPadOS with macOS Client Hints and multi-touch, and Android. Mobile POS/Inventory scanning code paths remain preserved; laptop manual and USB/Bluetooth scanners remain available.
 - PR #269 remains Draft/open/unmerged. Branch head at this checkpoint is documentation-only commit `3d0834427e245c6e59a96b58de83f75323e7ca5c`; the exact scanner application/test commit above is fully green. No production deployment, migration, data, financial/stock/Auth/RLS/payment/subscription setting or paid resource was changed.
 - Release blockers remain: authenticated real Supabase staff login and shop acceptance for live POS stock/ledger, returns/refunds, Cash Register opening/closing and staff permissions. The current browser POS checkout uses mocked Auth/REST/RPC. Candidate migrations remain unapplied; offline checkout remains default-off. **Shop-ready is not declared.**
+
+
+## Cash Register daily closing input safeguards — 2026-12-31
+
+- Corrected the daily-closing form so physical cash count is visibly required, matching the existing server RPC rule. Any ledger payment method with a non-zero current balance is also marked required in the form.
+- Added client-side fail-closed validation for missing closing date, missing physical cash / active-account counts, negative or non-finite / excessive amounts, and duplicate closing dates already present in the loaded history. The server-side Admin-only RPC and unique branch/date constraint remain authoritative and unchanged.
+- Added focused helper tests for required counts, active ledger methods, duplicate date, invalid amounts and missing date. Local isolated Node execution: **5/5 new helper tests passed**. This is not a substitute for the full repository CI.
+- Implementation commits: helper `da0a2326f5c292b67fbef7776b1cb0b5f722601b`, Cash Register UI `5039616678435c8879fbf9a839622e2b176b1f9d`, regression tests `7c802ffe3cfa644a69071d07a358a64b11e41140`.
+- Exact-head PR workflows for test commit `7c802ffe...` have started; CI result is pending. PR #269 remains Draft/open/unmerged. No financial RPC, ledger semantics, production database, migration, live cash, payment, stock, Auth/RLS or deployment was changed.
