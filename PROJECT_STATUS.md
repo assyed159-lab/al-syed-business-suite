@@ -2314,3 +2314,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The same test runs on both desktop Chromium and Pixel 7 mobile Chromium. The first run caught a mobile-only issue in the test itself (it targeted the desktop-only Save button); the test now selects the visible desktop or mobile Save control. No application checkout logic was changed by this test addition.
 - Exact PR #269 application/test head `9e8308fd1403fd374bb731100a6830825184608f`: **16/16 workflows PASS; 0 failures; 0 pending**, including both browser projects and the combined ordered PostgreSQL migration rehearsal.
 - This is mocked Auth/REST/RPC browser acceptance, not a live Supabase staff account or real-money/production checkout. Real staff Auth, live POS stock/ledger acceptance, returns/refunds and Cash Register acceptance remain outstanding. PR #269 remains Draft/unmerged; no production change, feature enablement or paid resource was made. Shop-ready is not declared.
+
+
+## Cash Register CSV formula-injection hardening — 2026-12-31
+
+- Replaced the Cash Register's local CSV escaping with the shared `csvCell` sanitizer already covered by `tests/csvExportUtils.test.js`. This closes a discrepancy where whitespace/control-character-prefixed spreadsheet formulas could bypass the local check; the shared helper neutralizes formula prefixes after leading control/space characters and preserves finite numeric values.
+- Application change: `24b6ea4650a5eb7d4691ec9b8c6623d9bea5ad19` on the existing PR #269 integration branch. No new PR/branch created; no ledger, payment, cash, stock, database or production setting changed.
+- Exact-head PR workflow matrix has started (16 workflows); all 16 were queued/in progress at the first check, with no failures reported. Do not mark this change verified until the exact-head workflows complete.
