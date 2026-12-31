@@ -37,8 +37,18 @@ jobs:
         uses: actions/checkout@v4
       - name: Generate canonical POS RPC fixture from current migration source
         run: node supabase/tests/prepare_pos_tax_rpc_fixture.mjs
-      - name: Prepare disposable canonical POS database fixture
+      - name: Prepare disposable production-shaped POS and customer schema
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_full_rpc_fixture.sql
+      - name: Apply Customer Store Credit module permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612260001_customer_store_credit_module_permissions.sql
+      - name: Apply Customer financial visibility migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261228120000_customer_financial_visibility.sql
+      - name: Apply POS tax and split tender foundation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261229130000_pos_tax_split_tender_foundation.sql
+      - name: Apply tax-aware return and exchange accounting
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261229130001_pos_tax_return_exchange_accounting.sql
+      - name: Verify ordered POS tax migration schema and RPC rewrites
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/pos_tax_split_tender_migration.test.sql
       - name: Apply candidate offline replay guard migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230120000_offline_pos_reconciliation_rpc.sql
       - name: Apply final staff price and discount default-deny migration
