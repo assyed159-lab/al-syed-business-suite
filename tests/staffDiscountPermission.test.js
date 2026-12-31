@@ -33,3 +33,9 @@ test("database migration enforces server-side discount permission, not only UI h
   assert.match(migration, /v_discount > 0 and not public\.has_branch_module_access/);
   assert.match(migration, /Sales discount permission required/);
 });
+
+test("staff management warns owners not to share the unrestricted Admin login", async () => {
+  const staffUi = await source("../src/UserManagement.jsx");
+  assert.match(staffUi, /Owner\/Admin login share na karein/);
+  assert.match(staffUi, /Apply Discount/);
+});
