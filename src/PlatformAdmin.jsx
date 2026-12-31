@@ -3,6 +3,7 @@ import {
   approvePlatformSubscriptionPayment,
   createCloudIdempotencyKey,
   getPlatformBusinesses,
+  getCurrentSession,
   getBusinessDeviceLicenses,
   revokeBusinessDeviceLicense,
   inviteBusinessOwner,
@@ -34,6 +35,51 @@ function dateLabel(value) {
   if (!value) return "Not set";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "Not set" : date.toLocaleDateString("en-PK");
+}
+
+const PENDING_PLATFORM_PAYMENT_KEY = "alsyed_suite_pending_platform_payment";
+
+function readPendingPlatformPayment() {
+  if (typeof window === "undefined" || !window.sessionStorage) return null;
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(PENDING_PLATFORM_PAYMENT_KEY) || "null");
+    const adminUserId = getCurrentSession()?.user?.id;
+    const payload = saved?.payload;
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const valid = saved && uuid.test(String(saved.requestId || ""))
+      && typeof adminUserId === "string" && saved.adminUserId === adminUserId
+      && payload && uuid.test(String(payload.businessId || ""))
+      && ["basic", "pro"].includes(payload.planCode)
+      && typeof payload.amountPkr === "number" && Number.isFinite(payload.amountPkr)
+      && payload.amountPkr > 0
+      && ["cash", "jazzcash", "easypaisa", "bank_transfer"].includes(payload.paymentMethod)
+      && (payload.paymentReference === null || typeof payload.paymentReference === "string")
+      && Number.isInteger(payload.durationDays) && payload.durationDays >= 1 && payload.durationDays <= 3650;
+    if (!valid) {
+      window.sessionStorage.removeItem(PENDING_PLATFORM_PAYMENT_KEY);
+      return null;
+    }
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+function persistPendingPlatformPayment(snapshot) {
+  try {
+    window.sessionStorage.setItem(PENDING_PLATFORM_PAYMENT_KEY, JSON.stringify(snapshot));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearPendingPlatformPayment() {
+  try {
+    window.sessionStorage.removeItem(PENDING_PLATFORM_PAYMENT_KEY);
+  } catch {
+    // Keep the UI's in-memory idempotency snapshot even if storage is unavailable.
+  }
 }
 
 function DeviceManagement({ businessId, deviceLimit, online }) {
@@ -154,21 +200,22 @@ export default function PlatformAdmin({ online = true }) {
   const [existingOwnerError, setExistingOwnerError] = useState("");
   const [existingOwnerSuccess, setExistingOwnerSuccess] = useState("");
 
+  const [restoredPayment] = useState(readPendingPlatformPayment);
   const [businesses, setBusinesses] = useState([]);
   const [businessLoading, setBusinessLoading] = useState(false);
   const [businessError, setBusinessError] = useState("");
-  const [selectedBusinessId, setSelectedBusinessId] = useState("");
-  const [planCode, setPlanCode] = useState("basic");
-  const [amountPkr, setAmountPkr] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("cash");
-  const [paymentReference, setPaymentReference] = useState("");
-  const [durationDays, setDurationDays] = useState("30");
+  const [selectedBusinessId, setSelectedBusinessId] = useState(restoredPayment?.payload?.businessId || "");
+  const [planCode, setPlanCode] = useState(restoredPayment?.payload?.planCode || "basic");
+  const [amountPkr, setAmountPkr] = useState(restoredPayment ? String(restoredPayment.payload.amountPkr) : "");
+  const [paymentMethod, setPaymentMethod] = useState(restoredPayment?.payload?.paymentMethod || "cash");
+  const [paymentReference, setPaymentReference] = useState(restoredPayment?.payload?.paymentReference || "");
+  const [durationDays, setDurationDays] = useState(restoredPayment ? String(restoredPayment.payload.durationDays) : "30");
   const [paymentBusy, setPaymentBusy] = useState(false);
-  const [paymentError, setPaymentError] = useState("");
+  const [paymentError, setPaymentError] = useState(restoredPayment ? "Pichli payment approval ka result confirm nahi hua. Neeche wahi request safely retry kar sakte hain." : "");
   const [paymentSuccess, setPaymentSuccess] = useState("");
-  const [paymentRequestId, setPaymentRequestId] = useState("");
-  const [paymentRequestPayload, setPaymentRequestPayload] = useState(null);
-  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [paymentRequestId, setPaymentRequestId] = useState(restoredPayment?.requestId || "");
+  const [paymentRequestPayload, setPaymentRequestPayload] = useState(restoredPayment?.payload || null);
+  const [paymentConfirmed, setPaymentConfirmed] = useState(Boolean(restoredPayment));
   const [shopStatusBusy, setShopStatusBusy] = useState(false);
   const [shopStatusError, setShopStatusError] = useState("");
   const [shopStatusNotice, setShopStatusNotice] = useState("");
@@ -183,7 +230,9 @@ export default function PlatformAdmin({ online = true }) {
       const rows = await getPlatformBusinesses();
       if (requestId !== businessLoadSequence.current) return false;
       setBusinesses(rows);
-      setSelectedBusinessId(current => rows.some(row => row.id === current) ? current : (rows[0]?.id || ""));
+      setSelectedBusinessId(current => paymentRequestId
+        ? (current || paymentRequestPayload?.businessId || "")
+        : (rows.some(row => row.id === current) ? current : (rows[0]?.id || "")));
       return true;
     } catch (error) {
       if (requestId !== businessLoadSequence.current) return false;
@@ -301,9 +350,14 @@ export default function PlatformAdmin({ online = true }) {
         planCode,
         amountPkr: Number(amountPkr),
         paymentMethod,
-        paymentReference,
+        paymentReference: paymentReference.trim() || null,
         durationDays: Number(durationDays),
       };
+      const adminUserId = getCurrentSession()?.user?.id;
+      if (!adminUserId) throw new Error("Trusted admin session verify nahi ho saki.");
+      if (!paymentRequestId && !persistPendingPlatformPayment({ requestId, adminUserId, payload: requestPayload })) {
+        throw new Error("Safe retry ke liye browser session storage available nahi. Storage allow karke dobara try karein.");
+      }
       setPaymentRequestId(requestId);
       setPaymentRequestPayload(requestPayload);
       const result = await approvePlatformSubscriptionPayment({ requestId, ...requestPayload });
@@ -311,6 +365,7 @@ export default function PlatformAdmin({ online = true }) {
       setPaymentSuccess(
         `Payment approved. Reference ID: ${result.paymentId || "saved"} · Active until: ${dateLabel(expiry)}`
       );
+      clearPendingPlatformPayment();
       setPaymentRequestId("");
       setPaymentRequestPayload(null);
       setPaymentConfirmed(false);
