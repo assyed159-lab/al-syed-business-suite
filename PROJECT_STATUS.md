@@ -2102,3 +2102,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - Follow-up regression test file was corrected and expanded to cover the exact frozen payment payload retry; latest test-file commits: `0af483a4062317e47c2f93fac359e07eeb1d0def` and `75b18210ca37af7a88e18627a44487ec0bcc11a9`. Current PR head is `75b18210ca37af7a88e18627a44487ec0bcc11a9`; 12 workflow runs are queued and no result is claimed yet.
+
+
+## Super Admin / owner subscription branch — exact-head verification — 2026-12-31
+
+- Exact tested PR #266 head: `df1a8e8f4148413be4a12ae87be6636f19538925`.
+- GitHub Actions: **13/13 checks PASS; 0 failures; 0 pending**. This includes build, owner registration/trial PostgreSQL, owner invitation guard, subscription status UI, Owner Admin Edge Function, device-related dependent checks, inventory permissions, branch financial RLS, support-ticket RLS, voucher expiry, stock transfers and cloud backup.
+- The verified head includes the shop-directory/device refresh isolation and frozen idempotent manual-payment retry payload changes. No payment was recorded and no shop was provisioned by this verification.
+- PR #266 remains Draft/unmerged. Production migration, trusted platform-admin claim, Edge Functions, `DEVICE_TOKEN_SECRET`, owner invitation redirect and live subscription/payment activation remain untouched pending isolated full-baseline release review and explicit owner approval.
