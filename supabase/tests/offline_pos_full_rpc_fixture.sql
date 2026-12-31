@@ -141,11 +141,13 @@ returns boolean language sql stable security definer set search_path = '' as $fn
 $fn$;
 
 create or replace function public.has_branch_module_access(
-  p_business_id uuid, p_branch_id uuid, p_module text, p_permission text, p_action text
+  p_business_id uuid, p_branch_id uuid, p_module text,
+  p_action text, p_legacy_action text default null
 )
 returns boolean language sql stable security definer set search_path = '' as $fn$
   select auth.uid() is not null
-    and p_module = 'sales' and p_permission = 'create' and p_action = 'create'
+    and p_module = 'sales' and p_action = 'create'
+    and coalesce(p_legacy_action,'create') = 'create'
     and exists (
       select 1 from public.business_admins a
       join public.branches b on b.business_id = a.business_id
