@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getCloudBranchSales,
   getCloudBranchSalesReturns,
@@ -338,6 +338,8 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   const [showSettings, setShowSettings] = useState(false);
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [businessSettingsStatus, setBusinessSettingsStatus] = useState("loading");
+  const salesLoadSequence = useRef(0);
+  const settingsLoadSequence = useRef(0);
 
   const [settings, setSettings] = useState(() =>
     readSettings(INVOICE_SETTINGS_KEY, defaults)
@@ -348,8 +350,12 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   );
 
   const loadSales = async () => {
+    const requestId = ++salesLoadSequence.current;
     if (!branchId) {
       setSales([]);
+      setReturns([]);
+      setExchanges([]);
+      setStoreCredits([]);
       setCloudStatus("error");
       return;
     }
@@ -361,12 +367,14 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
         getCloudBranchSalesExchanges(branchId),
         getCloudBranchStoreCredits(branchId)
       ]);
+      if (requestId !== salesLoadSequence.current) return;
       setSales(Array.isArray(saved) ? saved : []);
       setReturns(Array.isArray(cloudReturns) ? cloudReturns : []);
       setExchanges(Array.isArray(cloudExchanges) ? cloudExchanges : []);
       setStoreCredits(Array.isArray(cloudCredits) ? cloudCredits : []);
       setCloudStatus("ready");
     } catch (error) {
+      if (requestId !== salesLoadSequence.current) return;
       setSales([]);
       setReturns([]);
       setExchanges([]);
@@ -377,6 +385,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   };
 
   const loadBusinessSettings = async () => {
+    const requestId = ++settingsLoadSequence.current;
     const session = getCloudSessionContext();
     if (!session.online) {
       setBusiness(readSettings(BUSINESS_SETTINGS_KEY, businessDefaults));
@@ -387,6 +396,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     setBusinessSettingsStatus("loading");
     try {
       const saved = await getCloudBusinessSettings();
+      if (requestId !== settingsLoadSequence.current) return;
       if (!saved) {
         setBusiness(readSettings(BUSINESS_SETTINGS_KEY, businessDefaults));
         setBusinessSettingsStatus("missing");
@@ -410,6 +420,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
       localStorage.setItem(BUSINESS_SETTINGS_KEY, JSON.stringify(next));
       setBusinessSettingsStatus("ready");
     } catch (error) {
+      if (requestId !== settingsLoadSequence.current) return;
       console.error("Cloud business settings load failed:", error);
       setBusiness(readSettings(BUSINESS_SETTINGS_KEY, businessDefaults));
       setBusinessSettingsStatus("error");
@@ -428,6 +439,8 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     window.addEventListener("businessSettingsUpdated", refreshSettings);
 
     return () => {
+      salesLoadSequence.current += 1;
+      settingsLoadSequence.current += 1;
       window.removeEventListener("salesUpdated", refresh);
       window.removeEventListener("storage", refresh);
       window.removeEventListener("businessSettingsUpdated", refreshSettings);
