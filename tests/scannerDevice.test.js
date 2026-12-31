@@ -36,6 +36,12 @@ test("iPadOS touch devices and Android mobile platform keep camera scanning", ()
     maxTouchPoints: 5
   }), true);
   assert.equal(isMobileScannerDevice({
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)",
+    userAgentData: { mobile: true, platform: "macOS" },
+    platform: "MacIntel",
+    maxTouchPoints: 5
+  }), true);
+  assert.equal(isMobileScannerDevice({
     userAgent: "Mozilla/5.0 (Linux; Android 14)",
     userAgentData: { mobile: true, platform: "Android" },
     platform: "Linux armv8l"
