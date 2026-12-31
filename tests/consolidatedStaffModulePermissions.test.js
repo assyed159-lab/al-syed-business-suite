@@ -145,3 +145,17 @@ test("financial write forms and payment actions are gated by their own grants", 
   assert.match(customersUi, /if \(!canCreatePayment\) return window\.alert/);
   assert.match(customersUi, /\{canCreatePayment && Number\(sale\.remaining \|\| 0\)/);
 });
+
+test("partial nested staff permission objects preserve safe legacy access without granting sensitive actions", () => {
+  assert.match(pricePermissionsMigration, /jsonb_build_object\([\s\S]*?'inventory',[\s\S]*?'sales',[\s\S]*?\) \|\| case/);
+  assert.match(pricePermissionsMigration, /bm\.permissions #>> '\{inventory,view\}'/);
+  assert.match(pricePermissionsMigration, /bm\.permissions #>> '\{sales,create\}'/);
+  assert.match(pricePermissionsMigration, /'edit', false/);
+  assert.match(pricePermissionsMigration, /'discount', false/);
+  assert.match(fixture, /"inventory":\{"adjust_stock":true\},"sales":\{"discount":false\}/);
+  const postgres = readFileSync(new URL("../supabase/tests/staff_price_discount_partial_permissions.test.sql", import.meta.url), "utf8");
+  assert.match(postgres, /Legacy catalogue view was lost/);
+  assert.match(postgres, /Existing explicit inventory\.adjust_stock grant was not preserved/);
+  assert.match(postgres, /Legacy POS create was lost/);
+  assert.match(postgres, /Sales discount was granted/);
+});
