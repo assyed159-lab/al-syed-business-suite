@@ -2330,3 +2330,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Application fix: `24b6ea4650a5eb7d4691ec9b8c6623d9bea5ad19`; regression test: `565caa11e73b441132c3bc977b19da4e35df66cf`.
 - Exact test-head CI matrix has started: 16 workflows queued/in progress, 0 failures reported at checkpoint. Do not call the test head green until all 16 complete successfully.
 - No financial/ledger semantics, production schema, data, auth, permissions, stock, payments, or production deployment changed. PR #269 remains Draft.
+
+## Returns workspace async-load safety — 2026-12-31
+
+- Returns now invalidates any in-flight cloud read when its branch workspace unmounts or changes. This prevents a delayed response from an old branch workspace from attempting to update retired component state after a branch/user context switch.
+- Added a focused regression test for the cleanup invalidation. Existing request-sequence checks continue to prevent older overlapping refreshes from overwriting newer results.
+- Source commit: `b594d6b0db0b4ed77ddf1ffc732713ade46e82c4`; regression-test commit: `16f2eba151901a96931b4d7a1442ab1cb400536b`. Exact-head CI is pending; this is a client lifecycle safety fix only. No financial calculations, RPC behavior, production data, migrations, permissions or deployments changed.
