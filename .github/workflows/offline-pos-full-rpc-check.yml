@@ -41,5 +41,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_full_rpc_fixture.sql
       - name: Apply candidate offline replay guard migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230120000_offline_pos_reconciliation_rpc.sql
+      - name: Apply final staff price and discount default-deny migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261231120000_staff_price_discount_default_deny.sql
       - name: Run offline replay against the canonical atomic POS RPC
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_full_rpc.test.sql
