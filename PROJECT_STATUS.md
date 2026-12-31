@@ -2036,3 +2036,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - This is a browser smoke/entry-flow harness, not full authenticated POS acceptance. It does not submit credentials, create transactions, alter inventory, or activate offline checkout.
 - Exact-head browser workflow result is pending; do not mark browser acceptance complete until the new workflow actually runs and passes on the latest branch head.
 - Existing 15/15 code/DB/Edge workflow checkpoint remains the last completed matrix. PR #269 remains Draft/unmerged; candidate migrations and offline checkout remain production-disabled. No production database, Auth/RLS, sales, inventory, stock, payments, subscriptions, secrets or paid services were changed.
+
+
+- Harness isolation correction: Playwright specs live in top-level `browser-tests/`, outside the existing Node `tests/` tree, so the existing `npm test` discovery does not accidentally execute Playwright specs with the Node test runner.
+- Playwright remains a dev-only dependency. The app's production dependency graph and feature flags are unchanged.
