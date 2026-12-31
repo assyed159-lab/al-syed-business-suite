@@ -4,29 +4,35 @@ begin;
 -- removing ambiguous fallback for Inventory and Sales. Preserve catalogue
 -- visibility and ordinary POS sale creation; keep price edits and discounts
 -- denied unless the owner explicitly grants the nested permission.
+-- Merge safe legacy defaults into both missing and partial nested objects.
+-- Existing nested values always win, so an explicit false remains a denial and
+-- an explicit true grant is preserved. Root-level grants only seed catalogue
+-- view and ordinary POS create; they never imply price edits or discounts.
 update public.branch_memberships bm
 set permissions = coalesce(bm.permissions, '{}'::jsonb) || jsonb_build_object(
-  'inventory', jsonb_build_object(
-    'view', coalesce(bm.permissions ->> 'view', 'false') = 'true',
+  'inventory',
+  jsonb_build_object(
+    'view', coalesce(bm.permissions #>> '{inventory,view}', bm.permissions ->> 'view', 'false') = 'true',
     'create', false,
     'edit', false,
     'delete', false,
     'adjust_stock', false
-  )
-)
-where jsonb_typeof(coalesce(bm.permissions, '{}'::jsonb) -> 'inventory') is distinct from 'object';
-
-update public.branch_memberships bm
-set permissions = coalesce(bm.permissions, '{}'::jsonb) || jsonb_build_object(
-  'sales', jsonb_build_object(
-    'create', coalesce(bm.permissions ->> 'create', 'false') = 'true',
+  ) || case
+    when jsonb_typeof(bm.permissions -> 'inventory') = 'object' then bm.permissions -> 'inventory'
+    else '{}'::jsonb
+  end,
+  'sales',
+  jsonb_build_object(
+    'create', coalesce(bm.permissions #>> '{sales,create}', bm.permissions ->> 'create', 'false') = 'true',
     'discount', false,
     'create_return', false,
     'confirm_refund_payout', false,
     'create_exchange', false
-  )
-)
-where jsonb_typeof(coalesce(bm.permissions, '{}'::jsonb) -> 'sales') is distinct from 'object';
+  ) || case
+    when jsonb_typeof(bm.permissions -> 'sales') = 'object' then bm.permissions -> 'sales'
+    else '{}'::jsonb
+  end
+);
 
 -- Inventory and Sales require explicit nested module grants. A legacy root
 -- "edit" or "create" flag must never imply inventory price editing or POS
