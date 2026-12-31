@@ -2132,3 +2132,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Fix commit: `9cfece36e369b244b7ce738b9264f68f015de014`. Exact-head CI must rerun before declaring the branch green.
 - The previous head `e49b7739204809b7508a44f5ed5497d10730f18f` had 4 workflows fail for this same single assertion (392/393 Node tests passed); its PostgreSQL-specific jobs and other independent workflows passed. The fix is intended to clear the common Node-suite failure, but is not yet verified.
 - PR #266 remains Draft/unmerged. No production Auth, migrations, Edge Functions, secrets, subscriptions, payments, business data or paid resources were changed.
+
+
+## Owner subscription retry fix — exact-head CI passed — 2026-12-31
+
+- Exact application/test commit `9cfece36e369b244b7ce738b9264f68f015de014`: **12/12 GitHub Actions workflows PASS; 0 failures**. The corrected page-reload recovery assertion now passes in the full regression suite, and the build, owner registration/trial PostgreSQL, Owner Admin Edge Function, subscription UI, backup, stock transfer, inventory permissions, branch/business/support RLS, voucher expiry and offline reconciliation workflows all passed.
+- The only application/test change since the previous failing head was the test assertion: it now checks the actual lazy state initializer `useState(restoredPayment?.requestId || "")`. No payment implementation changed in this fix.
+- Documentation checkpoint commit: `5f07660bed18c98251752028a8e30a08c071ecf0`; no application code changed after the tested commit.
+- Read-only production schema reconciliation reconfirmed 51 migrations applied through `20261224104622`. The core business/group/membership/branch/settings tables required by the owner-provisioning functions exist with the expected key columns. The new subscription, payment, invitation-audit, provisioning-audit and device-licensing tables do not yet exist; POS tax columns are also absent. This is expected candidate-schema drift, not permission to apply the migrations.
+- The ordered candidate migration chain is additive and creates the subscription baseline before payment approval, entitlement enforcement, device licensing, shop-status controls and existing-owner provisioning. It still needs a disposable full-baseline migration run and final Auth/Edge integration; no production migration was applied.
+- PR #266 remains Draft/unmerged. No production Auth, secrets, Edge Functions, payments, subscriptions, shop statuses, operational data or paid resources were changed.
