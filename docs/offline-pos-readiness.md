@@ -42,3 +42,6 @@ Scope: current-main offline replay candidate, schema-v2 hardening and POS tax in
 ## Recovery panel correction — 2026-12-31
 
 The recovery panel now queries only pending, syncing and conflict rows. Previously it could include already synced rows while describing the list as unconfirmed, which could mislead staff and add confirmed transactions to the recovery export. Conflict rows also display their stored safe server error reason. The stock-reservation lookup continues to include all statuses and explicitly ignores synced rows. Regression coverage: `tests/offlineRecoveryUi.test.js`.
+
+
+The recovery panel also reflects the actual feature-flag state: when offline checkout is disabled (the current safe default), it explicitly says automatic replay is disabled pending server rollout and shop acceptance instead of promising automatic replay.
