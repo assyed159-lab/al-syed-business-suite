@@ -656,7 +656,9 @@ begin
      or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','expenses','create','create')
      or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','supplier_payments','create','create')
      or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','customer_payments','create','create')
-     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','cash_register','request_cash_in','create') then
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','cash_register','request_cash_in','create')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','inventory','edit','edit')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','sales','discount','create') then
     raise exception 'Legacy create permission leaked into a new staff module';
   end if;
 end;
