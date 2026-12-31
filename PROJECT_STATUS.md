@@ -2142,3 +2142,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Read-only production schema reconciliation reconfirmed 51 migrations applied through `20261224104622`. The core business/group/membership/branch/settings tables required by the owner-provisioning functions exist with the expected key columns. The new subscription, payment, invitation-audit, provisioning-audit and device-licensing tables do not yet exist; POS tax columns are also absent. This is expected candidate-schema drift, not permission to apply the migrations.
 - The ordered candidate migration chain is additive and creates the subscription baseline before payment approval, entitlement enforcement, device licensing, shop-status controls and existing-owner provisioning. It still needs a disposable full-baseline migration run and final Auth/Edge integration; no production migration was applied.
 - PR #266 remains Draft/unmerged. No production Auth, secrets, Edge Functions, payments, subscriptions, shop statuses, operational data or paid resources were changed.
+
+
+## Additional production membership-read security finding — 2026-12-31
+
+- Read-only production privilege audit found `authenticated` currently has SELECT privilege on `business_members` and `business_group_members`, while row-level security is disabled on both tables. The app's normal lookup filters by the signed-in `user_id`, but that client-supplied filter is not an authorization boundary; a signed-in user could query other membership rows through the Data API.
+- This is a pre-existing live-schema exposure, not caused by the owner-payment retry change. No production grants, RLS policies or data were modified.
+- Added to the security release checklist: review all app dependencies and design a tested self-membership/admin-scoped read policy or narrow SECURITY DEFINER lookup before production hardening. Do not blindly enable RLS because branch/staff management and owner subscription policy lookups depend on membership reads.
