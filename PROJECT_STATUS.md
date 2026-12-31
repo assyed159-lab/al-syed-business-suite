@@ -2352,3 +2352,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added focused regression tests for both handler guards and the read invalidation.
 - Implementation commit: `cab82752644fcb01cd64676c6ab85b41e477711c`; regression test commit: `08a2c07fc57088b8d3b92b5ace27457d21de5c1d`.
 - Exact-head CI has not yet returned for this newest test commit. These changes are implementation progress, not a green-check claim. No production database, ledger, cash, payment, stock, Auth, subscription or deployment was changed.
+
+
+## Cash Register safety verification — exact test-head result — 2026-12-31
+
+- The Cash Register Admin handler guards, workspace unmount read invalidation, and shared CSV formula-injection sanitizer regression tests are included in test commit `08a2c07fc57088b8d3b92b5ace27457d21de5c1d`.
+- Exact test-commit workflow matrix: **16/16 GitHub Actions workflows completed successfully; 0 failures; 0 pending**. This includes application build, desktop Chromium and Pixel 7 mobile Chromium browser acceptance, Inventory Permission PostgreSQL integration, Cloud Stock Transfer, offline POS RPC/reconciliation/privacy, POS tax/split tender, Store Credit, branch/business/support RLS, voucher expiry, backup export and customer financial-visibility Edge Function checks.
+- The PR branch's current head is documentation-only commit `b70112719e10e078dcd3934a9f20ed596bb1acf1`; no application code changed after the fully tested `08a2c07...` commit. PR #269 remains open, Draft and unmerged; GitHub reports it mergeable.
+- Browser tests include synthetic staff POS checkout, not real Supabase account/ledger acceptance. Real staff login, real-shop cash requests/approval, opening balance and daily closing acceptance remain outstanding. No production migration, ledger, cash, payment, stock, Auth/RLS, subscription, secret or deployment was changed. Offline checkout remains disabled by default. Shop-ready is not declared.
