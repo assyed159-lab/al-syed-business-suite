@@ -365,7 +365,9 @@ export default function PlatformAdmin({ online = true }) {
       const result = await approvePlatformSubscriptionPayment({ requestId, ...requestPayload });
       const expiry = result?.subscription?.current_period_ends_at;
       setPaymentSuccess(
-        `Payment approved. Reference ID: ${result.paymentId || "saved"} · Active until: ${dateLabel(expiry)}`
+        result?.subscription?.status === "suspended"
+          ? `Payment recorded. Reference ID: ${result.paymentId || "saved"} · Paid until: ${dateLabel(expiry)}. Shop remains suspended; use the separate Reactivate control after review.`
+          : `Payment approved. Reference ID: ${result.paymentId || "saved"} · Active until: ${dateLabel(expiry)}`
       );
       clearPendingPlatformPayment();
       setPaymentRequestId("");
