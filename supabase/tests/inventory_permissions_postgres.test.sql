@@ -652,6 +652,31 @@ begin
   set permissions='{"view":true,"create":true,"edit":true,"delete":false}'::jsonb
   where branch_id='20000000-0000-4000-8000-000000000001'
     and user_id='40000000-0000-4000-8000-000000000002';
+
+  -- Exercise the migration's idempotent legacy-permission backfill.
+  update public.branch_memberships bm
+  set permissions = coalesce(bm.permissions, '{}'::jsonb) || jsonb_build_object(
+    'inventory', jsonb_build_object(
+      'view', coalesce(bm.permissions ->> 'view', 'false') = 'true',
+      'create', false, 'edit', false, 'delete', false, 'adjust_stock', false
+    )
+  )
+  where branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002'
+    and jsonb_typeof(coalesce(bm.permissions, '{}'::jsonb) -> 'inventory') is distinct from 'object';
+
+  update public.branch_memberships bm
+  set permissions = coalesce(bm.permissions, '{}'::jsonb) || jsonb_build_object(
+    'sales', jsonb_build_object(
+      'create', coalesce(bm.permissions ->> 'create', 'false') = 'true',
+      'discount', false, 'create_return', false,
+      'confirm_refund_payout', false, 'create_exchange', false
+    )
+  )
+  where branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002'
+    and jsonb_typeof(coalesce(bm.permissions, '{}'::jsonb) -> 'sales') is distinct from 'object';
+
   if public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','purchases','create','create')
      or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','expenses','create','create')
      or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','supplier_payments','create','create')
