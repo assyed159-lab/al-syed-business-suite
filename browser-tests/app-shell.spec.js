@@ -60,26 +60,50 @@ const staffBranchId = "72000000-0000-4000-8000-000000000001";
 const staffUserId = "73000000-0000-4000-8000-000000000001";
 
 async function mockStaffLogin(page, { activeBranch = true } = {}) {
-  await page.route("**/auth/v1/token**", route => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({
-      access_token: "synthetic-staff-access-token",
-      refresh_token: "synthetic-staff-refresh-token",
-      expires_in: 3600,
-      token_type: "bearer",
-      user: {
-        id: staffUserId,
-        email: "staff@example.test",
-        app_metadata: {},
-        user_metadata: {}
-      }
-    })
-  }));
+  const corsHeaders = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "apikey, authorization, content-type, x-client-info, prefer, range",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Max-Age": "86400"
+  };
 
-  await page.route("**/auth/v1/logout", route => route.fulfill({ status: 204, body: "" }));
+  await page.route("**/auth/v1/**", async route => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+    }
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith("/token")) {
+      return route.fulfill({
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          access_token: "synthetic-staff-access-token",
+          refresh_token: "synthetic-staff-refresh-token",
+          expires_in: 3600,
+          token_type: "bearer",
+          user: {
+            id: staffUserId,
+            email: "staff@example.test",
+            app_metadata: {},
+            user_metadata: {}
+          }
+        })
+      });
+    }
+    if (path.endsWith("/logout")) {
+      return route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+    }
+    return route.fulfill({ status: 404, headers: corsHeaders, body: "" });
+  });
+
   await page.route("**/rest/v1/**", async route => {
-    const path = new URL(route.request().url()).pathname;
+    const request = route.request();
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+    }
+
+    const path = new URL(request.url()).pathname;
     let result = [];
 
     if (path.endsWith("/business_members")) {
@@ -107,9 +131,9 @@ async function mockStaffLogin(page, { activeBranch = true } = {}) {
       };
     }
 
-    await route.fulfill({
+    return route.fulfill({
       status: 200,
-      contentType: "application/json",
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
       body: JSON.stringify(result)
     });
   });
