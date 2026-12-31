@@ -2009,3 +2009,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Reviewed the prior failed exact-head workflow logs. The shared failure in the build, POS tax, stock-transfer and backup workflows was the same regression assertion: the JavaScript regex escaped the backslash rather than the literal question mark in the feature-flag conditional.
 - Corrected the assertion to match the actual `OFFLINE_POS_CHECKOUT_ENABLED ? "Offline sale queue is enabled"` source expression. This is a test correction; it does not change checkout behavior.
 - New exact-head workflow matrix is pending. Do not count this fix as passed until the full matrix completes.
+
+
+## PR #269 latest exact-head verification — 2026-12-31
+
+- Exact candidate head `04694da66f20802e49e8fed122bab3899fb67860`: **15/15 GitHub Actions workflows completed successfully; 0 failures**. The matrix includes application build, POS tax/split tender, PostgreSQL tax migration, offline atomic RPC, reconciliation, snapshot privacy, Inventory permission integration, Store Credit, stock transfer, backup, voucher expiry and financial/RLS checks.
+- Fixed the Inventory UI regression test to match the guarded create-product condition `!editingProductId && !canCreateProducts`; this was a stale assertion, not a production code failure.
+- Final category permission review confirmed category create/rename/delete are Admin-only under live `product_categories` RLS. The candidate UI and handlers now match that policy and have a regression assertion.
+- PR #269 remains Draft/unmerged and 0 commits behind main. Candidate migrations/RPC and offline feature flag remain undeployed/disabled. No production database, Auth/RLS, sales, stock, cash, customer credit, payment, subscription, secret or paid resource was changed.
+- Browser/shop acceptance remains outstanding, including staff individual-login permission checks and online POS/returns/cash-register workflows. Offline checkout remains default-off. Shop-ready status is **not declared**.
