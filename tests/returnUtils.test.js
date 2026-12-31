@@ -146,3 +146,21 @@ test("return settlement rejects internally inconsistent invoice balances", () =>
     assert.equal(calculateReturnSettlement(sale, 10).ok, false);
   }
 });
+
+test("later partial returns do not subtract original checkout change twice", () => {
+  const firstReturn = calculateReturnSettlement(
+    { total: 800, received: 500, remaining: 300, change: 200 },
+    400
+  );
+  assert.equal(firstReturn.ok, true);
+  assert.equal(firstReturn.refundAmount, 100);
+  // The return RPC has reduced sales.received to 200 after the first payout.
+  const secondReturn = calculateReturnSettlement(
+    { total: 400, received: 200, remaining: 0, change: 200 },
+    100,
+    { hasPriorReturns: true }
+  );
+  assert.equal(secondReturn.ok, true);
+  assert.equal(secondReturn.refundAmount, 100);
+  assert.equal(secondReturn.receivedAfterRefund, 100);
+});
