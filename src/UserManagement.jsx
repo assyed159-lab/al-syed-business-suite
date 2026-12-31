@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getBranchMemberships, saveBranchMembership, inviteBranchStaff } from "./supabase.js";
 import { Users, UserPlus, RefreshCw, UserCheck, UserX } from "lucide-react";
 
@@ -65,21 +65,29 @@ export default function UserManagement({ branches = [], selectedBranchId = "" })
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudMessage, setCloudMessage] = useState("");
   const [cloudError, setCloudError] = useState("");
+  const assignmentLoadSequence = useRef(0);
 
   async function loadCloudAssignments(branchId = cloudBranchId) {
+    const requestId = ++assignmentLoadSequence.current;
     if (!branchId) {
       setCloudAssignments([]);
+      setCloudLoading(false);
       return;
     }
     setCloudLoading(true);
     setCloudError("");
     try {
       const rows = await getBranchMemberships(branchId);
-      setCloudAssignments(Array.isArray(rows) ? rows : []);
+      if (requestId === assignmentLoadSequence.current) {
+        setCloudAssignments(Array.isArray(rows) ? rows : []);
+      }
     } catch (err) {
-      setCloudError(err.message || "Cloud branch assignments load nahi ho sakin. Supabase migrations check karein.");
+      if (requestId === assignmentLoadSequence.current) {
+        setCloudAssignments([]);
+        setCloudError(err.message || "Cloud branch assignments load nahi ho sakin. Supabase migrations check karein.");
+      }
     } finally {
-      setCloudLoading(false);
+      if (requestId === assignmentLoadSequence.current) setCloudLoading(false);
     }
   }
 
