@@ -2167,3 +2167,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added regression coverage in `tests/inventoryPermissionMigration.test.js`. No stock mutation, purchase, sale, or database behavior was changed.
 - Code commit: `2658587dacfd97f5a889e761c24b2b035c7c5ce4`; test commit: `ea1c96e05cee69147d21cbdfe4941418dd05343b`.
 - Exact-head CI remains required before verification. PR #269 remains Draft/unmerged; production untouched.
+
+
+## Invoice workspace refresh race protection — 2026-12-31
+
+- Source review found overlapping invoice-history refreshes could finish out of order after sales/returns/payment events, allowing older sales, returns, exchanges, or store-credit rows to overwrite newer data. Business-settings refreshes could also race.
+- Added independent request sequences for invoice transaction data and business settings. Only each latest request can update its rows/status; workspace cleanup invalidates both pending request streams.
+- Added `tests/invoiceCloudLoad.test.js` regression coverage. No invoice, payment, tax, or accounting calculations were changed.
+- Code commit: `2f7c148160f4d0327367e68aa1766131a40b326e`; test commit: `cc9dc7261a1c2b6ca15241afaab83141400ec36d`.
+- Exact-head CI is pending. PR #269 remains Draft/unmerged; production untouched.
