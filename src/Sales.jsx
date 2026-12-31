@@ -1100,7 +1100,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canDiscount =
           cashReceived: Number(offlineTender.cashReceived.toFixed(2)),
           expectedTaxSettings: tax
         });
-        const rows = await listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId });
+        const rows = await listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId, statuses: ["pending", "syncing", "conflict"] });
         setOfflineRecoverySales(rows);
         setOfflineRecoveryStatus("ready");
         setItems([]);
