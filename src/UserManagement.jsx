@@ -39,7 +39,7 @@ const initialPermissions = () => ({
     adjust_stock: false
   },
   sales: {
-    create: false,
+    create: true,
     discount: false,
     create_return: false,
     confirm_refund_payout: false,
