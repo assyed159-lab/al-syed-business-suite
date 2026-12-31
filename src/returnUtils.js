@@ -29,7 +29,7 @@ export function getReturnLineAmounts(line, quantity) {
   };
 }
 
-export function calculateReturnSettlement(sale, amount) {
+export function calculateReturnSettlement(sale, amount, { hasPriorReturns = false } = {}) {
   const rawReturnAmount = Number(amount ?? 0);
   const rawInvoiceTotal = Number(sale?.total ?? 0);
   const rawOutstanding = Number(sale?.remaining ?? 0);
@@ -50,9 +50,12 @@ export function calculateReturnSettlement(sale, amount) {
   const outstanding = rawOutstanding;
   const appliedToDue = Math.min(outstanding, returnAmount);
   const refundAmount = Number(Math.max(0, returnAmount - appliedToDue).toFixed(2));
+  // The first return starts from original tender less checkout change.
+  // After a prior return, the RPC has already reduced sales.received by the
+  // paid refund; subtracting the original change again would double-count it.
   const receivedAfterChange = Math.max(
     0,
-    rawReceived - rawChange
+    rawReceived - (hasPriorReturns ? 0 : rawChange)
   );
 
   if (refundAmount > receivedAfterChange) {
