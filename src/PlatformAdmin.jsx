@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   approvePlatformSubscriptionPayment,
   createCloudIdempotencyKey,
@@ -42,21 +42,37 @@ function DeviceManagement({ businessId, deviceLimit, online }) {
   const [busyDevice, setBusyDevice] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const deviceLoadSequence = useRef(0);
 
   const refresh = async () => {
-    if (!businessId || !online) return;
+    const requestId = ++deviceLoadSequence.current;
+    if (!businessId || !online) {
+      setDevices([]);
+      setLoading(false);
+      return false;
+    }
     setLoading(true);
     setError("");
     try {
-      setDevices(await getBusinessDeviceLicenses(businessId));
+      const rows = await getBusinessDeviceLicenses(businessId);
+      if (requestId !== deviceLoadSequence.current) return false;
+      setDevices(rows);
+      return true;
     } catch (err) {
+      if (requestId !== deviceLoadSequence.current) return false;
       setError(err?.message || "Device list load nahi ho saki.");
+      return false;
     } finally {
-      setLoading(false);
+      if (requestId === deviceLoadSequence.current) setLoading(false);
     }
   };
 
-  useEffect(() => { refresh(); }, [businessId, online]);
+  useEffect(() => {
+    setDevices([]);
+    setError("");
+    refresh();
+    return () => { deviceLoadSequence.current += 1; };
+  }, [businessId, online]);
 
   const revoke = async device => {
     if (!device?.device_id || busyDevice) return;
@@ -155,37 +171,31 @@ export default function PlatformAdmin({ online = true }) {
   const [shopStatusBusy, setShopStatusBusy] = useState(false);
   const [shopStatusError, setShopStatusError] = useState("");
   const [shopStatusNotice, setShopStatusNotice] = useState("");
+  const businessLoadSequence = useRef(0);
 
   async function refreshBusinesses() {
-    if (!online) return;
+    const requestId = ++businessLoadSequence.current;
+    if (!online) return false;
     setBusinessLoading(true);
     setBusinessError("");
     try {
       const rows = await getPlatformBusinesses();
+      if (requestId !== businessLoadSequence.current) return false;
       setBusinesses(rows);
       setSelectedBusinessId(current => rows.some(row => row.id === current) ? current : (rows[0]?.id || ""));
+      return true;
     } catch (error) {
+      if (requestId !== businessLoadSequence.current) return false;
       setBusinessError(error?.message || "Shop directory load nahi ho saki.");
+      return false;
     } finally {
-      setBusinessLoading(false);
+      if (requestId === businessLoadSequence.current) setBusinessLoading(false);
     }
   }
 
   useEffect(() => {
-    let active = true;
-    if (!online) return () => { active = false; };
-    setBusinessLoading(true);
-    getPlatformBusinesses().then(rows => {
-      if (!active) return;
-      setBusinesses(rows);
-      setSelectedBusinessId(current => rows.some(row => row.id === current) ? current : (rows[0]?.id || ""));
-      setBusinessError("");
-    }).catch(error => {
-      if (active) setBusinessError(error?.message || "Shop directory load nahi ho saki.");
-    }).finally(() => {
-      if (active) setBusinessLoading(false);
-    });
-    return () => { active = false; };
+    refreshBusinesses();
+    return () => { businessLoadSequence.current += 1; };
   }, [online]);
 
   async function handleInvite(event) {
@@ -462,6 +472,7 @@ export default function PlatformAdmin({ online = true }) {
           const selected = businesses.find(item => item.id === selectedBusinessId);
           return selected ? (
             <DeviceManagement
+              key={selectedBusinessId}
               businessId={selectedBusinessId}
               deviceLimit={selected.subscription?.max_devices}
               online={online}
