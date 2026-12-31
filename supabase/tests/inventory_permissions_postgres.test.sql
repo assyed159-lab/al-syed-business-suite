@@ -20,6 +20,50 @@ insert into public.branch_memberships(business_id,branch_id,user_id,role,permiss
  values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002','staff',
  '{"view":true,"edit":true,"inventory":{"view":true,"create":false,"edit":false,"delete":false,"adjust_stock":true}}');
 
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+select set_config('request.jwt.claim.role','authenticated',false);
+
+-- Product sale-price edits must be rejected by the server RPC unless the
+-- branch explicitly grants inventory.edit, even when legacy edit=true exists.
+do $product_price_edit$
+declare v_result jsonb;
+begin
+  begin
+    perform public.save_inventory_product(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001',
+      'Test Product','INV-001',null,null,
+      '70000000-0000-4000-8000-000000000001',50,100,5,0
+    );
+    raise exception 'Unexpected product price edit without inventory.edit';
+  exception when others then
+    if sqlerrm<>'Inventory edit permission required' then raise; end if;
+  end;
+
+  update public.branch_memberships
+  set permissions=jsonb_set(permissions,'{inventory,edit}','true'::jsonb,true)
+  where branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002';
+
+  v_result:=public.save_inventory_product(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001',
+    'Test Product','INV-001',null,null,
+    '70000000-0000-4000-8000-000000000001',50,95,5,0
+  );
+  if v_result->>'success'<>'true' or v_result->'product'->>'sale_price'<>'95.00' then
+    raise exception 'Explicit inventory.edit grant should permit product price update: %',v_result;
+  end if;
+
+  update public.branch_memberships
+  set permissions=jsonb_set(permissions,'{inventory,edit}','false'::jsonb,true)
+  where branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002';
+end;
+$product_price_edit$;
+
 select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
 select set_config('request.jwt.claim.role','authenticated',false);
 
