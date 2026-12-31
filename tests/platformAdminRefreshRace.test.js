@@ -34,7 +34,7 @@ test("uncertain payment approval survives a page reload only for the same platfo
   assert.match(source, /window\.sessionStorage\.getItem\(PENDING_PLATFORM_PAYMENT_KEY/);
   assert.match(source, /saved\.adminUserId === adminUserId/);
   assert.match(source, /setPaymentRequestId\(restoredPayment\?\.requestId \|\| ""\)/);
-  assert.match(source, /setSelectedBusinessId\(restoredPayment\?\.payload\?\.businessId \|\| ""\)/);
+  assert.match(source, /useState\(restoredPayment\?\.payload\?\.businessId \|\| ""\)/);
   assert.match(source, /clearPendingPlatformPayment\(\)/);
 });
 
