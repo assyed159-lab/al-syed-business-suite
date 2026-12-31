@@ -54,8 +54,8 @@ test("Cash Register request and review RPCs enforce separate module grants on th
 test("opening balance and daily closing are server-enforced Admin-only actions", async () => {
   const opening = await source("../supabase/migrations/202612210010_cash_opening_balance.sql");
   const closing = await source("../supabase/migrations/202612210011_cash_register_daily_closing.sql");
-  assert.match(opening, /if not public\\.is_business_admin\\(p_business_id\\) then\\s+raise exception 'Only a business admin can record opening balances'/);
-  assert.match(closing, /if not public\\.is_business_admin\\(p_business_id\\) then\\s+raise exception 'Only a business admin can close the register'/);
+  assert.match(opening, /if not public[.]is_business_admin[(]p_business_id[)] then\\s+raise exception 'Only a business admin can record opening balances'/);
+  assert.match(closing, /if not public[.]is_business_admin[(]p_business_id[)] then\\s+raise exception 'Only a business admin can close the register'/);
   assert.match(opening, /revoke all on function public\.create_cash_opening_balance[\s\S]*?from public,anon/);
   assert.match(closing, /revoke all on function public\.close_cash_register_day[\s\S]*?from public,anon/);
 });
