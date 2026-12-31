@@ -2018,3 +2018,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Final category permission review confirmed category create/rename/delete are Admin-only under live `product_categories` RLS. The candidate UI and handlers now match that policy and have a regression assertion.
 - PR #269 remains Draft/unmerged and 0 commits behind main. Candidate migrations/RPC and offline feature flag remain undeployed/disabled. No production database, Auth/RLS, sales, stock, cash, customer credit, payment, subscription, secret or paid resource was changed.
 - Browser/shop acceptance remains outstanding, including staff individual-login permission checks and online POS/returns/cash-register workflows. Offline checkout remains default-off. Shop-ready status is **not declared**.
+
+
+## Browser acceptance tooling gap — 2026-12-31
+
+- Reviewed the integration branch's `package.json`: available scripts are Vite build/preview and Node's built-in test runner; Playwright is not a dependency. Checked the conventional `playwright.config.js` and `playwright.config.ts` paths; neither exists.
+- Therefore the 15/15 GitHub Actions result proves the application build and isolated Node/PostgreSQL suites only. It does **not** prove real-browser POS workflows, airplane-mode behavior, PWA restart/recovery, or live Supabase session/branch transitions.
+- Do not claim browser acceptance is complete. Offline checkout remains default-off; add/run a browser acceptance harness or complete documented manual browser/shop acceptance before any offline rollout. No production changes were made.
