@@ -10,6 +10,14 @@ insert into public.products(id,business_id,branch_id,name,sale_price,purchase_pr
 insert into public.business_settings(business_id,pos_tax_enabled,pos_tax_rate,pos_tax_label,pos_tax_mode)
 values ('11111111-1111-4111-8111-111111111111',false,0,'Tax','exclusive');
 
+insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions) values
+ ('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222',
+  'cccccccc-cccc-4ccc-8ccc-cccccccccccc','staff',
+  '{"create":true,"sales":{"create":false}}'::jsonb),
+ ('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222',
+  'dddddddd-dddd-4ddd-8ddd-dddddddddddd','staff',
+  '{"view":true,"sales":{"create":true,"discount":false}}'::jsonb);
+
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 
 do $tests$
@@ -241,5 +249,61 @@ begin
 
 end;
 $tests$;
+
+do $final_staff_permission_replay$
+declare
+  v_result jsonb;
+  v_payload jsonb;
+  v_quantity numeric;
+begin
+  -- A staff row with a legacy root create=true must still respect an explicit
+  -- nested sales.create=false after the default-deny migration.
+  perform set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',true);
+  begin
+    perform public.commit_offline_pos_sale(
+      '11111111-1111-4111-8111-111111111111',
+      '14141414-1414-4141-8141-141414141414',
+      jsonb_build_object(
+        'branch_id','22222222-2222-4222-8222-222222222222',
+        'expected_tax_settings',jsonb_build_object('enabled',false,'rate',0,'label','Tax','mode','exclusive'),
+        'received',120,'payment_method','cash',
+        'items',jsonb_build_array(jsonb_build_object(
+          'product_id','44444444-4444-4444-8444-444444444444',
+          'quantity',1,'expected_unit_price',120
+        ))
+      )
+    );
+    raise exception 'Explicit sales.create=false must block offline replay';
+  exception when others then
+    if sqlerrm<>'Sales create permission required' then raise; end if;
+  end;
+
+  -- A staff row with an explicit sales.create grant can use the same guarded
+  -- replay RPC, while the existing canonical POS RPC still owns the sale.
+  perform set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',true);
+  v_payload:=jsonb_build_object(
+    'branch_id','22222222-2222-4222-8222-222222222222',
+    'expected_tax_settings',jsonb_build_object('enabled',false,'rate',0,'label','Tax','mode','exclusive'),
+    'received',120,'payment_method','cash',
+    'items',jsonb_build_array(jsonb_build_object(
+      'product_id','44444444-4444-4444-8444-444444444444',
+      'quantity',1,'expected_unit_price',120
+    ))
+  );
+  v_result:=public.commit_offline_pos_sale(
+    '11111111-1111-4111-8111-111111111111',
+    '15151515-1515-4151-8151-151515151515',
+    v_payload
+  );
+  if coalesce((v_result->>'success')::boolean,false) is not true then
+    raise exception 'Explicit sales.create staff permission did not authorize offline replay';
+  end if;
+  select quantity into v_quantity from public.products
+   where id='44444444-4444-4444-8444-444444444444';
+  if v_quantity<>5.75 then
+    raise exception 'Staff replay should deduct one item exactly once; stock is %',v_quantity;
+  end if;
+end;
+$final_staff_permission_replay$;
 
 select 'offline POS reconciliation tests passed' as result;
