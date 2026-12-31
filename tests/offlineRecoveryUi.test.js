@@ -17,3 +17,8 @@ test("offline recovery UI explains permanent conflicts instead of showing status
   assert.match(source, /sale\.lastError/);
   assert.match(source, /sale\.status === "conflict"/);
 });
+
+test("offline recovery copy does not promise replay while the feature flag is disabled", () => {
+  assert.match(source, /OFFLINE_POS_CHECKOUT_ENABLED \? "These sales are saved/);
+  assert.match(source, /Automatic replay is currently disabled pending server rollout and shop acceptance/);
+});
