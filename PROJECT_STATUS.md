@@ -2102,3 +2102,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #269 has no submitted review threads/reviews at this checkpoint. It remains Draft and unmerged.
 - Release boundary is unchanged: live Supabase still lacks the candidate POS tax columns, Store Credit/offline replay schema and business subscription/device licensing tables. Candidate migrations/RPCs are not deployed. Offline checkout remains default-off. No production data, Auth/RLS, stock, sales, refunds, customer credit, payments, subscriptions, secrets or paid services were changed.
 - Shop-ready is **not declared**. The green browser workflow covers the unauthenticated app/PWA shell, not real authenticated staff login or live online POS, return/exchange/refund and Cash Register acceptance. The production business currently has no separate staff Auth accounts; individual staff credentials and an owner-approved production rollout are still required.
+
+
+## Dashboard branch-switch stale-summary hardening — 2026-12-31
+
+- Follow-up review found that Dashboard's branch-scoped sales, returns, exchanges, expenses, product count and customer count could remain in React state until the next branch's asynchronous requests completed.
+- The branch selector now clears the prior branch's dashboard records and summary counts immediately before changing the selected branch, then shows the loading state. Business switching also clears the same summary state.
+- Added regression coverage for both branch and business switching in `tests/dashboardBranchSwitch.test.js`.
+- Implementation commit: `3d74732c3dfc0a7ebe3f7e38201375f87e7bf43a`; regression test commit: `3800635b0d818e14c5a576c4aba6019cf793d835`.
+- UI-only state reset; no database, live records, Auth/RLS, stock, sales, financials, payments, subscriptions, secrets, deployment or paid services changed. Exact-head CI is pending.
