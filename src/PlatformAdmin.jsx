@@ -167,6 +167,7 @@ export default function PlatformAdmin({ online = true }) {
   const [paymentError, setPaymentError] = useState("");
   const [paymentSuccess, setPaymentSuccess] = useState("");
   const [paymentRequestId, setPaymentRequestId] = useState("");
+  const [paymentRequestPayload, setPaymentRequestPayload] = useState(null);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [shopStatusBusy, setShopStatusBusy] = useState(false);
   const [shopStatusError, setShopStatusError] = useState("");
@@ -288,28 +289,30 @@ export default function PlatformAdmin({ online = true }) {
       setPaymentError("Pehle shop select karein.");
       return;
     }
-    if (!paymentConfirmed) {
+    if (!paymentConfirmed && !paymentRequestId) {
       setPaymentError("Payment receive aur verify hone ki confirmation zaroori hai.");
       return;
     }
     setPaymentBusy(true);
     try {
       const requestId = paymentRequestId || createCloudIdempotencyKey();
-      setPaymentRequestId(requestId);
-      const result = await approvePlatformSubscriptionPayment({
-        requestId,
+      const requestPayload = paymentRequestPayload || {
         businessId: selectedBusinessId,
         planCode,
         amountPkr: Number(amountPkr),
         paymentMethod,
         paymentReference,
         durationDays: Number(durationDays),
-      });
+      };
+      setPaymentRequestId(requestId);
+      setPaymentRequestPayload(requestPayload);
+      const result = await approvePlatformSubscriptionPayment({ requestId, ...requestPayload });
       const expiry = result?.subscription?.current_period_ends_at;
       setPaymentSuccess(
         `Payment approved. Reference ID: ${result.paymentId || "saved"} · Active until: ${dateLabel(expiry)}`
       );
       setPaymentRequestId("");
+      setPaymentRequestPayload(null);
       setPaymentConfirmed(false);
       await refreshBusinesses();
     } catch (error) {
@@ -423,7 +426,7 @@ export default function PlatformAdmin({ online = true }) {
         {businessError ? <p role="alert" style={{ margin: 0, color: "#b42318" }}>{businessError}</p> : null}
         <label style={labelStyle}>
           Shop
-          <select required value={selectedBusinessId} onChange={event => setSelectedBusinessId(event.target.value)} style={fieldStyle}>
+          <select required value={selectedBusinessId} onChange={event => setSelectedBusinessId(event.target.value)} disabled={Boolean(paymentRequestId) || paymentBusy} style={fieldStyle}>
             <option value="">Select shop</option>
             {businesses.map(business => (
               <option key={business.id} value={business.id}>
@@ -483,7 +486,7 @@ export default function PlatformAdmin({ online = true }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 14 }}>
           <label style={labelStyle}>
             Plan
-            <select value={planCode} onChange={event => setPlanCode(event.target.value)} style={fieldStyle}>
+            <select value={planCode} onChange={event => setPlanCode(event.target.value)} disabled={Boolean(paymentRequestId) || paymentBusy} style={fieldStyle}>
               <option value="basic">Basic</option>
               <option value="pro">Pro</option>
             </select>
@@ -496,7 +499,7 @@ export default function PlatformAdmin({ online = true }) {
           </label>
           <label style={labelStyle}>
             Payment method
-            <select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)} style={fieldStyle}>
+            <select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)} disabled={Boolean(paymentRequestId) || paymentBusy} style={fieldStyle}>
               <option value="cash">Cash by hand</option>
               <option value="jazzcash">JazzCash</option>
               <option value="easypaisa">Easypaisa</option>
@@ -528,7 +531,7 @@ export default function PlatformAdmin({ online = true }) {
         {paymentError ? <p role="alert" style={{ margin: 0, color: "#b42318" }}>{paymentError}</p> : null}
         {paymentSuccess ? <p role="status" style={{ margin: 0, color: "#067647" }}>{paymentSuccess}</p> : null}
         <label style={{ display: "flex", alignItems: "flex-start", gap: 9, color: "var(--text-primary, #172033)", lineHeight: 1.5 }}>
-          <input type="checkbox" checked={paymentConfirmed} onChange={event => setPaymentConfirmed(event.target.checked)} />
+          <input type="checkbox" checked={paymentConfirmed || Boolean(paymentRequestId)} disabled={Boolean(paymentRequestId) || paymentBusy} onChange={event => setPaymentConfirmed(event.target.checked)} />
           Main tasdeeq karta/karti hoon ke payment waqai receive aur verify ho chuki hai.
         </label>
         <button type="submit" disabled={paymentBusy || !online || !selectedBusinessId || !businesses.length} style={{
@@ -537,7 +540,7 @@ export default function PlatformAdmin({ online = true }) {
           color: "#fff", fontWeight: 700, fontSize: 15,
           cursor: paymentBusy || !online || !selectedBusinessId ? "not-allowed" : "pointer"
         }}>
-          {paymentBusy ? "Payment record ho rahi hai…" : "Approve Payment & Activate"}
+          {paymentBusy ? "Payment record ho rahi hai…" : paymentRequestId ? "Retry Same Payment Approval" : "Approve Payment & Activate"}
         </button>
       </form>
 
