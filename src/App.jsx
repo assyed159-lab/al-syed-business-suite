@@ -779,7 +779,7 @@ export default function App() {
         ) : page === "Invoices" ? (
           <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Sales Returns" ? (
-          <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreateReturn={canCreateSalesReturn} canConfirmRefundPayout={canConfirmSalesRefundPayout} canCreateExchange={canCreateSalesExchange} />
+          <Returns key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreateReturn={canCreateSalesReturn} canConfirmRefundPayout={canConfirmSalesRefundPayout} canCreateExchange={canCreateSalesExchange} />
         ) : page === "Customers" ? (
           <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePayment={canCreateCustomerPayment} canViewFinancials={canViewCustomerFinancials} canIssueStoreCredit={canIssueStoreCredit} canRedeemStoreCredit={canRedeemStoreCredit} />
         ) : page === "Vouchers & Coupons" && isAdmin ? (
