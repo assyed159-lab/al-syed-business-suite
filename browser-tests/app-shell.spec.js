@@ -207,7 +207,7 @@ test("staff with an active branch reaches the restricted workspace", async ({ pa
   await expect(page.getByText("Settings")).toHaveCount(0);
 });
 
-test("staff with Sales create permission can complete a mocked online POS checkout", async ({ page }) => {
+test("staff POS keeps camera scanning mobile-only while checkout remains available", async ({ page }, testInfo) => {
   const mock = await mockStaffLogin(page, { activeBranch: true, withPosFixture: true });
   const dialogs = [];
   page.on("dialog", async dialog => {
@@ -223,6 +223,13 @@ test("staff with Sales create permission can complete a mocked online POS checko
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Switch to point of sale" }).click();
   await expect(page.getByText("Cloud POS connected • Stock, checkout, voucher and invoice sync active.")).toBeVisible();
+
+  const cameraButton = page.getByRole("button", { name: "Open Camera" });
+  if (testInfo.project.name === "mobile-chromium") {
+    await expect(cameraButton).toBeVisible();
+  } else {
+    await expect(cameraButton).toHaveCount(0);
+  }
 
   await page.getByPlaceholder("Product name, item code, barcode or SKU...").fill("RING-001");
   await page.getByRole("button", { name: "Add", exact: true }).click();
