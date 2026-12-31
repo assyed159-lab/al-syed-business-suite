@@ -1341,7 +1341,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, canDiscount =
             </span>
           </div>
           <p style={{ margin: "0 0 12px", color: "#78350f", fontSize: 13 }}>
-            These sales are saved on this device but are not confirmed by the cloud. Automatic replay starts after reconnect; records remain on this device until the server confirms them. Download a private recovery copy before clearing browser data or changing devices.
+            {OFFLINE_POS_CHECKOUT_ENABLED ? "These sales are saved on this device but are not confirmed by the cloud. Automatic replay starts after reconnect; records remain until the server confirms them. " : "These sales are saved on this device but are not confirmed by the cloud. Automatic replay is currently disabled pending server rollout and shop acceptance; records will stay on this device. "}Download a private recovery copy before clearing browser data or changing devices.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 12 }}>
             <button type="button" style={buttonStyle} onClick={downloadOfflineRecoveryFile}>
