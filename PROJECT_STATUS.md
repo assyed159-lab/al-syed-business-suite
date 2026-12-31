@@ -2231,3 +2231,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Updated `tests/offlinePosSnapshotSync.test.js` to assert both accurate states: automatic replay copy when the feature flag is enabled, and the explicit disabled-pending-rollout message when it is off.
 - Test fix commit: `f28319f78ca4e8b299f995d0a3ca6c93e8149947`. No application or production behavior changed in this correction.
 - New exact-head CI is pending; prior failures were isolated to the stale test expectation, not the SQL migration checks.
+
+
+## Partial nested staff-permission migration correction — 2026-12-31
+
+- Review found a migration edge case in `20261231120000_staff_price_discount_default_deny.sql`: rows with an already-present but partial `inventory` or `sales` JSON object skipped the legacy backfill entirely. The new explicit nested permission checks then correctly denied missing actions, but unintentionally removed safe legacy catalogue-view and ordinary POS-create access promised by the migration.
+- Changed the migration to merge safe defaults into both missing and partial nested objects. Existing nested keys always win (including explicit false denials and explicit true grants); only legacy root `view` and `create` seed Inventory view and Sales create. Legacy root `edit` never grants inventory price edits, and root `create` never grants Sales discounts.
+- Added a pre-migration partial-object fixture, a PostgreSQL regression script proving safe access is preserved while price edits/discounts remain denied, wired it into the Inventory Permission PostgreSQL workflow, and added Node regression assertions.
+- Code/migration commit: `6cfc5e137c3c246db71ac10c76c76669fffe0740`; fixture: `5ee8c2afde60710ef38bc7897ed7f1d6d6ea7622`; SQL test: `f0ea9ceeb71da06454f6a74823ca48ff61304e29`; workflow: `f09aac9a77557dab5c7ddf0b4f5e3fef45a03eed`; Node test: `ebd97ba70707fe80f1241d4a74e8703b8a60bddb`.
+- This remains a candidate migration in Draft PR #269. Production legacy permissions were not modified; no production SQL or data was changed.
