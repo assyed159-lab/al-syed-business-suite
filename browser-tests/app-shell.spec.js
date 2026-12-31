@@ -38,8 +38,8 @@ test("Contact Us opens from login and returns safely to the login screen", async
   await page.getByRole("button", { name: "Contact Us / Support" }).click();
 
   await expect(page.getByRole("heading", { name: "Contact Us" })).toBeVisible();
-  await expect(page.getByText("03257967143")).toBeVisible();
-  await expect(page.getByText("alsyedbusinesssuite@gmail.com")).toBeVisible();
+  await expect(page.getByText("03257967143").first()).toBeVisible();
+  await expect(page.getByText("alsyedbusinesssuite@gmail.com").first()).toBeVisible();
   await expect(page.getByPlaceholder("Enter your name")).toBeVisible();
 
   await page.getByRole("button", { name: "Back to Login" }).click();
