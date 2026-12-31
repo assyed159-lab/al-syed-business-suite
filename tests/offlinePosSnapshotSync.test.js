@@ -229,6 +229,6 @@ test("POS offline snapshot fallback retains the original session outside the clo
     "offline fallback messaging must reflect the actual feature flag");
   assert.match(source, /snapshot\.posTaxSettings[\s\S]*setBusinessTaxSettings\(/,
     "offline fallback must restore the cached tax settings used for displayed totals");
-  assert.match(source, /setBusinessTaxSettingsVerified\(true\\)/,
+  assert.match(source, /setBusinessTaxSettingsVerified\(true\),
     "cached tax settings must be marked verified before offline checkout");
 });
