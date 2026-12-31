@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { buildCsv } from "./csvExportUtils.js";
 import {
   getCloudBranchSuppliers,
@@ -45,12 +45,17 @@ export default function Suppliers({ branchId = "", canCreatePayment = false }) {
   });
   const [paymentSaving, setPaymentSaving] = useState(false);
   const [paymentIdempotencyKey, setPaymentIdempotencyKey] = useState(null);
+  const supplierLoadSequence = useRef(0);
 
   const loadCloud = async () => {
+    const requestId = ++supplierLoadSequence.current;
     if (!branchId) {
+      setSuppliers([]);
+      setPurchases([]);
+      setPayments([]);
       setCloudStatus("error");
       setCloudError("Pehle active business branch select karein.");
-      return;
+      return false;
     }
     setCloudStatus("loading");
     setCloudError("");
@@ -60,12 +65,14 @@ export default function Suppliers({ branchId = "", canCreatePayment = false }) {
         getCloudBranchPurchases(branchId),
         getCloudBranchSupplierPayments(branchId)
       ]);
+      if (requestId !== supplierLoadSequence.current) return false;
       setSuppliers(cloudSuppliers);
       setPurchases(cloudPurchases);
       setPayments(cloudPayments);
       setCloudStatus("ready");
       return true;
     } catch (error) {
+      if (requestId !== supplierLoadSequence.current) return false;
       setCloudStatus("error");
       setCloudError(error?.message || "Cloud supplier records load nahi ho sake.");
       return false;
@@ -73,32 +80,10 @@ export default function Suppliers({ branchId = "", canCreatePayment = false }) {
   };
 
   useEffect(() => {
-    let active = true;
-    const load = async () => {
-      if (!branchId) {
-        if (active) {
-          setSuppliers([]); setPurchases([]); setPayments([]);
-          setCloudStatus("error"); setCloudError("Pehle active business branch select karein.");
-        }
-        return;
-      }
-      if (active) { setCloudStatus("loading"); setCloudError(""); }
-      try {
-        const [a, b, c] = await Promise.all([
-          getCloudBranchSuppliers(branchId),
-          getCloudBranchPurchases(branchId),
-          getCloudBranchSupplierPayments(branchId)
-        ]);
-        if (!active) return;
-        setSuppliers(a); setPurchases(b); setPayments(c); setCloudStatus("ready");
-      } catch (error) {
-        if (!active) return;
-        setCloudStatus("error"); setCloudError(error?.message || "Cloud supplier records load nahi ho sake.");
-      }
-    };
-    setForm(emptyForm); setEditingId(null);
-    load();
-    return () => { active = false; };
+    setForm(emptyForm);
+    setEditingId(null);
+    loadCloud();
+    return () => { supplierLoadSequence.current += 1; };
   }, [branchId]);
 
   const summaries = useMemo(() => {
