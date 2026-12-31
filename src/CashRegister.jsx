@@ -86,6 +86,12 @@ export default function CashRegister({ user, branchId = "" }) {
     }
   }, [branchId, isAdmin]);
 
+  // Invalidate outstanding reads when this workspace is unmounted. Branch changes
+  // remount the workspace, so late responses from the previous context are ignored.
+  useEffect(() => () => {
+    loadSequence.current += 1;
+  }, []);
+
   useEffect(() => {
     let active = true;
     if (isAdmin) {
@@ -220,6 +226,10 @@ export default function CashRegister({ user, branchId = "" }) {
 
   async function submitDailyClosing(event) {
     event.preventDefault();
+    if (!isAdmin) {
+      setError("Daily closing sirf business admin save kar sakta hai.");
+      return;
+    }
     setBusy(true); setError(""); setMessage(""); setClosingResult(null);
     try {
       const result = await closeCashRegisterDay({
@@ -240,6 +250,10 @@ export default function CashRegister({ user, branchId = "" }) {
 
   async function submitOpeningBalance(event) {
     event.preventDefault();
+    if (!isAdmin) {
+      setError("Opening balance sirf business admin record kar sakta hai.");
+      return;
+    }
     setBusy(true); setError(""); setMessage("");
     try {
       await createCashOpeningBalance({
