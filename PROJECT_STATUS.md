@@ -2080,3 +2080,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Synchronized this candidate branch with the documentation-only main checkpoint `28dd0a2d2f7ebc5c39267c5dd872b6404b7954a7` using a two-parent merge commit. Application, migration and Edge Function content from the candidate branch was preserved; only `PROJECT_STATUS.md` received the latest shared checkpoint.
 - Previous candidate exact-head checks remain historical evidence only. GitHub Actions must complete again on the new merge head before this branch can be described as fully green.
 - This synchronization did not merge the feature PR into main and did not change production Supabase, live data, Auth, secrets, payments, subscriptions, inventory or sales.
+
+
+## Super Admin directory and device refresh isolation — 2026-12-31
+
+- Continued the existing Owner/Super Admin subscription and device-licensing work in PR #266; no production changes.
+- The shop directory had separate initial and manual refresh implementations without a shared latest-request guard. Consolidated them through one sequence-guarded loader so a late older response cannot replace a newer directory.
+- Device licensing previously retained the prior selected shop's device rows while the next shop was loading, and overlapping refreshes could overwrite current rows. The panel now clears rows on shop change, keys its component to the selected business, and ignores stale device-list responses. Cleanup invalidates in-flight requests.
+- Added `tests/platformAdminRefreshRace.test.js` coverage. Owner invite, provisioning, payment approval, shop suspension/reactivation and device revoke actions were not changed.
+- Code commit: `4a0a6281dc3f21c153da9d7298ae5111d2cb9023`; tests: `d9dec5fcc364d6e6e5f41dab4425ea8511914c24`, `1ddd77368ce4520e2218779ab4752444ca39294f`, `3b5e7ae264f9eedab10dc02d1016dccc0660b5d2`.
+- PR #266 remains Draft/unmerged. Live platform-admin claim, invitation redirect, service secrets, migrations and Edge Functions remain untouched; explicit owner approval is required before production activation.
