@@ -51,6 +51,17 @@ test("Cash Register request and review RPCs enforce separate module grants on th
   assert.match(migration, /Cash Register request permission required/);
 });
 
+test("opening balance and daily closing handlers fail closed for non-admin callers", async () => {
+  const cash = await source("../src/CashRegister.jsx");
+  assert.match(cash, /async function submitOpeningBalance\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(!isAdmin\)/);
+  assert.match(cash, /async function submitDailyClosing\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(!isAdmin\)/);
+});
+
+test("Cash Register invalidates outstanding reads when the workspace unmounts", async () => {
+  const cash = await source("../src/CashRegister.jsx");
+  assert.match(cash, /useEffect\(\(\) => \(\) => \{\s*loadSequence\.current \+= 1;\s*\}, \[\]\);/);
+});
+
 test("opening balance and daily closing are server-enforced Admin-only actions", async () => {
   const opening = await source("../supabase/migrations/202612210010_cash_opening_balance.sql");
   const closing = await source("../supabase/migrations/202612210011_cash_register_daily_closing.sql");
