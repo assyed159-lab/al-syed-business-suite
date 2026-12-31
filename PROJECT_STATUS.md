@@ -2195,3 +2195,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added `tests/supplierCloudLoad.test.js` regression coverage. Supplier payment posting and financial calculations were not changed.
 - Code commit: `5e70f568427d328b457ff36850d1c6c08c4e470f`; test commit: `3a3151b75f0dd6265217870d28b33aef405c370a`.
 - Exact-head CI pending. PR #269 remains Draft/unmerged; production untouched.
+
+
+## Production schema read-only preflight — 2026-12-31
+
+- Performed read-only Supabase inspection only; no SQL writes, migration application, Auth changes, data changes, or paid resources.
+- Production migration history contains 51 applied versions and currently ends at `20261224104622`. The candidate PR #269 tax, split-tender, offline reconciliation and staff price/discount-default-deny migrations are not applied.
+- Confirmed production `business_settings` has no `pos_tax_*` columns; `sales` has no tax snapshot columns; and `sale_items` has no `tax_amount` / `returned_tax_amount`. The queried subscription/device licensing tables are also absent. Therefore candidate UI/RPC work cannot safely be enabled against production yet.
+- Read the live `has_branch_module_access` definition. It still uses legacy root-level permission fallback for `inventory` and `sales`; it does not yet enforce the candidate's explicit nested inventory/sales grants. The candidate default-deny migration is therefore a material security change, not a routine UI deploy.
+- Live `commit_pos_sale` remains the untaxed online atomic RPC. The candidate tax migration changes its financial calculation and payment allocation behavior; it must be validated against the exact ordered migration chain and isolated existing-schema fixture before owner approval.
+- Next work remains code/test and disposable-baseline validation only. Do not apply candidate migrations, enable tax/offline checkout, or activate subscription/licensing against production without isolated verification and explicit owner approval.
