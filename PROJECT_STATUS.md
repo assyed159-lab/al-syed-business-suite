@@ -2215,3 +2215,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added `tests/offlineRecoveryUi.test.js`. Feature flag remains default-off; no production migration or checkout behavior was enabled.
 - Code commits: `a575ad13111bad253910e0ea2b00bcf9e7c8a67f`, `b96eb456a650d9cc08259040088db8e1923ca92c`; test commit: `617e159002a69d87b9cf600e831e4c45e31c1906`.
 - Exact-head CI pending; PR #269 remains Draft/unmerged.
+
+
+## Offline replay availability messaging — 2026-12-31
+
+- Corrected the recovery panel's explanation: it no longer promises automatic replay while `VITE_OFFLINE_POS_CHECKOUT_ENABLED` is false. The panel now clearly states that automatic replay is disabled pending server rollout and shop acceptance, while preserving the recovery export option.
+- Added a regression assertion in `tests/offlineRecoveryUi.test.js`.
+- Code commit: `43841043c57b62afcbc5f46cc18d6b4a80eea469`; test commit: `cae79a0d41e56bb02df00341336ec23ae2edf53e`.
+- Offline checkout remains disabled by default and production remains untouched.
