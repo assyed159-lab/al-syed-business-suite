@@ -394,7 +394,9 @@ export default function App() {
   const isPlatformAdmin = user?.platform_admin === true;
   const canViewReports = isAdmin || branchPermissions.reports?.view === true;
   const canExportReports = isAdmin || branchPermissions.reports?.export === true;
+  const canEditInventoryProducts = isAdmin || branchPermissions.inventory?.edit === true;
   const canCreateExpense = isAdmin || branchPermissions.expenses?.create === true;
+  const canDiscountSales = isAdmin || branchPermissions.sales?.discount === true;
   const canCreatePurchase = isAdmin || branchPermissions.purchases?.create === true;
   const canCreateSupplierPayment = isAdmin || branchPermissions.supplier_payments?.create === true;
   const canCreateCustomerPayment = isAdmin || branchPermissions.customer_payments?.create === true;
@@ -761,9 +763,9 @@ export default function App() {
         ) : page === "Stock Transfers" && isAdmin ? (
           <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
         ) : page === "Inventory" ? (
-          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canEditProducts={canEditInventoryProducts} />
         ) : page === "Sales & POS" ? (
-          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canDiscount={canDiscountSales} />
         ) : page === "Expenses" ? (
           <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreate={canCreateExpense} />
         ) : page === "Purchases" ? (
