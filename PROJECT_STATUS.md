@@ -2131,3 +2131,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added a regression test in `tests/dashboardBranchSwitch.test.js` for the assistant's branch-context key. This complements the existing tests for clearing dashboard sales, returns, expenses, product and customer counts on branch/business changes.
 - Implementation commit: `8a1d4bd31739ec7fa15a416c368d16560aa9e566`; regression-test commit: `ce6a51cf8de15919b2defc4bb5a02ef7db491958`.
 - Exact-head CI for the new code/test head is pending; do not claim it green until all checks finish. PR #269 remains Draft/unmerged; no production changes or migrations were applied. Real authenticated staff acceptance remains outstanding.
+
+
+## Staff access manager branch isolation — 2026-12-31
+
+- Source review found the Staff & Access Management screen could retain a previously selected branch and stale membership rows after switching the active branch or business. Its initial branch selection also preferred the default branch rather than the active workspace branch.
+- Staff Access Management now receives the active branch ID, follows it when valid, falls back to the business default/first branch only when necessary, clears prior assignment rows before loading the selected branch, and remounts on user/branch context changes.
+- Added regression coverage in `tests/dashboardBranchSwitch.test.js` for active-branch selection, context remount and stale assignment clearing.
+- Code commits: `7893b3bd7757b9c98a97af21c33296cf27061427` (UserManagement) and `f7e1b97b3be158846ad7d19470ec9beb8e006b64` (App); test commit: `5caf9649cd019c7de9dec5abc0cd3d254580f6f1`.
+- Exact-head CI for this new change is pending; do not claim green until all checks finish. PR #269 remains Draft/unmerged; no production database migrations or deployment were performed.
