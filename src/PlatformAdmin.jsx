@@ -40,8 +40,9 @@ function dateLabel(value) {
 const PENDING_PLATFORM_PAYMENT_KEY = "alsyed_suite_pending_platform_payment";
 
 function readPendingPlatformPayment() {
-  if (typeof window === "undefined" || !window.sessionStorage) return null;
+  if (typeof window === "undefined") return null;
   try {
+    if (!window.sessionStorage) return null;
     const saved = JSON.parse(window.sessionStorage.getItem(PENDING_PLATFORM_PAYMENT_KEY) || "null");
     const adminUserId = getCurrentSession()?.user?.id;
     const payload = saved?.payload;
