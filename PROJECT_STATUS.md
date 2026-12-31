@@ -1971,3 +1971,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #269 remains Draft/unmerged. Browser acceptance remains pending; offline checkout stays default-off. Candidate migrations and financial/stock behavior have not been deployed to production. No production data, Auth/RLS, secrets or paid services were changed.
 - PR #266 owner trial/licensing/Platform Admin remains Draft/unmerged at `e251e6f5a009282c2056e82a919d8603cb4236db`, with **12/12 exact-head workflows PASS**. First trusted platform-admin claim, `DEVICE_TOKEN_SECRET`, production migration reconciliation and real Supabase Auth/Edge/browser acceptance remain release gates.
 - Shop-ready status is not declared. Preserve mobile POS and Inventory barcode scanning; laptop webcam scanning remains disabled.
+
+
+## PR #269 final exact-head CI update — 2026-12-30
+
+- Latest integration head `c3088b3d26dd9392f056d253f1eed9b56113d771`: **15/15 GitHub Actions workflows completed successfully; 0 failures**. This exact-head matrix includes app build, POS tax/split tender, tax migration, offline atomic RPC, reconciliation, snapshot privacy, stock transfer, backup export, voucher expiry, inventory permission and all listed RLS/financial visibility checks.
+- The additional offline runtime fixes on this head are covered: fallback session identity remains in scope, cached verified tax settings are restored into POS state, and offline messaging follows the actual default-off feature flag.
+- PR #269 remains Draft/unmerged. Offline browser acceptance (airplane mode, restart, conflict/timeout, account and branch switching) is still pending. Offline checkout remains default-off; candidate migrations/RPC are not deployed. No production database, sales, inventory, payment, Auth/RLS, secrets or subscription state was changed.
+- No paid services or compute resources were created. Shop-ready status remains **not declared**.
