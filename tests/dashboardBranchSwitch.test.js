@@ -40,3 +40,14 @@ test("business switch clears branch dashboard and summary counts", async () => {
     assert.ok(handler.includes(reset), `business change must reset ${reset}`);
   }
 });
+
+
+test("Hamdan Shah conversation remounts when the active user or branch changes", async () => {
+  const app = await appSource();
+  const start = app.indexOf('<BusinessAgent');
+  const end = app.indexOf('/>', start);
+  assert.ok(start >= 0 && end > start, "BusinessAgent must be rendered by the app");
+  const assistant = app.slice(start, end);
+  assert.match(assistant, /key=\{branchPermissionContextKey\}/);
+  assert.match(app, /const branchPermissionContextKey = .*selectedBranchId/);
+});
