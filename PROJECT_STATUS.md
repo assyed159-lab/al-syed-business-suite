@@ -2099,3 +2099,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added regression coverage in `tests/platformAdminRefreshRace.test.js`. This protects same-session retries; persistent recovery across a full page reload remains a separate hardening item.
 - Code commit: `17ade38621cb1028adfcec23028f38fae57df172` plus input-lock correction `23062e561bffaab980294bef5dff4d0ee5963e31`; test commit: `082d9b711d690abee7559f8845f9e2e58192bbd8`.
 - PR #266 remains Draft/unmerged; no live payment approval or subscription change performed.
+
+
+- Follow-up regression test file was corrected and expanded to cover the exact frozen payment payload retry; latest test-file commits: `0af483a4062317e47c2f93fac359e07eeb1d0def` and `75b18210ca37af7a88e18627a44487ec0bcc11a9`. Current PR head is `75b18210ca37af7a88e18627a44487ec0bcc11a9`; 12 workflow runs are queued and no result is claimed yet.
