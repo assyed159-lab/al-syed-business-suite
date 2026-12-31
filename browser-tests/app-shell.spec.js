@@ -53,3 +53,93 @@ test("PWA manifest is served with the GitHub Pages base path", async ({ request 
   expect(manifest.start_url).toBe("/al-syed-business-suite/");
   expect(manifest.scope).toBe("/al-syed-business-suite/");
 });
+
+
+const staffBusinessId = "71000000-0000-4000-8000-000000000001";
+const staffBranchId = "72000000-0000-4000-8000-000000000001";
+const staffUserId = "73000000-0000-4000-8000-000000000001";
+
+async function mockStaffLogin(page, { activeBranch = true } = {}) {
+  await page.route("**/auth/v1/token?grant_type=password", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      access_token: "synthetic-staff-access-token",
+      refresh_token: "synthetic-staff-refresh-token",
+      expires_in: 3600,
+      token_type: "bearer",
+      user: {
+        id: staffUserId,
+        email: "staff@example.test",
+        app_metadata: {},
+        user_metadata: {}
+      }
+    })
+  }));
+
+  await page.route("**/auth/v1/logout", route => route.fulfill({ status: 204, body: "" }));
+  await page.route("**/rest/v1/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    let result = [];
+
+    if (path.endsWith("/business_members")) {
+      result = [{ business_id: staffBusinessId, role: "staff" }];
+    } else if (path.endsWith("/business_group_members")) {
+      result = [];
+    } else if (path.endsWith("/businesses")) {
+      result = [{ id: staffBusinessId, name: "Synthetic Staff Shop", group_id: "74000000-0000-4000-8000-000000000001" }];
+    } else if (path.endsWith("/rpc/has_active_branch_membership_for_business")) {
+      result = activeBranch;
+    } else if (path.endsWith("/branches")) {
+      result = [{
+        id: staffBranchId,
+        business_id: staffBusinessId,
+        name: "Main Branch",
+        code: "MAIN",
+        is_default: true,
+        is_active: true,
+        created_at: "2026-01-01T00:00:00Z"
+      }];
+    } else if (path.endsWith("/rpc/get_current_branch_permissions")) {
+      result = {
+        inventory: { view: true, create: false, edit: false, delete: false, adjust_stock: false },
+        sales: { create: true, discount: false, create_return: false, confirm_refund_payout: false, create_exchange: false }
+      };
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(result)
+    });
+  });
+}
+
+test("staff login is rejected when no active branch assignment exists", async ({ page }) => {
+  await mockStaffLogin(page, { activeBranch: false });
+  await page.goto("/al-syed-business-suite/");
+
+  await page.getByPlaceholder("Enter your email").fill("staff@example.test");
+  await page.getByPlaceholder("Enter password").fill("synthetic-password");
+  await page.getByRole("button", { name: "Login" }).click();
+
+  await expect(page.getByText("Is staff account ke liye koi active branch assignment nahi mili.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Secure Login" })).toBeVisible();
+  const savedSession = await page.evaluate(() => localStorage.getItem("alsyed_suite_session"));
+  expect(savedSession).toBeNull();
+});
+
+test("staff with an active branch reaches the restricted workspace", async ({ page }) => {
+  await mockStaffLogin(page, { activeBranch: true });
+  await page.goto("/al-syed-business-suite/");
+
+  await page.getByPlaceholder("Enter your email").fill("staff@example.test");
+  await page.getByPlaceholder("Enter password").fill("synthetic-password");
+  await page.getByRole("button", { name: "Login" }).click();
+
+  await expect(page.getByRole("heading", { name: "Secure Login" })).toHaveCount(0);
+  await expect(page.getByText("Synthetic Staff Shop")).toBeVisible();
+  await expect(page.getByText("Main Branch")).toBeVisible();
+  await expect(page.getByText("User Management")).toHaveCount(0);
+  await expect(page.getByText("Settings")).toHaveCount(0);
+});
