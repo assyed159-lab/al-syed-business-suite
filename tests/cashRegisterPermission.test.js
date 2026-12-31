@@ -64,3 +64,17 @@ test("Cash Register workspace remounts on user or branch change to prevent stale
   const app = await source("../src/App.jsx");
   assert.ok(app.includes("<CashRegister key={branchPermissionContextKey}"));
 });
+
+test("branch-scoped workspaces remount when the signed-in user or selected branch changes", async () => {
+  const app = await source("../src/App.jsx");
+  for (const workspace of [
+    "StockTransfers", "Inventory", "Sales", "Expenses", "Purchases",
+    "Invoices", "Returns", "Customers", "Vouchers", "Suppliers",
+    "CashRegister", "Accounts", "Reports"
+  ]) {
+    assert.ok(
+      app.includes(`<${workspace} key={branchPermissionContextKey}`),
+      `${workspace} must clear its local state when the user or branch context changes`
+    );
+  }
+});
