@@ -2082,3 +2082,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - This is a frontend state-isolation fix only. No SQL, live Supabase data, Auth/RLS, financial records, stock, sales, payments, subscriptions, secrets or production deployment changed.
 - Exact-head CI for `be3059659b64e16590b9a1dbc38996c6df0230a5` is pending visibility; do not count the new test as passed until its workflows finish.
 - Remaining shop acceptance gate: authenticated individual staff login and live online POS / Returns / Exchange / Refund / Cash Register workflows. Production staff accounts do not yet exist; do not create a real staff account or change production security/financial migrations without the required owner-approved setup and release approval. Offline checkout remains disabled; mobile barcode scanning stays enabled and laptop camera scanning stays disabled.
+
+
+## Branch-scoped workspace state isolation — 2026-12-31
+
+- Follow-up review found that several branch-aware screens relied on effect-based clearing when the selected branch changed. Although their cloud queries were scoped, a previous branch's rows or selected form state could remain visible for a render while the next branch loaded.
+- Keyed all branch-scoped workspaces (Stock Transfers, Inventory, POS, Expenses, Purchases, Invoices, Returns, Customers, Vouchers, Suppliers, Cash Register, Accounts and Reports) to the existing signed-in-user / selected-branch permission context key. Changing user or branch now remounts each workspace and clears its local rows, selections, drafts and pending form state before the new context is rendered.
+- Added a regression test asserting every branch-scoped workspace uses the same context key.
+- Implementation commit: `31882a51ea9b54c98c22a910d8593cffab1fa79f`; regression test commit: `a631643bd4f928adf06727465eedca066122f33d`.
+- This is a UI lifecycle/state-isolation change only. No database migration, production data, Auth/RLS, financial records, stock, sales, payments, subscriptions, secrets, feature flags or paid services were changed.
+- Exact-head CI for this change is pending; do not count the new regression test as passed until the complete workflow matrix finishes. PR #269 remains Draft/unmerged; candidate migrations remain unapplied and offline checkout remains default-off.
