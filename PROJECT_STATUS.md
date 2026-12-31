@@ -2040,3 +2040,5 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - Harness isolation correction: Playwright specs live in top-level `browser-tests/`, outside the existing Node `tests/` tree, so the existing `npm test` discovery does not accidentally execute Playwright specs with the Node test runner.
 - Playwright remains a dev-only dependency. The app's production dependency graph and feature flags are unchanged.
+
+- Browser test server uses Vite's built production preview (not the dev server), ensuring the PWA manifest and base-path checks exercise the same generated assets used for deployment.
