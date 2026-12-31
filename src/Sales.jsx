@@ -55,7 +55,7 @@ const buttonStyle = {
   fontSize: 13
 };
 
-function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateChange = () => {} }) {
+function ScreenshotSales({ branchId = "", branchIsDefault = false, canDiscount = false, onCartStateChange = () => {} }) {
   const cameraScanningSupported = isMobileScannerDevice();
   // Unlock browser audio synchronously from real POS interaction events.
   // Barcode scanners commonly send keyboard events; camera scans need audio
@@ -940,6 +940,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   async function saveSale() {
     if (savingSale) return;
     const retrySnapshot = pendingCheckoutRef.current;
+    if (!retrySnapshot && !canDiscount && discountAmount > 0) {
+      alert("Staff account ko discount ki permission nahi hai. Owner se approval lein; sale save nahi hui.");
+      return;
+    }
     const offlineNow = navigator.onLine === false;
     if (offlineNow && !OFFLINE_POS_CHECKOUT_ENABLED) {
       alert("Offline checkout abhi disabled hai. Server replay migration deploy aur shop acceptance approve hone ke baad enable ki jayegi. Aap cart prepare kar sakte hain; sale save nahi hogi.");
@@ -2223,28 +2227,32 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               </div>
             </div>
 
-            <label style={{
-              display: "block",
-              marginTop: 15,
-              fontSize: 13,
-              fontWeight: 650
-            }}>
-              Discount (Rs.)
-            </label>
-            <input
-              type="number"
-              min="0"
-              value={discount}
-              onChange={e => setDiscount(e.target.value)}
-              style={{ ...inputStyle, marginTop: 6 }}
-            />
-
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
-              <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
-              <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
-            </div>
-            {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
-            {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
+            {canDiscount && (
+              <>
+              <label style={{
+                display: "block",
+                marginTop: 15,
+                fontSize: 13,
+                fontWeight: 650
+              }}>
+                Discount (Rs.)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={discount}
+                onChange={e => setDiscount(e.target.value)}
+                style={{ ...inputStyle, marginTop: 6 }}
+              />
+  
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
+                <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
+                <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
+              </div>
+              {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
+              {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
+              </>
+            )}
 
             <div style={{ display: "grid", gap: 5, marginTop: 14, color: "#475569", fontSize: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between" }}><span>Subtotal</span><strong>Rs. {money(subtotal)}</strong></div>
