@@ -114,8 +114,8 @@ test("Reports navigation, viewing and export controls are independently gated", 
 });
 
 test("legacy staff permissions cannot imply Inventory price edits or Sales discounts", () => {
-  assert.match(pricePermissionsMigration, /p_module in \\('inventory','sales','purchases','expenses','supplier_payments','customer_payments','cash_register','reports'\\)/);
-  assert.match(pricePermissionsMigration, /then jsonb_typeof\\(bm\\.permissions -> p_module\\) = 'object'/);
+  assert.ok(pricePermissionsMigration.includes("p_module in ('inventory','sales','purchases','expenses','supplier_payments','customer_payments','cash_register','reports')"));
+  assert.ok(pricePermissionsMigration.includes("then jsonb_typeof(bm.permissions -> p_module) = 'object'"));
   assert.ok(pricePermissionsMigration.includes("'inventory', jsonb_build_object(") && pricePermissionsMigration.includes("'edit', false"));
   assert.ok(pricePermissionsMigration.includes("'sales', jsonb_build_object(") && pricePermissionsMigration.includes("'discount', false"));
   assert.match(postgres, /Legacy create permission leaked into a new staff module/);
