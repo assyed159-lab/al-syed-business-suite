@@ -2247,3 +2247,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Exact-head CI for `ca3e6040020e01e462b1dfdff1109acb15da74d4` reported one full-suite Node test failure in `tests/consolidatedStaffModulePermissions.test.js`: a pre-existing source-text assertion expected the older literal `'inventory', jsonb_build_object(` formatting. The migration's new merge expression intentionally places a line break and the `jsonb_build_object` value after the key; the SQL behavior was not the failure.
 - Updated the static assertion to validate the new inventory/sales default objects and deny values without depending on the old whitespace/layout. Commit: `a1ad2243626b479abddb05c05e1da5a003d23044`.
 - New exact-head CI is pending. PostgreSQL migration integration workflow now includes a pre-migration partial nested-permission fixture and explicit post-migration assertions.
+
+
+## POS / Offline / staff-permission integration — exact-head verification — 2026-12-31
+
+- Exact tested PR #269 application + migration + test head: `66b9864d89fcca3bf3558014f4b2063752f302e9`.
+- GitHub Actions: **17/17 checks PASS; 0 failures; 0 pending**. This includes build, desktop/mobile Chromium shell acceptance, POS tax/split-tender behavior and PostgreSQL migration checks, offline atomic RPC/reconciliation/snapshot privacy, Customer Store Credit PostgreSQL permissions, Inventory/Staff module PostgreSQL permissions, branch financial RLS, support/business settings RLS, supplier payment backup, cloud stock transfers, cloud backup export, voucher expiry and staff invitation Deno checks.
+- The Inventory Permission PostgreSQL workflow applied the revised staff price/discount default-deny migration, passed the new pre-migration partial-nested fixture and post-migration permission assertions, then passed the existing inventory/Sales/staff PostgreSQL integration suite and Node regression suite.
+- One earlier full-suite failure was a stale source-text assertion tied to the old SQL formatting; it was corrected before this exact tested head. The offline recovery messaging test also passes on this head.
+- PR #269 remains Draft/unmerged. Candidate POS tax, Store Credit, offline replay and permission migrations remain unapplied to production. Offline checkout remains disabled by default. No production data, Auth/RLS, stock, sales, returns/refunds, payments, subscriptions, secrets or paid services were changed.
+- Shop-ready remains **not declared**: authenticated staff login and real shop online POS/returns/exchanges/refunds/Cash Register acceptance are still outstanding.
