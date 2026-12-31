@@ -2321,3 +2321,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Replaced the Cash Register's local CSV escaping with the shared `csvCell` sanitizer already covered by `tests/csvExportUtils.test.js`. This closes a discrepancy where whitespace/control-character-prefixed spreadsheet formulas could bypass the local check; the shared helper neutralizes formula prefixes after leading control/space characters and preserves finite numeric values.
 - Application change: `24b6ea4650a5eb7d4691ec9b8c6623d9bea5ad19` on the existing PR #269 integration branch. No new PR/branch created; no ledger, payment, cash, stock, database or production setting changed.
 - Exact-head PR workflow matrix has started (16 workflows); all 16 were queued/in progress at the first check, with no failures reported. Do not mark this change verified until the exact-head workflows complete.
+
+
+## Cash Register CSV export hardening — follow-up — 2026-12-31
+
+- Cash Register transaction export now imports and uses the shared `csvCell` sanitizer from `src/csvExportUtils.js`; this avoids the previous component-local prefix check and aligns with the tested sanitizer that neutralizes spreadsheet formula prefixes after leading whitespace/control characters.
+- Added a focused regression test in `tests/cashRegisterPermission.test.js` to require shared sanitizer use and prevent reintroduction of the weaker local implementation.
+- Application fix: `24b6ea4650a5eb7d4691ec9b8c6623d9bea5ad19`; regression test: `565caa11e73b441132c3bc977b19da4e35df66cf`.
+- Exact test-head CI matrix has started: 16 workflows queued/in progress, 0 failures reported at checkpoint. Do not call the test head green until all 16 complete successfully.
+- No financial/ledger semantics, production schema, data, auth, permissions, stock, payments, or production deployment changed. PR #269 remains Draft.
