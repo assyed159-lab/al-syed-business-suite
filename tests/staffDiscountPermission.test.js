@@ -45,3 +45,9 @@ test("new staff can create fixed-price POS sales but cannot discount or edit pro
   assert.match(staffUi, /sales:\s*\{\s*create: true,\s*discount: false/);
   assert.match(staffUi, /inventory:\s*\{\s*view: true,\s*create: false,\s*edit: false/);
 });
+
+test("branch permission changes fail closed while the selected branch is loading", async () => {
+  const app = await source("../src/App.jsx");
+  assert.match(app, /branchPermissionsState\.contextKey === branchPermissionContextKey/);
+  assert.match(app, /setBranchPermissionsState\(\{ contextKey: branchPermissionContextKey, permissions: \{\} \}\)/);
+});
