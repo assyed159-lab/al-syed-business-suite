@@ -2267,3 +2267,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Catalog audit: all 37 public SECURITY DEFINER functions explicitly set empty `search_path`; 36 reference `auth.uid()` and one uses `auth.role()` for service-role provisioning. Supabase advisor's callable-function warning remains a function-by-function authorization review item, not a reason for blanket revocation. Auth leaked-password protection remains a separate hardening configuration item.
 - Desktop camera scanning remains disabled; mobile POS and Inventory camera scanning is preserved. Laptop users use USB/Bluetooth barcode scanners or manual entry.
 - Shop-ready remains **not declared**: authenticated staff login and real shop online POS/returns/exchanges/refunds/Cash Register acceptance are outstanding.
+
+
+## Desktop/mobile staff browser acceptance — exact-head CI — 2026-12-31
+
+- PR #269 exact tested head: `undefined`. GitHub Actions reports **16/16 workflows completed successfully; 0 failures; 0 pending**. The Browser Acceptance (Desktop and Mobile Chromium) workflow completed successfully after Chromium/system dependency installation.
+- Browser acceptance now covers synthetic staff authentication: a staff identity without an active branch assignment is rejected without persisting a session; a staff identity with an active branch reaches the workspace, sees Dashboard and staff identity, and does not see User Management or Settings. The earlier strict Dashboard heading locator ambiguity was corrected with an exact-name assertion.
+- This is a mocked browser/API acceptance test, not a live Supabase Auth login. It does not establish that real staff accounts, production branch assignments, live POS checkout, returns/refunds or Cash Register workflows have passed.
+- PR #269 remains Draft/unmerged. Candidate financial, stock, permission and offline replay migrations remain unapplied; tax and offline checkout remain disabled. No production database, Auth/RLS, payment, subscription, secret or paid resource was changed. Shop-ready is not declared; real authenticated staff and shop acceptance remain required.
