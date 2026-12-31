@@ -2025,3 +2025,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Reviewed the integration branch's `package.json`: available scripts are Vite build/preview and Node's built-in test runner; Playwright is not a dependency. Checked the conventional `playwright.config.js` and `playwright.config.ts` paths; neither exists.
 - Therefore the 15/15 GitHub Actions result proves the application build and isolated Node/PostgreSQL suites only. It does **not** prove real-browser POS workflows, airplane-mode behavior, PWA restart/recovery, or live Supabase session/branch transitions.
 - Do not claim browser acceptance is complete. Offline checkout remains default-off; add/run a browser acceptance harness or complete documented manual browser/shop acceptance before any offline rollout. No production changes were made.
+
+
+## Real-browser acceptance harness added — 2026-12-31
+
+- Added Playwright as a development-only dependency and introduced `npm run test:browser`; production runtime dependencies and application code are unchanged.
+- Added a Chromium browser suite that runs against both Desktop Chrome and a Pixel 7 mobile viewport.
+- Browser coverage verifies: application title and login shell render, Al Syed logo loads, no uncaught browser page errors occur, no horizontal viewport overflow is present, password visibility toggles correctly, Contact Us opens and returns to Login, and the GitHub Pages PWA manifest retains the repository base path.
+- Added `.github/workflows/browser-acceptance.yml` to install Chromium on GitHub Actions and run the browser suite for PRs targeting main. Failure screenshots/traces are retained as a short-lived CI artifact.
+- This is a browser smoke/entry-flow harness, not full authenticated POS acceptance. It does not submit credentials, create transactions, alter inventory, or activate offline checkout.
+- Exact-head browser workflow result is pending; do not mark browser acceptance complete until the new workflow actually runs and passes on the latest branch head.
+- Existing 15/15 code/DB/Edge workflow checkpoint remains the last completed matrix. PR #269 remains Draft/unmerged; candidate migrations and offline checkout remain production-disabled. No production database, Auth/RLS, sales, inventory, stock, payments, subscriptions, secrets or paid services were changed.
