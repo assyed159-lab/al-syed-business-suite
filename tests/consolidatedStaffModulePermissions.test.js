@@ -113,7 +113,7 @@ test("Reports navigation, viewing and export controls are independently gated", 
 });
 
 test("new module permissions do not inherit legacy branch create grants", () => {
-  assert.match(migration, /p_module in \('purchases','expenses','supplier_payments','customer_payments','cash_register','reports'\)/);
+  assert.match(migration, /p_module in \('inventory','sales','purchases','expenses','supplier_payments','customer_payments','cash_register','reports'\)/);
   assert.match(migration, /then jsonb_typeof\(bm\.permissions -> p_module\) = 'object'/);
   assert.match(postgres, /Legacy create permission leaked into a new staff module/);
 });
