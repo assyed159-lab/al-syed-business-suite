@@ -406,6 +406,9 @@ export default function App() {
   const canViewCustomerFinancials = isAdmin || branchPermissions.customers?.view_financials === true;
   const canIssueStoreCredit = isAdmin || branchPermissions.customers?.issue_store_credit === true;
   const canRedeemStoreCredit = isAdmin || branchPermissions.customers?.redeem_store_credit === true;
+  const canCreateSalesReturn = isAdmin || branchPermissions.sales?.create_return === true;
+  const canConfirmSalesRefundPayout = isAdmin || branchPermissions.sales?.confirm_refund_payout === true;
+  const canCreateSalesExchange = isAdmin || branchPermissions.sales?.create_exchange === true;
 
   const allowedMenu = isAdmin
     ? menu
@@ -776,7 +779,7 @@ export default function App() {
         ) : page === "Invoices" ? (
           <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Sales Returns" ? (
-          <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreateReturn={canCreateSalesReturn} canConfirmRefundPayout={canConfirmSalesRefundPayout} canCreateExchange={canCreateSalesExchange} />
         ) : page === "Customers" ? (
           <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePayment={canCreateCustomerPayment} canViewFinancials={canViewCustomerFinancials} canIssueStoreCredit={canIssueStoreCredit} canRedeemStoreCredit={canRedeemStoreCredit} />
         ) : page === "Vouchers & Coupons" && isAdmin ? (
