@@ -2120,3 +2120,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added regression coverage in `tests/platformAdminRefreshRace.test.js` for reload recovery, admin binding and token non-exposure.
 - Implementation commits: `d24bd1aa531954a20aa5c7fa6d29654f9e0ef1a7`, `18b8a6530c02e1e67722e7106a377f26dee9d3f0`, `0c02156c95456e72797decbb0f98f69b8427411e`, `b1f8d494283a66f7072943c9d638326c3998d2c4`; test commits: `c35d1f336467863f4f923a606a7cb18615b4825b`, `576b016181c28c7122f00cd2702b7fca8e27a5e2`, `1aaa34b0c8cf9f4fcadc2cea3e44880a7c9e94ee`.
 - PR #266 remains Draft/unmerged. No live payment was recorded and no production subscription, Auth, secrets or database state was changed.
+
+
+- Follow-up hardening: restored session snapshots are validated against the server's payment constraints before reuse (two-decimal PKR amount, supported method, reference length/minimum for non-cash methods, valid duration, UUIDs and matching admin). Invalid/stale snapshots are discarded rather than sent. Commits: `e7048cbbabab3c3aa2a68b00ebe913d3137b996a`, `eabf825e73851d3d98bdd6821736fa7dd07633db`.
