@@ -1979,3 +1979,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The additional offline runtime fixes on this head are covered: fallback session identity remains in scope, cached verified tax settings are restored into POS state, and offline messaging follows the actual default-off feature flag.
 - PR #269 remains Draft/unmerged. Offline browser acceptance (airplane mode, restart, conflict/timeout, account and branch switching) is still pending. Offline checkout remains default-off; candidate migrations/RPC are not deployed. No production database, sales, inventory, payment, Auth/RLS, secrets or subscription state was changed.
 - No paid services or compute resources were created. Shop-ready status remains **not declared**.
+
+
+## Read-only production Supabase security and migration audit — 2026-12-30
+
+- Confirmed the existing Supabase project is `ACTIVE_HEALTHY` on PostgreSQL 17.12. Read-only schema check: **35/35 public tables have RLS enabled; 0 public tables without RLS**.
+- Reviewed the current SECURITY DEFINER function ACLs: the 35-function linter warning does not mean anonymous access is granted. The reviewed exposed functions have no `anon` EXECUTE privilege; authenticated EXECUTE is present for the app's RPC endpoints. Spot-checked business/group, POS, inventory, cash and Store Credit function bodies: they check `auth.uid()`, use an empty function search_path, and apply business/branch/module or group-owner authorization checks as appropriate. Do not bulk-revoke these app RPCs; that would break core workflows. Continue reviewing each endpoint's authorization contract individually.
+- Supabase security advisor still reports **Leaked Password Protection Disabled**. This is an Auth project setting and was not changed; enabling it is a production Auth/security change and needs owner approval after confirming the user-facing password policy.
+- Five multiple-permissive-policy findings are performance warnings, not proof of an access bypass. No RLS policy was modified.
+- Live migration history currently ends at `20261224104622`; the candidate POS tax/split-tender, Store Credit and offline replay migrations in PR #269 are not applied to production. No schema, Auth setting, data, secret, payment, inventory, sales or subscription record was changed during this audit.
+- This was a read-only preflight, not production release approval. PR #269 remains Draft; offline checkout remains default-off; browser acceptance and explicit owner approval remain required. No paid resources were created.
