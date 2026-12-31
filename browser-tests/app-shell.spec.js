@@ -60,7 +60,7 @@ const staffBranchId = "72000000-0000-4000-8000-000000000001";
 const staffUserId = "73000000-0000-4000-8000-000000000001";
 
 async function mockStaffLogin(page, { activeBranch = true } = {}) {
-  await page.route("**/auth/v1/token?grant_type=password", route => route.fulfill({
+  await page.route("**/auth/v1/token**", route => route.fulfill({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({
