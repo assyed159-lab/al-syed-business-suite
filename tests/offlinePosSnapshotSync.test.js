@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import "fake-indexeddb/auto";
 import { cacheVerifiedOfflinePosSnapshot } from "../src/offlinePosSnapshotSync.js";
 import { getFreshOfflineBranchSnapshot } from "../src/offlinePosStorage.js";
@@ -208,4 +209,20 @@ test("offline snapshot excludes products with invalid catalogue data", async () 
     businessId: "business-1", branchId: "branch-1", userId: "user-1"
   });
   assert.deepEqual(snapshot.products.map(product => product.id), ["valid"]);
+});
+
+
+test("POS offline snapshot fallback retains the original session outside the cloud-load try block", async () => {
+  const source = await readFile(new URL("../src/Sales.jsx", import.meta.url), "utf8");
+  const loadingStart = source.indexOf('setCloudStatus("loading")');
+  const effectStart = source.indexOf('(async () => {', loadingStart);
+  const sessionDeclaration = source.indexOf("const session = getCloudSessionContext();", effectStart);
+  const tryStart = source.indexOf("try {", effectStart);
+  const fallbackStart = source.indexOf("loadVerifiedOfflinePosSnapshot({", tryStart);
+  const expectedContext = source.indexOf("expectedContext: session", fallbackStart);
+  assert.ok(loadingStart >= 0 && effectStart > loadingStart);
+  assert.ok(sessionDeclaration > effectStart && sessionDeclaration < tryStart,
+    "the original session must be captured in the async IIFE scope, before try/catch");
+  assert.ok(fallbackStart > tryStart && expectedContext > fallbackStart,
+    "offline fallback must compare against the original pre-request session");
 });
