@@ -136,9 +136,10 @@ begin
     ) returning * into v_subscription;
   end if;
 
+  -- Preserve any remaining paid time even while the shop is suspended.
+  -- A payment must never silently lift a platform-admin suspension.
   v_period_start := case
-    when v_subscription.status = 'active'
-      and v_subscription.current_period_ends_at > pg_catalog.now()
+    when v_subscription.current_period_ends_at > pg_catalog.now()
       then v_subscription.current_period_ends_at
     else pg_catalog.now()
   end;
@@ -155,7 +156,7 @@ begin
 
   update public.business_subscriptions
   set plan_code = p_plan_code,
-      status = 'active',
+      status = case when status = 'suspended' then 'suspended' else 'active' end,
       current_period_starts_at = v_period_start,
       current_period_ends_at = v_period_end,
       updated_at = pg_catalog.now()
