@@ -31,3 +31,11 @@ for (const { name, source } of files) {
     assert.match(source, /taxSettingsLoadSequence\.current \+= 1;/);
   });
 }
+
+test("POS initial catalogue load keeps completing when a manual refresh supersedes its snapshot", () => {
+  for (const { source } of files) {
+    assert.match(source, /if \(productRequestId === productLoadSequence\.current && customerRequestId === customerLoadSequence\.current\) \{/);
+    assert.match(source, /if \(productRequestId === productLoadSequence\.current\) setProducts\(cloudProducts\)/);
+    assert.match(source, /if \(customerRequestId === customerLoadSequence\.current\) setCustomers\(cloudCustomers\)/);
+  }
+});
