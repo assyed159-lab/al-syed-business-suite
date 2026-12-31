@@ -1962,3 +1962,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - Follow-up validation hardening: `calculateOfflinePosQuote` now rejects malformed cached tax mode/rate/label and invalid subtotal/discount values instead of silently normalizing them. Added regression cases for invalid tax mode and discount greater than subtotal. Latest source/test commits: `e41f2f1790a43a2fdba993163d92f89045775ca9` and `a7797f104f67b305559f216d99eea0b6fed78b2b`. CI remains unavailable for API-created commits; do not treat these tests as executed until a workflow reports against the exact final head.
+
+
+## Combined POS / Offline exact-head CI completion — 2026-12-30
+
+- Current PR #269 head `1b25e35f296ec83dc682c37db4cb7939072fa37a`: **15/15 exact-head GitHub Actions workflows PASS**. The matrix includes application build, POS tax/split tender, PostgreSQL tax migration, offline atomic replay RPC, reconciliation, snapshot privacy, inventory permissions, cloud stock transfer, backup export, voucher expiry and shared RLS/security checks.
+- The earlier build integration defect (missing `isOfflinePosCheckoutEnabled` export) is fixed and the exact-head build now passes. Offline tax quote validation also passes the combined migration and replay suites.
+- PR #269 remains Draft/unmerged. Browser acceptance remains pending; offline checkout stays default-off. Candidate migrations and financial/stock behavior have not been deployed to production. No production data, Auth/RLS, secrets or paid services were changed.
+- PR #266 owner trial/licensing/Platform Admin remains Draft/unmerged at `e251e6f5a009282c2056e82a919d8603cb4236db`, with **12/12 exact-head workflows PASS**. First trusted platform-admin claim, `DEVICE_TOKEN_SECRET`, production migration reconciliation and real Supabase Auth/Edge/browser acceptance remain release gates.
+- Shop-ready status is not declared. Preserve mobile POS and Inventory barcode scanning; laptop webcam scanning remains disabled.
