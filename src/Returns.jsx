@@ -39,6 +39,7 @@ export default function Returns({ branchId = "", branchIsDefault = false, canCre
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [saving, setSaving] = useState(false);
   const pendingKeys = useRef(new Map());
+  const loadSequence = useRef(0);
 
   useEffect(() => {
     if (mode === "return" && !canCreateReturn && canCreateExchange) setMode("exchange");
@@ -46,6 +47,7 @@ export default function Returns({ branchId = "", branchIsDefault = false, canCre
   }, [mode, canCreateReturn, canCreateExchange]);
 
   const load = async () => {
+    const requestId = ++loadSequence.current;
     setCloudStatus("loading");
     try {
       const session = getCloudSessionContext();
@@ -56,12 +58,14 @@ export default function Returns({ branchId = "", branchIsDefault = false, canCre
         getCloudBranchProducts(branchId),
         getCloudBranchSalesExchanges(branchId)
       ]);
+      if (requestId !== loadSequence.current) return;
       setSales(cloudSales);
       setReturns(cloudReturns);
       setProducts(cloudProducts);
       setExchanges(cloudExchanges);
       setCloudStatus("ready");
     } catch (error) {
+      if (requestId !== loadSequence.current) return;
       setSales([]);
       setReturns([]);
       setProducts([]);
