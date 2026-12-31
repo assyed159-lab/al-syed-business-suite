@@ -61,3 +61,14 @@ Offline checkout and reconnect replay remain disabled. The IndexedDB layer is st
 - When disabled, POS can still show the verified cached catalogue, but it cannot enqueue offline sales, show offline split-tender controls, or attempt background replay against an RPC that may not yet exist in production.
 - Enable the flag only after the offline replay migration and Edge/database contract are deployed, security review is complete, and shop acceptance has passed. Do not enable the flag merely because the client build succeeds.
 - This protects a future GitHub Pages deployment from exposing offline checkout before its matching server migration is live.
+
+
+## Server replay contract implementation update — 2026-12-31
+
+The earlier price-drift blocker in item 2 above is addressed in the **candidate-only** migration `supabase/migrations/20261230120000_offline_pos_reconciliation_rpc.sql`:
+
+- `commit_offline_pos_sale` validates the stable payload, authenticated sales permission, branch membership, captured tax settings, active branch products, and every recorded expected unit price.
+- It locks product rows in deterministic ID order before comparing prices, so a concurrent catalogue price edit cannot slip between validation and the delegated atomic online sale RPC.
+- A changed price or tax setting rejects the new replay before stock or idempotency state is changed. A completed same-key/same-payload retry is returned through the existing atomic RPC before current-price/tax checks, preserving the original committed result.
+- The existing `commit_pos_sale` remains authoritative for current stock, sale totals, discounts, receipts, ledger entries and idempotency. No client-side replay bypass was introduced.
+- Remaining gates are unchanged: ordered real-baseline migration validation, authenticated browser replay/recovery acceptance, exact production schema/history reconciliation, and explicit owner approval. Offline checkout remains disabled by default; this candidate migration has not been applied to production.
