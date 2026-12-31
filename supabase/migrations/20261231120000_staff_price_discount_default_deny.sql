@@ -57,7 +57,7 @@ as $function$
         and bm.user_id = (select auth.uid())
         and bm.is_active = true
         and case
-          when p_module in ('inventory','sales','purchases','expenses','supplier_payments','customer_payments','cash_register','reports')
+          when p_module in ('inventory','sales','purchases','expenses','supplier_payments','customer_payments','cash_register','reports','customers')
             then jsonb_typeof(bm.permissions -> p_module) = 'object'
               and coalesce(bm.permissions #>> array[p_module,p_action], 'false') = 'true'
           when jsonb_typeof(bm.permissions -> p_module) = 'object'
