@@ -2123,3 +2123,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - Follow-up hardening: restored session snapshots are validated against the server's payment constraints before reuse (two-decimal PKR amount, supported method, reference length/minimum for non-cash methods, valid duration, UUIDs and matching admin). Invalid/stale snapshots are discarded rather than sent. Commits: `e7048cbbabab3c3aa2a68b00ebe913d3137b996a`, `eabf825e73851d3d98bdd6821736fa7dd07633db`.
+
+
+## Payment reload regression assertion correction — 2026-12-31
+
+- Latest PR #266 CI exposed one stale source-text assertion in `tests/platformAdminRefreshRace.test.js`: the test expected a later `setPaymentRequestId(...)` call, while the implementation correctly initializes the state directly from the restored snapshot using `useState(restoredPayment?.requestId || "")`.
+- Updated only the regression assertion to match the actual state initializer. No application behavior or payment logic changed.
+- Fix commit: `9cfece36e369b244b7ce738b9264f68f015de014`. Exact-head CI must rerun before declaring the branch green.
+- The previous head `e49b7739204809b7508a44f5ed5497d10730f18f` had 4 workflows fail for this same single assertion (392/393 Node tests passed); its PostgreSQL-specific jobs and other independent workflows passed. The fix is intended to clear the common Node-suite failure, but is not yet verified.
+- PR #266 remains Draft/unmerged. No production Auth, migrations, Edge Functions, secrets, subscriptions, payments, business data or paid resources were changed.
