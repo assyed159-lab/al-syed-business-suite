@@ -17,3 +17,18 @@ test("desktop camera enumeration is no longer part of POS camera selection", asy
   const pos = await import("./posCameraConfig.js");
   assert.equal("getPosCameraSource" in pos, false);
 });
+
+test("desktop platform data cannot expose the POS camera scanner", () => {
+  assert.equal(isMobileScannerDevice({
+    userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+    userAgentData: { mobile: true, platform: "Windows" },
+    platform: "Win32",
+    maxTouchPoints: 10
+  }), false);
+  assert.equal(isMobileScannerDevice({
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)",
+    userAgentData: { mobile: true, platform: "macOS" },
+    platform: "MacIntel",
+    maxTouchPoints: 1
+  }), false);
+});
