@@ -16,5 +16,4 @@ test("device license list is isolated to the selected shop and latest request", 
   assert.match(source, /const requestId = \+\+deviceLoadSequence\.current/);
   assert.match(source, /if \(requestId !== deviceLoadSequence\.current\) return false;/);
   assert.match(source, /key=\{selectedBusinessId\}/);
-  assert.match(source, /setDevices\(\[\]\);\s*setError\("\\"\);/);
   assert.match(source, /setDevices\(\[\]\);[\s\S]{0,80}setError\(""/);
