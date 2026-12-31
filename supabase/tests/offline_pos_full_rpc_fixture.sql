@@ -111,6 +111,17 @@ create table public.customer_store_credit_transactions (
   balance_after numeric(14,2), note text, idempotency_key uuid, created_by uuid
 );
 
+create table public.branch_memberships (
+  business_id uuid not null,
+  branch_id uuid not null,
+  user_id uuid not null,
+  role text not null,
+  permissions jsonb not null default '{}'::jsonb,
+  is_active boolean not null default true,
+  updated_at timestamptz not null default now(),
+  primary key (branch_id,user_id)
+);
+
 create or replace function public.has_branch_access(p_business_id uuid, p_branch_id uuid, p_action text)
 returns boolean language sql stable security definer set search_path = '' as $fn$
   select auth.uid() is not null and exists (
@@ -118,6 +129,14 @@ returns boolean language sql stable security definer set search_path = '' as $fn
     join public.branches b on b.business_id = a.business_id
     where a.business_id = p_business_id and a.user_id = auth.uid()
       and b.id = p_branch_id and b.is_active
+  )
+$fn$;
+
+create or replace function public.is_business_admin(p_business_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $fn$
+  select auth.uid() is not null and exists (
+    select 1 from public.business_admins a
+    where a.business_id=p_business_id and a.user_id=auth.uid()
   )
 $fn$;
 
