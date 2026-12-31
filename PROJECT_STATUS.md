@@ -2176,3 +2176,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Current branch head `388afc19d0fb821a649169493c26270360854ea2`: **12/12 GitHub Actions workflows PASS; 0 failures; 0 pending** after the security-audit documentation correction. Build, owner registration/trial PostgreSQL, Owner Admin Edge Function, subscription status UI, backup, stock transfer, inventory permissions, branch/business/support RLS, voucher expiry and offline reconciliation all passed.
 - PR #266 remains Draft/unmerged. No trusted platform-admin claim, Edge Function, device secret, invitation redirect, payment, subscription or shop status was activated in production.
 - The production membership RLS false-positive is formally corrected above: catalog confirms scoped policies and enabled RLS. The only outstanding Auth advisor warning in this audit is leaked-password protection being disabled; enabling it requires a separate owner-approved Auth configuration change.
+
+## Manual subscription payment cannot bypass shop suspension — 2026-12-31
+
+- Found a release-blocking billing/control issue in the candidate approval RPC: it previously changed every paid shop to `active`, so approving a renewal could silently undo an explicit platform-admin suspension.
+- Updated the candidate migration so payment approval preserves the existing future paid-period end for any subscription state, but keeps `suspended` status unchanged. A separate trusted platform-admin reactivation action remains required; the existing reactivation RPC restores only an unexpired entitlement.
+- Updated Super Admin payment feedback so a successful payment on a suspended shop clearly says the payment was recorded and the shop remains suspended, rather than incorrectly claiming it is active.
+- Added PostgreSQL regression coverage for a suspended shop with remaining paid time: a new cash payment must extend from the prior expiry and must not reactivate the shop. The Owner Registration/Payment PostgreSQL workflow is queued on exact candidate commit `0b09077ef07f79287af00d263d4d3d86fc0a4bf9`; verification is pending.
+- Candidate only: no production migration, subscription row, payment, shop status, secret, Edge Function or deployment was changed.
