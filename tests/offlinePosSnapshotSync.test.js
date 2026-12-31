@@ -232,3 +232,12 @@ test("POS offline snapshot fallback retains the original session outside the clo
   assert.match(source, /setBusinessTaxSettingsVerified\(true\)/,
     "cached tax settings must be marked verified before offline checkout");
 });
+
+
+test("offline POS status and recovery guidance match automatic replay behavior", async () => {
+  const source = await readFile(new URL("../src/Sales.jsx", import.meta.url), "utf8");
+  assert.match(source, /OFFLINE_POS_CHECKOUT_ENABLED \\? "Offline sale queue is enabled/,
+    "offline status banner must reflect the actual checkout feature flag");
+  assert.match(source, /Automatic replay starts after reconnect; records remain on this device until the server confirms them/,
+    "recovery guidance must not claim automatic replay is disabled");
+});
