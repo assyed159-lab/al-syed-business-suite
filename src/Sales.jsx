@@ -357,6 +357,17 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               setProducts(snapshot.products);
               setCustomers(snapshot.customers);
               setCloudVouchers([]);
+              if (snapshot.posTaxSettings && typeof snapshot.posTaxSettings.enabled === "boolean") {
+                setBusinessTaxSettings({
+                  taxEnabled: snapshot.posTaxSettings.enabled,
+                  taxRate: Number(snapshot.posTaxSettings.rate),
+                  taxLabel: String(snapshot.posTaxSettings.label || "Tax"),
+                  taxMode: snapshot.posTaxSettings.mode === "inclusive" ? "inclusive" : "exclusive"
+                });
+                setBusinessTaxSettingsVerified(true);
+              } else {
+                setBusinessTaxSettingsVerified(false);
+              }
               setCloudStatus("offline-ready");
               setScanMessage(
                 "Cached catalogue from " + new Date(snapshot.cachedAt).toLocaleString("en-PK") + ". " +
