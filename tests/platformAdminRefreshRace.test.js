@@ -19,7 +19,6 @@ test("device license list is isolated to the selected shop and latest request", 
   assert.match(source, /setDevices\(\[\]\);[\s\S]{0,80}setError\(""/);
 });
 
-
 test("uncertain manual payment approval retries the exact frozen request payload", () => {
   assert.match(source, /const \[paymentRequestPayload, setPaymentRequestPayload\] = useState\(null\)/);
   assert.match(source, /const requestPayload = paymentRequestPayload \|\| \{/);
