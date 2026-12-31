@@ -1312,7 +1312,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             </span>
           </div>
           <p style={{ margin: "0 0 12px", color: "#78350f", fontSize: 13 }}>
-            These sales are saved on this device but are not confirmed by the cloud. Automatic upload and deletion are disabled. Download a private recovery copy before clearing browser data or changing devices.
+            These sales are saved on this device but are not confirmed by the cloud. Automatic replay starts after reconnect; records remain on this device until the server confirms them. Download a private recovery copy before clearing browser data or changing devices.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 12 }}>
             <button type="button" style={buttonStyle} onClick={downloadOfflineRecoveryFile}>
