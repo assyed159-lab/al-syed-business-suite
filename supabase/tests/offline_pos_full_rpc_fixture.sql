@@ -4,11 +4,15 @@
 -- This fixture never connects to production.
 create role anon nologin;
 create role authenticated nologin;
+create role service_role nologin;
 
 create schema auth;
 create or replace function auth.uid()
 returns uuid language sql stable
-as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+as $ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+create or replace function auth.role()
+returns text language sql stable
+as $ select nullif(current_setting('request.jwt.claim.role', true), '') $;
 
 create table public.businesses (id uuid primary key);
 create table public.branches (
@@ -47,7 +51,9 @@ create table public.products (
 );
 create table public.customers (
   id uuid primary key, business_id uuid not null, branch_id uuid, name text not null,
-  loyalty_points integer not null default 0
+  phone text, address text, membership text default 'Basic', notes text,
+  created_at timestamptz not null default now(),
+  loyalty_points integer not null default 0, idempotency_key uuid
 );
 create table public.vouchers (
   id uuid primary key default gen_random_uuid(), business_id uuid not null, branch_id uuid not null,
@@ -145,14 +151,22 @@ create or replace function public.has_branch_module_access(
   p_action text, p_legacy_action text default null
 )
 returns boolean language sql stable security definer set search_path = '' as $fn$
-  select auth.uid() is not null
-    and p_module = 'sales' and p_action = 'create'
-    and coalesce(p_legacy_action,'create') = 'create'
-    and exists (
-      select 1 from public.business_admins a
-      join public.branches b on b.business_id = a.business_id
-      where a.business_id = p_business_id and a.user_id = auth.uid()
-        and b.id = p_branch_id and b.is_active
+  select public.is_business_admin(p_business_id)
+    or exists (
+      select 1
+      from public.branches b
+      join public.branch_memberships bm
+        on bm.branch_id=b.id and bm.business_id=b.business_id
+      where b.id=p_branch_id and b.business_id=p_business_id and b.is_active=true
+        and bm.user_id=(select auth.uid()) and bm.is_active=true
+        and case
+          when p_module in ('purchases','expenses','supplier_payments','customer_payments','cash_register','reports')
+            then jsonb_typeof(bm.permissions -> p_module)='object'
+              and coalesce(bm.permissions #>> array[p_module,p_action],'false')='true'
+          when jsonb_typeof(bm.permissions -> p_module)='object'
+            then coalesce(bm.permissions #>> array[p_module,p_action],'false')='true'
+          else coalesce(bm.permissions ->> coalesce(p_legacy_action,p_action),'false')='true'
+        end
     )
 $fn$;
 
@@ -164,5 +178,69 @@ $fn$;
 \i supabase/migrations/202612210027_pos_retry_ledger_evidence_guard.sql
 \i supabase/migrations/202612210029_pos_retry_branch_evidence_guard.sql
 \i supabase/tests/apply_current_pos_permissions_fixture.sql
-\i supabase/migrations/20261229130000_pos_tax_split_tender_foundation.sql
-\i supabase/migrations/20261229130001_pos_tax_return_exchange_accounting.sql
+
+create or replace function public.issue_customer_store_credit(
+ p_business_id uuid,p_idempotency_key uuid,p_payload jsonb
+) returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_branch_id uuid;
+begin
+ v_branch_id:=nullif(p_payload->>'branch_id','')::uuid;
+ if not public.has_branch_access(p_business_id,v_branch_id,'create') then
+  raise exception 'Branch create permission required';
+ end if;
+ return jsonb_build_object('success',true,'action','issue');
+end;
+$function$;
+
+create or replace function public.redeem_customer_store_credit(
+ p_business_id uuid,p_idempotency_key uuid,p_payload jsonb
+) returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_branch_id uuid;
+begin
+ v_branch_id:=nullif(p_payload->>'branch_id','')::uuid;
+ if not public.has_branch_access(p_business_id,v_branch_id,'create') then
+  raise exception 'Branch create permission required';
+ end if;
+ return jsonb_build_object('success',true,'action','redeem');
+end;
+$function$;
+
+create or replace function public.assign_branch_staff_membership(
+ p_business_id uuid,p_branch_id uuid,p_user_id uuid,p_role text,p_permissions jsonb
+) returns jsonb language plpgsql security definer set search_path='' as $function$
+declare v_membership_id uuid; v_permissions jsonb; v_inventory jsonb; v_sales jsonb; v_cash_register jsonb; v_reports jsonb;
+begin
+ if coalesce(auth.role(),'')<>'service_role' then
+  raise exception 'Service role required';
+ end if;
+ if exists(select 1 from jsonb_each(coalesce(p_permissions,'{}'::jsonb)) e where e.key not in ('view','create','edit','delete','inventory','sales','purchases','expenses','supplier_payments','customer_payments','cash_register','reports')) then
+  raise exception 'Invalid staff permission';
+ end if;
+ if jsonb_typeof(p_permissions->'reports') is not null and jsonb_typeof(p_permissions->'reports')<>'object' then raise exception 'Reports permissions must be an object'; end if; if exists(select 1 from jsonb_each(coalesce(p_permissions->'reports','{}'::jsonb)) e where e.key not in ('view','export') or jsonb_typeof(e.value)<>'boolean') then raise exception 'Invalid Reports permission'; end if;
+ v_permissions:=coalesce(p_permissions,'{}'::jsonb);
+ insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions)
+ values(p_business_id,p_branch_id,p_user_id,p_role,v_permissions)
+ on conflict(branch_id,user_id) do update set permissions=excluded.permissions,role=excluded.role
+ returning branch_id into v_membership_id;
+ return jsonb_build_object('success',true,'permissions',v_permissions,'branch_id',v_membership_id);
+end;
+$function$;
+
+revoke all on function public.issue_customer_store_credit(uuid,uuid,jsonb) from public,anon;
+revoke all on function public.redeem_customer_store_credit(uuid,uuid,jsonb) from public,anon;
+grant execute on function public.issue_customer_store_credit(uuid,uuid,jsonb) to authenticated,service_role;
+grant execute on function public.redeem_customer_store_credit(uuid,uuid,jsonb) to authenticated,service_role;
+revoke all on function public.assign_branch_staff_membership(uuid,uuid,uuid,text,jsonb) from public,anon,authenticated;
+grant execute on function public.assign_branch_staff_membership(uuid,uuid,uuid,text,jsonb) to service_role;
+
+alter table public.customers enable row level security;
+alter table public.customer_store_credits enable row level security;
+alter table public.customer_store_credit_transactions enable row level security;
+grant select on public.customers,public.customer_store_credits,public.customer_store_credit_transactions to authenticated;
+create policy customers_branch_select on public.customers
+ for select to authenticated using (public.has_branch_access(business_id,branch_id,'view'));
+create policy customer_store_credits_branch_select on public.customer_store_credits
+ for select to authenticated using (public.has_branch_access(business_id,branch_id,'view'));
+create policy customer_store_credit_transactions_branch_select on public.customer_store_credit_transactions
+ for select to authenticated using (public.has_branch_access(business_id,branch_id,'view'));
+
