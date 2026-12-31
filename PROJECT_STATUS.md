@@ -2042,3 +2042,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Playwright remains a dev-only dependency. The app's production dependency graph and feature flags are unchanged.
 
 - Browser test server uses Vite's built production preview (not the dev server), ensuring the PWA manifest and base-path checks exercise the same generated assets used for deployment.
+
+
+### Browser acceptance follow-up — 2026-12-31
+- First Playwright run executed successfully on desktop and Pixel 7 Chromium: shell, password visibility, and PWA manifest checks passed (6/8 project tests); Contact Us assertions failed because the phone/email text appears in more than one visible support element and Playwright strict locator mode rejected the ambiguous locator. This was a test-selector issue, not a missing contact detail or app runtime failure.
+- Corrected the contact detail assertions to select the first matching visible text node in commit `b707f59bed6f59195feee655b9dbd109f9fb63d6`. The new exact-head browser workflow must pass before browser acceptance can be marked complete.
+- Earlier exact-head checks already completed successfully: build, POS tax/split-tender PostgreSQL migration, POS tax/split-tender integration, and offline full atomic RPC integration. Remaining workflows are still running/queued; do not infer full CI completion.
+- No production deployment, migration, or data changes were made. Offline checkout remains disabled by default.
