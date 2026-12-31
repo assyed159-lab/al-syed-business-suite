@@ -138,8 +138,8 @@ test("staff with an active branch reaches the restricted workspace", async ({ pa
   await page.getByRole("button", { name: "Login" }).click();
 
   await expect(page.getByRole("heading", { name: "Secure Login" })).toHaveCount(0);
-  await expect(page.getByText("Synthetic Staff Shop")).toBeVisible();
-  await expect(page.getByText("Main Branch")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByText("staff@example.test (Staff)")).toBeVisible();
   await expect(page.getByText("User Management")).toHaveCount(0);
   await expect(page.getByText("Settings")).toHaveCount(0);
 });
