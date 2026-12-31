@@ -65,7 +65,7 @@ const getProductCode = product => product.code || "";
 const getBarcode = product => product.barcode || "";
 const getSku = product => product.sku || "";
 
-export default function Inventory({ branchId = "", branchIsDefault = false }) {
+export default function Inventory({ branchId = "", branchIsDefault = false, canEditProducts = false }) {
   const cameraScanningSupported = isMobileScannerDevice();
   const [products, setProducts] = useState([]);
   const [stockMovements, setStockMovements] = useState([]);
@@ -194,6 +194,10 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
   }
 
   function startEditProduct(product) {
+    if (!canEditProducts) {
+      alert("Product price/details change karne ki permission nahi hai. Owner se rabta karein.");
+      return;
+    }
     setEditingProductId(product.id);
     setForm({
       name: product.name || "",
@@ -421,6 +425,10 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
 
   async function addProduct(e) {
     e.preventDefault();
+    if (editingProductId && !canEditProducts) {
+      alert("Product price/details change karne ki permission nahi hai. Owner se rabta karein.");
+      return;
+    }
     if (!form.category || !categories.includes(form.category)) {
       alert("Please select a valid cloud category!");
       return;
@@ -1070,7 +1078,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
                   </strong>
                 </div>
                 <div className="as-inventory-product-actions" role="group" aria-label={`Actions for ${p.name}`}>
-                  <button type="button" onClick={() => startEditProduct(p)} style={buttonStyle("#475569")}>Edit Details</button>
+                  {canEditProducts && <button type="button" onClick={() => startEditProduct(p)} style={buttonStyle("#475569")}>Edit Details</button>}
                   <button type="button" onClick={() => updateProductQty(p)} style={buttonStyle(colors.primary)}>Update Qty</button>
                   <button type="button" onClick={() => addStock(p)} style={buttonStyle(colors.green)}>+ Add Stock</button>
                   <button type="button" onClick={() => deleteProduct(p.id)} style={buttonStyle(colors.red)}>Delete</button>
@@ -1140,13 +1148,15 @@ export default function Inventory({ branchId = "", branchIsDefault = false }) {
                     </td>
                     <td style={cellStyle}>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        <button
-                          type="button"
-                          onClick={() => startEditProduct(p)}
-                          style={buttonStyle("#475569")}
-                        >
-                          Edit Details
-                        </button>
+                        {canEditProducts && (
+                          <button
+                            type="button"
+                            onClick={() => startEditProduct(p)}
+                            style={buttonStyle("#475569")}
+                          >
+                            Edit Details
+                          </button>
+                        )}
 
                         <button
                           type="button"
