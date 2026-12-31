@@ -225,10 +225,10 @@ test("POS offline snapshot fallback retains the original session outside the clo
     "the original session must be captured in the async IIFE scope, before try/catch");
   assert.ok(fallbackStart > tryStart && expectedContext > fallbackStart,
     "offline fallback must compare against the original pre-request session");
-  assert.match(source, /OFFLINE_POS_CHECKOUT_ENABLED[\\s\\S]*Offline sale queue is available/,
+  assert.match(source, /OFFLINE_POS_CHECKOUT_ENABLED[\s\S]*Offline sale queue is available/,
     "offline fallback messaging must reflect the actual feature flag");
-  assert.match(source, /snapshot\\.posTaxSettings[\\s\\S]*setBusinessTaxSettings\\(/,
+  assert.match(source, /snapshot\.posTaxSettings[\s\S]*setBusinessTaxSettings\(/,
     "offline fallback must restore the cached tax settings used for displayed totals");
-  assert.match(source, /setBusinessTaxSettingsVerified\\(true\\)/,
+  assert.match(source, /setBusinessTaxSettingsVerified\(true\\)/,
     "cached tax settings must be marked verified before offline checkout");
 });
