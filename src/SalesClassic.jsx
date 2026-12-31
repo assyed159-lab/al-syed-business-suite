@@ -181,19 +181,20 @@ function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = fa
           getCloudBranchVouchers(branchId)
         ]);
         if (!active) return;
-        if (productRequestId !== productLoadSequence.current || customerRequestId !== customerLoadSequence.current) return;
-        try {
-          const currentSession = getCloudSessionContext();
+        if (productRequestId === productLoadSequence.current && customerRequestId === customerLoadSequence.current) {
+          try {
+            const currentSession = getCloudSessionContext();
           await cacheVerifiedOfflinePosSnapshot({
             expectedContext: session,
             currentContext: currentSession,
             branchId,
             products: cloudProducts,
-            customers: cloudCustomers
-          });
-        } catch (cacheError) {
-          // Snapshot caching is best-effort; it must never block online checkout.
-          console.warn("Verified offline POS snapshot could not be cached:", cacheError);
+              customers: cloudCustomers
+            });
+          } catch (cacheError) {
+            // Snapshot caching is best-effort; it must never block online checkout.
+            console.warn("Verified offline POS snapshot could not be cached:", cacheError);
+          }
         }
         if (!active) return;
         if (productRequestId === productLoadSequence.current) setProducts(cloudProducts);
