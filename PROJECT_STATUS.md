@@ -2110,3 +2110,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - GitHub Actions: **13/13 checks PASS; 0 failures; 0 pending**. This includes build, owner registration/trial PostgreSQL, owner invitation guard, subscription status UI, Owner Admin Edge Function, device-related dependent checks, inventory permissions, branch financial RLS, support-ticket RLS, voucher expiry, stock transfers and cloud backup.
 - The verified head includes the shop-directory/device refresh isolation and frozen idempotent manual-payment retry payload changes. No payment was recorded and no shop was provisioned by this verification.
 - PR #266 remains Draft/unmerged. Production migration, trusted platform-admin claim, Edge Functions, `DEVICE_TOKEN_SECRET`, owner invitation redirect and live subscription/payment activation remain untouched pending isolated full-baseline release review and explicit owner approval.
+
+
+## Manual subscription payment retry survives page reload — 2026-12-31
+
+- Follow-up review found the manual-payment idempotency snapshot existed only in React memory. If the server committed a payment but the response was lost and the Super Admin page reloaded, the request ID/payload were lost and a new approval could create a second extension.
+- The exact pending request ID and frozen payload are now saved in tab-scoped `sessionStorage` before the RPC is sent. Reload restores the shop, plan, amount, payment method/reference, duration, confirmation and original idempotency key; the form remains locked and retries the exact request. Successful approval clears the snapshot.
+- Recovery is bound to the same authenticated platform-admin user ID. A different admin account discards the pending snapshot rather than retrying another administrator's payment. Only a narrow `getCurrentUserId()` helper is exported; access tokens are not exposed to the component. If session storage is unavailable, the payment request is not sent, avoiding an unsafe unpersisted retry.
+- Added regression coverage in `tests/platformAdminRefreshRace.test.js` for reload recovery, admin binding and token non-exposure.
+- Implementation commits: `d24bd1aa531954a20aa5c7fa6d29654f9e0ef1a7`, `18b8a6530c02e1e67722e7106a377f26dee9d3f0`, `0c02156c95456e72797decbb0f98f69b8427411e`, `b1f8d494283a66f7072943c9d638326c3998d2c4`; test commits: `c35d1f336467863f4f923a606a7cb18615b4825b`, `576b016181c28c7122f00cd2702b7fca8e27a5e2`, `1aaa34b0c8cf9f4fcadc2cea3e44880a7c9e94ee`.
+- PR #266 remains Draft/unmerged. No live payment was recorded and no production subscription, Auth, secrets or database state was changed.
