@@ -115,7 +115,10 @@ test("Reports navigation, viewing and export controls are independently gated", 
 test("new module permissions do not inherit legacy branch create grants", () => {
   assert.match(migration, /p_module in \('inventory','sales','purchases','expenses','supplier_payments','customer_payments','cash_register','reports'\)/);
   assert.match(migration, /then jsonb_typeof\(bm\.permissions -> p_module\) = 'object'/);
+  assert.match(migration, /'inventory', jsonb_build_object\\([\\s\\S]*?'edit', false/);
+  assert.match(migration, /'sales', jsonb_build_object\\([\\s\\S]*?'discount', false/);
   assert.match(postgres, /Legacy create permission leaked into a new staff module/);
+  assert.match(postgres, /Legacy catalogue view and ordinary POS sale creation should remain available/);
 });
 
 const purchasesUi = readFileSync(new URL("../src/Purchases.jsx", import.meta.url), "utf8");
