@@ -2140,3 +2140,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added regression coverage in `tests/dashboardBranchSwitch.test.js` for active-branch selection, context remount and stale assignment clearing.
 - Code commits: `7893b3bd7757b9c98a97af21c33296cf27061427` (UserManagement) and `f7e1b97b3be158846ad7d19470ec9beb8e006b64` (App); test commit: `5caf9649cd019c7de9dec5abc0cd3d254580f6f1`.
 - Exact-head CI for this new change is pending; do not claim green until all checks finish. PR #269 remains Draft/unmerged; no production database migrations or deployment were performed.
+
+
+## Staff assignment async response isolation — 2026-12-31
+
+- Follow-up review found that rapidly changing the Staff & Access Management branch selector could allow an older, slower membership request to overwrite the newer branch's rows or loading state.
+- Added a monotonically increasing request sequence. Only the latest branch-membership response can update assignments, errors, or loading state; an empty branch clears rows and loading state.
+- Added regression coverage in `tests/dashboardBranchSwitch.test.js`.
+- Code commit: `3ceda34e68eb409d2bf139d27268c37d6efae854`; test commit: `c7a75a2c795d7463f8003cf69dd5b563f8d886a7`.
+- CI for this latest source/test update must be checked on the exact PR head before calling it verified. PR #269 remains Draft/unmerged; production untouched.
