@@ -2343,3 +2343,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Updated return settlement to subtract checkout change only before any prior refund has been recorded; Returns now passes prior refund history into the calculation. Returns that only reduce invoice due do not disable the original change adjustment.
 - Added a focused regression test covering two partial refunds after checkout change. Application commits: `28eaa07785dcc862984a83a0af774e4e19d816cf`, `e657cfd6403d3b06c570a9950c059e4273518284`, `38bbdd3e37e025c6df434f4025d885be99b93a48`; test commit: `54ac0fac0c274ddaf90459044aa6fc218b5dd71d`.
 - Exact-head workflow results have not yet been returned for this latest change. No production migration, financial ledger, sales, stock, payment or deployment was changed.
+
+
+## Cash Register safety follow-up — 2026-12-31
+
+- Added explicit fail-closed Admin checks inside both opening-balance and daily-closing submit handlers, in addition to the existing Admin-only UI and database RPC authorization. A non-admin caller cannot reach either write RPC through these handlers.
+- Added unmount cleanup that invalidates in-flight Cash Register reads, preventing late responses from a retired workspace from updating state after navigation or user/branch context changes.
+- Added focused regression tests for both handler guards and the read invalidation.
+- Implementation commit: `cab82752644fcb01cd64676c6ab85b41e477711c`; regression test commit: `08a2c07fc57088b8d3b92b5ace27457d21de5c1d`.
+- Exact-head CI has not yet returned for this newest test commit. These changes are implementation progress, not a green-check claim. No production database, ledger, cash, payment, stock, Auth, subscription or deployment was changed.
