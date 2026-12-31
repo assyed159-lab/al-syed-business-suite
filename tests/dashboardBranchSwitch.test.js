@@ -51,3 +51,13 @@ test("Hamdan Shah conversation remounts when the active user or branch changes",
   assert.match(assistant, /key=\{branchPermissionContextKey\}/);
   assert.match(app, /const branchPermissionContextKey = .*selectedBranchId/);
 });
+
+
+test("staff access manager follows the active branch and resets stale assignments", async () => {
+  const app = await appSource();
+  const userManagement = await readFile(new URL("../src/UserManagement.jsx", import.meta.url), "utf8");
+  assert.match(app, /<UserManagement key=\{branchPermissionContextKey\}[^>]*selectedBranchId=\{selectedBranchId\}/);
+  assert.match(userManagement, /selectedBranchId \|\| branches\.find\(branch => branch\.is_default\)/);
+  assert.match(userManagement, /const preferredBranchId = selectedBranchId && branches\.some\(branch => branch\.id === selectedBranchId\)/);
+  assert.match(userManagement, /setCloudAssignments\(\[\]\);\s*if \(cloudBranchId\) loadCloudAssignments\(cloudBranchId\);/);
+});
