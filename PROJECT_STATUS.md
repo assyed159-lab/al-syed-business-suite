@@ -2090,3 +2090,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added `tests/platformAdminRefreshRace.test.js` coverage. Owner invite, provisioning, payment approval, shop suspension/reactivation and device revoke actions were not changed.
 - Code commit: `4a0a6281dc3f21c153da9d7298ae5111d2cb9023`; tests: `d9dec5fcc364d6e6e5f41dab4425ea8511914c24`, `1ddd77368ce4520e2218779ab4752444ca39294f`, `3b5e7ae264f9eedab10dc02d1016dccc0660b5d2`.
 - PR #266 remains Draft/unmerged. Live platform-admin claim, invitation redirect, service secrets, migrations and Edge Functions remain untouched; explicit owner approval is required before production activation.
+
+
+## Super Admin payment retry payload integrity — 2026-12-31
+
+- Reviewed the manual subscription payment approval UI. If the server committed a payment but the response was lost, the UI retained the idempotency key but allowed the operator to change shop/plan/amount/method/reference/duration before retry. That could reuse one key with a different payload and prevent safe recovery.
+- The first submission now freezes the exact payment payload in component state and retries with that same payload and request ID. Payment inputs, selected shop and confirmation checkbox are disabled while an uncertain request is pending; the retry action is labelled explicitly. Successful approval clears the pending snapshot.
+- Added regression coverage in `tests/platformAdminRefreshRace.test.js`. This protects same-session retries; persistent recovery across a full page reload remains a separate hardening item.
+- Code commit: `17ade38621cb1028adfcec23028f38fae57df172` plus input-lock correction `23062e561bffaab980294bef5dff4d0ee5963e31`; test commit: `082d9b711d690abee7559f8845f9e2e58192bbd8`.
+- PR #266 remains Draft/unmerged; no live payment approval or subscription change performed.
