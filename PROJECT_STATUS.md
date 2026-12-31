@@ -2065,3 +2065,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Latest exact branch head: `6fa99596ad4d76b9b31c8a2a60b82f5c630d1379`. **16/16 GitHub Actions workflows PASS, 0 failures**. Build workflow reports **462/462 Node regression tests PASS**, production build and both PWA manifest/base-path variants pass. Desktop Chromium and Pixel 7 mobile Chromium browser acceptance also pass.
 - Browser scope remains login/app shell and PWA shell; it does not yet exercise a real authenticated staff login and live POS transaction. Full authenticated shop acceptance remains outstanding.
 - No production deployment, database migration, Auth/RLS change, cash/stock/sale/refund/customer-credit/payment/subscription mutation occurred. Offline checkout remains disabled by default. PR #269 remains Draft/unmerged; protected production rollout still requires explicit owner approval.
+
+
+### Latest branch-switch safety + final exact-head verification — 2026-12-31
+- `Returns` is now keyed by the existing user/branch permission context key. Switching branches remounts the workspace and clears the prior branch's selected invoice, quantities and pending UI state before new branch data is used.
+- Latest exact application/test head: `05d4d7ac66915077f390d94de64364c2504cc32b`. **16/16 GitHub Actions workflows PASS, 0 failures**; **462/462 Node tests PASS**; production build/PWA manifest checks, desktop Chromium and Pixel 7 mobile Chromium browser acceptance, all PostgreSQL/Edge Function integration checks pass.
+- Documentation-only checkpoint `ac64125a0c86e52847a3f906bb346478a97cde0d` was superseded by this branch-switch remount and test checkpoint. PR #269 remains Draft/unmerged.
+- No production deploy, migration, data/security/Auth/payment/stock/financial change. Offline checkout remains default-off. Authenticated staff POS and real-shop acceptance are still outstanding; do not declare shop-ready until completed.
