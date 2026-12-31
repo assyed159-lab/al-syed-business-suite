@@ -766,7 +766,7 @@ export default function App() {
         ) : page === "Stock Transfers" && isAdmin ? (
           <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
         ) : page === "Inventory" ? (
-          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreateProducts={canCreateInventoryProducts} canEditProducts={canEditInventoryProducts} canAdjustStock={canAdjustInventoryStock} canDeleteProducts={canDeleteInventoryProducts} />
+          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreateProducts={canCreateInventoryProducts} canEditProducts={canEditInventoryProducts} canAdjustStock={canAdjustInventoryStock} canDeleteProducts={canDeleteInventoryProducts} canManageCategories={isAdmin} />
         ) : page === "Sales & POS" ? (
           <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canDiscount={canDiscountSales} />
         ) : page === "Expenses" ? (
