@@ -17,6 +17,18 @@ insert into public.businesses(id,name,group_id)
 values ('40000000-0000-4000-8000-000000000002','Legacy Payment Test Shop','40000000-0000-4000-8000-000000000001');
 insert into public.business_members(business_id,user_id,role)
 values ('40000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001','admin');
+insert into public.businesses(id,name,group_id)
+values ('40000000-0000-4000-8000-000000000003','Suspended Payment Test Shop','40000000-0000-4000-8000-000000000001');
+insert into public.business_members(business_id,user_id,role)
+values ('40000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001','admin');
+insert into public.business_subscriptions(
+ business_id,plan_code,status,trial_started_at,trial_ends_at,max_devices,
+ current_period_starts_at,current_period_ends_at
+) values (
+ '40000000-0000-4000-8000-000000000003','pro','suspended',
+ now()-interval '40 days',now()-interval '26 days',1,
+ now()-interval '20 days',now()+interval '10 days'
+);
 
 set local role service_role;
 do $$
@@ -71,6 +83,22 @@ begin
       and trial_ends_at <= pg_catalog.now()
   ) then
     raise exception 'Legacy shop without a subscription row was not safely activated';
+  end if;
+
+  -- A new payment must preserve remaining paid time but never clear a platform suspension.
+  perform public.approve_platform_subscription_payment(
+    '50000000-0000-4000-8000-000000000011',
+    '40000000-0000-4000-8000-000000000003','pro',3000,'cash',null,30,
+    '40000000-0000-4000-8000-000000000001'
+  );
+  if not exists (
+    select 1 from public.business_subscriptions
+    where business_id='40000000-0000-4000-8000-000000000003'
+      and status='suspended'
+      and current_period_starts_at >= now()+interval '9 days 23 hours'
+      and current_period_ends_at >= now()+interval '39 days 22 hours'
+  ) then
+    raise exception 'Payment approval must preserve a suspended shop and extend from its remaining paid expiry';
   end if;
 
   -- A JazzCash receipt already used by shop 1 cannot activate shop 2, even
