@@ -2111,3 +2111,14 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added regression coverage for both branch and business switching in `tests/dashboardBranchSwitch.test.js`.
 - Implementation commit: `3d74732c3dfc0a7ebe3f7e38201375f87e7bf43a`; regression test commit: `3800635b0d818e14c5a576c4aba6019cf793d835`.
 - UI-only state reset; no database, live records, Auth/RLS, stock, sales, financials, payments, subscriptions, secrets, deployment or paid services changed. Exact-head CI is pending.
+
+
+## Dashboard branch-switch hardening — exact-head CI verified — 2026-12-31
+
+- Latest combined application, regression-test and documentation head before this checkpoint: `6ebb919107cc6f026e23c6a473da0feb7e9e92b2`.
+- Exact-head GitHub Actions: **16/16 workflows PASS; 0 failures**. This includes the application build, desktop and mobile Chromium browser acceptance, POS tax/split-tender PostgreSQL checks, offline atomic replay and reconciliation, offline snapshot privacy, inventory permissions, customer Store Credit permissions, business settings and branch financial RLS, support-ticket RLS, cloud stock transfers, cloud backup export, voucher expiry and Customer Financial Visibility Edge Function type-check.
+- Browser acceptance is limited to the unauthenticated app/PWA shell. It does not replace authenticated staff sign-in or real online POS, returns/exchanges/refunds and Cash Register acceptance.
+- Branch workspace isolation remains in place for all 13 branch-scoped screens. Dashboard branch changes immediately clear prior branch sales/returns/exchanges/expenses and product/customer counts; business changes clear the same stale summary state. Regression tests cover both behaviors.
+- Relevant implementation commits: branch workspace context key `31882a51ea9b54c98c22a910d8593cffab1fa79f`; branch workspace regression test `a631643bd4f928adf06727465eedca066122f33d`; Dashboard reset `3d74732c3dfc0a7ebe3f7e38201375f87e7bf43a`; Dashboard regression tests `3800635b0d818e14c5a576c4aba6019cf793d835`; exact tested combined head `6ebb919107cc6f026e23c6a473da0feb7e9e92b2`.
+- PR #269 remains Draft/unmerged. Candidate migrations, POS tax, Store Credit and offline replay RPCs remain unapplied to production. Offline checkout remains disabled by default. No production deployment, database write, Auth/RLS/financial/stock/payment/subscription change, secret change or paid resource was made.
+- Shop-ready is **not declared**: real authenticated staff accounts and owner-approved production release are still required before live acceptance. Mobile POS and Inventory barcode scanning remain supported; laptop camera scanning remains disabled as requested.
