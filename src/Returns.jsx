@@ -83,6 +83,9 @@ export default function Returns({ branchId = "", branchIsDefault = false, canCre
     window.addEventListener("returnsUpdated", refresh);
     return () => {
       active = false;
+      // Invalidate any in-flight cloud read when the branch workspace unmounts
+      // or changes, so an old response cannot update a retired Returns screen.
+      loadSequence.current += 1;
       window.removeEventListener("salesUpdated", refresh);
       window.removeEventListener("returnsUpdated", refresh);
     };
