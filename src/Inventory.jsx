@@ -372,6 +372,10 @@ export default function Inventory({ branchId = "", branchIsDefault = false, canC
 
   async function addCategory(e) {
     e.preventDefault();
+    if (!canCreateProducts) {
+      alert("Category create karne ki permission nahi hai. Owner se rabta karein.");
+      return;
+    }
     const name = newCategory.trim();
     if (!name) return;
     if (name.length > 100) {
@@ -393,6 +397,10 @@ export default function Inventory({ branchId = "", branchIsDefault = false, canC
   }
 
   async function editCategory(oldName) {
+    if (!canEditProducts) {
+      alert("Category rename karne ki permission nahi hai. Owner se rabta karein.");
+      return;
+    }
     const name = window.prompt("Enter new category name:", oldName);
     if (!name || !name.trim()) return;
     const cleanName = name.trim();
@@ -416,6 +424,10 @@ export default function Inventory({ branchId = "", branchIsDefault = false, canC
   }
 
   async function deleteCategory(name) {
+    if (!canDeleteProducts) {
+      alert("Category delete karne ki permission nahi hai. Owner se rabta karein.");
+      return;
+    }
     const linkedProducts = products.filter(product => product.category === name).length;
     if (linkedProducts > 0) {
       alert(`Is category mein ${linkedProducts} product(s) hain. Pehle un products ki category change karein.`);
@@ -805,7 +817,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, canC
           <strong style={{ color: colors.primary }}>{categories.length} categories</strong>
         </div>
 
-        <form onSubmit={addCategory} style={{
+        {canCreateProducts && <form onSubmit={addCategory} style={{
           display: "flex",
           gap: 10,
           flexWrap: "wrap",
@@ -826,7 +838,7 @@ export default function Inventory({ branchId = "", branchIsDefault = false, canC
           <button type="submit" style={{ ...buttonStyle(colors.primary), minHeight: 43 }}>
             + Add Category
           </button>
-        </form>
+        </form>}
 
         {categories.length > 0 && (
           <input
@@ -862,12 +874,12 @@ export default function Inventory({ branchId = "", branchIsDefault = false, canC
                   </span>
                 </div>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <button type="button" onClick={() => editCategory(category)} style={buttonStyle(colors.primary)}>
+                  {canEditProducts && <button type="button" onClick={() => editCategory(category)} style={buttonStyle(colors.primary)}>
                     ✎ Rename
-                  </button>
-                  <button type="button" onClick={() => deleteCategory(category)} disabled={productCount > 0} title={productCount > 0 ? "Move products to another category first" : "Delete unused category"} style={{ ...buttonStyle(productCount > 0 ? "#94a3b8" : colors.red), cursor: productCount > 0 ? "not-allowed" : "pointer", opacity: productCount > 0 ? .75 : 1 }}>
+                  </button>}
+                  {canDeleteProducts && <button type="button" onClick={() => deleteCategory(category)} disabled={productCount > 0} title={productCount > 0 ? "Move products to another category first" : "Delete unused category"} style={{ ...buttonStyle(productCount > 0 ? "#94a3b8" : colors.red), cursor: productCount > 0 ? "not-allowed" : "pointer", opacity: productCount > 0 ? .75 : 1 }}>
                     Delete
-                  </button>
+                  </button>}
                 </div>
                 {productCount > 0 && <p style={{ margin: "10px 0 0", color: "#64748b", fontSize: 12 }}>Move these products to another category before deleting.</p>}
               </div>
