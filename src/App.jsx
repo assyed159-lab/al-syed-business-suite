@@ -767,29 +767,29 @@ export default function App() {
         ) : page === "Branches" && isAdmin ? (
           <BranchManagement />
         ) : page === "Stock Transfers" && isAdmin ? (
-          <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
+          <StockTransfers key={branchPermissionContextKey} branches={branches} selectedBranchId={selectedBranchId} />
         ) : page === "Inventory" ? (
-          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreateProducts={canCreateInventoryProducts} canEditProducts={canEditInventoryProducts} canAdjustStock={canAdjustInventoryStock} canDeleteProducts={canDeleteInventoryProducts} canManageCategories={isAdmin} />
+          <Inventory key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreateProducts={canCreateInventoryProducts} canEditProducts={canEditInventoryProducts} canAdjustStock={canAdjustInventoryStock} canDeleteProducts={canDeleteInventoryProducts} canManageCategories={isAdmin} />
         ) : page === "Sales & POS" ? (
-          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canDiscount={canDiscountSales} />
+          <Sales key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canDiscount={canDiscountSales} />
         ) : page === "Expenses" ? (
-          <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreate={canCreateExpense} />
+          <Expenses key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreate={canCreateExpense} />
         ) : page === "Purchases" ? (
-          <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePurchase={canCreatePurchase} canCreateSupplierPayment={canCreateSupplierPayment} />
+          <Purchases key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePurchase={canCreatePurchase} canCreateSupplierPayment={canCreateSupplierPayment} />
         ) : page === "Invoices" ? (
-          <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Invoices key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Sales Returns" ? (
           <Returns key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreateReturn={canCreateSalesReturn} canConfirmRefundPayout={canConfirmSalesRefundPayout} canCreateExchange={canCreateSalesExchange} />
         ) : page === "Customers" ? (
-          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePayment={canCreateCustomerPayment} canViewFinancials={canViewCustomerFinancials} canIssueStoreCredit={canIssueStoreCredit} canRedeemStoreCredit={canRedeemStoreCredit} />
+          <Customers key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePayment={canCreateCustomerPayment} canViewFinancials={canViewCustomerFinancials} canIssueStoreCredit={canIssueStoreCredit} canRedeemStoreCredit={canRedeemStoreCredit} />
         ) : page === "Vouchers & Coupons" && isAdmin ? (
-          <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Vouchers key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Suppliers" ? (
-          <Suppliers branchId={selectedBranchId} canCreatePayment={canCreateSupplierPayment} />
+          <Suppliers key={branchPermissionContextKey} branchId={selectedBranchId} canCreatePayment={canCreateSupplierPayment} />
         ) : page === "Cash Register" ? (
           <CashRegister key={branchPermissionContextKey} user={user} branchId={selectedBranchId} />
         ) : page === "Accounts" && isAdmin ? (
-          <Accounts user={user} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Accounts key={branchPermissionContextKey} user={user} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Reports" && canViewReports ? (
           <Reports key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canExport={canExportReports} />
         ) : page === "Backup & Restore" && isAdmin ? (
