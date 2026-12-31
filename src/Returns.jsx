@@ -239,7 +239,7 @@ export default function Returns({ branchId = "", branchIsDefault = false, canCre
       setMessage("Return amount zero ya invalid hai.");
       return;
     }
-    const settlement = calculateReturnSettlement(selected, amount, { hasPriorReturns: selectedReturns.length > 0 });
+    const settlement = calculateReturnSettlement(selected, amount, { hasPriorReturns: selectedReturns.some(item => Number(item.refundAmount || 0) > 0) });
     if (!settlement.ok) {
       setMessage(settlement.error);
       return;
