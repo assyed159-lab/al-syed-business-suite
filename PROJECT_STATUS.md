@@ -2205,3 +2205,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Read the live `has_branch_module_access` definition. It still uses legacy root-level permission fallback for `inventory` and `sales`; it does not yet enforce the candidate's explicit nested inventory/sales grants. The candidate default-deny migration is therefore a material security change, not a routine UI deploy.
 - Live `commit_pos_sale` remains the untaxed online atomic RPC. The candidate tax migration changes its financial calculation and payment allocation behavior; it must be validated against the exact ordered migration chain and isolated existing-schema fixture before owner approval.
 - Next work remains code/test and disposable-baseline validation only. Do not apply candidate migrations, enable tax/offline checkout, or activate subscription/licensing against production without isolated verification and explicit owner approval.
+
+
+## Offline POS recovery list correctness — 2026-12-31
+
+- Found that the POS recovery panel queried all outbox statuses, including already cloud-confirmed `synced` rows, but labelled every row as unconfirmed. This could mislead staff and unnecessarily include confirmed sales in recovery exports.
+- Recovery reads after initial load, replay and enqueue now request only `pending`, `syncing` and `conflict` rows. The reservation check still reads all rows and excludes synced rows explicitly, preserving its stock-reservation behavior.
+- Conflict rows now show the server's safe failure reason in the recovery panel so staff can distinguish price, stock and permission conflicts before asking an owner to resolve them.
+- Added `tests/offlineRecoveryUi.test.js`. Feature flag remains default-off; no production migration or checkout behavior was enabled.
+- Code commits: `a575ad13111bad253910e0ea2b00bcf9e7c8a67f`, `b96eb456a650d9cc08259040088db8e1923ca92c`; test commit: `617e159002a69d87b9cf600e831e4c45e31c1906`.
+- Exact-head CI pending; PR #269 remains Draft/unmerged.
