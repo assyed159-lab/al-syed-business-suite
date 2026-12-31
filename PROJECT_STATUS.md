@@ -2186,3 +2186,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Regression tests added in `tests/posRefreshRace.test.js` for both POS implementations.
 - Code commits: `5e5c0c4178a52a4253f4d0b06bf1d04b06584331`, `f95730124dcdbd201db1b7221f024893f10c5b1d`, `28282cc4bb4255c29bf29c81e069e10e17cc341f`, `26161e203dee03e2164570688acb7480586fe030`; test commit: `fa16301c77d9fe6fef195b91885b6c439742b3b1`.
 - Exact-head CI pending. PR #269 remains Draft/unmerged; production untouched.
+
+
+## Supplier workspace refresh race protection — 2026-12-31
+
+- Source review found the supplier workspace's manual refresh (also used after supplier payment and record updates) could overlap its initial load or another refresh. Responses could complete out of order and replace newer supplier, purchase, and payment history.
+- Consolidated initial and manual refreshes through one guarded loader with a monotonically increasing request sequence. Only the latest request may update records or cloud status; cleanup invalidates pending requests.
+- Added `tests/supplierCloudLoad.test.js` regression coverage. Supplier payment posting and financial calculations were not changed.
+- Code commit: `5e70f568427d328b457ff36850d1c6c08c4e470f`; test commit: `3a3151b75f0dd6265217870d28b33aef405c370a`.
+- Exact-head CI pending. PR #269 remains Draft/unmerged; production untouched.
