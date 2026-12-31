@@ -59,3 +59,8 @@ test("opening balance and daily closing are server-enforced Admin-only actions",
   assert.match(opening, /revoke all on function public\.create_cash_opening_balance[\s\S]*?from public,anon/);
   assert.match(closing, /revoke all on function public\.close_cash_register_day[\s\S]*?from public,anon/);
 });
+
+test("Cash Register workspace remounts on user or branch change to prevent stale branch rows", async () => {
+  const app = await source("../src/App.jsx");
+  assert.ok(app.includes("<CashRegister key={branchPermissionContextKey}"));
+});
