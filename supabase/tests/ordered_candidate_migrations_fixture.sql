@@ -52,6 +52,7 @@ create table public.business_members (
 -- Match the production authenticated membership-read grants required by the
 -- subscription SELECT policy's membership predicates.
 grant select on public.businesses, public.business_group_members, public.business_members to authenticated;
+grant select on public.businesses, public.business_group_members, public.business_members to service_role;
 
 create or replace function public.is_business_member(p_business_id uuid)
 returns boolean language sql stable security definer set search_path = '' as $function$
