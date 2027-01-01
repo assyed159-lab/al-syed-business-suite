@@ -31,7 +31,7 @@ import Backup from "./Backup.jsx";
 import UserManagement from "./UserManagement.jsx";
 import SettingsPage from "./Settings.jsx";
 import { getBranchData } from "./storage.js";
-import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness, getCurrentBranchPermissions } from "./supabase.js";
+import { restoreSession, signOut, getBusinessBranches, getCloudBranchProducts, getBusinessSubscription, getCloudBranchSales, getCloudBranchSalesReturns, getCloudBranchSalesExchanges, getCloudBranchExpenses, getCloudBranchCustomers, getCloudSessionContext, getAvailableBusinessMemberships, switchActiveBusiness, getCurrentBranchPermissions } from "./supabase.js";
 import { isInRange } from "./reportDateUtils.js";
 import { clearOfflineUserCache } from "./offlinePosStorage.js";
 import { calculatePeriodSalesAndProfit, prepareCloudDashboardRecords } from "./periodSalesProfitUtils.js";
@@ -118,6 +118,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => navigator.onLine);
   const [branches, setBranches] = useState([]);
+  const [businessSubscription, setBusinessSubscription] = useState(null);
   const [businessOptions, setBusinessOptions] = useState([]);
   const [businessSwitchError, setBusinessSwitchError] = useState("");
   const [businessSwitching, setBusinessSwitching] = useState(false);
@@ -133,6 +134,16 @@ export default function App() {
   const [messageUnreadCount, setMessageUnreadCount] = useState(0);
 
   const messageScope = { userId: user?.user?.id || user?.id || "local", businessId: user?.business_id || "default" };
+
+  useEffect(() => {
+    let active = true;
+    setBusinessSubscription(null);
+    if (!user || user.offline) return () => { active = false; };
+    getBusinessSubscription()
+      .then(subscription => { if (active) setBusinessSubscription(subscription); })
+      .catch(error => console.warn("Business trial status unavailable:", error));
+    return () => { active = false; };
+  }, [user]);
 
   // Restore the workspace to its first screen after authentication/session changes.
   useEffect(() => {
@@ -733,6 +744,15 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        {businessSubscription?.plan_code === "trial" && businessSubscription?.trial_ends_at && (
+          <div role="status" style={{ margin: "14px 20px 0", padding: "12px 15px", borderRadius: 10, background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af", fontSize: 13, lineHeight: 1.5 }}>
+            <strong>Al Syed 14-Day Free Trial:</strong>{" "}
+            {new Date(businessSubscription.trial_ends_at).getTime() > Date.now()
+              ? `Aapka trial ${new Date(businessSubscription.trial_ends_at).toLocaleDateString("en-PK")} ko khatam hoga.`
+              : `Aapka trial ${new Date(businessSubscription.trial_ends_at).toLocaleDateString("en-PK")} ko khatam ho chuka hai.`}
+          </div>
+        )}
 
         {(!networkOnline || user?.offline) && (
           <div role="status" style={{
