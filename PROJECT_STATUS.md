@@ -2484,3 +2484,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Implementation commit: `9e89c8e5a01058264bc4dbb3b3505a3bdcd81239`; regression test commit / current PR head: `ba341f050917bb897475c3cdc1744cfab2350214`.
 - Exact-head PR workflow run was queued/in progress at checkpoint (16 workflows discovered; no conclusions reported yet). Do not treat this as passed until completed.
 - UI/test code only. No production membership, permissions, Auth users, migrations, secrets, financial/stock data or paid services changed. PR #269 remains Draft/unmerged; shop acceptance and protected rollout gates remain outstanding.
+
+## Staff permission editor safety and invitation rollback — 2027-01-01
+
+- Follow-up review found that editing an inactive staff member would have reactivated the membership because the save path initially passed `isActive: true`. Corrected the editor to preserve the selected membership's existing active/inactive state; explicit Activate remains a separate action. Added a regression assertion for this invariant.
+- Ported the previously reviewed invitation failure-recovery fix: if the Auth email invitation is created but the secure branch-membership RPC fails, the Edge Function now attempts to delete the newly-created pending Auth identity. The response distinguishes successful revocation from cleanup failure and no longer returns an orphaned user ID as though it were a recoverable assignment.
+- Added regression coverage for the cleanup ordering and both failure messages.
+- Latest application/test head: `dd165cecd6e4e75d51c429ffa962139a529f57e4`. Exact-head GitHub Actions matrix: 17 checks created; all were queued/in progress at this checkpoint, with no failures or completed results yet. This is pending, not a pass.
+- Documentation checkpoint is being updated separately. No production Edge Function, Auth user, staff membership, permissions, migration, secrets, financial/stock data or paid service changed. PR #269 remains Draft/unmerged; owner-approved production rollout and authenticated shop acceptance remain outstanding.
