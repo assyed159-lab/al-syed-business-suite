@@ -2556,3 +2556,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Strengthened `tests/deviceSessionClientIntegration.test.js` so an Auth request is tested with a stale token already present and a different newly enrolled token supplied; neither token may remain in the Auth request header. Test commit: `37c2ce59a594044c28a47de56f624846164500a3`.
 - PR #269 remains Draft. Its browser acceptance suite includes synthetic staff login, active-branch rejection/acceptance, device-token header observation, and POS checkout. It is mocked browser coverage, not a real Supabase shop acceptance. Exact-head CI for the strengthened test and complete desktop/mobile browser run must be confirmed before release.
 - No production migration, Edge Function deployment, Auth configuration, secrets, shop records, financial/stock data, live deployment, or paid service changed. Laptop camera scanning remains disabled; mobile camera scanning remains retained.
+
+## POS device-token write-path acceptance — 2027-01-01
+
+- Strengthened the synthetic staff POS browser test: it now captures the `x-client-info` header on the actual `rpc/commit_pos_sale` request and requires the enrolled device token to be present on the sale write, not merely on the earlier branch read.
+- Change commit: `9ca8ff71ec2157118d26d8716393b72d71d6279e`. The previous CI run on `4a846ca1f9434afbc7820fb39f1b9f147fc29d98` was still queued/in progress when inspected; the new exact-head workflow run must complete before counting this assertion as passed.
+- This is synthetic mocked-browser verification only. It does not replace live authenticated shop testing or production migration approval.
