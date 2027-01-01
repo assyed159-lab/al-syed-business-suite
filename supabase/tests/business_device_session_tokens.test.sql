@@ -58,6 +58,26 @@ create trigger enforce_business_device_session_token
   before insert or update or delete on public.device_session_token_probe
   for each row execute function public.enforce_business_device_session_token();
 
+-- The schema rollout is non-disruptive by default: an existing client without a
+-- device token can continue operating until the owner activates enforcement.
+do $
+begin
+  if (select is_enabled from public.business_device_session_enforcement where id=true) is distinct from false then
+    raise exception 'Device-session enforcement must default to disabled';
+  end if;
+end $;
+select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000001',true);
+select set_config('request.headers','{}',true);
+set local role authenticated;
+insert into public.device_session_token_probe(business_id)
+values ('80000000-0000-4000-8000-000000000001');
+reset role;
+
+-- Enforcement is an explicit owner-controlled activation after client rollout.
+update public.business_device_session_enforcement
+set is_enabled=true, updated_at=now()
+where id=true;
+
 select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000001',true);
 select set_config('request.headers','{"x-client-info":"al-syed-business-suite; device-token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}',true);
 set local role authenticated;
