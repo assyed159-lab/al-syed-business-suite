@@ -163,7 +163,9 @@ async function mockStaffLogin(page, { activeBranch = true, withPosFixture = fals
         pos_tax_label: "Tax",
         pos_tax_mode: "exclusive"
       }];
-    } else if (path.endsWith("/product_categories")) {\n      result = [{ id: "77000000-0000-4000-8000-000000000001", name: "Jewelry", created_at: "2026-01-01T00:00:00Z" }];\n    } else if (withPosFixture && path.endsWith("/products")) {
+    } else if (path.endsWith("/product_categories")) {
+      result = [{ id: "77000000-0000-4000-8000-000000000001", name: "Jewelry", created_at: "2026-01-01T00:00:00Z" }];
+    } else if (withPosFixture && path.endsWith("/products")) {
       result = [{
         id: "75000000-0000-4000-8000-000000000001",
         business_id: staffBusinessId,
