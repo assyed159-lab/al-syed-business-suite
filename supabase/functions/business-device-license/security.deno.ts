@@ -1,4 +1,4 @@
-import { deriveDeviceToken, hasTrustedPlatformAdminClaim, validateDeviceRequest } from "./security.ts";
+import { deriveDeviceToken, hasTrustedPlatformAdminClaim, shouldReleaseNewDeviceSlotAfterTokenFailure, validateDeviceRequest } from "./security.ts";
 
 const businessId = "60000000-0000-4000-8000-000000000001";
 const deviceId = "60000000-0000-4000-8000-000000000002";
@@ -22,6 +22,12 @@ Deno.test("accepts only a server-issued platform-admin claim", () => {
   if (!hasTrustedPlatformAdminClaim({ app_metadata: { platform_admin: true } })) throw new Error("Trusted admin claim rejected.");
   if (hasTrustedPlatformAdminClaim({ user_metadata: { platform_admin: true } })) throw new Error("User metadata incorrectly trusted.");
   if (hasTrustedPlatformAdminClaim({ app_metadata: { platform_admin: "true" } })) throw new Error("Non-boolean admin claim incorrectly trusted.");
+});
+
+Deno.test("releases only a newly allocated device slot after token persistence fails", () => {
+  if (!shouldReleaseNewDeviceSlotAfterTokenFailure({ reused: false })) throw new Error("New slot rollback was not selected.");
+  if (shouldReleaseNewDeviceSlotAfterTokenFailure({ reused: true })) throw new Error("Existing shared slot would be incorrectly released.");
+  if (shouldReleaseNewDeviceSlotAfterTokenFailure(null)) throw new Error("Unknown activation state must not revoke a slot.");
 });
 
 Deno.test("derives a stable token bound to the shop, installation and user", async () => {
