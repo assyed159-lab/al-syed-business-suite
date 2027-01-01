@@ -2649,3 +2649,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - After all 15 migrations applied, the last staff-permission assertion failed because the partial-permission sample row was seeded too early and polluted the owner-registration test's baseline business/group counts. Corrected the harness ordering: removed that sample from the global baseline and now seed it only immediately before the final staff default-deny migration.
 - Latest PR #271 head `70d1b9a616385090214b534b9edce172fd97fc8f`; ordered-chain push run `53120488132` and PR run `53120493147` are queued. The all-15 migration chain has not yet passed end-to-end.
+
+### Full ordered candidate migration chain passed — 2027-01-01
+
+- Exact tested application/fixture commit: `70d1b9a616385090214b534b9edce172fd97fc8f`.
+- Ordered workflow run `53120493147` completed **success** on the pull-request event. All 15 candidate migrations applied sequentially in one clean disposable PostgreSQL database, with every stage's acceptance assertions passing, including the final partial nested staff permission default-deny check.
+- The harness now seeds the partial-permission staff example only immediately before the final staff hardening migration, so it cannot contaminate owner registration/trial idempotency counts.
+- Production Supabase migration history remains untouched; no candidate migration, Auth redirect, secret, Edge Function, RLS/grant, subscription, stock or financial change was deployed. PR #271 remains Draft/unmerged pending remaining exact-head CI/release review and explicit owner authorization for protected rollout.
