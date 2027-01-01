@@ -82,6 +82,27 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230120000_offline_pos_reconciliation_rpc.sql
       - name: Verify atomic offline replay and reconciliation
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_full_rpc.test.sql
+      - name: Clean offline POS integration fixtures before owner signup assertions
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "
+            do \$cleanup\$
+            declare v_table text;
+            begin
+              foreach v_table in array array[
+                'business_transaction_requests','sale_payments','cash_ledger_entries',
+                'sales_return_items','sales_returns','sales_exchange_items','sales_exchanges',
+                'customer_store_credit_transactions','customer_store_credits','voucher_redemptions',
+                'sale_items','sales','products','customers','vouchers','branch_memberships',
+                'branches','business_admins','business_settings','businesses'
+              ] loop
+                if to_regclass(format('public.%I',v_table)) is not null then
+                  execute format('delete from public.%I where business_id = $1',v_table)
+                    using '11111111-1111-4111-8111-111111111111'::uuid;
+                end if;
+              end loop;
+            end
+            \$cleanup\$;
+          "
 
       - name: Apply owner registration and 14-day trial
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230130000_owner_self_registration_trial.sql
