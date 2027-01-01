@@ -2410,3 +2410,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Read-only production inventory shows only `business-agent` and `invite-branch-staff` Edge Functions are active. Candidate Platform Admin functions (`admin-invite-business-owner`, `admin-list-businesses`, `admin-activate-business-subscription`, `admin-set-business-status`, existing-owner provisioning and `business-device-license`) are not deployed.
 - Supabase reports **no development branches** for this project. No paid database branch, project, compute upgrade or new service was created.
 - This confirms the Platform Admin release gate is not merely UI work: its protected Edge Functions, trusted `app_metadata.platform_admin` bootstrap, server-only device secret and ordered candidate migrations still require a coordinated, owner-approved rollout. No such production action was taken.
+
+
+## Branch staff invitation request hardening — 2026-12-31
+
+- Added a 16 KiB request-body limit to `invite-branch-staff`. The function rejects oversized declared Content-Length early and independently counts streamed UTF-8 bytes before JSON parsing, so chunked requests cannot bypass the limit.
+- Existing origin allowlist, authenticated caller validation, business-admin authorization, active-branch check and server-side permission normalization remain unchanged.
+- Candidate source commit: `63c19725a44c8e972cfb118705388ed37b5b3b72`.
+- This is repository code only; the live Edge Function was not redeployed and no production staff invitations, Auth users, memberships, permissions, secrets or database rows were changed.
+- No checks were run in accordance with the owner's instruction to prioritize implementation over another green-check cycle. The change is unverified and must not be treated as shop-ready or production-deployed.
