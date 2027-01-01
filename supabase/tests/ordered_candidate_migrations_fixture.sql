@@ -13,6 +13,8 @@ create table auth.users (
   email_confirmed_at timestamptz,
   created_at timestamptz not null default now()
 );
+insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at)
+values ('40000000-0000-4000-8000-000000000002','fixture.staff@example.com','{}',now());
 
 create table public.business_groups (
   id uuid primary key default gen_random_uuid(),
