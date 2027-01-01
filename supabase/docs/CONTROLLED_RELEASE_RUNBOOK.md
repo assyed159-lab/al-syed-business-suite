@@ -13,6 +13,26 @@ This runbook coordinates the combined owner-registration, Platform Admin, subscr
 - Production Edge Functions last observed: `business-agent` and `invite-branch-staff`. The six candidate owner/admin/device functions below are not deployed.
 - Offline checkout remains disabled. Laptop camera scanning remains disabled; mobile POS and Inventory scanning are retained.
 
+## Mandatory pre-migration backup gate
+
+Supabase's current backup documentation states that scheduled daily backups are automatic for Pro, Team and Enterprise projects; Free projects must create and retain their own off-site exports. The connected project metadata does not expose a verifiable restore point, and this session has no database-dump/restore capability. Therefore backup availability and restorability are **not yet verified**. Do not apply the candidate migrations until this gate is complete.
+
+For a zero-cost logical export, use the official Supabase CLI backup procedure from a trusted local machine with Docker Desktop installed. Obtain the database connection string from the Supabase Dashboard **Connect** panel. Do not paste the password or connection string into chat, GitHub, issue comments, or the frontend. Keep the connection string in a local environment variable and use it only in the local terminal.
+
+Create separate off-site files for roles, schema, and data using the official CLI commands:
+
+```bash
+supabase db dump --remote="$DATABASE_URL" -f roles.sql --role-only
+supabase db dump --remote="$DATABASE_URL" -f schema.sql
+supabase db dump --remote="$DATABASE_URL" -f data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes -x storage.buckets_analytics
+```
+
+Keep these exports encrypted and private: the data export may include Auth user password hashes, MFA factor secrets and refresh tokens. Do not commit them to Git. Confirm all three files are non-empty and retained outside the project.
+
+Important restore limitation: Supabase documents that CLI dumps omit migration history, Vault secrets, and certain custom `auth` / `storage` schema changes (including custom triggers and policies). Inventory any such customizations separately and preserve them securely. A dump is not considered a verified recovery plan until it has been restored into a disposable local Supabase/Postgres environment and the core table counts, Auth identities, RLS policies, triggers, functions and extensions have been checked. Do not create a paid Supabase branch or project for this verification.
+
+**Current status:** backup not verified; no migration has been applied. This is a safety prerequisite, not a request for another approval.
+
 ## Owner-controlled Auth preparation
 
 Perform in Supabase Dashboard only after the owner authorizes the release:
