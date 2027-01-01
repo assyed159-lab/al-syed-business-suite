@@ -2632,3 +2632,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Also fixed the offline-fixture cleanup SQL parameter escaping so the dynamic delete uses a real PL/pgSQL bind parameter, and avoids deleting the synthetic shop before dependent rows are cleared.
 - Latest candidate head: `ead074eecfa8dfda7fbd5c32c45071c7cbfd1b5a`. Ordered chain workflow run `53119831302` is in progress; it has not yet established a full-chain pass.
 - No application code, production database, Auth configuration, Edge Function, secret, paid resource, or live shop data changed.
+
+- Follow-on payment-approval stage exposed that the synthetic `service_role` fixture also needs SELECT on the membership tables referenced by subscription RLS policy expressions. Added matching fixture-only grants to `service_role`; this does not change live Supabase grants.
+- Latest chain run for fixture revision `2819603fe84a3426dd741245e00f26a252a6cbeb` is running. Prior chain run had passed the owner registration/trial and Platform Admin invitation tests, then stopped at the payment test because of this fixture privilege gap.
