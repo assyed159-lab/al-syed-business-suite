@@ -2192,3 +2192,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Fixed a runtime ReferenceError in the manual payment approval UI: the handler referenced `getCurrentSession()` without importing/defining it. It now uses the already imported `getCurrentUserId()` helper, matching the existing pending-payment recovery identity check.
 - Application commit: `d7df182fb9e69f15a656d6d8b8a7f1983c1b0a45` on PR #266 branch.
 - No payment was approved, no subscription/shop state or production data was changed, and no checks were rerun per owner instruction. This targeted fix is unverified; do not treat the payment workflow as shop-ready until exercised with a trusted platform-admin account.
+
+
+- Added a regression test for the payment-session helper lookup in `tests/platformAdminRefreshRace.test.js`; test source commit: `b29dc8ea1d703c5d37c35e167708a0cc884ca3f5`. Test was added but not executed, per owner instruction.
