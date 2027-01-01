@@ -1,4 +1,5 @@
 import { parseSupabaseAuthRedirect } from "./authRedirectUtils.js";
+import { applyDeviceSessionTokenHeader } from "./deviceSessionUtils.js";
 import { normalizeBranchPermissions } from "./permissionUtils.js";
 import { validateCloudTransactionInput } from "./cloudTransactionUtils.js";
 import { resolveAuthorizedMembership } from "./membershipUtils.js";
@@ -178,10 +179,7 @@ async function request(path, options = {}, token = null, alreadyRetried = false)
 
   const currentDeviceSession = getCurrentSession();
   const currentDeviceToken = getDeviceTokenForBusiness(currentDeviceSession?.business_id);
-  if (currentDeviceToken && !path.startsWith("/auth/v1/")) {
-    const clientInfo = headers.get("x-client-info") || "al-syed-business-suite";
-    headers.set("x-client-info", `${clientInfo}; device-token=${currentDeviceToken}`);
-  }
+  applyDeviceSessionTokenHeader(headers, currentDeviceToken, path);
 
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
