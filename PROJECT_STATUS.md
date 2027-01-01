@@ -2434,3 +2434,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The closing date picker now prevents selecting a future date, and client-side validation rejects future dates before the closing RPC is called. This matches the existing server-side Asia/Karachi future-date rejection and gives the Admin an immediate, understandable error instead of waiting for a failed request.
 - Application commits: `63e6935c1da7f13e416dcd5c732a39d8735930f0` (date helper + validation), `9b7958352335f914a287ffdca6f2af87372074cc` (UI max date), `4e327b591299e34cae1abbe28693b158ef891adf` (regression tests).
 - No ledger calculations, closing records, production RPCs, database, or live data were changed. Tests were added but not run per owner instruction; this is an unverified candidate change and not a shop-readiness claim.
+
+
+## Cash Register form limits aligned with server rules — 2026-12-31
+
+- Added browser-level amount maximums for cash requests and opening balances, matching the existing server-side maximum of PKR 999,999,999,999.
+- Added input length caps matching the server constraints: cash request reason 200 characters, request notes 1,000, review note 1,000, opening-balance reference 160, and daily-closing note 1,000.
+- This prevents avoidable rejected requests and gives staff/Admin immediate form feedback without changing financial calculations, permissions, RPCs, or ledger data.
+- Commits: UI `7e7a23240a308e41824a47287b21997d6bb1e743`; regression test `e08d7c50bd5b476bdc47ea1466ac111d25d72a0f`.
+- Tests were added but not run. Candidate change only; no production deployment or data change.
