@@ -295,7 +295,7 @@ export default function CashRegister({ user, branchId = "" }) {
         <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Balances approved aur recorded ledger movements se calculate hotay hain. Cash physical drawer hai; JazzCash, Easypaisa aur Bank alag rehte hain.</p>
         {!branchId ? <p style={{ color: "#b45309" }}>Ledger balance dekhne ke liye branch select karein.</p> : !ledgerSummary ? <p style={{ color: "#64748b" }}>Ledger summary available nahi.</p> : <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
-            {["cash", "jazzcash", "easypaisa", "bank"].map(method => {
+            {["cash", "jazzcash", "easypaisa", "bank", "card", "other"].map(method => {
               const item = ledgerSummary.methods.find(entry => String(entry.payment_method).toLowerCase() === method);
               return <div key={method} style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: 14 }}>
                 <small style={{ textTransform: "capitalize", color: "#475569" }}>{method === "cash" ? "Physical Cash" : method}</small>
