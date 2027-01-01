@@ -224,9 +224,13 @@ Deno.serve(async (req: Request) => {
   );
 
   if (assignmentError || assignment?.success !== true) {
+    // The invitation may already have been emailed. Revoke the newly-created
+    // Auth identity so an unassigned account cannot accept a broken invitation.
+    const { error: cleanupError } = await adminClient.auth.admin.deleteUser(invited.user.id);
     return json(500, {
-      error: "Invitation was created, but secure business/branch assignment failed. Ask an administrator to reconcile the pending invitation.",
-      invitedUserId: invited.user.id,
+      error: cleanupError
+        ? "Staff assignment failed and the pending invitation could not be revoked. An administrator must reconcile this account before retrying."
+        : "Staff assignment failed. The pending invitation was revoked; resolve the assignment issue before retrying.",
     }, origin);
   }
 
