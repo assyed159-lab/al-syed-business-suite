@@ -2499,3 +2499,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The exact-head matrix includes Node tests + production build, staff invitation Deno check (including orphan-invitation rollback), PostgreSQL permission/inventory/POS/offline/financial/RLS checks, and desktop + Pixel 7 mobile Chromium browser acceptance.
 - Latest PR head at this documentation checkpoint: `e061c0df460e58c76ca7a083a7ba3450f0a627f1` (documentation-only status commit follows tested application head). PR #269 remains Draft/unmerged.
 - Browser scope remains the application/login shell and Contact Us/PWA/viewport smoke checks; it does not prove authenticated staff POS, real sales/returns, cash closing, offline recovery, or real-shop acceptance. No production migrations, Edge Functions, Auth users, staff memberships, financial/stock data, secrets or paid services changed. Offline checkout remains default-off.
+
+## Staff permission edit verification — 2027-01-01
+
+- Follow-up inspection confirmed the edit workflow explicitly loads the existing membership's active flag and passes that exact value to `saveBranchMembership`; editing an inactive staff member does not reactivate the account. The cancel/save paths also clear edit state safely. No extra code change was needed for this safeguard.
+- Staff edit feature implementation: `9e89c8e5a01058264bc4dbb3b3505a3bdcd81239`; focused regression test: `ba341f050917bb897475c3cdc1744cfab2350214`.
+- Exact code-commit PR run `ba341f050917bb897475c3cdc1744cfab2350214`: **16/16 workflows completed successfully**, zero failures and zero pending. PR #269 current head is docs-only checkpoint `aa28b486ddf9ffa4aab6e722097b37b25268859e`; PR remains Draft/unmerged.
+- PR #266 remains Draft/unmerged at `f20b02fa9b65bc9480dc0222323f5e52b9296e6a`; its latest recorded workflow run has 12 successful jobs in the connector result, but this is not treated as evidence that its protected production setup gates are complete.
+- No production changes, live staff account changes, migration/RPC/RLS/Auth/Edge Function rollout, secrets, payment/stock changes, or paid services. Real staff/shop acceptance remains outstanding.
