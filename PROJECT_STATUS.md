@@ -2614,41 +2614,18 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Sampled and inspected sensitive function bodies directly from production: POS sale/return/exchange and financial RPCs route through branch/module permission helpers; Cash Register closing and ledger reads enforce branch/admin checks; stock transfer checks authenticated business-admin status and active source/destination branches; inventory adjustment/product-save enforce module permissions; manager/group RPCs check group ownership; backup export checks business-admin status and bounded pagination. This is targeted triage, not a claim that every function has received a full independent penetration test.
 - Confirmed legacy `create_business(text)` and `create_business_group(text)` are the two unmetered tenant-provisioning entry points requiring removal from client access. The candidate ACL migration and disposable PostgreSQL test were added to the combined branch and passed exact-head CI; production grants remain unchanged pending the full ordered release.
 - The two RLS-without-policy findings (`business_transaction_requests`, `supplier_payments`) also have no SELECT table grants for anon, authenticated, or service_role in the inspected production catalog. They are not directly readable through table grants; do not add broad policies merely to silence the informational linter.
+- Latest read-only catalog recheck: **37 SECURITY DEFINER functions**, all 37 have a fixed function-level search_path; 35 are executable by authenticated users as intended RPC surfaces, **0 are executable by anon**, and the remaining two are internal trigger/helper functions not executable by authenticated or anon. The two RLS-enabled/no-policy tables also have no table privileges for anon, authenticated, or service_role; do not add broad policies merely to silence the informational linter.
 - Leaked-password protection remains disabled in Supabase Auth. This is an owner-controlled Auth setting, not changed during this audit; enablement needs to be scheduled as part of the controlled Auth configuration step.
 - No production SQL writes, migrations, Auth settings, grants, Edge Functions, secrets, or business data were changed during this audit. No paid services used.
 
-## Ordered migration-chain validation harness — 2027-01-01
+## Ordered migration-chain validation harness — final verified state — 2027-01-01
 
-- Added `.github/workflows/ordered-candidate-migrations-postgres-check.yml` and `supabase/tests/ordered_candidate_migrations_fixture.sql` to apply all 15 candidate migrations in their intended order inside one disposable PostgreSQL 16 service container.
-- The chain reuses the canonical POS RPC fixture and adds the Auth, owner/group membership, subscription and device prerequisites. It runs the focused SQL assertions immediately after the corresponding migration stages rather than applying everything and then running tests whose expected pre/post-migration states differ.
-- First harness attempt exposed a relative `\\ir` include-path error; corrected. Second exposed a missing synthetic staff Auth identity; seeded the fixture user. Third reached the owner-registration test and exposed that the base POS fixture's `businesses.id`/ `branches.id` columns lacked production UUID defaults; corrected both defaults. Customer financial visibility and legacy RPC ACL tests passed in the same sequential run before the owner test reached that fixture mismatch.
-- Customer financial visibility test rows are explicitly cleaned after its non-transactional fixture so owner registration's baseline row-count assertions remain isolated.
-- Latest harness run is queued/in progress on commit `caa6d5a608d2d5c5a960a012c8eafbf77716a2b6`; full 15-migration chain is **not yet passed**. Do not infer a release gate is cleared until the exact-head workflow concludes successfully.
-- No production migration, Auth setting, RLS/grant, Edge Function, secret, business data or paid service was changed.
-
-### Ordered migration-chain fixture correction — 2027-01-01
-
-- The previous sequential run passed the first four migration/test stages, then owner-registration verification found the unified baseline did not grant authenticated SELECT on `public.business_members`. The standalone owner fixture already includes this production membership-read grant; the combined baseline now matches it for `businesses`, `business_group_members`, and `business_members`.
-- Also fixed the offline-fixture cleanup SQL parameter escaping so the dynamic delete uses a real PL/pgSQL bind parameter, and avoids deleting the synthetic shop before dependent rows are cleared.
-- Latest candidate head: `ead074eecfa8dfda7fbd5c32c45071c7cbfd1b5a`. Ordered chain workflow run `53119831302` is in progress; it has not yet established a full-chain pass.
-- No application code, production database, Auth configuration, Edge Function, secret, paid resource, or live shop data changed.
-
-- Follow-on payment-approval stage exposed that the synthetic `service_role` fixture also needs SELECT on the membership tables referenced by subscription RLS policy expressions. Added matching fixture-only grants to `service_role`; this does not change live Supabase grants.
-- Latest chain run for fixture revision `2819603fe84a3426dd741245e00f26a252a6cbeb` is running. Prior chain run had passed the owner registration/trial and Platform Admin invitation tests, then stopped at the payment test because of this fixture privilege gap.
-
-- In the next sequential pass, payment approval and entitlement enforcement passed, as did business-device licensing and device-session token enforcement (token enforcement remains disabled by default). The shop-status test then exposed one remaining baseline mismatch: the combined fixture lacked Supabase's `auth.jwt()` helper used by the Platform Admin authorization function.
-- Added a fixture-only `auth.jwt()` implementation that reads the request JWT claims setting. The next exact-head chain run is `53120141594` on commit `24ede310c5b787cb86bccb3078eac1c3d232128b`; awaiting its result.
-- No production schema, Auth, RLS, grants, functions, secrets, paid services or shop data changed.
-
-- The following combined migration run passed all steps through Platform Admin shop-status migration application, then its SQL acceptance test correctly rejected the fixture's incomplete JWT helper: the test sets legacy `request.jwt.claim.role`, while the first helper version read only the JSON claims setting.
-- Updated the disposable `auth.jwt()` helper to mirror Supabase's JSON claims and legacy role setting. New exact-head run `53120247338` (push) / `53120253446` (PR) is pending/in progress on `9318f19562e8789b9407a1d57f4e2d79ba1c205c`. No full 15-migration pass claimed yet.
-
-- The latest ordered chain successfully applied all 15 candidate migrations in sequence, and all assertions through Platform Admin shop controls and existing-owner provisioning passed. The final staff price/discount default-deny test initially failed because the unified baseline had no seeded partial-permission branch staff row (the standalone Inventory fixture does seed this row).
-- Added the same isolated sample business, branch and partial nested staff permissions to the unified baseline before migrations run. This is fixture data only; the migration's behavior is now being rerun from a clean disposable PostgreSQL database.
-- Current rerun: `53120386225` (push) / `53120389875` (PR), exact code/fixture head `f7cfd4b6fb6cd24e1732a0f91e6a6d266d4986f1`. Full chain remains unpassed until final assertions and workflow completion succeed.
-
-- After all 15 migrations applied, the last staff-permission assertion failed because the partial-permission sample row was seeded too early and polluted the owner-registration test's baseline business/group counts. Corrected the harness ordering: removed that sample from the global baseline and now seed it only immediately before the final staff default-deny migration.
-- Latest PR #271 head `70d1b9a616385090214b534b9edce172fd97fc8f`; ordered-chain push run `53120488132` and PR run `53120493147` are queued. The all-15 migration chain has not yet passed end-to-end.
+- Harness: `.github/workflows/ordered-candidate-migrations-postgres-check.yml` plus `supabase/tests/ordered_candidate_migrations_fixture.sql`. It applies all 15 candidate migrations in intended order in one clean disposable PostgreSQL 16 database, running focused acceptance assertions after each stage.
+- Exact tested code/fixture head: `70d1b9a616385090214b534b9edce172fd97fc8f`. Pull-request workflow run `53120493147` completed **success**. All 15 migrations applied sequentially and all stage assertions passed, including the final staff nested price/discount default-deny test.
+- Fixture corrections are complete: Supabase membership grants and service-role RLS bypass are mirrored; auth.jwt() handles both JWT claim formats; fixture-only staff permissions are seeded only immediately before the final staff migration so owner registration counts remain isolated.
+- Exact tested code head: **21/21 pull-request workflows PASS; 0 failures; 0 pending**. Regression suite **527/527 PASS**; Desktop + Pixel 7 browser acceptance **16/16 PASS**; production build/PWA PASS.
+- PR #271's current head is documentation-only beyond the tested code head. PR remains Draft/unmerged. Production migration history remains at `20261224104622`; no candidate migrations or protected production changes were applied.
+- Historical failed fixture runs are superseded by the exact successful run above; they are retained in GitHub Actions history, not as current pending work.
 
 ### Full ordered candidate migration chain passed — 2027-01-01
 
