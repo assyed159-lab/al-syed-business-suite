@@ -41,6 +41,12 @@ test("uncertain payment approval survives a page reload only for the same platfo
   assert.match(source, /clearPendingPlatformPayment\(\)/);
 });
 
+test("manual payment approval resolves the trusted admin through the imported session helper", async () => {
+  assert.match(source, /getCurrentUserId,\s*[\s\S]*?setPlatformBusinessStatus/);
+  assert.match(source, /const adminUserId = getCurrentUserId\(\);/);
+  assert.doesNotMatch(source, /getCurrentSession\(\)/);
+});
+
 test("payment retry recovery binds the saved request to the current user without exposing session tokens", () => {
   assert.match(source, /getCurrentUserId\(\)/);
   assert.match(clientSource, /export function getCurrentUserId\(\)\s*\{\s*return getCurrentSession\(\)\?\.user\?\.id \|\| null;/);
