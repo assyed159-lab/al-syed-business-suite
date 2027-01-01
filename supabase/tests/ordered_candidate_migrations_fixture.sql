@@ -20,6 +20,8 @@ create table public.business_groups (
   id uuid primary key default gen_random_uuid(),
   name text not null
 );
+alter table public.businesses alter column id set default gen_random_uuid();
+alter table public.branches alter column id set default gen_random_uuid();
 alter table public.businesses
   add column name text,
   add column group_id uuid references public.business_groups(id);
