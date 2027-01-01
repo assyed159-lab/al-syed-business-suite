@@ -2231,3 +2231,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - Added `supabase/docs/STAFF_INVITATION_SETUP.md` to document the owner-controlled Auth Site URL / redirect allowlist, `STAFF_INVITE_REDIRECT_URL`, free existing email-delivery verification, least-privilege invitation steps and required real staff acceptance checks.
 - Documentation only. It does not change Supabase Auth settings, Edge Function secrets, email delivery, users, invitations, branch memberships or production data. No paid provider or service was enabled.
+
+## Device enrollment rollback on token-storage failure — 2027-01-01
+
+- Closed a device-license slot leak: when a new installation was activated but its server-issued session-token hash could not be saved, the unused slot could remain occupied and block the shop's next device.
+- The endpoint now attempts to deactivate only a newly allocated slot (`reused === false`) when token persistence fails. Existing shared-browser slots are never released by this rollback path. Unknown activation state fails safe and does not revoke a slot. A cleanup failure is logged and the response directs the shop administrator to check the remaining slot.
+- Added Deno regression coverage for new-slot rollback, existing shared-slot preservation and unknown activation state. The owner-admin Edge Function workflow passed and executed the new helper test plus endpoint type-check.
+- Code commits: `d0540a1d7f9932dec42a76d1d74b3d0ea79fbe30`, `f6f88cc7620d6294e76804a45cbd4f35fcd88659`; regression test: `8862a46ef5b20e034eaa1f7c505441fd81592e14`.
+- Exact application/test head `8862a46ef5b20e034eaa1f7c505441fd81592e14`: **13/13 GitHub Actions checks PASS, 0 failures, 0 pending**, including owner-registration PostgreSQL, Platform Admin Edge Function + device-token Deno tests, subscription UI, build, inventory, RLS, offline reconciliation, backup, stock transfer and voucher-expiry checks.
+- PR #266 remains Draft/unmerged. No production device activation, token, subscription/payment record, migration, Edge Function, Auth setting, secret or paid service was changed. The owner-controlled Platform Admin claim, `DEVICE_TOKEN_SECRET`, ordered migration review and live acceptance gates remain outstanding.
