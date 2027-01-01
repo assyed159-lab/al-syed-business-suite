@@ -1,3 +1,15 @@
+## Latest continuation checkpoint — Super Admin, subscription enforcement and device licensing (2026-12-30)
+
+- PR #266 remains Draft and unmerged. Latest code/documentation head: `ef09a3e3517758c573fd698918b10d26f936358e`; full exact-head CI is running after device-token integration.
+- Owner self-registration with email-confirmation-gated 14-day trial, trusted server-issued platform-admin invitation endpoint, invitation throttling, Super Admin shop directory, and manual cash/JazzCash/Easypaisa/bank subscription approval are implemented as draft candidates.
+- Database entitlement enforcement blocks expired trial/paid and missing-subscription operational writes. Existing pre-subscription shops are explicitly grandfathered. Existing activated devices remain able to sign in after expiry for renewal/recovery; operational writes remain blocked.
+- Device licensing now includes per-business activation slots, owner/admin-only new-slot activation, staff reuse of existing slots, server-derived HMAC device tokens, SHA-256 token hashes, user/business/install binding, database write guards, and device revocation. The Super Admin workspace includes device inventory and revoke controls.
+- Browser/PWA IDs identify installations, not physical hardware. Clearing browser storage or using a new browser profile creates a new installation ID; do not describe this as hardware fingerprinting.
+- Required release secret: `DEVICE_TOKEN_SECRET` (random, at least 32 characters) must be configured only in Supabase Edge Function secrets. It is not present in the repository or browser bundle.
+- New device-token migration: `20261230180000_business_device_session_tokens.sql`, following device-slot migration `20261230170000_business_device_licensing.sql`. The ordered disposable PostgreSQL workflow now covers token acceptance, missing/invalid/wrong-user token rejection, revocation, expiry recovery and refusal to silently reactivate a revoked installation.
+- No production migration, Edge Function, Auth metadata, subscription/payment data, secrets, shop/device records or paid services were changed. Do not deploy or apply any candidate migration until full ordered staging validation and explicit owner approval. PR #264/#265 remain separately gated; mobile barcode scanning and offline POS behavior must be preserved.
+- Previous exact-head PR #266 baseline `66ce42e080e8dbb917e47ed6cc9d23b9f0e3eeb7` passed 12/12 checks before device-token changes. The newer device work must pass all checks on its own exact head before it can be considered verified.
+
 ## Latest continuation checkpoint — Store Credit permissions and POS tax/split tender (2026-12-29)
 
 - **Customer Store Credit / financial visibility:** Draft PR #255 https://github.com/assyed159-lab/al-syed-business-suite/pull/255, exact head `235437a43cfb93b5391873d1a94768c7f6c35cb7`, current-main base `8be18b7999e6ac8000ee0bc338cc1d887851b7f4`, GitHub mergeable=true. All 11/11 exact-head workflows passed: app Build #2301; Customer Store Credit PostgreSQL #161; Customer Financial Visibility Deno #114; Business Settings RLS #1025; Branch Financial Read RLS #585; Inventory Permissions #646; Support Tickets RLS #591; Offline POS Reconciliation #317; Cloud Stock Transfers #1087; Cloud Backup #1049; Voucher Pakistan Expiry #436. Separate default-deny grants: `customers.view_financials`, `customers.issue_store_credit`, `customers.redeem_store_credit`. No production migration or customer ledger/balance change applied.
@@ -1800,6 +1812,126 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Safe next step: design and implement the owner/admin workflow only after a verified server-side admin endpoint and tenant bootstrap model are available. Do not add client-side direct Auth user creation, trust browser-supplied platform-admin flags, or expose a service-role key. Production schema/Auth remain unchanged.
 
 
+## Owner trial subscription metadata access hardening — 2026-12-30
+
+- Ported the owner self-registration/14-day trial database candidate onto the current main baseline as an isolated draft PR. Renamed its migration to `20261230130000_owner_self_registration_trial.sql` so it follows the existing core schema and avoids the offline POS migration version.
+- Tightened subscription SELECT RLS: only a business-level `admin`/`owner` or group-level `owner` can read subscription/trial metadata. Ordinary staff are denied. The previous candidate's `is_business_member` policy exposed billing/trial rows to every staff member and was not suitable for production.
+- Extended the disposable PostgreSQL test to verify an owner can read the trial but ordinary staff cannot; direct authenticated INSERT/UPDATE/DELETE remain denied.
+- This is a candidate migration only. No production Auth trigger, schema, user, business, subscription, or tenant-creation RPC was changed. Exact-current-production-schema clone integration, Auth trigger concurrency/retry tests, signup abuse/repeat-trial policy, payment approval, device token binding/revocation, and expiry enforcement remain required before production rollout.
+- Verification checkpoint: latest PR #266 head `040968154e5cd6c18fc9b2148007f46be65b2ad7` completed **11/11 exact-head checks successfully** (owner-registration PostgreSQL integration, application build, and 9 shared regression workflows). The first owner test run exposed a malformed dollar-quote in the staff RLS assertion; the SQL was corrected, and the final exact-head run passed. PR #266 remains Draft; no production rollout.
+
+- Owner provisioning concurrency hardening: the Auth trigger now takes a transaction-scoped advisory lock keyed by the Auth user ID before checking for an existing owner membership. This serializes simultaneous insert/confirmation callbacks for one account so they cannot both pass the duplicate-workspace check. Existing sequential replay test remains in place. Exact-head regression checks are required again; no production trigger was changed.
+
+- Owner registration UI integration candidate: added a login/register mode to the current login screen and a validated `signUpBusinessOwner` Auth signup request. The request supplies only display/business onboarding metadata; the database trigger assigns roles and provisions the tenant after verified email. This UI is in the Draft PR with the un-applied migration, so it is not live. It must ship atomically with the reviewed migration; do not deploy the UI alone.
+
+- Owner registration UI + advisory-lock integration exact-head checkpoint: commit `c534b6e0fbe5083b852724c1e29b041a2d7c3b65` completed **11/11 checks successfully**, including the Vite production build, owner-registration PostgreSQL integration, offline reconciliation, and shared regression workflows. UI remains draft-only and must ship atomically with the owner migration; no production deployment.
+
+
+## Secure Super Admin owner invitation endpoint candidate — 2026-12-30
+
+- Added a draft Supabase Edge Function at `supabase/functions/admin-invite-business-owner/` for the future Super Admin workspace. It validates the caller's bearer token with Supabase Auth `getUser`, then requires the trusted server-issued `app_metadata.platform_admin === true` claim. Browser-supplied roles, `user_metadata`, and request fields cannot grant admin access.
+- The service-role key is read only from the Edge Function environment. The function sends an owner invitation with the locked Al Syed Group metadata; tenant roles and the 14-day trial remain assigned by the database trigger only after email confirmation.
+- Added input/claim unit tests. The endpoint intentionally does not accept subscription duration, active/paid status, device count, or payment status. Manual cash activation, audited payment approval, expiry enforcement, device licensing, and invitation rate limiting/audit logging remain incomplete.
+- This function is draft-only and is not deployed or wired to the frontend. Required Auth redirect allowlist and platform-admin claim provisioning must be reviewed. Production schema/Auth/secrets remain unchanged.
+- Exact-head verification is pending for the new endpoint commit; do not treat it as deployable until Deno tests, type-check, full PR checks, disposable Supabase integration, and security review pass.
+
+
+- First full regression run after adding the Edge Function exposed a repository-wide test-discovery collision: the Node test runner attempted to execute a Deno-native `.test.ts` file and reported `Deno is not defined`. Renamed the Deno-only test file to `security.deno.ts` and kept it explicitly invoked by the dedicated Deno workflow; rerun exact-head regression checks before considering the candidate verified.
+
+
+## Owner invitation rate limiting and audit guard candidate — 2026-12-29
+
+- Added additive migration `20261230140000_platform_admin_invitation_guard.sql` with a service-role-only RPC and RLS-protected invitation event table. The RPC serializes concurrent requests and limits each trusted platform admin to 10 invitations/hour and each normalized target email to 3 attempts/24 hours.
+- Audit records store only the admin UUID, one-way hash of the normalized target email, and timestamp; browser roles cannot read the table or execute the RPC. The Edge Function now fails closed if the guard errors and returns HTTP 429 when the limit is reached.
+- Added disposable PostgreSQL tests for both thresholds and authenticated-role denial; extended the owner-registration CI workflow to apply and test this migration after the trial migration.
+- This remains draft-only. The test fixture is synthetic and does not establish compatibility with the exact production schema, Supabase Auth invitation confirmation lifecycle, or operational monitoring. No production migrations, secrets, Auth settings, invitations, or functions were changed.
+- Next gates: execute exact-head PostgreSQL and Deno checks; inspect function grants and RLS against production catalog; run full migration-chain integration; verify invite confirmation/idempotency; add operational alerting/retention policy and an owner-controlled process to provision platform-admin claims.
+
+
+## Super Admin owner invitation UI candidate — 2026-12-29
+
+- Added a Platform Admin page visible only when the restored session carries the trusted server-issued `app_metadata.platform_admin === true` claim. It does not read or accept user_metadata/client role flags.
+- The page collects owner name, business name and email only, then calls the protected `admin-invite-business-owner` Edge Function using the current authenticated session. Server-side JWT verification, invitation rate limits and email-confirmation-gated 14-day trial provisioning remain authoritative.
+- No browser-side service-role key, direct Auth admin API, client-side tenant creation, manual paid activation, subscription duration editing, or device licensing was added.
+- UI is draft-only and the Edge Function is not deployed; this page is not usable on the live app until the migration and function are separately reviewed and owner-approved for production. Exact-head build and regression checks are pending.
+
+
+- Build regression after adding the Platform Admin screen traced to replacing the PR's existing `src/supabase.js` with the main-branch version, which omitted the already-implemented `signUpBusinessOwner` export used by Login. Restored the branch's existing signup implementation and layered the new invite helper on top; exact-head build/regression checks are being rerun. No production deployment occurred.
+
+
+## Manual subscription payment approval foundation candidate — 2026-12-29
+
+- Added candidate migration `20261230150000_manual_subscription_payment_approval.sql`: stores approved PKR payments with method/reference, plan, duration, approving admin and paid period; extends a still-active period from its current expiry, otherwise starts from now.
+- A single service-role-only SECURITY DEFINER RPC atomically records payment and updates subscription status/plan/period. Direct browser INSERT/UPDATE/DELETE are denied; business owners/admins can read their own payment history only.
+- Added disposable PostgreSQL tests for cash approval, JazzCash reference validation, 30-day renewal extension, payment audit and direct-write denial. CI applies this after the owner/trial and invitation-guard migrations.
+- This is a backend candidate only. It does not yet provide a UI/business selector or payment evidence review, and it does not implement automatic expiry enforcement, refunds, disputes or reconciliation. The Edge Function must verify the trusted platform-admin claim before calling this RPC. No production schema or subscriptions changed.
+
+
+## Super Admin manual subscription approval endpoints — 2026-12-29
+
+- Added draft Edge Function `admin-activate-business-subscription`, which verifies the caller with Supabase Auth `getUser` and accepts only trusted `app_metadata.platform_admin === true`. It never trusts browser role flags.
+- The endpoint validates business UUID, plan, PKR amount, payment method/reference, duration (1–3650 days) and a request UUID, then calls a service-role-only SQL RPC. Cash can be approved without a digital reference; JazzCash, Easypaisa and bank transfer require a reference.
+- Added idempotency to payment approval: the same request UUID and same payload returns the original payment record without extending the paid period twice; conflicting payload reuse is rejected. Renewal extends from the existing paid expiry when still active.
+- Added a protected `admin-list-businesses` endpoint that returns only business identifiers/names and limited subscription status/period fields to a verified platform administrator.
+- Added Deno input/claim tests and type-check workflows. Manual cash/digital payment approval remains draft and is not deployed; UI integration, evidence review, expiry enforcement, refunds/reconciliation, exact production schema integration and explicit owner approval remain gates.
+
+
+- Extended the draft Super Admin page with a protected business directory and manual payment approval form (cash/JazzCash/Easypaisa/bank transfer, PKR amount, plan and duration). The page uses only authenticated calls to the two server-side admin Edge Functions; no client-side subscription writes or service-role credentials.
+- Added client request helpers for the protected directory and payment approval endpoints. The payment request ID is retained after uncertain failures so retrying cannot double-extend a paid period.
+- Legacy businesses with no subscription row can be activated by a trusted admin payment: the SQL RPC creates an expired baseline (not a new free trial) before recording the approved paid period. The disposable PostgreSQL test covers this path.
+- All of this remains draft-only; manual activation is not live until exact-head tests, production schema/Auth review and explicit owner approval.
+
+
+- Hardened the manual payment form retry lifecycle: secure request-ID generation is now inside the guarded submit block, and a fresh key is generated lazily only after the prior approval succeeds. A network/uncertain failure retains the same key to prevent duplicate paid-period extension.
+
+
+## Owner invitation request-body hardening — 2026-12-29
+
+- The owner-invitation Edge Function now measures the actual UTF-8 request body before JSON parsing instead of relying on the optional `Content-Length` header. This also enforces the 16 KiB limit for chunked requests.
+- Draft-only. Re-run Deno, build and all regression checks. No production function or secret changed.
+
+
+## Platform admin CI path coverage — 2026-12-29
+
+- Expanded the dedicated Deno workflow path filters to include the manual subscription activation and platform business-directory Edge Functions. Changes to these security-sensitive endpoints will now trigger the Deno tests/type-checks even when the owner-invitation function itself is untouched.
+- Draft-only. Exact-head workflow and shared regression checks pending.
+
+
+- Strengthened the manual-payment PostgreSQL test to prove that an authenticated business owner cannot invoke the service-role-only payment approval RPC directly, in addition to being unable to write subscription/payment tables. The intended entry point remains the JWT-verified platform-admin Edge Function.
+
+
+## Platform-wide subscription receipt anti-reuse guard — 2026-12-29
+
+- Preserved the earlier payment-reference fraud-prevention requirement in the new manual-approval model: one normalized JazzCash, Easypaisa or bank-transfer reference can be used for only one shop across the entire platform.
+- Added a global unique index on `(payment_method, lower(trim(payment_reference)))`, excluding cash receipts. Case and leading/trailing whitespace variants collide; identical text under a different payment method remains allowed.
+- Expanded disposable PostgreSQL integration tests to reject cross-shop duplicates independently for JazzCash, Easypaisa and bank transfer, and to verify cross-method namespace separation. Exact-head CI pending.
+- Draft only; no production payment or schema change.
+
+
+## Database-level subscription expiry enforcement candidate — 2026-12-29
+
+- Added migration `20261230160000_enforce_active_business_entitlements.sql`. It blocks operational INSERT/UPDATE/DELETE after trial or paid expiry using database triggers, not only a browser warning.
+- The trigger is explicitly SECURITY DEFINER with an empty search path. This is required because ordinary staff cannot SELECT subscription metadata under RLS; the write guard must still see the real row and reject expired writes instead of accidentally treating hidden rows as legacy.
+- Existing businesses with no subscription row at migration time are backfilled as explicitly grandfathered. New businesses missing a subscription row are denied operational writes, closing the legacy-RPC bypass. Grandfathering is automatically cleared when a paid period is recorded or a subscription leaves active status.
+- Security/membership recovery, branch administration, billing, device management and support tables are deliberately excluded from operational expiry triggers so owners can recover access, revoke staff and renew after expiry. Operational sales, inventory, purchases, customers, cash, expenses, supplier payments, returns and vouchers are guarded where the table has a `business_id` column.
+- Added a disposable PostgreSQL test that proves staff cannot read subscription rows but expired trial/paid writes are still blocked, active trial/paid writes work, existing legacy shops remain available, and newly created businesses without a subscription row are blocked.
+- Draft-only. Exact production schema/table inventory, RPC/trigger interactions, device-session binding and full regression checks remain required. No production schema or data changed.
+
+
+- The entitlement fixture seeds one pre-subscription legacy shop before migrations run. Updated owner-signup assertions to distinguish that baseline shop from the newly confirmed owner workspace; this keeps the original unconfirmed-signup/idempotency assertions valid while exercising legacy backfill later in the same disposable migration chain.
+
+
+## Per-business device activation foundation candidate — 2026-12-29
+
+- Added a database-controlled device activation table and RPCs. Each business has a separate active-device allowance; only a business owner/admin can activate a new installation or deactivate an old one, while staff can reuse an already-active installation.
+- Device activation checks the actual entitlement expiry: valid 14-day trial, valid paid period, or an explicitly grandfathered pre-subscription shop. Expired trial/paid accounts and businesses missing a subscription row cannot activate a device. Device deactivation remains available after expiry for recovery.
+- Subscription row locking serializes concurrent activations so two devices cannot race past the configured device count. Browser roles cannot directly write activation records.
+- This uses a random per-installation browser/PWA identifier, not hardware fingerprinting. Cryptographic device-session token binding, rotation/revocation, and automatic app login/restore wiring are still required before device licensing is considered complete.
+- Added disposable PostgreSQL coverage for device limits, owner/admin-only activation/deactivation, staff reuse of an active device, expired trial/paid denial, legacy-grandfathered access and post-expiry device deactivation. Exact-head checks pending.
+- Draft only. No production schema, sessions, device records or secrets changed.
+
+
+
 ## Production release preflight — read-only verification (2026-12-30)
 
 - Supabase project `aislofgcolnmkredddab` is `ACTIVE_HEALTHY` (Postgres 17). Read-only migration-history inspection shows the latest applied version is `20261224104622`; the candidate owner/subscription/device, POS tax and offline replay migrations are not applied.
@@ -1842,6 +1974,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - No production migrations, Auth settings, secrets, Edge Functions, live licensing, financial data, or paid resources were changed.
 
 
+
 ## PR #266 branch reconciliation — 2026-12-30
 
 - Safely reconciled PR #266 branch `feature/owner-trial-rbac-hardening-20261230` with current `main` using merge commit `919c9ccdd4ebe37d7a91865a3735ea508d86f048`.
@@ -1849,6 +1982,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - PR #266 now has a clean ancestry relationship with current main: **65 commits ahead, 0 behind**; GitHub reports mergeable=true. It remains Draft and unmerged.
 - Exact merge-head checks have started and are queued (13 checks visible, including build, owner registration/trial PostgreSQL, owner-admin Edge Function, subscription UI, inventory/financial RLS, offline POS, stock transfer and backup). No PASS claim until each exact-head check completes.
 - No production deployment, production database change, secrets/Auth change, financial operation, or paid service was performed. This is branch reconciliation only; production rollout remains owner-approval gated.
+
 
 
 ## Working feature implementation — platform shop suspend/reactivate — 2026-12-30
@@ -1886,7 +2020,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - New suspend/reactivate coverage now verifies: live trial suspension and reactivation without extending trial dates; paid subscription suspension and reactivation without extending paid expiry; expired shop remains expired after reactivation; audit event creation; authenticated shop owner cannot call the service-role-only RPC or directly alter subscription state.
 - Exact-head GitHub checks: all 13 completed successfully (build, owner/trial PostgreSQL, owner-admin Edge Function type-check, subscription UI, offline POS reconciliation, stock transfers, backup, supplier payments, inventory permissions, business settings, support tickets, voucher expiry, and branch financial RLS).
 - This confirms the candidate code and disposable test integration only. PR #266 remains Draft; the new migration and Edge Function are not deployed, and production Supabase schema/Auth/secrets/users/payments remain unchanged pending explicit owner approval.
-
 
 - Final documentation-only reconciliation commit: `da1f0d60d849238aa610c88933ccd2c720472d8f` (PR #266 branch now includes all main-only status updates; GitHub reports the PR mergeable and clean).
 - All 13 exact-head checks on `da1f0d60d849238aa610c88933ccd2c720472d8f` have completed successfully, including the full PostgreSQL lifecycle chain and Edge Function/UI/build checks. The previous code-only head `104f6008dc8d72dda48e9a361356277f18248541` also passed the same full set before the docs-only merge.
@@ -1932,12 +2065,203 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - PR #264 final documentation-reconciled head `2bd4cbc284dade4379954606cb660f93e072082e` completed **14/14 exact-head checks successfully** after the main-only status updates were merged. This includes POS tax/split tender and Store Credit PostgreSQL tests, UI/build, return/exchange accounting, inventory/financial RLS and shared regression suites. PR is not merged or deployed; financial migration rollout still requires owner approval.
 
+## Existing-account manual shop registration — 2026-12-30
 
-## Exact-head revalidation and release gates — 2026-12-30
+- Added a trusted platform-admin path for registering a new shop under an already email-confirmed owner account. New owners continue through the email invitation flow; existing owners can use their existing login.
+- The new server-only provisioning RPC creates a separate Al Syed Group, business, owner/admin memberships, Main Branch and PKR settings, plus an audit event. It is idempotent by request ID and rejects reuse with changed details.
+- This manual registration path deliberately creates an **expired** subscription baseline and grants no second free trial. The platform admin must record a verified cash/JazzCash/Easypaisa/bank payment to activate the shop.
+- Added the Super Admin UI form, client helper, restricted Edge Function, disposable PostgreSQL test and Deno authorization/input tests. The UI clarifies which form to use for new versus existing owner accounts.
+- Exact code head before this documentation update: `4a8a645686a8640896b801519c08da36e8ad1c10`; all **13/13 exact-head checks passed**, including the complete owner/trial/device/shop-status/existing-owner PostgreSQL chain, Edge Function Deno checks, app regression suite and production build.
+- PR #266 remains Draft and unmerged. The migration and Edge Function are not deployed; production Auth, users, subscriptions, payments, device licenses and database schema remain unchanged. Production rollout still requires owner approval and the one-time trusted platform-admin App Metadata bootstrap described in `supabase/docs/PLATFORM_ADMIN_BOOTSTRAP.md`.
 
-- Current main baseline verified: `eb1b477f58b1d76514e07d25b2e00e37fdb0d5b0`.
-- PR #264 POS tax/split tender + Store Credit: exact head `ed312b71236884a1fe33532f9aa408cd35659b19`; **13/13** exact-head workflows PASS; 51 commits ahead / 0 behind main; open, not merged. Financial/stock/returns/customer-credit rollout still requires exact production schema review, isolated acceptance and explicit owner approval.
-- PR #265 offline POS replay: exact head `24b74e6cbb2c4d9c28c6a9d29ead21de0b435f9a`; **11/11** exact-head workflows PASS; 95 commits ahead / 0 behind main; Draft. Offline checkout remains default-off; do not enable until matching production migration and real-shop acceptance are approved.
-- PR #266 owner trial, licensing and Platform Admin: exact head `647d57b15d12c82bd0f2950d39a131f0bcae69ef`; **12/12** exact-head workflows PASS; 104 commits ahead / 0 behind main; Draft. Includes guarded shop suspend/reactivate controls and audited server-only RPC; no expiry extension on reactivation. First trusted platform-admin claim, device secret, ordered migration reconciliation, real Auth/Edge/browser lifecycle acceptance and commercial release gates remain incomplete.
-- PR #254 legacy tenant-creation RPC ACL hardening remains Draft and diverged from current main; do not merge until it is ported/retested and external-client compatibility is confirmed.
-- All green checks above are isolated candidate verification, not production release approval. No production schema/RLS/Auth/Edge Function/secrets/financial/stock/payment/subscription/device data was changed. No paid services or compute resources were created. Laptop webcam scanning remains disabled; mobile POS and Inventory scanning must remain preserved. Shop-ready status is **not yet declared**.
+
+## Main synchronization checkpoint — 2026-12-30
+
+- Synchronized this candidate branch with the documentation-only main checkpoint `28dd0a2d2f7ebc5c39267c5dd872b6404b7954a7` using a two-parent merge commit. Application, migration and Edge Function content from the candidate branch was preserved; only `PROJECT_STATUS.md` received the latest shared checkpoint.
+- Previous candidate exact-head checks remain historical evidence only. GitHub Actions must complete again on the new merge head before this branch can be described as fully green.
+- This synchronization did not merge the feature PR into main and did not change production Supabase, live data, Auth, secrets, payments, subscriptions, inventory or sales.
+
+
+## Super Admin directory and device refresh isolation — 2026-12-31
+
+- Continued the existing Owner/Super Admin subscription and device-licensing work in PR #266; no production changes.
+- The shop directory had separate initial and manual refresh implementations without a shared latest-request guard. Consolidated them through one sequence-guarded loader so a late older response cannot replace a newer directory.
+- Device licensing previously retained the prior selected shop's device rows while the next shop was loading, and overlapping refreshes could overwrite current rows. The panel now clears rows on shop change, keys its component to the selected business, and ignores stale device-list responses. Cleanup invalidates in-flight requests.
+- Added `tests/platformAdminRefreshRace.test.js` coverage. Owner invite, provisioning, payment approval, shop suspension/reactivation and device revoke actions were not changed.
+- Code commit: `4a0a6281dc3f21c153da9d7298ae5111d2cb9023`; tests: `d9dec5fcc364d6e6e5f41dab4425ea8511914c24`, `1ddd77368ce4520e2218779ab4752444ca39294f`, `3b5e7ae264f9eedab10dc02d1016dccc0660b5d2`.
+- PR #266 remains Draft/unmerged. Live platform-admin claim, invitation redirect, service secrets, migrations and Edge Functions remain untouched; explicit owner approval is required before production activation.
+
+
+## Super Admin payment retry payload integrity — 2026-12-31
+
+- Reviewed the manual subscription payment approval UI. If the server committed a payment but the response was lost, the UI retained the idempotency key but allowed the operator to change shop/plan/amount/method/reference/duration before retry. That could reuse one key with a different payload and prevent safe recovery.
+- The first submission now freezes the exact payment payload in component state and retries with that same payload and request ID. Payment inputs, selected shop and confirmation checkbox are disabled while an uncertain request is pending; the retry action is labelled explicitly. Successful approval clears the pending snapshot.
+- Added regression coverage in `tests/platformAdminRefreshRace.test.js`. This protects same-session retries; persistent recovery across a full page reload remains a separate hardening item.
+- Code commit: `17ade38621cb1028adfcec23028f38fae57df172` plus input-lock correction `23062e561bffaab980294bef5dff4d0ee5963e31`; test commit: `082d9b711d690abee7559f8845f9e2e58192bbd8`.
+- PR #266 remains Draft/unmerged; no live payment approval or subscription change performed.
+
+
+- Follow-up regression test file was corrected and expanded to cover the exact frozen payment payload retry; latest test-file commits: `0af483a4062317e47c2f93fac359e07eeb1d0def` and `75b18210ca37af7a88e18627a44487ec0bcc11a9`. Current PR head is `75b18210ca37af7a88e18627a44487ec0bcc11a9`; 12 workflow runs are queued and no result is claimed yet.
+
+
+## Super Admin / owner subscription branch — exact-head verification — 2026-12-31
+
+- Exact tested PR #266 head: `df1a8e8f4148413be4a12ae87be6636f19538925`.
+- GitHub Actions: **13/13 checks PASS; 0 failures; 0 pending**. This includes build, owner registration/trial PostgreSQL, owner invitation guard, subscription status UI, Owner Admin Edge Function, device-related dependent checks, inventory permissions, branch financial RLS, support-ticket RLS, voucher expiry, stock transfers and cloud backup.
+- The verified head includes the shop-directory/device refresh isolation and frozen idempotent manual-payment retry payload changes. No payment was recorded and no shop was provisioned by this verification.
+- PR #266 remains Draft/unmerged. Production migration, trusted platform-admin claim, Edge Functions, `DEVICE_TOKEN_SECRET`, owner invitation redirect and live subscription/payment activation remain untouched pending isolated full-baseline release review and explicit owner approval.
+
+
+## Manual subscription payment retry survives page reload — 2026-12-31
+
+- Follow-up review found the manual-payment idempotency snapshot existed only in React memory. If the server committed a payment but the response was lost and the Super Admin page reloaded, the request ID/payload were lost and a new approval could create a second extension.
+- The exact pending request ID and frozen payload are now saved in tab-scoped `sessionStorage` before the RPC is sent. Reload restores the shop, plan, amount, payment method/reference, duration, confirmation and original idempotency key; the form remains locked and retries the exact request. Successful approval clears the snapshot.
+- Recovery is bound to the same authenticated platform-admin user ID. A different admin account discards the pending snapshot rather than retrying another administrator's payment. Only a narrow `getCurrentUserId()` helper is exported; access tokens are not exposed to the component. If session storage is unavailable, the payment request is not sent, avoiding an unsafe unpersisted retry.
+- Added regression coverage in `tests/platformAdminRefreshRace.test.js` for reload recovery, admin binding and token non-exposure.
+- Implementation commits: `d24bd1aa531954a20aa5c7fa6d29654f9e0ef1a7`, `18b8a6530c02e1e67722e7106a377f26dee9d3f0`, `0c02156c95456e72797decbb0f98f69b8427411e`, `b1f8d494283a66f7072943c9d638326c3998d2c4`; test commits: `c35d1f336467863f4f923a606a7cb18615b4825b`, `576b016181c28c7122f00cd2702b7fca8e27a5e2`, `1aaa34b0c8cf9f4fcadc2cea3e44880a7c9e94ee`.
+- PR #266 remains Draft/unmerged. No live payment was recorded and no production subscription, Auth, secrets or database state was changed.
+
+
+- Follow-up hardening: restored session snapshots are validated against the server's payment constraints before reuse (two-decimal PKR amount, supported method, reference length/minimum for non-cash methods, valid duration, UUIDs and matching admin). Invalid/stale snapshots are discarded rather than sent. Commits: `e7048cbbabab3c3aa2a68b00ebe913d3137b996a`, `eabf825e73851d3d98bdd6821736fa7dd07633db`.
+
+
+## Payment reload regression assertion correction — 2026-12-31
+
+- Latest PR #266 CI exposed one stale source-text assertion in `tests/platformAdminRefreshRace.test.js`: the test expected a later `setPaymentRequestId(...)` call, while the implementation correctly initializes the state directly from the restored snapshot using `useState(restoredPayment?.requestId || "")`.
+- Updated only the regression assertion to match the actual state initializer. No application behavior or payment logic changed.
+- Fix commit: `9cfece36e369b244b7ce738b9264f68f015de014`. Exact-head CI must rerun before declaring the branch green.
+- The previous head `e49b7739204809b7508a44f5ed5497d10730f18f` had 4 workflows fail for this same single assertion (392/393 Node tests passed); its PostgreSQL-specific jobs and other independent workflows passed. The fix is intended to clear the common Node-suite failure, but is not yet verified.
+- PR #266 remains Draft/unmerged. No production Auth, migrations, Edge Functions, secrets, subscriptions, payments, business data or paid resources were changed.
+
+
+## Owner subscription retry fix — exact-head CI passed — 2026-12-31
+
+- Exact application/test commit `9cfece36e369b244b7ce738b9264f68f015de014`: **12/12 GitHub Actions workflows PASS; 0 failures**. The corrected page-reload recovery assertion now passes in the full regression suite, and the build, owner registration/trial PostgreSQL, Owner Admin Edge Function, subscription UI, backup, stock transfer, inventory permissions, branch/business/support RLS, voucher expiry and offline reconciliation workflows all passed.
+- The only application/test change since the previous failing head was the test assertion: it now checks the actual lazy state initializer `useState(restoredPayment?.requestId || "")`. No payment implementation changed in this fix.
+- Documentation checkpoint commit: `5f07660bed18c98251752028a8e30a08c071ecf0`; no application code changed after the tested commit.
+- Read-only production schema reconciliation reconfirmed 51 migrations applied through `20261224104622`. The core business/group/membership/branch/settings tables required by the owner-provisioning functions exist with the expected key columns. The new subscription, payment, invitation-audit, provisioning-audit and device-licensing tables do not yet exist; POS tax columns are also absent. This is expected candidate-schema drift, not permission to apply the migrations.
+- The ordered candidate migration chain is additive and creates the subscription baseline before payment approval, entitlement enforcement, device licensing, shop-status controls and existing-owner provisioning. It still needs a disposable full-baseline migration run and final Auth/Edge integration; no production migration was applied.
+- PR #266 remains Draft/unmerged. No production Auth, secrets, Edge Functions, payments, subscriptions, shop statuses, operational data or paid resources were changed.
+
+
+## Additional production membership-read security finding — 2026-12-31
+
+- Read-only production privilege audit found `authenticated` currently has SELECT privilege on `business_members` and `business_group_members`, while row-level security is disabled on both tables. The app's normal lookup filters by the signed-in `user_id`, but that client-supplied filter is not an authorization boundary; a signed-in user could query other membership rows through the Data API.
+- This is a pre-existing live-schema exposure, not caused by the owner-payment retry change. No production grants, RLS policies or data were modified.
+- Added to the security release checklist: review all app dependencies and design a tested self-membership/admin-scoped read policy or narrow SECURITY DEFINER lookup before production hardening. Do not blindly enable RLS because branch/staff management and owner subscription policy lookups depend on membership reads.
+
+- Follow-up confirms the same privilege pattern also applies to `businesses`: authenticated SELECT is granted and RLS is disabled. The existing client filters business rows by the IDs from its own membership lookup, but those query filters can be changed by a signed-in caller. This means the exposure includes cross-tenant business names/group IDs as well as membership rows.
+- The normal Staff & Access Management screen reads `branch_memberships`, not the two global membership tables; the core app membership resolver reads only rows filtered to the current user's ID. This supports a future self-row-only RLS policy design for `business_members` and `business_group_members`, but `businesses` needs an owner/member-scoped read path. A tested security change must preserve multi-business and group-owner selection. No live access policy was changed.
+
+
+## Supabase security advisor snapshot — 2026-12-31 (read-only)
+
+- Production security advisor reports 35 SECURITY DEFINER functions callable by `authenticated`. Many are intentional permission-checked RPC boundaries (POS, purchases, returns, stock, cash and branch permission helpers), but each must be reviewed for caller authorization and fixed `search_path`; do not blanket-revoke them because the application depends on these RPCs.
+- Advisor also reports RLS enabled with no policies on `business_transaction_requests` and `supplier_payments`. This appears consistent with RPC-only write/read boundaries but must be checked against actual app access paths.
+- Supabase Auth leaked-password protection is disabled. Enabling it is an Auth configuration change and remains a separate owner-approved release action.
+- Together with the directly confirmed SELECT-without-RLS exposure on `businesses`, `business_members` and `business_group_members`, this creates a required security-hardening review before commercial rollout. The advisor was read-only; no production grants, policies, functions, Auth settings or data were changed.
+
+
+## Correction: production membership RLS false-positive reclassified — 2026-12-31
+
+- A follow-up catalog audit corrected the earlier interpretation of `row_security_active()`: it returned false because the read-only SQL connection runs as the table owner (`postgres`), which bypasses ordinary RLS. It did **not** mean RLS was disabled.
+- Direct catalog inspection confirms production RLS is ENABLED on `businesses`, `business_members`, `business_group_members` and `branch_memberships`. The first three have scoped SELECT policies: users can see their own business membership/group membership, business admins can see their own business memberships, and group owners can see businesses/memberships linked to their group. No broad authenticated read policy was found. Therefore the previously recorded cross-tenant membership/business read exposure was a false positive and is withdrawn.
+- `business_transaction_requests` and `supplier_payments` also have RLS enabled with no policies, and authenticated users have no SELECT privilege on either table. This is consistent with the intended RPC-only access path; no direct read access was detected.
+- A fresh catalog inventory found 37 public SECURITY DEFINER functions; all 37 explicitly set an empty `search_path` (zero missing). 36 reference `auth.uid()`; the remaining function references `auth.role()` for service-role-only provisioning. The advisor's callable-function warning therefore needs function-by-function authorization review, not blanket revocation. The Auth leaked-password protection warning remains a genuine configuration hardening item.
+- No production data, RLS policies, grants, functions or Auth settings were changed during this audit. The earlier notes that described membership tables as RLS-disabled and exposed are superseded by this correction.
+
+
+## PR #266 current exact-head verification — 2026-12-31
+
+- Current branch head `388afc19d0fb821a649169493c26270360854ea2`: **12/12 GitHub Actions workflows PASS; 0 failures; 0 pending** after the security-audit documentation correction. Build, owner registration/trial PostgreSQL, Owner Admin Edge Function, subscription status UI, backup, stock transfer, inventory permissions, branch/business/support RLS, voucher expiry and offline reconciliation all passed.
+- PR #266 remains Draft/unmerged. No trusted platform-admin claim, Edge Function, device secret, invitation redirect, payment, subscription or shop status was activated in production.
+- The production membership RLS false-positive is formally corrected above: catalog confirms scoped policies and enabled RLS. The only outstanding Auth advisor warning in this audit is leaked-password protection being disabled; enabling it requires a separate owner-approved Auth configuration change.
+
+## Manual subscription payment cannot bypass shop suspension — 2026-12-31
+
+- Found a release-blocking billing/control issue in the candidate approval RPC: it previously changed every paid shop to `active`, so approving a renewal could silently undo an explicit platform-admin suspension.
+- Updated the candidate migration so payment approval preserves the existing future paid-period end for any subscription state, but keeps `suspended` status unchanged. A separate trusted platform-admin reactivation action remains required; the existing reactivation RPC restores only an unexpired entitlement.
+- Updated Super Admin payment feedback so a successful payment on a suspended shop clearly says the payment was recorded and the shop remains suspended, rather than incorrectly claiming it is active.
+- Added PostgreSQL regression coverage for a suspended shop with remaining paid time: a new cash payment must extend from the prior expiry and must not reactivate the shop. The Owner Registration/Payment PostgreSQL workflow passed on exact application commit `0b09077ef07f79287af00d263d4d3d86fc0a4bf9`.
+- Candidate only: no production migration, subscription row, payment, shop status, secret, Edge Function or deployment was changed.
+- Exact candidate commit `0b09077ef07f79287af00d263d4d3d86fc0a4bf9`: **12/12 GitHub Actions workflows PASS; 0 failures; 0 pending**, including the full disposable-PostgreSQL owner/payment/entitlement/device/suspension/provisioning sequence, Super Admin UI regression, Edge Function authorization/type checks, app build, Inventory permissions, offline POS reconciliation, branch-scoped RLS, support/business settings RLS, Cloud Stock Transfer and Backup.
+- Current PR #266 branch head after this documentation-only update is recorded separately; no application code changed after the tested commit. PR remains Draft/open/unmerged and all production rollout gates remain unchanged.
+
+## Platform Admin payment approval session lookup fix — 2026-12-31
+
+- Fixed a runtime ReferenceError in the manual payment approval UI: the handler referenced `getCurrentSession()` without importing/defining it. It now uses the already imported `getCurrentUserId()` helper, matching the existing pending-payment recovery identity check.
+- Application commit: `d7df182fb9e69f15a656d6d8b8a7f1983c1b0a45` on PR #266 branch.
+- No payment was approved, no subscription/shop state or production data was changed, and no checks were rerun per owner instruction. This targeted fix is unverified; do not treat the payment workflow as shop-ready until exercised with a trusted platform-admin account.
+
+
+- Added a regression test for the payment-session helper lookup in `tests/platformAdminRefreshRace.test.js`; test source commit: `b29dc8ea1d703c5d37c35e167708a0cc884ca3f5`. Test was added but not executed, per owner instruction.
+
+
+## Owner / Platform Admin exact-head verification refresh — 2026-12-31
+
+- Current PR #266 head: `69df2a29385f62134cd8841cf331ce6a0e7f866b`; base main: `28dd0a2d2f7ebc5c39267c5dd872b6404b7954a7`; compare reports 147 commits ahead, 0 behind.
+- GitHub Actions at this exact head: **13/13 completed successfully**, including owner registration/trial PostgreSQL, Platform Admin Edge Function, subscription-status UI, build, offline POS reconciliation and shared regression workflows.
+- The current head includes the `getCurrentUserId()` payment-approval fix and its regression test; these checks now cover that exact head.
+- This is isolated candidate verification, not production rollout. The project-owner platform-admin claim, `DEVICE_TOKEN_SECRET`, ordered migration reconciliation and live Auth/Edge/real-shop acceptance remain outstanding. No production schema/Auth/secrets/payment/subscription/device state or paid resources changed.
+
+
+## Platform Admin current-head verification — 2026-12-31
+
+- Current PR #266 head `b6ff0fb011c3cea5ebe6e157bc1ae2ef8da8779e`: **13/13 GitHub Actions checks completed successfully; 0 failures; 0 pending**.
+- This exact head includes the payment-approval current-user lookup fix and its regression test, owner registration/trial and subscription controls, guarded Platform Admin Edge Functions, shop suspension/reactivation, device licensing/session-token work and associated PostgreSQL authorization/entitlement checks.
+- PR #266 remains Draft/open/unmerged. Trusted first Platform Admin `app_metadata` claim and server-only `DEVICE_TOKEN_SECRET` remain owner-controlled setup gates. Candidate migrations and Edge Functions are not deployed; live Auth invite/confirmation, payment evidence/refund and real commercial entitlement acceptance remain outstanding.
+- No production schema/Auth/users/subscriptions/payments/device records, secrets, Edge Functions or paid resources were changed. Shop-ready is not declared.
+
+## Staff invitation acceptance integrated with Owner Registration — 2027-01-01
+
+- Ported the staff invitation/recovery callback and password-setup flow into the Owner Registration / Platform Admin branch as well as the POS integration branch. This keeps the email-invite flow intact regardless of which candidate branch is reviewed or merged first.
+- Invited staff are shown their verified email as read-only, must choose and confirm an 8–128 character password, and only then proceed through the normal business membership and device-licensing session setup. Invitation/recovery tokens are held in memory until password update and successful session establishment; the URL hash is cleared after success.
+- Added parser and invitation acceptance regression tests to this branch.
+- Latest code/test head: `2957ff74481bd7b99f84594b8a154f411265b98a`. Exact-head GitHub Actions matrix: 13 checks created; all queued at this checkpoint, no failures reported yet. This is pending, not a pass claim.
+- No production Auth users, invitations, device licenses, Edge Functions, migrations, secrets, payment/subscription records or paid services changed. Live email delivery, redirect allowlist, device-secret configuration and protected migration rollout remain owner-controlled release gates.
+
+## Staff invitation password setup exact-head verification — 2027-01-01
+
+- Exact application/test head `2957ff74481bd7b99f84594b8a154f411265b98a`: **13/13 GitHub Actions checks PASS, 0 failures, 0 pending**.
+- The exact-head matrix includes owner registration/trial PostgreSQL, Platform Admin Edge Function checks, subscription UI, build + Node regression suite (including staff invitation parser/password setup tests), inventory permissions, financial RLS, support tickets, cloud stock transfer/backup and voucher expiry.
+- Latest PR head at this checkpoint: `f90418f7875ba64d2cb95fffc64ee4d03dfe1b79` (documentation-only checkpoint follows tested application code). PR #266 remains Draft/unmerged.
+- Invitation email delivery and redirect allowlist are not verified against live Supabase Auth. Staff password setup code is candidate-only until the protected release sequence, trusted Platform Admin bootstrap, device secret and ordered migrations are owner-approved. No production Auth users, invitations, device licenses, Edge Functions, migrations, secrets, payment/subscription data or paid services changed.
+
+## Staff invitation owner setup runbook — 2027-01-01
+
+- Added `supabase/docs/STAFF_INVITATION_SETUP.md` to document the owner-controlled Auth Site URL / redirect allowlist, `STAFF_INVITE_REDIRECT_URL`, free existing email-delivery verification, least-privilege invitation steps and required real staff acceptance checks.
+- Documentation only. It does not change Supabase Auth settings, Edge Function secrets, email delivery, users, invitations, branch memberships or production data. No paid provider or service was enabled.
+
+## Device enrollment rollback on token-storage failure — 2027-01-01
+
+- Closed a device-license slot leak: when a new installation was activated but its server-issued session-token hash could not be saved, the unused slot could remain occupied and block the shop's next device.
+- The endpoint now attempts to deactivate only a newly allocated slot (`reused === false`) when token persistence fails. Existing shared-browser slots are never released by this rollback path. Unknown activation state fails safe and does not revoke a slot. A cleanup failure is logged and the response directs the shop administrator to check the remaining slot.
+- Added Deno regression coverage for new-slot rollback, existing shared-slot preservation and unknown activation state. The owner-admin Edge Function workflow passed and executed the new helper test plus endpoint type-check.
+- Code commits: `d0540a1d7f9932dec42a76d1d74b3d0ea79fbe30`, `f6f88cc7620d6294e76804a45cbd4f35fcd88659`; regression test: `8862a46ef5b20e034eaa1f7c505441fd81592e14`.
+- Exact application/test head `8862a46ef5b20e034eaa1f7c505441fd81592e14`: **13/13 GitHub Actions checks PASS, 0 failures, 0 pending**, including owner-registration PostgreSQL, Platform Admin Edge Function + device-token Deno tests, subscription UI, build, inventory, RLS, offline reconciliation, backup, stock transfer and voucher-expiry checks.
+- PR #266 remains Draft/unmerged. No production device activation, token, subscription/payment record, migration, Edge Function, Auth setting, secret or paid service was changed. The owner-controlled Platform Admin claim, `DEVICE_TOKEN_SECRET`, ordered migration review and live acceptance gates remain outstanding.
+
+
+## Legacy shop entitlement preserved through platform suspension — 2026-12-31
+
+- Release review found that the subscription entitlement trigger cleared `legacy_grandfathered` whenever a shop status changed away from `active`. That included the reversible `suspended` state, so reactivating an older grandfathered shop would incorrectly return it as `expired`.
+- Corrected the candidate migration so suspension preserves the grandfathered marker; it is cleared only when entitlement is explicitly expired/cancelled/trialing or a paid period is recorded. Reactivation therefore restores the existing legacy entitlement without adding trial or paid days.
+- Added a PostgreSQL regression case covering legacy shop → suspend → verify grandfather marker preserved → reactivate → active. Existing trial/paid expiry, no-free-time, audit and authorization checks remain in the same integration test.
+- Application/test commits: `96c55fb6c359d30a2be76ed319c7ff5ea40529ea` and `f83cecb38a87385551096e2ab8ce2e37e97c1751`.
+- Exact-head GitHub Actions matrix for `f83cecb38a87385551096e2ab8ce2e37e97c1751`: **12/12 completed successfully**, including disposable PostgreSQL owner registration, payment, entitlement, device-token, suspension/reactivation and existing-owner provisioning tests; Platform Admin Edge Function tests/type-checks; subscription UI; build; RLS, inventory, backup, offline reconciliation, voucher and cloud stock-transfer checks.
+- PR #266 remains Draft/open/unmerged. Candidate migrations/functions are not deployed. No production shop status, subscription/payment record, Auth user/claim, Edge Function, secret, operational data or paid service changed.
+
+
+## Device session-token PostgreSQL test syntax correction — 2027-01-01
+
+- Exact-head PR #266 run for `87630a1cb80e3adc7b2321afe013a4d48291f780` completed 11/12 workflows successfully. The sole failing job reached the device session-token PostgreSQL test after all preceding migrations, owner-registration, subscription-entitlement and device-slot tests passed.
+- Isolated a malformed anonymous PL/pgSQL block delimiter in `supabase/tests/business_device_session_tokens.test.sql`: the block opened with `do $` and closed with `end $;` instead of a valid `$$` delimiter. Corrected only that test syntax; no production migration or application runtime code was changed by this fix.
+- Test-only correction commit: `a6dd7d2510dc143489171f496aa964176d8a7788`. Exact-head CI has not yet been observed for this commit; do not count the PostgreSQL test as passing until the new run completes.
+- PR #266 remains Draft/unmerged. PR #269 remains separately Draft; device-token client integration still needs a compatible shared integration head and end-to-end owner/staff login + POS/inventory write acceptance. No production schema, Auth, shop data, Edge Function, secrets, device records, payments or paid services were changed.
+
+
+## Device-token PostgreSQL test delimiter follow-up — 2027-01-01
+
+- The first syntax-correction commit did not alter the malformed delimiter because the replacement string collapsed the dollar pair; the exact-head rerun correctly remained failed at line 66 with `syntax error at or near "$"`.
+- Applied the actual literal delimiter correction (`do $$` / `end $$;`) to `supabase/tests/business_device_session_tokens.test.sql`.
+- Actual corrected test commit: `a876b427ed166d0c9dd8a069841820e5e0f12bd0`. Exact-head CI is now required; no pass is claimed until the workflow completes. Previous `a6dd7d2510dc143489171f496aa964176d8a7788` was a no-op for this file and must not be treated as the correction.

@@ -1,3 +1,4 @@
+import { parseSupabaseAuthRedirect } from "./authRedirectUtils.js";
 import { normalizeBranchPermissions } from "./permissionUtils.js";
 import { validateCloudTransactionInput } from "./cloudTransactionUtils.js";
 import { resolveAuthorizedMembership } from "./membershipUtils.js";
@@ -22,6 +23,44 @@ const SUPABASE_ANON_KEY =
 const SESSION_KEY = "alsyed_suite_supabase_session";
 const LEGACY_SESSION_KEY = "alsyed_suite_session";
 const ACTIVE_BUSINESS_KEY = "alsyed_suite_active_business";
+const DEVICE_INSTALL_KEY = "alsyed_suite_device_install_id";
+const DEVICE_TOKENS_KEY = "alsyed_suite_device_tokens";
+
+function getOrCreateDeviceInstallId() {
+  let deviceId = localStorage.getItem(DEVICE_INSTALL_KEY);
+  if (deviceId && /^[0-9a-f-]{36}$/i.test(deviceId)) return deviceId;
+  if (!globalThis.crypto?.randomUUID) {
+    throw new Error("Secure device registration ke liye updated browser zaroori hai.");
+  }
+  deviceId = globalThis.crypto.randomUUID();
+  localStorage.setItem(DEVICE_INSTALL_KEY, deviceId);
+  return deviceId;
+}
+
+function getDeviceTokenMap() {
+  try {
+    const value = JSON.parse(localStorage.getItem(DEVICE_TOKENS_KEY) || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function getDeviceTokenForBusiness(businessId) {
+  if (!businessId) return "";
+  const token = getDeviceTokenMap()[businessId];
+  return typeof token === "string" ? token : "";
+}
+
+function saveDeviceTokenForBusiness(businessId, token) {
+  if (!businessId || typeof token !== "string" || token.length !== 64) {
+    throw new Error("Device license response invalid hai.");
+  }
+  const tokens = getDeviceTokenMap();
+  tokens[businessId] = token;
+  localStorage.setItem(DEVICE_TOKENS_KEY, JSON.stringify(tokens));
+}
+
 
 function saveSession(session) {
   if (session) {
@@ -138,6 +177,13 @@ async function request(path, options = {}, token = null, alreadyRetried = false)
     `Bearer ${token || SUPABASE_ANON_KEY}`
   );
 
+  const currentDeviceSession = getCurrentSession();
+  const currentDeviceToken = getDeviceTokenForBusiness(currentDeviceSession?.business_id);
+  if (currentDeviceToken && !path.startsWith("/auth/v1/")) {
+    const clientInfo = headers.get("x-client-info") || "al-syed-business-suite";
+    headers.set("x-client-info", `${clientInfo}; device-token=${currentDeviceToken}`);
+  }
+
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -176,6 +222,25 @@ async function request(path, options = {}, token = null, alreadyRetried = false)
   }
 
   return body;
+}
+
+async function ensureBusinessDeviceEnrollment(session, businessId) {
+  if (!session?.access_token || !businessId || session.offline) return null;
+  const deviceId = getOrCreateDeviceInstallId();
+  const result = await request("/functions/v1/business-device-license", {
+    method: "POST",
+    body: JSON.stringify({
+      action: "enroll",
+      businessId,
+      deviceId,
+      deviceName: "Web browser"
+    })
+  }, session.access_token);
+  if (result?.enrolled !== true || !result?.token) {
+    throw new Error("Is device ki shop licensing confirm nahi ho saki.");
+  }
+  saveDeviceTokenForBusiness(businessId, result.token);
+  return result;
 }
 
 // Read related rows in bounded parent-ID batches and paginate every batch.
@@ -350,6 +415,7 @@ export async function switchActiveBusiness(businessId) {
     throw new Error("Is account ko selected business ka access nahi hai.");
   }
   const nextSession = { ...session, ...profile, offline: false, session_status: "online" };
+  await ensureBusinessDeviceEnrollment(nextSession, targetId);
   saveActiveBusinessSelection(session.user.id, targetId);
   localStorage.removeItem("alsyed_suite_selected_branch");
   saveSession(nextSession);
@@ -381,11 +447,86 @@ async function completeSession(auth) {
     ...profile
   };
 
+  await ensureBusinessDeviceEnrollment(session, profile.business_id);
   saveSession(session);
   localStorage.removeItem(LEGACY_SESSION_KEY);
   localStorage.removeItem("alsyed_suite_users");
 
   return session;
+}
+
+function clearSupabaseAuthRedirectHash() {
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+}
+
+let authRedirectInFlight = null;
+
+export function consumeSupabaseAuthRedirect() {
+  if (!authRedirectInFlight) {
+    authRedirectInFlight = (async () => {
+      const parsed = parseSupabaseAuthRedirect(window.location.hash);
+      if (!parsed) return null;
+      if (parsed.error) {
+        clearSupabaseAuthRedirectHash();
+        throw new Error(parsed.error);
+      }
+      const authUser = await request("/auth/v1/user", { method: "GET" }, parsed.accessToken);
+      const auth = {
+        access_token: parsed.accessToken,
+        refresh_token: parsed.refreshToken,
+        expires_in: parsed.expiresIn,
+        token_type: parsed.tokenType,
+        user: authUser
+      };
+      if (parsed.type === "invite" || parsed.type === "recovery") {
+        // Keep invite/recovery tokens in memory until the user sets a password.
+        return { type: parsed.type, auth };
+      }
+      const session = await completeSession(auth);
+      clearSupabaseAuthRedirectHash();
+      return { type: parsed.type, session };
+    })().finally(() => { authRedirectInFlight = null; });
+  }
+  return authRedirectInFlight;
+}
+
+export async function setCurrentUserPassword(password, auth) {
+  const cleanPassword = String(password || "");
+  if (cleanPassword.length < 8 || cleanPassword.length > 128) {
+    throw new Error("Password 8 se 128 characters ke darmiyan hona chahiye.");
+  }
+  if (!auth?.access_token || !auth?.refresh_token || !auth?.user?.id) {
+    throw new Error("Invitation session expire ho gayi. Email invitation dobara open karein.");
+  }
+  await request("/auth/v1/user", {
+    method: "PUT",
+    body: JSON.stringify({ password: cleanPassword })
+  }, auth.access_token);
+  const session = await completeSession(auth);
+  clearSupabaseAuthRedirectHash();
+  return session;
+}
+
+export async function signUpBusinessOwner({ name, businessName, email, password }) {
+  const cleanName = String(name || "").trim();
+  const cleanBusinessName = String(businessName || "").trim();
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (cleanName.length < 2) throw new Error("Owner name kam az kam 2 characters ka hona chahiye.");
+  if (cleanBusinessName.length < 2 || cleanBusinessName.length > 120) throw new Error("Business name 2 se 120 characters ke darmiyan hona chahiye.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw new Error("Email address durust enter karein.");
+  if (String(password || "").length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const auth = await request(`/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`, {
+    method: "POST",
+    body: JSON.stringify({ email: cleanEmail, password, data: {
+      full_name: cleanName, business_name: cleanBusinessName,
+      group_name: "Al Syed Group", onboarding_type: "business_owner"
+    } })
+  });
+  if (auth?.access_token && auth?.user?.id) {
+    return { session: await completeSession(auth), message: "Account aur business setup ho gaya." };
+  }
+  return { session: null, message: "Account request submit ho gayi. Email confirmation link open karein. Confirmation ke baad first business aur 14-day trial automatically create hoga; phir isi email aur password se login karein." };
 }
 
 export async function signInWithEmail(email, password) {
@@ -570,6 +711,7 @@ export async function restoreSession() {
       session_status: "online"
     };
 
+    await ensureBusinessDeviceEnrollment(restored, profile.business_id);
     saveSession(restored);
     return restored;
   } catch (error) {
@@ -613,6 +755,10 @@ function getCurrentSession() {
   } catch {
     return null;
   }
+}
+
+export function getCurrentUserId() {
+  return getCurrentSession()?.user?.id || null;
 }
 
 function mapCloudBusinessSettings(row) {
@@ -2314,6 +2460,110 @@ export async function getMySupportTickets() {
     session.access_token
   ));
   return rows.reverse();
+}
+
+export async function getBusinessDeviceLicenses(businessId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || !businessId) {
+    throw new Error("Device list ke liye online login aur shop selection zaroori hai.");
+  }
+  const result = await request("/functions/v1/business-device-license", {
+    method: "POST",
+    body: JSON.stringify({ action: "list", businessId })
+  }, session.access_token);
+  return Array.isArray(result?.devices) ? result.devices : [];
+}
+
+export async function revokeBusinessDeviceLicense({ businessId, deviceId }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || !businessId || !deviceId) {
+    throw new Error("Device revoke karne ke liye online login aur valid device zaroori hai.");
+  }
+  return request("/functions/v1/business-device-license", {
+    method: "POST",
+    body: JSON.stringify({ action: "revoke", businessId, deviceId })
+  }, session.access_token);
+}
+
+export async function getPlatformBusinesses() {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Shop directory sirf verified platform admin ke liye available hai.");
+  }
+  const result = await request(
+    "/functions/v1/admin-list-businesses",
+    { method: "POST", body: JSON.stringify({}) },
+    session.access_token
+  );
+  return Array.isArray(result?.businesses) ? result.businesses : [];
+}
+
+export async function setPlatformBusinessStatus({ businessId, action }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Shop status change sirf verified platform admin kar sakta hai.");
+  }
+  if (!businessId || !["suspend", "reactivate"].includes(action)) {
+    throw new Error("Shop aur valid status action select karein.");
+  }
+  return request(
+    "/functions/v1/admin-set-business-status",
+    { method: "POST", body: JSON.stringify({ businessId, action }) },
+    session.access_token
+  );
+}
+
+export async function approvePlatformSubscriptionPayment(input) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Payment approval sirf verified platform admin kar sakta hai.");
+  }
+  return request(
+    "/functions/v1/admin-activate-business-subscription",
+    { method: "POST", body: JSON.stringify(input) },
+    session.access_token
+  );
+}
+
+export async function inviteBusinessOwner({ email, ownerName, businessName }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Owner invitation sirf verified platform admin bhej sakta hai.");
+  }
+  const payload = {
+    email: String(email || "").trim().toLowerCase(),
+    ownerName: String(ownerName || "").trim(),
+    businessName: String(businessName || "").trim()
+  };
+  if (!payload.email || !payload.ownerName || !payload.businessName) {
+    throw new Error("Owner name, business name aur email complete karein.");
+  }
+  return request(
+    "/functions/v1/admin-invite-business-owner",
+    { method: "POST", body: JSON.stringify(payload) },
+    session.access_token
+  );
+}
+
+export async function provisionExistingBusinessOwner({ requestId, email, ownerName, businessName }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Existing owner shop registration sirf verified platform admin kar sakta hai.");
+  }
+  const payload = {
+    requestId: String(requestId || "").trim(),
+    email: String(email || "").trim().toLowerCase(),
+    ownerName: String(ownerName || "").trim(),
+    businessName: String(businessName || "").trim()
+  };
+  if (!payload.requestId || !payload.email || !payload.ownerName || !payload.businessName) {
+    throw new Error("Request ID, owner name, verified email aur shop name complete karein.");
+  }
+  return request(
+    "/functions/v1/admin-provision-existing-business-owner",
+    { method: "POST", body: JSON.stringify(payload) },
+    session.access_token
+  );
 }
 
 export async function getPlatformSupportTickets() {
