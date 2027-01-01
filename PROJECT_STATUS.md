@@ -2666,3 +2666,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added mandatory zero-cost backup instructions to `supabase/docs/CONTROLLED_RELEASE_RUNBOOK.md`: local Supabase CLI exports for roles, schema and data; secure handling of Auth data; documented exclusions (migration history, Vault and some custom auth/storage schema changes); require a disposable local restore verification. No paid Supabase branch/project may be created.
 - Supabase documentation and changelog reviewed. No relevant recent database breaking change was found for this release's extensions/functions; CLI v3 changed hosted-command confirmation/default behaviour, so any future local CLI backup process must use current CLI documentation and explicit remote target handling.
 - The owner approval is recorded. It does not remove the backup/recovery prerequisite or create access to unavailable dashboard-only Auth configuration and secret management. No production migrations, Auth settings, Edge Functions, secrets, grants, or application deployment were changed in this preflight.
+
+
+## Release continuation — owner-approved rollout gates rechecked (2027-01-01)
+
+- Rechecked PR #271, production project, migration history and Edge Function inventory. Supabase remains ACTIVE_HEALTHY; production migration history still ends at `20261224104622` (51 migrations); only `business-agent` and `invite-branch-staff` are deployed with JWT verification enabled. No production writes occurred.
+- Reconfirmed the connected Supabase toolset has no database dump/restore, Auth URL configuration, or Edge Function secret-management action. Do not simulate a backup or treat migration tests as a production recovery point.
+- Corrected `supabase/docs/CONTROLLED_RELEASE_RUNBOOK.md` to reflect the owner's explicit 2027-01-01 rollout approval. Execution is blocked by the verified backup/recovery prerequisite and owner-controlled Auth/secrets setup—not by missing general approval.
+- Zero-cost policy remains: no paid Supabase branch/project, upgrade, SMTP purchase or other charge. Candidate migrations/functions remain undeployed; PR #271 remains Draft/unmerged; offline checkout remains disabled.
