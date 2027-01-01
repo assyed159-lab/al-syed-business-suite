@@ -64,6 +64,11 @@ export default function CashRegister({ user, branchId = "" }) {
     const requestId = ++loadSequence.current;
     setLoading(true);
     setError("");
+    // A refresh invalidates the previous snapshot immediately. If the network
+    // read fails, daily closing must stay disabled rather than reconciling
+    // against an old ledger balance from before the refresh.
+    setLedgerSummary(null);
+    setClosingHistory([]);
     try {
       const [result, summary, history] = await Promise.all([
         getCashRegisterTransactions(branchId),
