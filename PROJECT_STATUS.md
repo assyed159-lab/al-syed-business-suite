@@ -2195,3 +2195,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 
 - Added a regression test for the payment-session helper lookup in `tests/platformAdminRefreshRace.test.js`; test source commit: `b29dc8ea1d703c5d37c35e167708a0cc884ca3f5`. Test was added but not executed, per owner instruction.
+
+
+## Owner / Platform Admin exact-head verification refresh — 2026-12-31
+
+- Current PR #266 head: `69df2a29385f62134cd8841cf331ce6a0e7f866b`; base main: `28dd0a2d2f7ebc5c39267c5dd872b6404b7954a7`; compare reports 147 commits ahead, 0 behind.
+- GitHub Actions at this exact head: **13/13 completed successfully**, including owner registration/trial PostgreSQL, Platform Admin Edge Function, subscription-status UI, build, offline POS reconciliation and shared regression workflows.
+- The current head includes the `getCurrentUserId()` payment-approval fix and its regression test; these checks now cover that exact head.
+- This is isolated candidate verification, not production rollout. The project-owner platform-admin claim, `DEVICE_TOKEN_SECRET`, ordered migration reconciliation and live Auth/Edge/real-shop acceptance remain outstanding. No production schema/Auth/secrets/payment/subscription/device state or paid resources changed.
