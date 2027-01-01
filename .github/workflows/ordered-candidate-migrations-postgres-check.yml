@@ -1,6 +1,9 @@
 name: Ordered Candidate Migration Chain PostgreSQL Check
 
 on:
+  push:
+    branches:
+      - integration/owner-admin-pos-suite-20270101
   pull_request:
     branches:
       - main
