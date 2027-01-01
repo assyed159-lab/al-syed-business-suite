@@ -2528,3 +2528,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - Added `supabase/docs/STAFF_INVITATION_SETUP.md` to document the owner-controlled Auth Site URL / redirect allowlist, `STAFF_INVITE_REDIRECT_URL`, free existing email-delivery verification, least-privilege invitation steps and required real staff acceptance checks.
 - Documentation only. It does not change Supabase Auth settings, Edge Function secrets, email delivery, users, invitations, branch memberships or production data. No paid provider or service was enabled.
+
+## Cash Register ledger refresh fail-closed hardening — 2027-01-01
+
+- Daily closing now refuses to proceed if the ledger summary is missing or malformed; the UI submit action stays disabled until ledger balances are loaded.
+- Follow-up review found a stale-snapshot edge case: if a previously loaded ledger refresh failed, the old summary could remain in state. Every refresh now clears the cached ledger summary and closing history before the network read, so a failed refresh cannot permit reconciliation against stale balances.
+- Added focused regression coverage for missing summaries and stale-ledger reset/submit disabling.
+- Code commits: `8e3eabea0e8ff435207ce424f253a58a7819d68c`, `a2f462feff44d0c0f827b627c405fe6c26c81489`, `190caedaa9ffdd74c476d78630038ace8a668d55`; test commits: `3b89034b3890211100bde0a1f75592643146fd91`, `df903f9754719235133de190e1bff590f74be228`.
+- Exact application/test head `df903f9754719235133de190e1bff590f74be228`: **17/17 GitHub Actions checks PASS, 0 failures, 0 pending**, including build, browser acceptance, POS tax, offline reconciliation/privacy/atomic RPC, store-credit, inventory, RLS, backup, stock-transfer and voucher-expiry checks.
+- PR #269 remains Draft/unmerged. No production migration, ledger entry, financial/stock data, Auth/RLS, Edge Function, secret, offline feature flag or paid service was changed. Offline checkout remains default-off; authenticated staff and real-shop acceptance remain outstanding.
