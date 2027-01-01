@@ -62,7 +62,7 @@ const staffUserId = "73000000-0000-4000-8000-000000000001";
 async function mockStaffLogin(page, { activeBranch = true, withPosFixture = false } = {}) {
   let saleCommitted = false;
   const deviceToken = "d".repeat(64);
-  const captured = { salePayload: null, deviceTokenSeenOnBranchRead: false };
+  const captured = { salePayload: null, deviceTokenSeenOnBranchRead: false, deviceTokenSeenOnSaleWrite: false };
   const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "apikey, authorization, content-type, x-client-info, prefer, range",
@@ -179,6 +179,7 @@ async function mockStaffLogin(page, { activeBranch = true, withPosFixture = fals
       }];
     } else if (withPosFixture && path.endsWith("/rpc/commit_pos_sale")) {
       const body = request.postDataJSON();
+      captured.deviceTokenSeenOnSaleWrite = String(request.headers()["x-client-info"] || "").includes(`device-token=${deviceToken}`);
       captured.salePayload = body?.p_payload || null;
       saleCommitted = true;
       result = {
@@ -270,6 +271,7 @@ test("staff POS keeps camera scanning mobile-only while checkout remains availab
     : page.locator(".pos-mobile-save");
   await saveButton.click();
 
+  await expect.poll(() => mock.deviceTokenSeenOnSaleWrite).toBe(true);
   await expect.poll(() => mock.salePayload).toMatchObject({
     branch_id: staffBranchId,
     received: 100,
