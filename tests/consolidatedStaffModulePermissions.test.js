@@ -80,6 +80,16 @@ test("staff invitation accepts all supported module grants as literal booleans",
   assert.match(invitation, /reportsActions/);
 });
 
+test("Staff Management can edit existing branch assignments without re-inviting staff", () => {
+  assert.match(staffUi, /editingAssignmentUserId/);
+  assert.match(staffUi, /function editCloudAssignment\(item\)/);
+  assert.match(staffUi, /saveBranchMembership\(/);
+  assert.match(staffUi, /Update Staff Permissions/);
+  assert.match(staffUi, /Edit Permissions/);
+  assert.match(staffUi, /Cancel Edit/);
+  assert.match(client, /export async function saveBranchMembership/);
+});
+
 test("Staff Management exposes each module permission with default-deny values", () => {
   for (const label of ["Create Purchase", "Create Expense", "Record Supplier Payment", "Record Customer Payment", "View Cash Register", "Request Cash In", "Request Cash Out", "Approve Cash Request", "Reject Cash Request", "View Business Reports", "Export / Print Reports"]) {
     assert.ok(staffUi.includes(label), `Missing staff permission control: ${label}`);
