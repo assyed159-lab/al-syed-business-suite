@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { deriveDeviceToken, hasTrustedPlatformAdminClaim, validateDeviceRequest } from "./security.ts";
+import { deriveDeviceToken, hasTrustedPlatformAdminClaim, shouldReleaseNewDeviceSlotAfterTokenFailure, validateDeviceRequest } from "./security.ts";
 
 const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") || "https://assyed159-lab.github.io")
   .split(",").map((value) => value.trim()).filter(Boolean);
@@ -115,7 +115,18 @@ Deno.serve(async (req: Request) => {
     }, { onConflict: "business_id,device_id" });
     if (saveError) {
       console.error("Device token registration failed:", saveError.message);
-      return reply(503, { error: "Device session could not be licensed." }, origin);
+      // Do not strand a newly allocated license slot when its token could not
+      // be stored. Existing shared-device slots are deliberately left active.
+      if (shouldReleaseNewDeviceSlotAfterTokenFailure(activation)) {
+        const { error: rollbackError } = await caller.rpc("deactivate_business_device", {
+          p_business_id: input.businessId,
+          p_device_id: input.deviceId!,
+        });
+        if (rollbackError) {
+          console.error("New device slot rollback failed:", rollbackError.message);
+        }
+      }
+      return reply(503, { error: "Device session could not be licensed. Try again; contact the shop administrator if the device slot remains occupied." }, origin);
     }
     return reply(200, { enrolled: true, token: rawDeviceToken, deviceId: input.deviceId }, origin);
   }
