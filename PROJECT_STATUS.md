@@ -2186,3 +2186,9 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Candidate only: no production migration, subscription row, payment, shop status, secret, Edge Function or deployment was changed.
 - Exact candidate commit `0b09077ef07f79287af00d263d4d3d86fc0a4bf9`: **12/12 GitHub Actions workflows PASS; 0 failures; 0 pending**, including the full disposable-PostgreSQL owner/payment/entitlement/device/suspension/provisioning sequence, Super Admin UI regression, Edge Function authorization/type checks, app build, Inventory permissions, offline POS reconciliation, branch-scoped RLS, support/business settings RLS, Cloud Stock Transfer and Backup.
 - Current PR #266 branch head after this documentation-only update is recorded separately; no application code changed after the tested commit. PR remains Draft/open/unmerged and all production rollout gates remain unchanged.
+
+## Platform Admin payment approval session lookup fix — 2026-12-31
+
+- Fixed a runtime ReferenceError in the manual payment approval UI: the handler referenced `getCurrentSession()` without importing/defining it. It now uses the already imported `getCurrentUserId()` helper, matching the existing pending-payment recovery identity check.
+- Application commit: `d7df182fb9e69f15a656d6d8b8a7f1983c1b0a45` on PR #266 branch.
+- No payment was approved, no subscription/shop state or production data was changed, and no checks were rerun per owner instruction. This targeted fix is unverified; do not treat the payment workflow as shop-ready until exercised with a trusted platform-admin account.
