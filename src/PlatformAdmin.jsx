@@ -355,7 +355,7 @@ export default function PlatformAdmin({ online = true }) {
         paymentReference: paymentReference.trim() || null,
         durationDays: Number(durationDays),
       };
-      const adminUserId = getCurrentSession()?.user?.id;
+      const adminUserId = getCurrentUserId();
       if (!adminUserId) throw new Error("Trusted admin session verify nahi ho saki.");
       if (!paymentRequestId && !persistPendingPlatformPayment({ requestId, adminUserId, payload: requestPayload })) {
         throw new Error("Safe retry ke liye browser session storage available nahi. Storage allow karke dobara try karein.");
