@@ -2,7 +2,7 @@
 -- Start with the canonical POS/permissions fixture; this wrapper adds the owner,
 -- subscription, Auth and device prerequisites so every candidate is applied to
 -- one PostgreSQL database in migration order. Never connects to production.
-\ir supabase/tests/offline_pos_full_rpc_fixture.sql
+\ir offline_pos_full_rpc_fixture.sql
 
 create extension if not exists pgcrypto;
 
