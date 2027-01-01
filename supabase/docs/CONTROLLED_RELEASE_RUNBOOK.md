@@ -24,11 +24,18 @@ Create separate off-site files for roles, schema, and data using the official CL
 Windows PowerShell (the user's current desktop environment):
 
 ```powershell
-# Set this locally from the Supabase Dashboard Connect panel; do not paste it into chat.
-$env:DATABASE_URL = Read-Host "Paste database connection string (input is local to this terminal)"
-supabase db dump --remote="$env:DATABASE_URL" -f roles.sql --role-only
-supabase db dump --remote="$env:DATABASE_URL" -f schema.sql
-supabase db dump --remote="$env:DATABASE_URL" -f data.sql --use-copy --data-only
+# Mask the connection string while entering it; it is held only in this terminal session.
+$secure = Read-Host "Database connection string" -AsSecureString
+$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+try { $env:DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+
+try {
+  supabase db dump --remote="$env:DATABASE_URL" -f roles.sql --role-only
+  supabase db dump --remote="$env:DATABASE_URL" -f schema.sql
+  supabase db dump --remote="$env:DATABASE_URL" -f data.sql --use-copy --data-only
+}
+finally { Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue }
 ```
 
 On macOS/Linux, set `DATABASE_URL` in the local shell and run the same three commands with `--remote="$DATABASE_URL"`. Confirm the CLI's printed `Target:` identifies the intended production project before accepting the resulting files. Do not use a bare `--remote` unless the project link has independently been verified.
