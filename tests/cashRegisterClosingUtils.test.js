@@ -9,6 +9,12 @@ const base = {
   ledgerSummary: { methods: [{ payment_method: "cash", balance: 100 }] }
 };
 
+test("daily closing fails closed when the ledger summary is unavailable", () => {
+  for (const ledgerSummary of [null, undefined, {}]) {
+    assert.match(validateCashRegisterClosing({ ...base, ledgerSummary }), /ledger summary load nahi hui/i);
+  }
+});
+
 test("daily closing always requires a physical cash count", () => {
   assert.deepEqual(getRequiredCashRegisterClosingMethods({ methods: [] }), ["cash"]);
   assert.match(validateCashRegisterClosing({ ...base, closingCounts: { cash: "" } }), /physical cash count/i);
