@@ -2516,3 +2516,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Latest exact application/test head `aa28b486ddf9ffa4aab6e722097b37b25268859e`: **17/17 GitHub Actions checks PASS, 0 failures, 0 pending**, including Node tests/build, staff invitation Deno check, PostgreSQL security/regression workflows and desktop/mobile browser-shell acceptance.
 - Desktop/laptop camera scanning is already disabled by `isMobileScannerDevice`; mobile Android/iPhone/iPad camera scanning remains enabled and is covered by the scanner device tests. No repeated scanner changes were made.
 - Latest PR head at this checkpoint: `34a08102728ab4dc77021e951379fd033332f258` (documentation-only commit follows tested code). PR #269 remains Draft/unmerged. Live invitation acceptance still requires owner-controlled Supabase Auth redirect allowlist/Site URL and email delivery verification. No production Edge Function, Auth user, staff membership, permissions, migration, financial/stock data, secrets or paid service changed. Offline checkout remains default-off; shop-ready is not declared.
+
+## Staff edit branch-scope guard — 2027-01-01
+
+- Staff permission edit now locks the branch selector while an existing membership is being edited. This prevents changing the selected branch mid-edit and accidentally creating/upserting a second branch assignment for the same Auth user. The existing assignment's active/inactive state is preserved; cancel remains available.
+- UI commit: `ed1ae61cb796ecf9ee1ad583884bcd64e4e50633`; focused regression test commit: `cf11ed0bb51f8acb03397e0e2d94f20b3e5a8070`.
+- Current PR #269 head: `c189a2d8d73149fe1d8e6b1a7cfbb12f9e604df4`. Its exact-head workflow set completed **16/16 PASS**, zero failures and zero pending. Includes the invitation password setup test, staff permissions regression, build, PostgreSQL checks, and browser acceptance.
+- PR #269 remains Draft/unmerged. Staff invite email delivery/redirect allowlist and actual staff login/branch access still need owner-controlled Supabase configuration and real account acceptance. No production changes or paid services.
