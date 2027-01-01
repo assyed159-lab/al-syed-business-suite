@@ -6,11 +6,63 @@ insert into public.branches(id,business_id,name,is_active) values
  ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Main',true);
 insert into public.products(id,business_id,branch_id,name,code,quantity)
  values ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Test Product','INV-001',10);
+
+create table public.product_categories (
+ id uuid primary key,
+ business_id uuid not null,
+ name text not null
+);
+insert into public.product_categories(id,business_id,name)
+ values ('70000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','Test Category');
 insert into public.business_members(business_id,user_id,role)
  values ('10000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002','staff');
 insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions)
  values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002','staff',
  '{"view":true,"edit":true,"inventory":{"view":true,"create":false,"edit":false,"delete":false,"adjust_stock":true}}');
+
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+select set_config('request.jwt.claim.role','authenticated',false);
+
+-- Product sale-price edits must be rejected by the server RPC unless the
+-- branch explicitly grants inventory.edit, even when legacy edit=true exists.
+do $product_price_edit$
+declare v_result jsonb;
+begin
+  begin
+    perform public.save_inventory_product(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001',
+      'Test Product','INV-001',null,null,
+      '70000000-0000-4000-8000-000000000001',50,100,5,0
+    );
+    raise exception 'Unexpected product price edit without inventory.edit';
+  exception when others then
+    if sqlerrm<>'Inventory edit permission required' then raise; end if;
+  end;
+
+  update public.branch_memberships
+  set permissions=jsonb_set(permissions,'{inventory,edit}','true'::jsonb,true)
+  where branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002';
+
+  v_result:=public.save_inventory_product(
+    '10000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001',
+    'Test Product','INV-001',null,null,
+    '70000000-0000-4000-8000-000000000001',50,95,5,0
+  );
+  if v_result->>'success'<>'true' or v_result->'product'->>'sale_price'<>'95.00' then
+    raise exception 'Explicit inventory.edit grant should permit product price update: %',v_result;
+  end if;
+
+  update public.branch_memberships
+  set permissions=jsonb_set(permissions,'{inventory,edit}','false'::jsonb,true)
+  where branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002';
+end;
+$product_price_edit$;
 
 select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',false);
 select set_config('request.jwt.claim.role','authenticated',false);
@@ -652,13 +704,74 @@ begin
   set permissions='{"view":true,"create":true,"edit":true,"delete":false}'::jsonb
   where branch_id='20000000-0000-4000-8000-000000000001'
     and user_id='40000000-0000-4000-8000-000000000002';
+
+  -- Exercise the migration's idempotent legacy-permission backfill.
+  update public.branch_memberships bm
+  set permissions = coalesce(bm.permissions, '{}'::jsonb) || jsonb_build_object(
+    'inventory', jsonb_build_object(
+      'view', coalesce(bm.permissions ->> 'view', 'false') = 'true',
+      'create', false, 'edit', false, 'delete', false, 'adjust_stock', false
+    )
+  )
+  where branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002'
+    and jsonb_typeof(coalesce(bm.permissions, '{}'::jsonb) -> 'inventory') is distinct from 'object';
+
+  update public.branch_memberships bm
+  set permissions = coalesce(bm.permissions, '{}'::jsonb) || jsonb_build_object(
+    'sales', jsonb_build_object(
+      'create', coalesce(bm.permissions ->> 'create', 'false') = 'true',
+      'discount', false, 'create_return', false,
+      'confirm_refund_payout', false, 'create_exchange', false
+    )
+  )
+  where branch_id='20000000-0000-4000-8000-000000000001'
+    and user_id='40000000-0000-4000-8000-000000000002'
+    and jsonb_typeof(coalesce(bm.permissions, '{}'::jsonb) -> 'sales') is distinct from 'object';
+
   if public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','purchases','create','create')
      or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','expenses','create','create')
      or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','supplier_payments','create','create')
      or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','customer_payments','create','create')
-     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','cash_register','request_cash_in','create') then
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','cash_register','request_cash_in','create')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','inventory','edit','edit')
+     or public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','sales','discount','create') then
     raise exception 'Legacy create permission leaked into a new staff module';
   end if;
+  if not public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','inventory','view','view')
+     or not public.has_branch_module_access('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','sales','create','create') then
+    raise exception 'Legacy catalogue view and ordinary POS sale creation should remain available after safe backfill';
+  end if;
+
+  perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000002',false);
+  perform set_config('request.jwt.claim.role','authenticated',false);
+  begin
+    perform public.save_inventory_product(
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001',
+      'Test Product','INV-001',null,null,
+      '70000000-0000-4000-8000-000000000001',50,1,5,0
+    );
+    raise exception 'Unexpected legacy staff product price edit after permission backfill';
+  exception when others then
+    if sqlerrm<>'Inventory edit permission required' then raise; end if;
+  end;
+
+  begin
+    perform public.commit_pos_sale(
+      '10000000-0000-4000-8000-000000000001',
+      gen_random_uuid(),
+      jsonb_build_object(
+        'branch_id','20000000-0000-4000-8000-000000000001',
+        'items',jsonb_build_array(jsonb_build_object('product_id','30000000-0000-4000-8000-000000000001','quantity',1)),
+        'manual_discount',1
+      )
+    );
+    raise exception 'Unexpected legacy staff POS discount after permission backfill';
+  exception when others then
+    if sqlerrm<>'Sales discount permission required' then raise; end if;
+  end;
 end;
 $new_module_default_deny$;
 

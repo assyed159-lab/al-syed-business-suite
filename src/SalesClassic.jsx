@@ -6,11 +6,11 @@ import {
   Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
+import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudBusinessSettings, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
-import { calculatePosCheckoutTotals } from "./posCheckoutUtils.js";
+import { calculatePosTaxTotals, calculateSplitTender } from "./posTaxSplitTenderUtils.js";
 import { listOfflineSales } from "./offlinePosStorage.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
@@ -50,7 +50,7 @@ const buttonStyle = {
   fontSize: 13
 };
 
-function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChange = () => {} }) {
+function ClassicSales({ branchId = "", branchIsDefault = false, canDiscount = false, onCartStateChange = () => {} }) {
   const cameraScanningSupported = isMobileScannerDevice();
   // Unlock browser audio synchronously from real POS interaction events.
   // Barcode scanners commonly send keyboard events; camera scans need audio
@@ -87,12 +87,46 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   const [discount, setDiscount] = useState(0);
   const [received, setReceived] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [businessTaxSettings, setBusinessTaxSettings] = useState({ taxEnabled: false, taxRate: 0, taxLabel: "Tax", taxMode: "exclusive" });
+  const [splitTenderEnabled, setSplitTenderEnabled] = useState(false);
+  const [splitPayments, setSplitPayments] = useState([{ id: "split-1", method: "cash", amount: "" }, { id: "split-2", method: "jazzcash", amount: "" }]);
+  const [splitCashReceived, setSplitCashReceived] = useState("");
   const [voucherCode, setVoucherCode] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherMessage, setVoucherMessage] = useState("");
   const [items, setItems] = useState([]);
 
   useEffect(() => { onCartStateChange(items.length); }, [items.length, onCartStateChange]);
+  useEffect(() => {
+    let active = true;
+    const loadTaxSettings = () => {
+      const requestId = ++taxSettingsLoadSequence.current;
+      getCloudBusinessSettings()
+        .then(settings => {
+          if (!active || requestId !== taxSettingsLoadSequence.current) return;
+          setBusinessTaxSettings({
+            taxEnabled: settings?.taxEnabled === true,
+            taxRate: Number(settings?.taxRate || 0),
+            taxLabel: String(settings?.taxLabel || "Tax"),
+            taxMode: settings?.taxMode === "inclusive" ? "inclusive" : "exclusive"
+          });
+        })
+        .catch(error => {
+          if (!active || requestId !== taxSettingsLoadSequence.current) return;
+          console.warn("POS tax settings could not be loaded; tax remains disabled:", error);
+          setBusinessTaxSettings({ taxEnabled: false, taxRate: 0, taxLabel: "Tax", taxMode: "exclusive" });
+        });
+    };
+    loadTaxSettings();
+    window.addEventListener("businessSettingsUpdated", loadTaxSettings);
+    return () => {
+      active = false;
+      taxSettingsLoadSequence.current += 1;
+      window.removeEventListener("businessSettingsUpdated", loadTaxSettings);
+    };
+  }, [branchId, branchIsDefault]);
+
+
   const [cartQuantityDrafts, setCartQuantityDrafts] = useState({});
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
@@ -100,6 +134,9 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   const [scanMessage, setScanMessage] = useState("");
   const [offlineRecoverySales, setOfflineRecoverySales] = useState([]);
   const [offlineRecoveryStatus, setOfflineRecoveryStatus] = useState("loading");
+  const productLoadSequence = useRef(0);
+  const customerLoadSequence = useRef(0);
+  const taxSettingsLoadSequence = useRef(0);
 
   const scannerRef = useRef(null);
   const scannerInputRef = useRef(null);
@@ -110,6 +147,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
 
   useEffect(() => {
     let active = true;
+    const productRequestId = ++productLoadSequence.current;
+    const customerRequestId = ++customerLoadSequence.current;
     setCloudStatus("loading");
     setProducts([]);
     setCustomers([]);
@@ -142,22 +181,24 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
           getCloudBranchVouchers(branchId)
         ]);
         if (!active) return;
-        try {
-          const currentSession = getCloudSessionContext();
+        if (productRequestId === productLoadSequence.current && customerRequestId === customerLoadSequence.current) {
+          try {
+            const currentSession = getCloudSessionContext();
           await cacheVerifiedOfflinePosSnapshot({
             expectedContext: session,
             currentContext: currentSession,
             branchId,
             products: cloudProducts,
-            customers: cloudCustomers
-          });
-        } catch (cacheError) {
-          // Snapshot caching is best-effort; it must never block online checkout.
-          console.warn("Verified offline POS snapshot could not be cached:", cacheError);
+              customers: cloudCustomers
+            });
+          } catch (cacheError) {
+            // Snapshot caching is best-effort; it must never block online checkout.
+            console.warn("Verified offline POS snapshot could not be cached:", cacheError);
+          }
         }
         if (!active) return;
-        setProducts(cloudProducts);
-        setCustomers(cloudCustomers);
+        if (productRequestId === productLoadSequence.current) setProducts(cloudProducts);
+        if (customerRequestId === customerLoadSequence.current) setCustomers(cloudCustomers);
         setCloudVouchers(vouchers);
         setCloudStatus("ready");
       } catch (error) {
@@ -173,8 +214,8 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
             });
             if (!active) return;
             if (snapshot) {
-              setProducts(snapshot.products);
-              setCustomers(snapshot.customers);
+              if (productRequestId === productLoadSequence.current) setProducts(snapshot.products);
+              if (customerRequestId === customerLoadSequence.current) setCustomers(snapshot.customers);
               setCloudVouchers([]);
               setCloudStatus("offline-ready");
               setScanMessage(
@@ -192,7 +233,11 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       }
     })();
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+      productLoadSequence.current += 1;
+      customerLoadSequence.current += 1;
+    };
   }, [branchId, branchIsDefault]);
 
   useEffect(() => {
@@ -239,24 +284,36 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   );
 
   async function refreshProducts() {
+    const requestId = ++productLoadSequence.current;
+    if (!branchId) return false;
     try {
       const latest = await getCloudBranchProducts(branchId);
+      if (requestId !== productLoadSequence.current) return false;
       setProducts(latest);
       setCloudStatus("ready");
       setScanMessage("Cloud inventory refreshed.");
+      return true;
     } catch (error) {
+      if (requestId !== productLoadSequence.current) return false;
       setCloudStatus("error");
       setScanMessage(error?.message || "Cloud inventory refresh failed.");
+      return false;
     }
   }
 
   async function refreshCustomers() {
+    const requestId = ++customerLoadSequence.current;
+    if (!branchId) return false;
     try {
       const latest = await getCloudBranchCustomers(branchId);
+      if (requestId !== customerLoadSequence.current) return false;
       setCustomers(latest);
       setScanMessage(latest.length + " cloud customers loaded.");
+      return true;
     } catch (error) {
+      if (requestId !== customerLoadSequence.current) return false;
       setScanMessage(error?.message || "Cloud customers refresh failed.");
+      return false;
     }
   }
 
@@ -576,13 +633,35 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   const voucherDiscount = appliedVoucher ? Math.min(voucherBase, appliedVoucher.type === "percent" ? voucherBase * Number(appliedVoucher.value || 0) / 100 : Number(appliedVoucher.value || 0)) : 0;
   const discountAmount = manualDiscountAmount + voucherDiscount;
   const receivedAmount = Number(received || 0);
-  const { subtotal, total, remaining, change } = calculatePosCheckoutTotals({
-    items,
+  const taxTotals = calculatePosTaxTotals({
+    subtotal: rawSubtotal,
     discount: discountAmount,
-    received: receivedAmount
+    enabled: businessTaxSettings.taxEnabled,
+    rate: businessTaxSettings.taxRate,
+    label: businessTaxSettings.taxLabel,
+    mode: businessTaxSettings.taxMode
   });
+  const subtotal = taxTotals.subtotal;
+  const total = taxTotals.total;
+  const activePaymentAllocations = splitTenderEnabled
+    ? splitPayments.map(entry => ({ method: entry.method, amount: Number(entry.amount || 0) })).filter(entry => entry.amount > 0)
+    : receivedAmount > 0
+      ? [{ method: normalizePosPaymentMethod(paymentMethod), amount: Math.min(receivedAmount, total) }]
+      : [];
+  const splitCashApplied = activePaymentAllocations.filter(entry => entry.method === "cash").reduce((sum, entry) => sum + entry.amount, 0);
+  const physicalCashReceived = splitTenderEnabled
+    ? (splitCashApplied === 0 ? 0 : String(splitCashReceived).trim() === "" ? splitCashApplied : Number(splitCashReceived))
+    : paymentMethod === "Cash" ? receivedAmount : 0;
+  let tenderTotals;
+  try {
+    tenderTotals = calculateSplitTender({ total, allocations: activePaymentAllocations, cashReceived: physicalCashReceived });
+  } catch (error) {
+    tenderTotals = { allocations: activePaymentAllocations, applied: 0, remaining: total, change: 0, cashReceived: physicalCashReceived, error: error?.message || "Payment allocation invalid." };
+  }
+  const remaining = tenderTotals.remaining;
+  const change = tenderTotals.change;
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
-  const loyaltyPointsEarned = calculateLoyaltyPoints(total, selectedCustomer?.id ?? selectedCustomer?._id);
+  const loyaltyPointsEarned = calculateLoyaltyPoints(taxTotals.taxableBase, selectedCustomer?.id ?? selectedCustomer?._id);
 
   function setCartItemQuantity(id, requestedQuantity) {
     const item = items.find(i => i.id === id);
@@ -688,6 +767,10 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
   async function saveSale() {
     if (savingSale) return;
     const retrySnapshot = pendingCheckoutRef.current;
+    if (!retrySnapshot && !canDiscount && discountAmount > 0) {
+      alert("Staff account ko discount ki permission nahi hai. Owner se approval lein; sale save nahi hui.");
+      return;
+    }
     if (!retrySnapshot && cloudStatus === "offline-ready") {
       alert("Cached inventory sirf offline viewing aur cart preparation ke liye hai. Offline checkout abhi activate nahi; sale save nahi hui. Internet reconnect karein.");
       return;
@@ -704,8 +787,16 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       alert("Discount valid enter karein.");
       return;
     }
-    if (!retrySnapshot && (!Number.isFinite(receivedAmount) || receivedAmount < 0)) {
+    if (!retrySnapshot && !splitTenderEnabled && (!Number.isFinite(receivedAmount) || receivedAmount < 0)) {
       alert("Payment amount valid enter karein.");
+      return;
+    }
+    if (!retrySnapshot && splitTenderEnabled && tenderTotals.error) {
+      alert("Payment allocation valid karein: " + tenderTotals.error);
+      return;
+    }
+    if (!retrySnapshot && splitTenderEnabled && (!Number.isFinite(physicalCashReceived) || physicalCashReceived < 0)) {
+      alert("Physical cash received amount valid enter karein.");
       return;
     }
 
@@ -735,8 +826,10 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       discount: Number(manualDiscountAmount.toFixed(2)),
       manual_discount: Number(manualDiscountAmount.toFixed(2)),
       voucher_code: appliedVoucher?.code || null,
-      received: Number(receivedAmount.toFixed(2)),
-      payment_method: normalizePosPaymentMethod(paymentMethod),
+      received: Number(tenderTotals.applied.toFixed(2)),
+      payment_method: tenderTotals.allocations.length === 1 ? tenderTotals.allocations[0].method : "other",
+      payment_allocations: tenderTotals.allocations.map(entry => ({ method: entry.method, amount: Number(entry.amount.toFixed(2)) })),
+      cash_received: Number(tenderTotals.cashReceived.toFixed(2)),
       items: items.map(item => ({
         product_id: item.productId,
         quantity: Number(item.quantity)
@@ -820,6 +913,9 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
       setDiscount(0);
       setReceived(0);
       setPaymentMethod("Cash");
+      setSplitTenderEnabled(false);
+      setSplitPayments([{ id: "split-1", method: "cash", amount: "" }, { id: "split-2", method: "jazzcash", amount: "" }]);
+      setSplitCashReceived("");
       setVoucherCode("");
       setAppliedVoucher(null);
       setVoucherMessage("");
@@ -1660,29 +1756,42 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
               </div>
             </div>
 
-            <label style={{
-              display: "block",
-              marginTop: 15,
-              fontSize: 13,
-              fontWeight: 650
-            }}>
-              Discount (Rs.)
-            </label>
-            <input
-              type="number"
-              min="0"
-              value={discount}
-              onChange={e => setDiscount(e.target.value)}
-              style={{ ...inputStyle, marginTop: 6 }}
-            />
+            {canDiscount && (
+              <>
+              <label style={{
+                display: "block",
+                marginTop: 15,
+                fontSize: 13,
+                fontWeight: 650
+              }}>
+                Discount (Rs.)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={discount}
+                onChange={e => setDiscount(e.target.value)}
+                style={{ ...inputStyle, marginTop: 6 }}
+              />
+  
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
+                <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
+                <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
+              </div>
+              {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
+              {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
+              </>
+            )}
 
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
-              <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
-              <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
+            <div style={{ display: "grid", gap: 5, marginTop: 14, color: "#475569", fontSize: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span>Subtotal</span><strong>Rs. {money(subtotal)}</strong></div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span>Discount</span><strong>Rs. {money(discountAmount)}</strong></div>
+              {businessTaxSettings.taxEnabled && taxTotals.taxRate > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>{taxTotals.taxLabel} ({money(taxTotals.taxRate)}% {taxTotals.taxMode})</span><strong>Rs. {money(taxTotals.taxAmount)}</strong>
+                </div>
+              )}
             </div>
-            {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
-            {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
-
             <div style={{
               display: "flex",
               justifyContent: "space-between",
@@ -1698,28 +1807,68 @@ function ClassicSales({ branchId = "", branchIsDefault = false, onCartStateChang
               <strong style={{ fontSize: 22 }}>Rs. {money(total)}</strong>
             </div>
 
-            {selectedCustomer && <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 9, background: "#ecfeff", color: "#155e75", fontSize: 13 }}><strong>Estimated loyalty points:</strong> {loyaltyPointsEarned} pts <span style={{ color: "#64748b" }}>(1 point per Rs. 100 sale total)</span></div>}
+            {selectedCustomer && <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 9, background: "#ecfeff", color: "#155e75", fontSize: 13 }}><strong>Estimated loyalty points:</strong> {loyaltyPointsEarned} pts <span style={{ color: "#64748b" }}>(1 point per Rs. 100 eligible sale before tax)</span></div>}
 
-            <label style={{ display: "block", fontSize: 13, fontWeight: 650 }}>
-              Payment Received (Rs.)
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, marginTop: 12 }}>
+              <input type="checkbox" checked={splitTenderEnabled} onChange={event => {
+                const enabled = event.target.checked;
+                setSplitTenderEnabled(enabled);
+                if (enabled) {
+                  setSplitPayments([
+                    { id: "split-1", method: normalizePosPaymentMethod(paymentMethod), amount: received || "" },
+                    { id: "split-2", method: "jazzcash", amount: "" }
+                  ]);
+                  setSplitCashReceived(paymentMethod === "Cash" ? String(received || "") : "");
+                }
+              }} />
+              Split payment between multiple methods
             </label>
-            <input
-              type="number"
-              min="0"
-              value={received}
-              onChange={e => setReceived(e.target.value)}
-              style={{ ...inputStyle, marginTop: 6 }}
-            />
 
-            <label style={{ display: "block", fontSize: 13, fontWeight: 650, marginTop: 14 }}>
-              Payment Method
-              <select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)} style={{ ...inputStyle, marginTop: 6 }}>
-                <option value="Cash">Cash</option>
-                <option value="JazzCash">JazzCash</option>
-                <option value="Easypaisa">Easypaisa</option>
-                <option value="Bank Transfer">Bank Transfer</option>
-              </select>
-            </label>
+            {!splitTenderEnabled ? (
+              <>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 650, marginTop: 12 }}>Payment Received (Rs.)</label>
+                <input type="number" min="0" value={received} onChange={e => setReceived(e.target.value)} style={{ ...inputStyle, marginTop: 6 }} />
+                <label style={{ display: "block", fontSize: 13, fontWeight: 650, marginTop: 12 }}>Payment Method</label>
+                <select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)} style={{ ...inputStyle, marginTop: 6 }}>
+                  <option value="Cash">Cash</option>
+                  <option value="JazzCash">JazzCash</option>
+                  <option value="Easypaisa">Easypaisa</option>
+                  <option value="Card">Card</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                </select>
+              </>
+            ) : (
+              <div style={{ display: "grid", gap: 9, marginTop: 12 }}>
+                {splitPayments.map((entry, index) => (
+                  <div key={entry.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) auto", gap: 7, alignItems: "end" }}>
+                    <label style={{ fontSize: 12, fontWeight: 650 }}>
+                      Method {index + 1}
+                      <select value={entry.method} onChange={e => setSplitPayments(old => old.map(row => row.id === entry.id ? { ...row, method: e.target.value } : row))} style={{ ...inputStyle, marginTop: 5 }}>
+                        <option value="cash">Cash</option>
+                        <option value="jazzcash">JazzCash</option>
+                        <option value="easypaisa">Easypaisa</option>
+                        <option value="bank">Bank Transfer</option>
+                        <option value="card">Card</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </label>
+                    <label style={{ fontSize: 12, fontWeight: 650 }}>
+                      Amount applied
+                      <input type="number" min="0" step="0.01" value={entry.amount} onChange={e => setSplitPayments(old => old.map(row => row.id === entry.id ? { ...row, amount: e.target.value } : row))} style={{ ...inputStyle, marginTop: 5 }} />
+                    </label>
+                    <button type="button" disabled={splitPayments.length <= 1} onClick={() => setSplitPayments(old => old.filter(row => row.id !== entry.id))} style={{ ...buttonStyle, padding: "9px 10px", color: "#b91c1c" }} aria-label={"Remove payment method " + (index + 1)}>×</button>
+                  </div>
+                ))}
+                <button type="button" onClick={() => setSplitPayments(old => [...old, { id: "split-" + Date.now(), method: "easypaisa", amount: "" }])} disabled={splitPayments.length >= 10} style={{ ...buttonStyle, justifySelf: "start" }}>+ Add payment method</button>
+                {splitCashApplied > 0 && (
+                  <label style={{ fontSize: 12, fontWeight: 650 }}>
+                    Physical cash received (Rs.)
+                    <input type="number" min="0" step="0.01" value={splitCashReceived} onChange={e => setSplitCashReceived(e.target.value)} placeholder={"Default: Rs. " + money(splitCashApplied)} style={{ ...inputStyle, marginTop: 5 }} />
+                  </label>
+                )}
+                {tenderTotals.error && <div role="alert" style={{ color: "#b91c1c", fontSize: 12 }}>{tenderTotals.error}</div>}
+              </div>
+            )}
 
             <div style={{
               display: "grid",

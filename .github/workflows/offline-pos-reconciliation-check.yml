@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - integration/customer-credit-pos-tax-latest-main-20261229
   workflow_dispatch:
 
 permissions:

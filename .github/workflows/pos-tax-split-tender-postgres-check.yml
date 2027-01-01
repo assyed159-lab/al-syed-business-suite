@@ -1,0 +1,51 @@
+name: POS Tax and Split Tender PostgreSQL Migration Check
+
+on:
+  push:
+    branches:
+      - feature/pos-tax-split-tender-current-main-20261229
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pos-tax-split-tender-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: suite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d suite_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: suite_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare canonical POS RPC definitions
+        run: node supabase/tests/prepare_pos_tax_rpc_fixture.mjs
+      - name: Prepare disposable PostgreSQL schema with real RPC bodies
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/pos_tax_split_tender_migration_fixture.sql
+      - name: Apply POS tax and split tender foundation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261229130000_pos_tax_split_tender_foundation.sql
+      - name: Apply return and exchange tax accounting
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261229130001_pos_tax_return_exchange_accounting.sql
+      - name: Verify migration schema and RPC rewrites
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/pos_tax_split_tender_migration.test.sql
+      - name: Verify checkout, return and exchange transaction behavior
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/pos_tax_split_tender_behavior.test.sql

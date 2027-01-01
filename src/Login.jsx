@@ -1,25 +1,72 @@
 
-import React, { useState } from "react";
-import { Store, Eye, EyeOff } from "lucide-react";
-import { signInWithEmail } from "./supabase.js";
+import React, { useEffect, useState } from "react";
+import { Store, Eye, EyeOff, UserPlus, LogIn } from "lucide-react";
+import { consumeSupabaseAuthRedirect, setCurrentUserPassword, signInWithEmail, signUpBusinessOwner } from "./supabase.js";
 import ContactUs from "./ContactUs.jsx";
 
+const fieldStyle = { width: "100%", boxSizing: "border-box", padding: 13, border: "1px solid #cbd5e1", borderRadius: 9, marginBottom: 16 };
+
 export default function Login({ onLogin }) {
+  const [mode, setMode] = useState("login");
+  const [name, setName] = useState("");
+  const [businessName, setBusinessName] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [notice, setNotice] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showContact, setShowContact] = useState(false);
+  const [invitationAuth, setInvitationAuth] = useState(null);
+  const isRegister = mode === "register";
+  const isInvitation = mode === "invitation";
+
+  useEffect(() => {
+    let active = true;
+    consumeSupabaseAuthRedirect().then(result => {
+      if (!active || !result) return;
+      if (result.type === "invite" || result.type === "recovery") {
+        setInvitationAuth(result.auth);
+        setEmail(result.auth?.user?.email || "");
+        setMode("invitation");
+        setNotice("Email verify ho gaya. Apna naya password set karein.");
+      } else if (result.session) {
+        onLogin(result.session);
+      }
+    }).catch(err => {
+      if (active) setError(err.message || "Email invitation verify nahi ho saki.");
+    });
+    return () => { active = false; };
+  }, []);
 
   async function handleLogin(event) {
     event.preventDefault();
     setError("");
+    setNotice("");
     setLoading(true);
 
     try {
-      const session = await signInWithEmail(email, password);
-      onLogin(session);
+      if (isInvitation) {
+        if (password.length < 8 || password.length > 128) throw new Error("Password 8 se 128 characters ke darmiyan hona chahiye.");
+        if (password !== confirmPassword) throw new Error("Dono passwords match nahi karte.");
+        const session = await setCurrentUserPassword(password, invitationAuth);
+        setNotice("Password set ho gaya. Aapka shop account khul raha hai.");
+        onLogin(session);
+      } else if (isRegister) {
+        if (password.length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
+        if (password !== confirmPassword) throw new Error("Dono passwords match nahi karte.");
+        const result = await signUpBusinessOwner({ name, businessName, email, password });
+        if (result.session) onLogin(result.session);
+        else {
+          setNotice(result.message);
+          setMode("login");
+          setPassword("");
+          setConfirmPassword("");
+        }
+      } else {
+        onLogin(await signInWithEmail(email, password));
+      }
     } catch (err) {
       setError(err.message || "Login nahi ho saka.");
     } finally {
@@ -76,12 +123,18 @@ export default function Login({ onLogin }) {
           <p style={{ margin: "5px 0", color: "#64748b" }}>
             BUSINESS SUITE
           </p>
-          <h3 style={{ marginTop: 25 }}>Secure Login</h3>
+          <h3 style={{ marginTop: 25 }}>{isInvitation ? "Set Your Account Password" : isRegister ? "Create Your Business Account" : "Secure Login"}</h3>
           <p style={{ color: "#64748b", fontSize: 14 }}>
-            Apna registered email aur password enter karein
+            {isInvitation ? "Apni email invitation complete karne ke liye naya password banayein." : isRegister ? "Apna owner account banayein aur business setup shuru karein." : "Apna registered email aur password enter karein"}
           </p>
         </div>
 
+        {isRegister && <>
+          <label style={{ display: "block", marginBottom: 7 }}>Owner Name</label>
+          <input value={name} onChange={event => setName(event.target.value)} placeholder="Apna naam" autoComplete="name" minLength={2} required style={fieldStyle} />
+          <label style={{ display: "block", marginBottom: 7 }}>Business / Shop Name</label>
+          <input value={businessName} onChange={event => setBusinessName(event.target.value)} placeholder="Misal: HS Jewelers and cosmetics" minLength={2} maxLength={120} required style={fieldStyle} />
+        </>}
         <label style={{ display: "block", marginBottom: 7 }}>
           Email Address
         </label>
@@ -91,6 +144,7 @@ export default function Login({ onLogin }) {
           onChange={event => setEmail(event.target.value)}
           placeholder="Enter your email"
           autoComplete="username"
+          readOnly={isInvitation}
           required
           style={{
             width: "100%",
@@ -112,7 +166,7 @@ export default function Login({ onLogin }) {
             value={password}
             onChange={event => setPassword(event.target.value)}
             placeholder="Enter password"
-            autoComplete="current-password"
+            autoComplete={isInvitation ? "new-password" : "current-password"}
             required
             style={{
               width: "100%",
@@ -141,6 +195,8 @@ export default function Login({ onLogin }) {
           </button>
         </div>
 
+        {(isRegister || isInvitation) && <label style={{ display: "block", marginBottom: 7 }}>{isInvitation ? "Confirm New Password" : "Confirm Password"}</label>}
+        {(isRegister || isInvitation) && <input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder={isInvitation ? "Naya password dobara enter karein" : "Password dobara enter karein"} autoComplete="new-password" minLength={8} maxLength={128} required style={fieldStyle} />}
         {error && (
           <p style={{
             color: "#dc2626",
@@ -150,6 +206,8 @@ export default function Login({ onLogin }) {
             {error}
           </p>
         )}
+
+        {notice && <p role="status" style={{ color: "#166534", fontSize: 14, lineHeight: 1.5 }}>{notice}</p>}
 
         <button
           type="submit"
@@ -165,8 +223,12 @@ export default function Login({ onLogin }) {
             cursor: loading ? "wait" : "pointer"
           }}
         >
-          {loading ? "Please wait..." : "Login"}
+          {loading ? "Please wait..." : isInvitation ? "Set Password & Open Shop" : isRegister ? "Create Account" : "Login"}
         </button>
+
+        {!isInvitation && <button type="button" onClick={() => { setMode(isRegister ? "login" : "register"); setError(""); setNotice(""); }} style={{ width: "100%", marginTop: 12, padding: 12, border: "1px solid #cbd5e1", borderRadius: 9, background: "#fff", color: "#0f172a", fontWeight: 600, cursor: "pointer" }}>
+          {isRegister ? <><LogIn size={15} style={{ verticalAlign: "middle" }} /> Already have an account? Login</> : <><UserPlus size={15} style={{ verticalAlign: "middle" }} /> New here? Create Business Account</>}
+        </button>}
 
         <button
           type="button"

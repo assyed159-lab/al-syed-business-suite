@@ -1,0 +1,70 @@
+name: Owner Registration and 14-Day Trial PostgreSQL Check
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  owner-registration-trial:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: owner_trial_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d owner_trial_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: owner_trial_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare disposable PostgreSQL fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/owner_registration_trial_fixture.sql
+      - name: Apply owner registration and trial migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230130000_owner_self_registration_trial.sql
+      - name: Verify provisioning, trial dates, and subscription RLS
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/owner_registration_trial.test.sql
+      - name: Apply platform-admin invitation guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230140000_platform_admin_invitation_guard.sql
+      - name: Verify invitation rate limits and audit isolation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/owner_invitation_guard.test.sql
+      - name: Apply manual subscription payment approval migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230150000_manual_subscription_payment_approval.sql
+      - name: Verify payment approval, renewal and audit isolation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manual_subscription_payment_approval.test.sql
+      - name: Apply database subscription entitlement guards
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230160000_enforce_active_business_entitlements.sql
+      - name: Verify staff-safe expiry enforcement and legacy backfill
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/subscription_entitlement_enforcement.test.sql
+      - name: Apply business device licensing migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230170000_business_device_licensing.sql
+      - name: Verify device limits, staff access and expiry recovery
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/business_device_licensing.test.sql
+      - name: Apply device session-token binding migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230180000_business_device_session_tokens.sql
+      - name: Verify device token enforcement and revocation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/business_device_session_tokens.test.sql
+      - name: Apply platform shop status controls
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230190000_platform_shop_status_controls.sql
+      - name: Verify audited shop suspension and safe reactivation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/platform_shop_status_controls.test.sql
+      - name: Apply existing-owner shop provisioning migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230200000_platform_provision_existing_owner_shop.sql
+      - name: Verify manual shop provisioning, idempotency and no-trial policy
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/platform_provision_existing_owner_shop.test.sql

@@ -1,0 +1,52 @@
+name: Owner Admin Edge Function Check
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "supabase/functions/admin-invite-business-owner/**"
+      - "supabase/functions/admin-activate-business-subscription/**"
+      - "supabase/functions/admin-list-businesses/**"
+      - "supabase/functions/admin-set-business-status/**"
+      - "supabase/functions/admin-provision-existing-business-owner/**"
+      - "supabase/functions/business-device-license/**"
+      - ".github/workflows/owner-admin-function-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  owner-admin-function:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test authorization and input validation helpers
+        run: deno test supabase/functions/admin-invite-business-owner/security.deno.ts
+      - name: Type-check Edge Function
+        run: deno check supabase/functions/admin-invite-business-owner/index.ts
+
+      - name: Test manual subscription approval validation and admin claim checks
+        run: deno test supabase/functions/admin-activate-business-subscription/security.deno.ts
+      - name: Type-check manual subscription approval endpoint
+        run: deno check supabase/functions/admin-activate-business-subscription/index.ts
+      - name: Type-check platform business directory endpoint
+        run: deno check supabase/functions/admin-list-businesses/index.ts
+      - name: Type-check platform shop status endpoint
+        run: deno check supabase/functions/admin-set-business-status/index.ts
+
+      - name: Test existing-owner shop provisioning validation and admin claim checks
+        run: deno test supabase/functions/admin-provision-existing-business-owner/security.deno.ts
+      - name: Type-check existing-owner shop provisioning endpoint
+        run: deno check supabase/functions/admin-provision-existing-business-owner/index.ts
+
+      - name: Test device licensing request validation and trusted admin claim
+        run: deno test supabase/functions/business-device-license/security.deno.ts
+      - name: Type-check device licensing endpoint
+        run: deno check supabase/functions/business-device-license/index.ts

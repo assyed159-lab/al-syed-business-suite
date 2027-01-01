@@ -1,0 +1,154 @@
+name: Ordered Candidate Migration Chain PostgreSQL Check
+
+on:
+  push:
+    branches:
+      - integration/owner-admin-pos-suite-20270101
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ordered-candidate-migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ordered_candidate_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ordered_candidate_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: ordered_candidate_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate canonical POS RPC fixture
+        run: node supabase/tests/prepare_pos_tax_rpc_fixture.mjs
+      - name: Prepare unified disposable baseline
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/ordered_candidate_migrations_fixture.sql
+
+      - name: Apply store-credit permissions migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612260001_customer_store_credit_module_permissions.sql
+      - name: Apply customer financial visibility migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261228120000_customer_financial_visibility.sql
+      - name: Verify customer financial permissions
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/customer_store_credit_permissions.test.sql
+      - name: Remove customer-permission test fixtures before owner provisioning tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "
+            delete from public.customer_store_credit_transactions where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.customer_store_credits where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.customers where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.branch_memberships where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.branches where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.business_admins where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.business_members where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.businesses where id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+          "
+
+      - name: Apply legacy business-creation RPC ACL restriction
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612290001_revoke_unmetered_business_create_rpc.sql
+      - name: Verify legacy RPC ACL and unauthorized writes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/legacy_business_create_rpc_acl.test.sql
+
+      - name: Apply POS tax and split-tender foundation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261229130000_pos_tax_split_tender_foundation.sql
+      - name: Apply tax-aware return and exchange accounting
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261229130001_pos_tax_return_exchange_accounting.sql
+      - name: Verify ordered POS tax migration behavior
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/pos_tax_split_tender_migration.test.sql
+
+      - name: Apply offline POS reconciliation RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230120000_offline_pos_reconciliation_rpc.sql
+      - name: Verify atomic offline replay and reconciliation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/offline_pos_full_rpc.test.sql
+      - name: Clean offline POS integration fixtures before owner signup assertions
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "
+            do \$cleanup\$
+            declare v_table text;
+            begin
+              foreach v_table in array array[
+                'business_transaction_requests','sale_payments','cash_ledger_entries',
+                'sales_return_items','sales_returns','sales_exchange_items','sales_exchanges',
+                'customer_store_credit_transactions','customer_store_credits','voucher_redemptions',
+                'sale_items','sales','products','customers','vouchers','branch_memberships',
+                'branches','business_admins','business_settings'
+              ] loop
+                if to_regclass(format('public.%I',v_table)) is not null then
+                  execute format('delete from public.%I where business_id = \$1',v_table)
+                    using '11111111-1111-4111-8111-111111111111'::uuid;
+                end if;
+              end loop;
+              delete from public.businesses where id='11111111-1111-4111-8111-111111111111';
+            end
+            \$cleanup\$;
+          "
+
+      - name: Apply owner registration and 14-day trial
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230130000_owner_self_registration_trial.sql
+      - name: Verify owner signup and single-trial provisioning
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/owner_registration_trial.test.sql
+
+      - name: Apply Platform Admin invitation guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230140000_platform_admin_invitation_guard.sql
+      - name: Verify invitation guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/owner_invitation_guard.test.sql
+
+      - name: Apply manual subscription payment approval
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230150000_manual_subscription_payment_approval.sql
+      - name: Verify manual payment approval and idempotency
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/manual_subscription_payment_approval.test.sql
+
+      - name: Apply active subscription entitlement enforcement
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230160000_enforce_active_business_entitlements.sql
+      - name: Verify entitlement backfill and write guards
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/subscription_entitlement_enforcement.test.sql
+
+      - name: Apply business device licensing
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230170000_business_device_licensing.sql
+      - name: Verify device slot limits and membership checks
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/business_device_licensing.test.sql
+
+      - name: Apply device session token enforcement (disabled by default)
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230180000_business_device_session_tokens.sql
+      - name: Verify device-token binding and fail-closed enforcement
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/business_device_session_tokens.test.sql
+
+      - name: Apply Platform Admin shop status controls
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230190000_platform_shop_status_controls.sql
+      - name: Verify suspend and reactivate controls
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/platform_shop_status_controls.test.sql
+
+      - name: Apply existing-owner shop provisioning
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261230200000_platform_provision_existing_owner_shop.sql
+      - name: Verify existing-owner provisioning and payment gate
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/platform_provision_existing_owner_shop.test.sql
+
+      - name: Seed partial branch staff permissions for final hardening test
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/seed_staff_partial_permissions_fixture.sql
+
+      - name: Apply staff price and discount default-deny hardening
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261231120000_staff_price_discount_default_deny.sql
+      - name: Verify partial nested staff permissions
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/staff_price_discount_partial_permissions.test.sql

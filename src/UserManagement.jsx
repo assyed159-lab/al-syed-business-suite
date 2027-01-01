@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getBranchMemberships, saveBranchMembership, inviteBranchStaff } from "./supabase.js";
 import { Users, UserPlus, RefreshCw, UserCheck, UserX } from "lucide-react";
 
@@ -39,7 +39,7 @@ const initialPermissions = () => ({
     adjust_stock: false
   },
   sales: {
-    create: false,
+    create: true,
     discount: false,
     create_return: false,
     confirm_refund_payout: false,
@@ -49,36 +49,47 @@ const initialPermissions = () => ({
   expenses: { create: false },
   supplier_payments: { create: false },
   customer_payments: { create: false },
+  customers: { view_financials: false, issue_store_credit: false, redeem_store_credit: false },
   cash_register: { view: false, request_cash_in: false, request_cash_out: false, approve: false, reject: false },
   reports: { view: false, export: false }
 });
 
-export default function UserManagement({ branches = [] }) {
+export default function UserManagement({ branches = [], selectedBranchId = "" }) {
   const [cloudBranchId, setCloudBranchId] = useState(
-    branches.find(branch => branch.is_default)?.id || branches[0]?.id || ""
+    selectedBranchId || branches.find(branch => branch.is_default)?.id || branches[0]?.id || ""
   );
   const [cloudStaffEmail, setCloudStaffEmail] = useState("");
+  const [editingAssignmentUserId, setEditingAssignmentUserId] = useState("");
+  const [editingAssignmentIsActive, setEditingAssignmentIsActive] = useState(false);
   const [cloudRole, setCloudRole] = useState("staff");
   const [cloudPermissions, setCloudPermissions] = useState(initialPermissions);
   const [cloudAssignments, setCloudAssignments] = useState([]);
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudMessage, setCloudMessage] = useState("");
   const [cloudError, setCloudError] = useState("");
+  const assignmentLoadSequence = useRef(0);
 
   async function loadCloudAssignments(branchId = cloudBranchId) {
+    const requestId = ++assignmentLoadSequence.current;
     if (!branchId) {
       setCloudAssignments([]);
+      setCloudLoading(false);
       return;
     }
     setCloudLoading(true);
     setCloudError("");
     try {
       const rows = await getBranchMemberships(branchId);
-      setCloudAssignments(Array.isArray(rows) ? rows : []);
+      if (requestId === assignmentLoadSequence.current) {
+        setCloudAssignments(Array.isArray(rows) ? rows : []);
+      }
     } catch (err) {
-      setCloudError(err.message || "Cloud branch assignments load nahi ho sakin. Supabase migrations check karein.");
+      if (requestId === assignmentLoadSequence.current) {
+        setCloudAssignments([]);
+        setCloudError(err.message || "Cloud branch assignments load nahi ho sakin. Supabase migrations check karein.");
+      }
     } finally {
-      setCloudLoading(false);
+      if (requestId === assignmentLoadSequence.current) setCloudLoading(false);
     }
   }
 
@@ -86,26 +97,62 @@ export default function UserManagement({ branches = [] }) {
     event.preventDefault();
     setCloudMessage("");
     setCloudError("");
-    if (!cloudBranchId || !cloudStaffEmail.trim()) {
-      setCloudError("Branch aur staff email zaroori hain.");
+    if (!cloudBranchId || (!editingAssignmentUserId && !cloudStaffEmail.trim())) {
+      setCloudError(editingAssignmentUserId ? "Branch select karein." : "Branch aur staff email zaroori hain.");
       return;
     }
     setCloudLoading(true);
     try {
-      const result = await inviteBranchStaff({
-        email: cloudStaffEmail,
-        branchId: cloudBranchId,
-        role: cloudRole,
-        permissions: cloudPermissions
-      });
-      setCloudMessage("Invitation " + result.email + " par bhej di gayi. Staff invite accept karke apna password set kare.");
-      setCloudStaffEmail("");
+      if (editingAssignmentUserId) {
+        await saveBranchMembership({
+          branchId: cloudBranchId,
+          userId: editingAssignmentUserId,
+          role: cloudRole,
+          permissions: cloudPermissions,
+          isActive: editingAssignmentIsActive
+        });
+        setCloudMessage("Staff permissions update ho gayi hain.");
+        setEditingAssignmentUserId("");
+        setEditingAssignmentIsActive(false);
+      } else {
+        const result = await inviteBranchStaff({
+          email: cloudStaffEmail,
+          branchId: cloudBranchId,
+          role: cloudRole,
+          permissions: cloudPermissions
+        });
+        setCloudMessage("Invitation " + result.email + " par bhej di gayi. Staff invite accept karke apna password set kare.");
+        setCloudStaffEmail("");
+      }
       await loadCloudAssignments(cloudBranchId);
     } catch (err) {
       setCloudError(err.message || "Staff invitation nahi bheji ja saki.");
     } finally {
       setCloudLoading(false);
     }
+  }
+
+  function editCloudAssignment(item) {
+    const defaults = initialPermissions();
+    const current = item.permissions && typeof item.permissions === "object" ? item.permissions : {};
+    setEditingAssignmentUserId(item.user_id);
+    setEditingAssignmentIsActive(item.is_active === true);
+    setCloudRole(["staff", "manager", "admin"].includes(item.role) ? item.role : "staff");
+    setCloudPermissions({
+      ...defaults,
+      ...current,
+      inventory: { ...defaults.inventory, ...(current.inventory || {}) },
+      sales: { ...defaults.sales, ...(current.sales || {}) },
+      purchases: { ...defaults.purchases, ...(current.purchases || {}) },
+      expenses: { ...defaults.expenses, ...(current.expenses || {}) },
+      supplier_payments: { ...defaults.supplier_payments, ...(current.supplier_payments || {}) },
+      customer_payments: { ...defaults.customer_payments, ...(current.customer_payments || {}) },
+      customers: { ...defaults.customers, ...(current.customers || {}) },
+      cash_register: { ...defaults.cash_register, ...(current.cash_register || {}) },
+      reports: { ...defaults.reports, ...(current.reports || {}) }
+    });
+    setCloudMessage("Selected staff ki permissions edit mode mein load ho gayi hain.");
+    setCloudError("");
   }
 
   async function toggleCloudAssignment(item) {
@@ -130,6 +177,14 @@ export default function UserManagement({ branches = [] }) {
   }
 
   useEffect(() => {
+    const preferredBranchId = selectedBranchId && branches.some(branch => branch.id === selectedBranchId)
+      ? selectedBranchId
+      : branches.find(branch => branch.is_default)?.id || branches[0]?.id || "";
+    setCloudBranchId(preferredBranchId);
+  }, [selectedBranchId, branches]);
+
+  useEffect(() => {
+    setCloudAssignments([]);
     if (cloudBranchId) loadCloudAssignments(cloudBranchId);
   }, [cloudBranchId]);
 
@@ -153,18 +208,26 @@ export default function UserManagement({ branches = [] }) {
           Staff ka email enter karein. Al Syed Business Suite Supabase Auth invitation bhej kar usay business staff membership aur selected branch permissions ke saath assign karega. Staff invite accept karke apna password set karega.
         </p>
         <div role="note" style={{ padding: 12, marginBottom: 14, borderRadius: 9, background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1e40af", fontSize: 13, lineHeight: 1.55 }}>
-          <strong>Permission status:</strong> Inventory, POS Sales, Purchases, Expenses, Payments, Cash Register aur Reports ke module actions alag control hote hain. Purane staff records ke legacy branch grants ko separately review karna zaroori hai.
+          <strong>Staff security:</strong> Har staff member ko apna individual invited email/login dein; Owner/Admin login share na karein, kyun ke Admin account staff restrictions bypass karta hai. POS ka <strong>Apply Discount</strong> aur Inventory ka <strong>Edit</strong> access sirf trusted staff ko dein. Sale creation aur har sensitive action ki permission alag control hoti hai.
         </div>
 
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
-        <select value={cloudBranchId} onChange={event => setCloudBranchId(event.target.value)} style={{ ...inputStyle, marginBottom: 14 }}>
+        <select value={cloudBranchId} onChange={event => setCloudBranchId(event.target.value)} disabled={cloudLoading || Boolean(editingAssignmentUserId)} style={{ ...inputStyle, marginBottom: 14 }}>
           <option value="">Select branch</option>
           {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
         </select>
 
         <form onSubmit={inviteCloudStaff} style={{ display: "grid", gap: 12 }}>
-          <label>Staff Email Address</label>
-          <input type="email" style={inputStyle} value={cloudStaffEmail} onChange={event => setCloudStaffEmail(event.target.value)} placeholder="staff@example.com" required />
+          {!editingAssignmentUserId ? (
+            <>
+              <label>Staff Email Address</label>
+              <input type="email" style={inputStyle} value={cloudStaffEmail} onChange={event => setCloudStaffEmail(event.target.value)} placeholder="staff@example.com" required />
+            </>
+          ) : (
+            <div role="status" style={{ padding: 11, borderRadius: 8, background: "#f1f5f9", color: "#334155", fontSize: 13 }}>
+              Existing staff permissions update ho rahi hain · User ID: {editingAssignmentUserId}
+            </div>
+          )}
           <label>Role</label>
           <select style={inputStyle} value={cloudRole} onChange={event => setCloudRole(event.target.value)}>
             <option value="staff">Staff</option>
@@ -225,6 +288,23 @@ export default function UserManagement({ branches = [] }) {
             ))}
           </div>
 
+
+          <strong>Customer Financial & Store Credit permissions</strong>
+          <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Customer sales totals, outstanding dues aur store-credit balances dekhne ki permission alag hai. Issue aur redeem actions bhi independent hain; sab default se band hain.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+            {[
+              ["view_financials", "View Customer Financials"],
+              ["issue_store_credit", "Issue Store Credit"],
+              ["redeem_store_credit", "Redeem Store Credit"]
+            ].map(([permission, label]) => (
+              <label key={permission} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input type="checkbox" checked={cloudPermissions.customers?.[permission] === true}
+                  onChange={event => setCloudPermissions(current => ({...current, customers: {...(current.customers || {}), [permission]: event.target.checked}}))}
+                  aria-label={label} />
+                {label}
+              </label>
+            ))}
+          </div>
 
           <strong>Cash Register permissions</strong>
           <p style={{ margin: 0, color: "#64748b", fontSize: 12 }}>Cash In request, Cash Out request, approval aur rejection alag controls hain. Approval sirf trusted manager ko dein; opening balance aur daily closing admin-only rahenge.</p>
@@ -298,9 +378,20 @@ export default function UserManagement({ branches = [] }) {
             ))}
           </div>
 
-          <button type="submit" disabled={cloudLoading || !cloudBranchId} style={{ ...primaryButton, opacity: cloudLoading ? .65 : 1 }}>
-            <UserPlus size={17} /> {cloudLoading ? "Sending invitation..." : "Invite Staff & Assign Branch"}
-          </button>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button type="submit" disabled={cloudLoading || !cloudBranchId} style={{ ...primaryButton, opacity: cloudLoading ? .65 : 1 }}>
+              <UserPlus size={17} /> {cloudLoading ? "Saving..." : editingAssignmentUserId ? "Update Staff Permissions" : "Invite Staff & Assign Branch"}
+            </button>
+            {editingAssignmentUserId ? (
+              <button type="button" disabled={cloudLoading} onClick={() => {
+                setEditingAssignmentUserId("");
+                setEditingAssignmentIsActive(false);
+                setCloudPermissions(initialPermissions());
+                setCloudRole("staff");
+                setCloudMessage("Permission editing cancel kar di gayi.");
+              }} style={{ ...primaryButton, background: "#64748b" }}>Cancel Edit</button>
+            ) : null}
+          </div>
         </form>
 
         {(cloudMessage || cloudError) && (
@@ -335,10 +426,15 @@ export default function UserManagement({ branches = [] }) {
                   }
                 </div>
               </div>
-              <button type="button" disabled={cloudLoading} onClick={() => toggleCloudAssignment(item)} style={{ ...primaryButton, background: item.is_active ? "#b45309" : "#15803d" }}>
-                {item.is_active ? <UserX size={15} /> : <UserCheck size={15} />}
-                {item.is_active ? "Deactivate" : "Activate"}
-              </button>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" disabled={cloudLoading} onClick={() => editCloudAssignment(item)} style={{ ...primaryButton, background: "#475569" }}>
+                  Edit Permissions
+                </button>
+                <button type="button" disabled={cloudLoading} onClick={() => toggleCloudAssignment(item)} style={{ ...primaryButton, background: item.is_active ? "#b45309" : "#15803d" }}>
+                  {item.is_active ? <UserX size={15} /> : <UserCheck size={15} />}
+                  {item.is_active ? "Deactivate" : "Activate"}
+                </button>
+              </div>
             </div>
           ))}
         </div>

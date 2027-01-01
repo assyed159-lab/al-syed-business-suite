@@ -11,6 +11,7 @@ export async function cacheVerifiedOfflinePosSnapshot({
   branchId,
   products,
   customers,
+  posTaxSettings = null,
   cachedAt
 }) {
   if (
@@ -25,6 +26,52 @@ export async function cacheVerifiedOfflinePosSnapshot({
     return { saved: false, reason: "identity-changed-or-data-invalid" };
   }
 
+  let safeTaxSettings = null;
+  if (posTaxSettings !== null && posTaxSettings !== undefined) {
+    const rate = Number(posTaxSettings.rate);
+    const label = String(posTaxSettings.label || "Tax").trim();
+    if (typeof posTaxSettings.enabled !== "boolean" ||
+        !Number.isFinite(rate) || rate < 0 || rate > 100 ||
+        !label || label.length > 40 ||
+        !["inclusive", "exclusive"].includes(posTaxSettings.mode)) {
+      return { saved: false, reason: "tax-settings-invalid" };
+    }
+    safeTaxSettings = {
+      enabled: posTaxSettings.enabled,
+      rate,
+      label,
+      mode: posTaxSettings.mode
+    };
+  }
+
+  // POS only needs a small, explicit catalogue contract. The cloud product
+  // loader returns select=* for online inventory screens; never persist its
+  // purchase cost, supplier, margin, or unrelated product metadata offline.
+  const safeProducts = products.map(product => {
+    const saleValue = product.sale ?? product.sale_price;
+    const quantityValue = product.quantity;
+    return {
+      id: String(product.id || product.cloud_id || "").trim(),
+      cloud_id: String(product.cloud_id || product.id || "").trim(),
+      name: String(product.name || "").trim(),
+      sale: Number(saleValue),
+      quantity: Number(quantityValue),
+      code: String(product.code || ""),
+      barcode: String(product.barcode || ""),
+      sku: String(product.sku || ""),
+      category: String(product.category || ""),
+      hasSale: saleValue !== null && saleValue !== undefined && String(saleValue).trim() !== "",
+      hasQuantity: quantityValue !== null && quantityValue !== undefined && String(quantityValue).trim() !== ""
+    };
+  }).filter(product =>
+    product.id &&
+    product.name &&
+    product.hasSale &&
+    product.hasQuantity &&
+    Number.isFinite(product.sale) && product.sale >= 0 &&
+    Number.isFinite(product.quantity) && product.quantity >= 0
+  ).map(({ hasSale, hasQuantity, ...product }) => product);
+
   const safeCustomers = customers.map(customer => ({
     id: String(customer.id || customer.cloud_id || ""),
     cloud_id: String(customer.cloud_id || customer.id || ""),
@@ -37,8 +84,9 @@ export async function cacheVerifiedOfflinePosSnapshot({
     businessId: currentContext.businessId,
     branchId,
     userId: currentContext.userId,
-    products,
+    products: safeProducts,
     customers: safeCustomers,
+    posTaxSettings: safeTaxSettings,
     ...(cachedAt ? { cachedAt } : {})
   });
 

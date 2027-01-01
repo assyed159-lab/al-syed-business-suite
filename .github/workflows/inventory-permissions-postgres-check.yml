@@ -60,10 +60,16 @@ jobs:
       - name: Apply consolidated staff module permission migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261223110000_consolidated_staff_module_permissions.sql
 
+      - name: Apply staff price and discount default-deny migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261231120000_staff_price_discount_default_deny.sql
+
+      - name: Verify partial nested staff permission backfill
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/staff_price_discount_partial_permissions.test.sql
+
       - name: Run inventory, Sales and staff module permission integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/inventory_permissions_postgres.test.sql
 
       - name: Run inventory migration regression tests
         run: |
           npm install --no-audit --no-fund
-          node --test tests/inventoryPermissionMigration.test.js tests/inventoryPermissionInvitation.test.js tests/activeBranchModulePermissions.test.js tests/salesModulePermissionMigration.test.js tests/consolidatedStaffModulePermissions.test.js tests/cashRegisterReviewUiPermissions.test.js
+          node --test tests/inventoryPermissionMigration.test.js tests/inventoryPermissionInvitation.test.js tests/activeBranchModulePermissions.test.js tests/salesModulePermissionMigration.test.js tests/consolidatedStaffModulePermissions.test.js tests/staffDiscountPermission.test.js tests/cashRegisterReviewUiPermissions.test.js
