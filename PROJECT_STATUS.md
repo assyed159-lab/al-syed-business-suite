@@ -2475,3 +2475,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Latest application/test code commit `eacec0e37ac5999f90684a1a1ad6cfc55ebdb26e` is included in the verified branch history. The checks cover production build, desktop/mobile browser-shell acceptance, POS tax/split tender, store credit, offline POS replay/reconciliation/privacy, Inventory permissions, cloud stock transfer/backup, branch financial RLS and related regression workflows.
 - PR #269 remains Draft/open/unmerged. Browser acceptance is still application-shell coverage, not authenticated staff sales or real shop cash/stock acceptance. Production candidate migrations/RPCs remain unapplied; offline checkout remains default-off.
 - No production migration, financial/stock/customer-credit record, Auth/RLS setting, Edge Function, secret, subscription/payment/device record, deployment or paid resource was changed. Real staff logins/branch memberships and authenticated shop acceptance remain outstanding. Shop-ready is not declared.
+
+## Existing staff permission editing — 2027-01-01
+
+- Staff & Access Management previously supported invitations and activation/deactivation, but had no UI path to revise permissions for an already-invited branch member. The underlying secure `saveBranchMembership` client API already existed; it was not exposed by the screen.
+- Added an Edit Permissions flow to load the selected member's current role and nested module grants, update that same branch membership without sending another Auth invitation, and cancel safely. Existing staff remain individually identified by Auth user ID; permission editing does not create users or change production access.
+- Added a focused regression assertion covering existing-member edit, save, and cancel controls.
+- Implementation commit: `9e89c8e5a01058264bc4dbb3b3505a3bdcd81239`; regression test commit / current PR head: `ba341f050917bb897475c3cdc1744cfab2350214`.
+- Exact-head PR workflow run was queued/in progress at checkpoint (16 workflows discovered; no conclusions reported yet). Do not treat this as passed until completed.
+- UI/test code only. No production membership, permissions, Auth users, migrations, secrets, financial/stock data or paid services changed. PR #269 remains Draft/unmerged; shop acceptance and protected rollout gates remain outstanding.
