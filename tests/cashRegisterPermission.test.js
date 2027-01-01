@@ -97,3 +97,15 @@ test("Cash Register CSV export reuses the shared formula-injection-safe cell san
   assert.match(cash, /columns\.map\(\(\[, getValue\]\) => csvCell\(getValue\(row\)\)\)/);
   assert.ok(!cash.includes("const escapeCsv = value =>"), "Cash Register must not reintroduce a weaker local CSV sanitizer");
 });
+
+
+test("Cash Register input limits match the server RPC constraints", async () => {
+  const cash = await source("../src/CashRegister.jsx");
+  assert.match(cash, /openingAmount[^\n]*max="999999999999"/);
+  assert.match(cash, /openingReference[^\n]*maxLength=\{160\}/);
+  assert.match(cash, /closingNote[^\n]*maxLength=\{1000\}/);
+  assert.match(cash, /value=\{amount\}[^\n]*max="999999999999"/);
+  assert.match(cash, /value=\{reason\}[^\n]*maxLength=\{200\}/);
+  assert.match(cash, /value=\{notes\}[^\n]*maxLength=\{1000\}/);
+  assert.match(cash, /reviewNotes\[row\.id\][^\n]*maxLength=\{1000\}/);
+});
