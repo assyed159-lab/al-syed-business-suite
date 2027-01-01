@@ -2240,3 +2240,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Code commits: `d0540a1d7f9932dec42a76d1d74b3d0ea79fbe30`, `f6f88cc7620d6294e76804a45cbd4f35fcd88659`; regression test: `8862a46ef5b20e034eaa1f7c505441fd81592e14`.
 - Exact application/test head `8862a46ef5b20e034eaa1f7c505441fd81592e14`: **13/13 GitHub Actions checks PASS, 0 failures, 0 pending**, including owner-registration PostgreSQL, Platform Admin Edge Function + device-token Deno tests, subscription UI, build, inventory, RLS, offline reconciliation, backup, stock transfer and voucher-expiry checks.
 - PR #266 remains Draft/unmerged. No production device activation, token, subscription/payment record, migration, Edge Function, Auth setting, secret or paid service was changed. The owner-controlled Platform Admin claim, `DEVICE_TOKEN_SECRET`, ordered migration review and live acceptance gates remain outstanding.
+
+
+## Legacy shop entitlement preserved through platform suspension — 2026-12-31
+
+- Release review found that the subscription entitlement trigger cleared `legacy_grandfathered` whenever a shop status changed away from `active`. That included the reversible `suspended` state, so reactivating an older grandfathered shop would incorrectly return it as `expired`.
+- Corrected the candidate migration so suspension preserves the grandfathered marker; it is cleared only when entitlement is explicitly expired/cancelled/trialing or a paid period is recorded. Reactivation therefore restores the existing legacy entitlement without adding trial or paid days.
+- Added a PostgreSQL regression case covering legacy shop → suspend → verify grandfather marker preserved → reactivate → active. Existing trial/paid expiry, no-free-time, audit and authorization checks remain in the same integration test.
+- Application/test commits: `96c55fb6c359d30a2be76ed319c7ff5ea40529ea` and `f83cecb38a87385551096e2ab8ce2e37e97c1751`.
+- Exact-head GitHub Actions matrix for `f83cecb38a87385551096e2ab8ce2e37e97c1751`: **12/12 completed successfully**, including disposable PostgreSQL owner registration, payment, entitlement, device-token, suspension/reactivation and existing-owner provisioning tests; Platform Admin Edge Function tests/type-checks; subscription UI; build; RLS, inventory, backup, offline reconciliation, voucher and cloud stock-transfer checks.
+- PR #266 remains Draft/open/unmerged. Candidate migrations/functions are not deployed. No production shop status, subscription/payment record, Auth user/claim, Edge Function, secret, operational data or paid service changed.
