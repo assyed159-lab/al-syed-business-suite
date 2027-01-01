@@ -375,6 +375,9 @@ export default function App() {
       setViewMode("workspace");
       setCloudDashboardData(null);
       setCloudDashboardStatus("loading");
+      setCloudDashboardError("");
+      setCloudProductCount(null);
+      setCloudCustomerCount(null);
       setDashboardRefreshKey(value => value + 1);
     } catch (error) {
       setBusinessSwitchError(error.message || "Business switch nahi ho saka.");
@@ -385,6 +388,14 @@ export default function App() {
 
   function handleBranchChange(event) {
     const nextId = event.target.value;
+    if (nextId !== selectedBranchId) {
+      // Do not display the previous branch's dashboard totals while the next branch loads.
+      setCloudDashboardData(null);
+      setCloudDashboardStatus("loading");
+      setCloudDashboardError("");
+      setCloudProductCount(null);
+      setCloudCustomerCount(null);
+    }
     setSelectedBranchId(nextId);
     if (nextId) localStorage.setItem("alsyed_suite_selected_branch", nextId);
     else localStorage.removeItem("alsyed_suite_selected_branch");
@@ -394,10 +405,21 @@ export default function App() {
   const isPlatformAdmin = user?.platform_admin === true;
   const canViewReports = isAdmin || branchPermissions.reports?.view === true;
   const canExportReports = isAdmin || branchPermissions.reports?.export === true;
+  const canCreateInventoryProducts = isAdmin || branchPermissions.inventory?.create === true;
+  const canEditInventoryProducts = isAdmin || branchPermissions.inventory?.edit === true;
+  const canAdjustInventoryStock = isAdmin || branchPermissions.inventory?.adjust_stock === true;
+  const canDeleteInventoryProducts = isAdmin || branchPermissions.inventory?.delete === true;
   const canCreateExpense = isAdmin || branchPermissions.expenses?.create === true;
+  const canDiscountSales = isAdmin || branchPermissions.sales?.discount === true;
   const canCreatePurchase = isAdmin || branchPermissions.purchases?.create === true;
   const canCreateSupplierPayment = isAdmin || branchPermissions.supplier_payments?.create === true;
   const canCreateCustomerPayment = isAdmin || branchPermissions.customer_payments?.create === true;
+  const canViewCustomerFinancials = isAdmin || branchPermissions.customers?.view_financials === true;
+  const canIssueStoreCredit = isAdmin || branchPermissions.customers?.issue_store_credit === true;
+  const canRedeemStoreCredit = isAdmin || branchPermissions.customers?.redeem_store_credit === true;
+  const canCreateSalesReturn = isAdmin || branchPermissions.sales?.create_return === true;
+  const canConfirmSalesRefundPayout = isAdmin || branchPermissions.sales?.confirm_refund_payout === true;
+  const canCreateSalesExchange = isAdmin || branchPermissions.sales?.create_exchange === true;
 
   const allowedMenu = isAdmin
     ? menu
@@ -756,35 +778,35 @@ export default function App() {
         ) : page === "Branches" && isAdmin ? (
           <BranchManagement />
         ) : page === "Stock Transfers" && isAdmin ? (
-          <StockTransfers branches={branches} selectedBranchId={selectedBranchId} />
+          <StockTransfers key={branchPermissionContextKey} branches={branches} selectedBranchId={selectedBranchId} />
         ) : page === "Inventory" ? (
-          <Inventory branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Inventory key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreateProducts={canCreateInventoryProducts} canEditProducts={canEditInventoryProducts} canAdjustStock={canAdjustInventoryStock} canDeleteProducts={canDeleteInventoryProducts} canManageCategories={isAdmin} />
         ) : page === "Sales & POS" ? (
-          <Sales branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Sales key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canDiscount={canDiscountSales} />
         ) : page === "Expenses" ? (
-          <Expenses branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreate={canCreateExpense} />
+          <Expenses key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreate={canCreateExpense} />
         ) : page === "Purchases" ? (
-          <Purchases branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePurchase={canCreatePurchase} canCreateSupplierPayment={canCreateSupplierPayment} />
+          <Purchases key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePurchase={canCreatePurchase} canCreateSupplierPayment={canCreateSupplierPayment} />
         ) : page === "Invoices" ? (
-          <Invoices branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Invoices key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Sales Returns" ? (
-          <Returns branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Returns key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreateReturn={canCreateSalesReturn} canConfirmRefundPayout={canConfirmSalesRefundPayout} canCreateExchange={canCreateSalesExchange} />
         ) : page === "Customers" ? (
-          <Customers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePayment={canCreateCustomerPayment} />
+          <Customers key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canCreatePayment={canCreateCustomerPayment} canViewFinancials={canViewCustomerFinancials} canIssueStoreCredit={canIssueStoreCredit} canRedeemStoreCredit={canRedeemStoreCredit} />
         ) : page === "Vouchers & Coupons" && isAdmin ? (
-          <Vouchers branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Vouchers key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Suppliers" ? (
-          <Suppliers branchId={selectedBranchId} canCreatePayment={canCreateSupplierPayment} />
+          <Suppliers key={branchPermissionContextKey} branchId={selectedBranchId} canCreatePayment={canCreateSupplierPayment} />
         ) : page === "Cash Register" ? (
-          <CashRegister user={user} branchId={selectedBranchId} />
+          <CashRegister key={branchPermissionContextKey} user={user} branchId={selectedBranchId} />
         ) : page === "Accounts" && isAdmin ? (
-          <Accounts user={user} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
+          <Accounts key={branchPermissionContextKey} user={user} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} />
         ) : page === "Reports" && canViewReports ? (
           <Reports key={branchPermissionContextKey} branchId={selectedBranchId} branchIsDefault={branches.some(branch => branch.id === selectedBranchId && branch.is_default)} canExport={canExportReports} />
         ) : page === "Backup & Restore" && isAdmin ? (
           <Backup user={user} />
         ) : page === "User Management" && isAdmin ? (
-          <UserManagement user={user} branches={branches} />
+          <UserManagement key={branchPermissionContextKey} user={user} branches={branches} selectedBranchId={selectedBranchId} />
         ) : page === "Settings" && isAdmin ? (
           <SettingsPage />
         ) : page === "Contact Us" ? (
@@ -793,6 +815,7 @@ export default function App() {
           <SupportInbox />
         ) : page === "AI Agent" ? (
           <BusinessAgent
+            key={branchPermissionContextKey}
             user={user}
             branchId={selectedBranchId}
             online={networkOnline && !user?.offline}

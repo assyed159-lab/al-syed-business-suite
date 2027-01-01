@@ -1,16 +1,37 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Store, Eye, EyeOff } from "lucide-react";
-import { signInWithEmail } from "./supabase.js";
+import { consumeSupabaseAuthRedirect, setCurrentUserPassword, signInWithEmail } from "./supabase.js";
 import ContactUs from "./ContactUs.jsx";
 
 export default function Login({ onLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [showContact, setShowContact] = useState(false);
+  const [invitationAuth, setInvitationAuth] = useState(null);
+  const isInvitation = Boolean(invitationAuth);
+
+  useEffect(() => {
+    let active = true;
+    consumeSupabaseAuthRedirect().then(result => {
+      if (!active || !result) return;
+      if (result.type === "invite" || result.type === "recovery") {
+        setInvitationAuth(result.auth);
+        setEmail(result.auth?.user?.email || "");
+        setNotice("Email verify ho gaya. Apna naya password set karein.");
+      } else if (result.session) {
+        onLogin(result.session);
+      }
+    }).catch(err => {
+      if (active) setError(err.message || "Email invitation verify nahi ho saki.");
+    });
+    return () => { active = false; };
+  }, []);
 
   async function handleLogin(event) {
     event.preventDefault();
@@ -18,8 +39,18 @@ export default function Login({ onLogin }) {
     setLoading(true);
 
     try {
-      const session = await signInWithEmail(email, password);
-      onLogin(session);
+      if (isInvitation) {
+        if (password.length < 8 || password.length > 128) {
+          throw new Error("Password 8 se 128 characters ke darmiyan hona chahiye.");
+        }
+        if (password !== confirmPassword) throw new Error("Dono passwords match nahi karte.");
+        const session = await setCurrentUserPassword(password, invitationAuth);
+        setNotice("Password set ho gaya. Aapka shop account khul raha hai.");
+        onLogin(session);
+      } else {
+        const session = await signInWithEmail(email, password);
+        onLogin(session);
+      }
     } catch (err) {
       setError(err.message || "Login nahi ho saka.");
     } finally {
@@ -76,9 +107,9 @@ export default function Login({ onLogin }) {
           <p style={{ margin: "5px 0", color: "#64748b" }}>
             BUSINESS SUITE
           </p>
-          <h3 style={{ marginTop: 25 }}>Secure Login</h3>
+          <h3 style={{ marginTop: 25 }}>{isInvitation ? "Set Your Account Password" : "Secure Login"}</h3>
           <p style={{ color: "#64748b", fontSize: 14 }}>
-            Apna registered email aur password enter karein
+            {isInvitation ? "Apni email invitation complete karne ke liye naya password banayein." : "Apna registered email aur password enter karein"}
           </p>
         </div>
 
@@ -91,6 +122,7 @@ export default function Login({ onLogin }) {
           onChange={event => setEmail(event.target.value)}
           placeholder="Enter your email"
           autoComplete="username"
+          readOnly={isInvitation}
           required
           style={{
             width: "100%",
@@ -112,7 +144,7 @@ export default function Login({ onLogin }) {
             value={password}
             onChange={event => setPassword(event.target.value)}
             placeholder="Enter password"
-            autoComplete="current-password"
+            autoComplete={isInvitation ? "new-password" : "current-password"}
             required
             style={{
               width: "100%",
@@ -141,8 +173,12 @@ export default function Login({ onLogin }) {
           </button>
         </div>
 
+        {isInvitation && <>
+          <label style={{ display: "block", marginBottom: 7 }}>Confirm New Password</label>
+          <input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder="Naya password dobara enter karein" autoComplete="new-password" minLength={8} maxLength={128} required style={{ width: "100%", boxSizing: "border-box", padding: 13, border: "1px solid #cbd5e1", borderRadius: 9, marginBottom: 16 }} />
+        </>}
         {error && (
-          <p style={{
+          <p role="alert" style={{
             color: "#dc2626",
             fontSize: 14,
             lineHeight: 1.5
@@ -150,6 +186,7 @@ export default function Login({ onLogin }) {
             {error}
           </p>
         )}
+        {notice && <p role="status" style={{ color: "#166534", fontSize: 14, lineHeight: 1.5 }}>{notice}</p>}
 
         <button
           type="submit"
@@ -165,7 +202,7 @@ export default function Login({ onLogin }) {
             cursor: loading ? "wait" : "pointer"
           }}
         >
-          {loading ? "Please wait..." : "Login"}
+          {loading ? "Please wait..." : isInvitation ? "Set Password & Open Shop" : "Login"}
         </button>
 
         <button

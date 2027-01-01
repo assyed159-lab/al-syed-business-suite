@@ -48,6 +48,40 @@ Deno.serve(async (req: Request) => {
   if (!authorization.startsWith("Bearer ")) return json(401, { error: "Sign in required." }, origin);
   const token = authorization.slice(7);
 
+  // Bound the actual UTF-8 request body before JSON parsing. Content-Length is
+  // only an early rejection hint; streamed bytes remain authoritative.
+  const maxBodyBytes = 16 * 1024;
+  const declaredLength = Number(req.headers.get("Content-Length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBodyBytes) {
+    return json(413, { error: "Request body is too large." }, origin);
+  }
+  if (!req.body) return json(400, { error: "Invalid JSON request." }, origin);
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBodyBytes) {
+        await reader.cancel();
+        return json(413, { error: "Request body is too large." }, origin);
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return json(400, { error: "Request body could not be read." }, origin);
+  }
+
+  const bodyBytes = new Uint8Array(totalBytes);
+  let bodyOffset = 0;
+  for (const chunk of chunks) {
+    bodyBytes.set(chunk, bodyOffset);
+    bodyOffset += chunk.byteLength;
+  }
+
   let input: {
     email?: string;
     businessId?: string;
@@ -56,7 +90,7 @@ Deno.serve(async (req: Request) => {
     permissions?: Record<string, unknown>;
   };
   try {
-    input = await req.json();
+    input = JSON.parse(new TextDecoder().decode(bodyBytes));
   } catch {
     return json(400, { error: "Invalid JSON request." }, origin);
   }
@@ -100,6 +134,7 @@ Deno.serve(async (req: Request) => {
   }
   const cashRegisterActions = ["view", "request_cash_in", "request_cash_out", "approve", "reject"];
   const reportsActions = ["view", "export"];
+  const customerStoreCreditActions = ["view_financials", "issue_store_credit", "redeem_store_credit"];
   if (input.permissions?.sales && typeof input.permissions.sales === "object" && !Array.isArray(input.permissions.sales)) {
     const salesInput = input.permissions.sales as Record<string, unknown>;
     permissions.sales = Object.fromEntries(
@@ -118,6 +153,13 @@ Deno.serve(async (req: Request) => {
     const reportsInput = input.permissions.reports as Record<string, unknown>;
     permissions.reports = Object.fromEntries(
       reportsActions.map((key) => [key, reportsInput[key] === true]),
+    );
+  }
+
+  if (input.permissions?.customers && typeof input.permissions.customers === "object" && !Array.isArray(input.permissions.customers)) {
+    const customerInput = input.permissions.customers as Record<string, unknown>;
+    permissions.customers = Object.fromEntries(
+      customerStoreCreditActions.map((key) => [key, customerInput[key] === true]),
     );
   }
 
@@ -182,9 +224,13 @@ Deno.serve(async (req: Request) => {
   );
 
   if (assignmentError || assignment?.success !== true) {
+    // The invitation may already have been emailed. Revoke the newly-created
+    // Auth identity so an unassigned account cannot accept a broken invitation.
+    const { error: cleanupError } = await adminClient.auth.admin.deleteUser(invited.user.id);
     return json(500, {
-      error: "Invitation was created, but secure business/branch assignment failed. Ask an administrator to reconcile the pending invitation.",
-      invitedUserId: invited.user.id,
+      error: cleanupError
+        ? "Staff assignment failed and the pending invitation could not be revoked. An administrator must reconcile this account before retrying."
+        : "Staff assignment failed. The pending invitation was revoked; resolve the assignment issue before retrying.",
     }, origin);
   }
 

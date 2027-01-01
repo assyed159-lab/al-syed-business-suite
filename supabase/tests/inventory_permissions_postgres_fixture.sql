@@ -28,6 +28,27 @@ create table public.branch_memberships (
  primary key (branch_id,user_id)
 );
 
+-- Seed a partial nested-permission row before the candidate migration runs.
+-- The root flags should preserve only Inventory view and Sales create; existing
+-- nested values must survive while missing sensitive grants default to false.
+insert into public.businesses(id)
+values ('10000000-0000-4000-8000-000000000099');
+insert into public.branches(id,business_id,name,is_active)
+values (
+ '20000000-0000-4000-8000-000000000099',
+ '10000000-0000-4000-8000-000000000099',
+ 'Partial Permission Fixture',
+ true
+);
+insert into public.branch_memberships(business_id,branch_id,user_id,role,permissions)
+values (
+ '10000000-0000-4000-8000-000000000099',
+ '20000000-0000-4000-8000-000000000099',
+ '40000000-0000-4000-8000-000000000099',
+ 'staff',
+ '{"view":true,"create":true,"edit":true,"inventory":{"adjust_stock":true},"sales":{"discount":false}}'::jsonb
+);
+
 alter table public.products enable row level security;
 grant select on public.products to authenticated;
 create policy "Inventory fixture permissive product read"

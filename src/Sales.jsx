@@ -8,12 +8,14 @@ import {
   Package, CreditCard, CheckCircle2, QrCode, ChevronDown
 } from "lucide-react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudSessionContext, commitPosSale, createCloudIdempotencyKey } from "./supabase.js";
+import { getCloudBranchProducts, getCloudBranchCustomers, getCloudBranchVouchers, getCloudBusinessSettings, getCloudSessionContext, commitPosSale, commitOfflinePosSale, createCloudIdempotencyKey } from "./supabase.js";
 import { calculateLoyaltyPoints } from "./loyaltyUtils.js";
 import { evaluateVoucher, getLocalDateKey } from "./voucherValidationUtils.js";
 import { normalizePosPaymentMethod, parsePosQuantity } from "./posQuantityUtils.js";
-import { calculatePosCheckoutTotals } from "./posCheckoutUtils.js";
-import { listOfflineSales } from "./offlinePosStorage.js";
+import { calculatePosTaxTotals, calculateSplitTender } from "./posTaxSplitTenderUtils.js";
+import { enqueueOfflineSale, listOfflineSales, updateOfflineSaleStatus } from "./offlinePosStorage.js";
+import { syncOfflinePosOutbox } from "./offlinePosSync.js";
+import { calculateOfflinePosQuote, isOfflinePosCheckoutEnabled } from "./offlinePosUtils.js";
 import { cacheVerifiedOfflinePosSnapshot, loadVerifiedOfflinePosSnapshot } from "./offlinePosSnapshotSync.js";
 import { createOfflineRecoveryExport } from "./offlineRecoveryExport.js";
 import { createPosCheckoutSnapshot, persistPosCheckoutSnapshot, restorePosCheckoutSnapshot, clearPosCheckoutSnapshot } from "./posCheckoutRetryUtils.js";
@@ -21,6 +23,7 @@ import { playPosFeedbackBeep, primePosFeedbackAudio } from "./posFeedbackSound.j
 import { getPosCameraDecoderConfig } from "./posCameraConfig.js";
 import { isMobileScannerDevice } from "./scannerDevice.js";
 
+const OFFLINE_POS_CHECKOUT_ENABLED = isOfflinePosCheckoutEnabled(import.meta.env?.VITE_OFFLINE_POS_CHECKOUT_ENABLED);
 const normalize = value => String(value || "").toLowerCase().trim();
 const money = value => Number(value || 0).toLocaleString("en-PK", {
   maximumFractionDigits: 2
@@ -52,7 +55,7 @@ const buttonStyle = {
   fontSize: 13
 };
 
-function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateChange = () => {} }) {
+function ScreenshotSales({ branchId = "", branchIsDefault = false, canDiscount = false, onCartStateChange = () => {} }) {
   const cameraScanningSupported = isMobileScannerDevice();
   // Unlock browser audio synchronously from real POS interaction events.
   // Barcode scanners commonly send keyboard events; camera scans need audio
@@ -89,12 +92,55 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const [discount, setDiscount] = useState(0);
   const [received, setReceived] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [businessTaxSettings, setBusinessTaxSettings] = useState({ taxEnabled: false, taxRate: 0, taxLabel: "Tax", taxMode: "exclusive" });
+  const [businessTaxSettingsVerified, setBusinessTaxSettingsVerified] = useState(false);
+  const [splitTenderEnabled, setSplitTenderEnabled] = useState(false);
+  const [splitPayments, setSplitPayments] = useState([{ id: "split-1", method: "cash", amount: "" }, { id: "split-2", method: "jazzcash", amount: "" }]);
+  const [splitCashReceived, setSplitCashReceived] = useState("");
+  const [offlineSplitTenderEnabled, setOfflineSplitTenderEnabled] = useState(false);
+  const [offlineSplitTenderRows, setOfflineSplitTenderRows] = useState([
+    { id: "offline-cash", method: "cash", amount: "" },
+    { id: "offline-jazzcash", method: "jazzcash", amount: "" }
+  ]);
+  const [offlineSplitCashReceived, setOfflineSplitCashReceived] = useState("0");
   const [voucherCode, setVoucherCode] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherMessage, setVoucherMessage] = useState("");
   const [items, setItems] = useState([]);
 
   useEffect(() => { onCartStateChange(items.length); }, [items.length, onCartStateChange]);
+  useEffect(() => {
+    let active = true;
+    const loadTaxSettings = () => {
+      const requestId = ++taxSettingsLoadSequence.current;
+      getCloudBusinessSettings()
+        .then(settings => {
+          if (!active || requestId !== taxSettingsLoadSequence.current) return;
+          setBusinessTaxSettings({
+            taxEnabled: settings?.taxEnabled === true,
+            taxRate: Number(settings?.taxRate || 0),
+            taxLabel: String(settings?.taxLabel || "Tax"),
+            taxMode: settings?.taxMode === "inclusive" ? "inclusive" : "exclusive"
+          });
+          setBusinessTaxSettingsVerified(true);
+        })
+        .catch(error => {
+          if (!active || requestId !== taxSettingsLoadSequence.current) return;
+          console.warn("POS tax settings could not be loaded; offline checkout will fail closed:", error);
+          setBusinessTaxSettings({ taxEnabled: false, taxRate: 0, taxLabel: "Tax", taxMode: "exclusive" });
+          setBusinessTaxSettingsVerified(false);
+        });
+    };
+    loadTaxSettings();
+    window.addEventListener("businessSettingsUpdated", loadTaxSettings);
+    return () => {
+      active = false;
+      taxSettingsLoadSequence.current += 1;
+      window.removeEventListener("businessSettingsUpdated", loadTaxSettings);
+    };
+  }, [branchId, branchIsDefault]);
+
+
   const [cartQuantityDrafts, setCartQuantityDrafts] = useState({});
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(false);
@@ -102,6 +148,9 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const [scanMessage, setScanMessage] = useState("");
   const [offlineRecoverySales, setOfflineRecoverySales] = useState([]);
   const [offlineRecoveryStatus, setOfflineRecoveryStatus] = useState("loading");
+  const productLoadSequence = useRef(0);
+  const customerLoadSequence = useRef(0);
+  const taxSettingsLoadSequence = useRef(0);
 
   const scannerRef = useRef(null);
   const scannerInputRef = useRef(null);
@@ -109,9 +158,122 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const scannerElementId = "alsyed-pos-camera-reader";
   const searchTimerRef = useRef(null);
   const lastScanRef = useRef({ value: "", time: 0, lastSeenAt: 0 });
+  const offlineSyncInFlightRef = useRef(false);
+  const offlineEnqueueInFlightRef = useRef(false);
+  const activeBranchIdRef = useRef(branchId);
+  activeBranchIdRef.current = branchId;
+
+  async function syncPendingOfflineSales({ refreshCatalog = false } = {}) {
+    if (!OFFLINE_POS_CHECKOUT_ENABLED || offlineSyncInFlightRef.current) return null;
+    const session = getCloudSessionContext();
+    if (!navigator.onLine || !session.online || !session.businessId || !session.userId || !branchId) return null;
+    offlineSyncInFlightRef.current = true;
+    try {
+      const expectedContext = { businessId: session.businessId, branchId, userId: session.userId };
+      const summary = await syncOfflinePosOutbox({
+        expectedContext,
+        getCurrentContext: () => {
+          const current = getCloudSessionContext();
+          return { ...current, branchId: activeBranchIdRef.current, online: navigator.onLine === true && current.online === true };
+        },
+        isOnline: navigator.onLine === true,
+        listSales: listOfflineSales,
+        updateSaleStatus: updateOfflineSaleStatus,
+        commitSale: commitOfflinePosSale
+      });
+      const currentAfterReplay = getCloudSessionContext();
+      if (activeBranchIdRef.current !== branchId || currentAfterReplay.businessId !== session.businessId || currentAfterReplay.userId !== session.userId) return summary;
+      const rows = await listOfflineSales({ ...expectedContext, statuses: ["pending", "syncing", "conflict"] });
+      setOfflineRecoverySales(rows);
+      setOfflineRecoveryStatus("ready");
+      if (summary.synced > 0 || refreshCatalog) {
+        const [cloudProducts, cloudCustomers, vouchers, settings] = await Promise.all([
+          getCloudBranchProducts(branchId),
+          getCloudBranchCustomers(branchId),
+          getCloudBranchVouchers(branchId),
+          getCloudBusinessSettings().catch(error => {
+            console.warn("POS tax settings refresh after offline replay failed:", error);
+            return null;
+          })
+        ]);
+        const current = getCloudSessionContext();
+        if (activeBranchIdRef.current === branchId && current.businessId === session.businessId && current.userId === session.userId && navigator.onLine) {
+          const posTaxSettings = settings ? {
+            enabled: settings.taxEnabled === true,
+            rate: Number(settings.taxRate || 0),
+            label: String(settings.taxLabel || "Tax"),
+            mode: settings.taxMode === "inclusive" ? "inclusive" : "exclusive"
+          } : businessTaxSettingsVerified ? {
+            enabled: businessTaxSettings.taxEnabled === true,
+            rate: Number(businessTaxSettings.taxRate || 0),
+            label: String(businessTaxSettings.taxLabel || "Tax"),
+            mode: businessTaxSettings.taxMode === "inclusive" ? "inclusive" : "exclusive"
+          } : null;
+          setProducts(cloudProducts);
+          setCustomers(cloudCustomers);
+          setCloudVouchers(vouchers);
+          if (settings) {
+            setBusinessTaxSettings({
+              taxEnabled: posTaxSettings.enabled,
+              taxRate: posTaxSettings.rate,
+              taxLabel: posTaxSettings.label,
+              taxMode: posTaxSettings.mode
+            });
+            setBusinessTaxSettingsVerified(true);
+          }
+          setCloudStatus("ready");
+          await cacheVerifiedOfflinePosSnapshot({
+            expectedContext: session,
+            currentContext: current,
+            branchId,
+            products: cloudProducts,
+            customers: cloudCustomers,
+            posTaxSettings
+          });
+        }
+      }
+      if (summary.synced > 0) {
+        window.dispatchEvent(new Event("salesUpdated"));
+        setScanMessage(summary.synced + " offline sale(s) cloud mein confirm ho gayi hain.");
+      } else if (summary.conflicts > 0) {
+        setScanMessage(summary.conflicts + " offline sale(s) ko review chahiye. Conflict record delete nahi hua.");
+      } else if (summary.retryable > 0) {
+        setScanMessage("Internet request temporary fail hui. Offline sales queue mein safe hain; reconnect par retry hoga.");
+      }
+      return summary;
+    } catch (error) {
+      console.warn("Offline POS replay paused:", error);
+      setScanMessage(error?.message || "Offline sales sync abhi complete nahi hui.");
+      return null;
+    } finally {
+      offlineSyncInFlightRef.current = false;
+    }
+  }
 
   useEffect(() => {
     let active = true;
+    const handleOnline = () => {
+      if (active) {
+        setSplitTenderEnabled(false);
+        setOfflineSplitTenderEnabled(false);
+        syncPendingOfflineSales({ refreshCatalog: true });
+      }
+    };
+    const handleOffline = () => { setSplitTenderEnabled(false); setCloudStatus(current => current === "ready" ? "offline-ready" : current); };
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    if (cloudStatus === "ready") syncPendingOfflineSales();
+    return () => {
+      active = false;
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [branchId, branchIsDefault, cloudStatus]);
+
+  useEffect(() => {
+    let active = true;
+    const productRequestId = ++productLoadSequence.current;
+    const customerRequestId = ++customerLoadSequence.current;
     setCloudStatus("loading");
     setProducts([]);
     setCustomers([]);
@@ -124,8 +286,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
     setAppliedVoucher(null);
     setVoucherMessage("");
     (async () => {
+      // Keep the original identity in the outer async scope so the offline
+      // fallback can compare it after cloud loading fails.
+      const session = getCloudSessionContext();
       try {
-        const session = getCloudSessionContext();
         const restoredCheckout = restorePosCheckoutSnapshot(window.sessionStorage, session);
         if (restoredCheckout) {
           pendingCheckoutRef.current = restoredCheckout;
@@ -138,28 +302,52 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
           throw new Error("POS checkout ke liye active internet aur Supabase login zaroori hai. Local checkout band hai taa-ke stock mismatch na ho.");
         }
         if (!branchId) throw new Error("Pehle active business branch select karein.");
-        const [cloudProducts, cloudCustomers, vouchers] = await Promise.all([
+        const [cloudProducts, cloudCustomers, vouchers, cloudSettings] = await Promise.all([
           getCloudBranchProducts(branchId),
           getCloudBranchCustomers(branchId),
-          getCloudBranchVouchers(branchId)
+          getCloudBranchVouchers(branchId),
+          getCloudBusinessSettings().catch(error => {
+            console.warn("POS tax snapshot could not be refreshed:", error);
+            return null;
+          })
         ]);
         if (!active) return;
-        try {
-          const currentSession = getCloudSessionContext();
+        const verifiedTaxSettings = cloudSettings ? {
+          enabled: cloudSettings.taxEnabled === true,
+          rate: Number(cloudSettings.taxRate || 0),
+          label: String(cloudSettings.taxLabel || "Tax"),
+          mode: cloudSettings.taxMode === "inclusive" ? "inclusive" : "exclusive"
+        } : null;
+        if (verifiedTaxSettings) {
+          setBusinessTaxSettings({
+            taxEnabled: verifiedTaxSettings.enabled,
+            taxRate: verifiedTaxSettings.rate,
+            taxLabel: verifiedTaxSettings.label,
+            taxMode: verifiedTaxSettings.mode
+          });
+          setBusinessTaxSettingsVerified(true);
+        } else {
+          setBusinessTaxSettingsVerified(false);
+        }
+        if (productRequestId === productLoadSequence.current && customerRequestId === customerLoadSequence.current) {
+          try {
+            const currentSession = getCloudSessionContext();
           await cacheVerifiedOfflinePosSnapshot({
             expectedContext: session,
             currentContext: currentSession,
             branchId,
             products: cloudProducts,
-            customers: cloudCustomers
-          });
-        } catch (cacheError) {
-          // Snapshot caching is best-effort; it must never block online checkout.
-          console.warn("Verified offline POS snapshot could not be cached:", cacheError);
+            customers: cloudCustomers,
+              posTaxSettings: verifiedTaxSettings
+            });
+          } catch (cacheError) {
+            // Snapshot caching is best-effort; it must never block online checkout.
+            console.warn("Verified offline POS snapshot could not be cached:", cacheError);
+          }
         }
         if (!active) return;
-        setProducts(cloudProducts);
-        setCustomers(cloudCustomers);
+        if (productRequestId === productLoadSequence.current) setProducts(cloudProducts);
+        if (customerRequestId === customerLoadSequence.current) setCustomers(cloudCustomers);
         setCloudVouchers(vouchers);
         setCloudStatus("ready");
       } catch (error) {
@@ -175,13 +363,26 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             });
             if (!active) return;
             if (snapshot) {
-              setProducts(snapshot.products);
-              setCustomers(snapshot.customers);
+              if (productRequestId === productLoadSequence.current) setProducts(snapshot.products);
+              if (customerRequestId === customerLoadSequence.current) setCustomers(snapshot.customers);
               setCloudVouchers([]);
+              if (snapshot.posTaxSettings && typeof snapshot.posTaxSettings.enabled === "boolean") {
+                setBusinessTaxSettings({
+                  taxEnabled: snapshot.posTaxSettings.enabled,
+                  taxRate: Number(snapshot.posTaxSettings.rate),
+                  taxLabel: String(snapshot.posTaxSettings.label || "Tax"),
+                  taxMode: snapshot.posTaxSettings.mode === "inclusive" ? "inclusive" : "exclusive"
+                });
+                setBusinessTaxSettingsVerified(true);
+              } else {
+                setBusinessTaxSettingsVerified(false);
+              }
               setCloudStatus("offline-ready");
               setScanMessage(
-                "Cached catalogue from " + new Date(snapshot.cachedAt).toLocaleString("en-PK") +
-                ". Offline checkout is not enabled yet; reconnect before saving a sale."
+                "Cached catalogue from " + new Date(snapshot.cachedAt).toLocaleString("en-PK") + ". " +
+                (OFFLINE_POS_CHECKOUT_ENABLED
+                  ? "Offline sale queue is available; cloud invoice and stock confirmation will happen after reconnect."
+                  : "Offline checkout is disabled; reconnect before saving a sale.")
               );
               return;
             }
@@ -194,8 +395,32 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       }
     })();
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+      productLoadSequence.current += 1;
+      customerLoadSequence.current += 1;
+    };
   }, [branchId, branchIsDefault]);
+
+  useEffect(() => {
+    if (!businessTaxSettingsVerified || cloudStatus !== "ready" || !branchId || !Array.isArray(products) || products.length === 0) return;
+    const session = getCloudSessionContext();
+    if (!session.online || !session.businessId || !session.userId) return;
+    const posTaxSettings = {
+      enabled: businessTaxSettings.taxEnabled === true,
+      rate: Number(businessTaxSettings.taxRate || 0),
+      label: String(businessTaxSettings.taxLabel || "Tax"),
+      mode: businessTaxSettings.taxMode === "inclusive" ? "inclusive" : "exclusive"
+    };
+    cacheVerifiedOfflinePosSnapshot({
+      expectedContext: session,
+      currentContext: getCloudSessionContext(),
+      branchId,
+      products,
+      customers,
+      posTaxSettings
+    }).catch(error => console.warn("Updated POS tax settings could not be cached for offline use:", error));
+  }, [businessTaxSettings, businessTaxSettingsVerified, cloudStatus, branchId, products, customers]);
 
   useEffect(() => {
     let active = true;
@@ -206,7 +431,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       return () => { active = false; };
     }
     setOfflineRecoveryStatus("loading");
-    listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId })
+    listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId, statuses: ["pending", "syncing", "conflict"] })
       .then(rows => {
         if (!active) return;
         setOfflineRecoverySales(Array.isArray(rows) ? rows : []);
@@ -241,24 +466,36 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   );
 
   async function refreshProducts() {
+    const requestId = ++productLoadSequence.current;
+    if (!branchId) return false;
     try {
       const latest = await getCloudBranchProducts(branchId);
+      if (requestId !== productLoadSequence.current) return false;
       setProducts(latest);
       setCloudStatus("ready");
       setScanMessage("Cloud inventory refreshed.");
+      return true;
     } catch (error) {
+      if (requestId !== productLoadSequence.current) return false;
       setCloudStatus("error");
       setScanMessage(error?.message || "Cloud inventory refresh failed.");
+      return false;
     }
   }
 
   async function refreshCustomers() {
+    const requestId = ++customerLoadSequence.current;
+    if (!branchId) return false;
     try {
       const latest = await getCloudBranchCustomers(branchId);
+      if (requestId !== customerLoadSequence.current) return false;
       setCustomers(latest);
       setScanMessage(latest.length + " cloud customers loaded.");
+      return true;
     } catch (error) {
+      if (requestId !== customerLoadSequence.current) return false;
       setScanMessage(error?.message || "Cloud customers refresh failed.");
+      return false;
     }
   }
 
@@ -578,13 +815,51 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   const voucherDiscount = appliedVoucher ? Math.min(voucherBase, appliedVoucher.type === "percent" ? voucherBase * Number(appliedVoucher.value || 0) / 100 : Number(appliedVoucher.value || 0)) : 0;
   const discountAmount = manualDiscountAmount + voucherDiscount;
   const receivedAmount = Number(received || 0);
-  const { subtotal, total, remaining, change } = calculatePosCheckoutTotals({
-    items,
+  const taxTotals = calculatePosTaxTotals({
+    subtotal: rawSubtotal,
     discount: discountAmount,
-    received: receivedAmount
+    enabled: businessTaxSettings.taxEnabled,
+    rate: businessTaxSettings.taxRate,
+    label: businessTaxSettings.taxLabel,
+    mode: businessTaxSettings.taxMode
   });
+  const subtotal = taxTotals.subtotal;
+  const total = taxTotals.total;
+  const activePaymentAllocations = splitTenderEnabled
+    ? splitPayments.map(entry => ({ method: entry.method, amount: Number(entry.amount || 0) })).filter(entry => entry.amount > 0)
+    : receivedAmount > 0
+      ? [{ method: normalizePosPaymentMethod(paymentMethod), amount: Math.min(receivedAmount, total) }]
+      : [];
+  const splitCashApplied = activePaymentAllocations.filter(entry => entry.method === "cash").reduce((sum, entry) => sum + entry.amount, 0);
+  const physicalCashReceived = splitTenderEnabled
+    ? (splitCashApplied === 0 ? 0 : String(splitCashReceived).trim() === "" ? splitCashApplied : Number(splitCashReceived))
+    : paymentMethod === "Cash" ? receivedAmount : 0;
+  let tenderTotals;
+  try {
+    tenderTotals = calculateSplitTender({ total, allocations: activePaymentAllocations, cashReceived: physicalCashReceived });
+  } catch (error) {
+    tenderTotals = { allocations: activePaymentAllocations, applied: 0, remaining: total, change: 0, cashReceived: physicalCashReceived, error: error?.message || "Payment allocation invalid." };
+  }
+  const remaining = tenderTotals.remaining;
+  const change = tenderTotals.change;
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
-  const loyaltyPointsEarned = calculateLoyaltyPoints(total, selectedCustomer?.id ?? selectedCustomer?._id);
+  const loyaltyPointsEarned = calculateLoyaltyPoints(taxTotals.taxableBase, selectedCustomer?.id ?? selectedCustomer?._id);
+  const offlineSplitTenderSummary = (() => {
+    if (!offlineSplitTenderEnabled) return null;
+    try {
+      return calculateSplitTender({
+        total,
+        allocations: offlineSplitTenderRows
+          .filter(row => String(row.amount).trim() !== "")
+          .map(row => ({ method: row.method, amount: Number(row.amount) })),
+        cashReceived: Number(offlineSplitCashReceived || 0)
+      });
+    } catch {
+      return null;
+    }
+  })();
+  const displayedRemaining = offlineSplitTenderEnabled && offlineSplitTenderSummary ? offlineSplitTenderSummary.remaining : remaining;
+  const displayedChange = offlineSplitTenderEnabled && offlineSplitTenderSummary ? offlineSplitTenderSummary.change : change;
 
   function setCartItemQuantity(id, requestedQuantity) {
     const item = items.find(i => i.id === id);
@@ -690,11 +965,24 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
   async function saveSale() {
     if (savingSale) return;
     const retrySnapshot = pendingCheckoutRef.current;
-    if (!retrySnapshot && cloudStatus === "offline-ready") {
-      alert("Cached inventory sirf offline viewing aur cart preparation ke liye hai. Offline checkout abhi activate nahi; sale save nahi hui. Internet reconnect karein.");
+    if (!retrySnapshot && !canDiscount && discountAmount > 0) {
+      alert("Staff account ko discount ki permission nahi hai. Owner se approval lein; sale save nahi hui.");
       return;
     }
-    if (!retrySnapshot && cloudStatus !== "ready") {
+    const offlineNow = navigator.onLine === false;
+    if (offlineNow && !OFFLINE_POS_CHECKOUT_ENABLED) {
+      alert("Offline checkout abhi disabled hai. Server replay migration deploy aur shop acceptance approve hone ke baad enable ki jayegi. Aap cart prepare kar sakte hain; sale save nahi hogi.");
+      return;
+    }
+    if (offlineNow && retrySnapshot) {
+      alert("Pichla cloud checkout confirmation pending hai. Internet reconnect karke original request retry karein; isay nayi offline sale na banayein.");
+      return;
+    }
+    if (!retrySnapshot && offlineNow && cloudStatus !== "offline-ready" && cloudStatus !== "ready") {
+      alert("Offline POS ke liye verified recent cloud snapshot zaroori hai. Internet reconnect karke stock refresh karein.");
+      return;
+    }
+    if (!retrySnapshot && !offlineNow && cloudStatus !== "ready") {
       alert("Cloud POS abhi ready nahi. Internet aur branch connection check karein.");
       return;
     }
@@ -706,12 +994,141 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       alert("Discount valid enter karein.");
       return;
     }
-    if (!retrySnapshot && (!Number.isFinite(receivedAmount) || receivedAmount < 0)) {
+    if (!retrySnapshot && !splitTenderEnabled && !offlineSplitTenderEnabled && (!Number.isFinite(receivedAmount) || receivedAmount < 0)) {
       alert("Payment amount valid enter karein.");
+      return;
+    }
+    if (!retrySnapshot && splitTenderEnabled && tenderTotals.error) {
+      alert("Payment allocation valid karein: " + tenderTotals.error);
+      return;
+    }
+    if (!retrySnapshot && splitTenderEnabled && (!Number.isFinite(physicalCashReceived) || physicalCashReceived < 0)) {
+      alert("Physical cash received amount valid enter karein.");
       return;
     }
 
     const session = getCloudSessionContext();
+    if (offlineNow && !retrySnapshot) {
+      if (!session.businessId || !session.userId || !branchId) {
+        alert("Offline sale ke liye pehle online login aur branch snapshot zaroori hai.");
+        return;
+      }
+      if (offlineSplitTenderEnabled && !offlineSplitTenderSummary) {
+        alert("Offline split payment amounts check karein. Cash received cash allocation se kam nahi ho sakta aur total invoice se zyada nahi ho sakta.");
+        return;
+      }
+      if (appliedVoucher) {
+        alert("Voucher redemption offline supported nahi. Voucher remove karein ya internet reconnect karein.");
+        return;
+      }
+      setSavingSale(true);
+      offlineEnqueueInFlightRef.current = true;
+      try {
+        const snapshot = await loadVerifiedOfflinePosSnapshot({
+          expectedContext: session,
+          currentContext: getCloudSessionContext(),
+          branchId,
+          networkOnline: false
+        });
+        if (!snapshot) throw new Error("Offline stock snapshot 24 ghantay se purana hai ya available nahi. Internet reconnect karein.");
+        const tax = snapshot.posTaxSettings;
+        if (!tax || typeof tax.enabled !== "boolean") {
+          throw new Error("Cached POS tax settings missing hain. Online reconnect karke stock aur tax settings refresh karein.");
+        }
+        const offlineTaxTotals = calculateOfflinePosQuote({
+          subtotal,
+          discount: manualDiscountAmount,
+          taxSettings: tax
+        });
+        const offlineTotal = Number(offlineTaxTotals.total.toFixed(2));
+        const offlineAllocations = offlineSplitTenderEnabled
+          ? offlineSplitTenderSummary.allocations
+          : receivedAmount > 0
+            ? [{ method: normalizePosPaymentMethod(paymentMethod), amount: Math.min(receivedAmount, offlineTotal) }]
+            : [];
+        const offlineCashReceived = offlineSplitTenderEnabled
+          ? offlineSplitTenderSummary.cashReceived
+          : paymentMethod === "Cash" ? receivedAmount : 0;
+        const offlineTender = calculateSplitTender({
+          total: offlineTotal,
+          allocations: offlineAllocations,
+          cashReceived: offlineCashReceived
+        });
+        if (offlineTender.error) throw new Error(offlineTender.error);
+        for (const item of items) {
+          const matches = (snapshot.products || []).filter(product => String(product.id || "") === String(item.productId || ""));
+          if (matches.length !== 1) throw new Error(item.name + " cached branch stock mein uniquely identify nahi hua.");
+          const cachedPrice = Number(matches[0].sale || 0);
+          if (!Number.isFinite(cachedPrice) || Number(cachedPrice.toFixed(2)) !== Number(Number(item.price).toFixed(2))) {
+            throw new Error(item.name + " ki cached price cart se match nahi karti. Online stock refresh karein.");
+          }
+        }
+        const existingOfflineRows = await listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId });
+        const currentIdentity = getCloudSessionContext();
+        if (activeBranchIdRef.current !== branchId || currentIdentity.businessId !== session.businessId || currentIdentity.userId !== session.userId) {
+          throw new Error("Business ya branch change ho gayi. Offline sale queue nahi hui; active shop dobara verify karein.");
+        }
+        const reserved = existingOfflineRows.filter(sale => sale.status !== "synced")
+          .flatMap(sale => sale.sale?.items || []);
+        for (const item of items) {
+          const product = snapshot.products.find(row => String(row.id || "") === String(item.productId || ""));
+          const alreadyReserved = reserved.filter(row => String(row.productId || "") === String(item.productId || ""))
+            .reduce((sum, row) => sum + Number(row.quantity || 0), 0);
+          if (alreadyReserved + Number(item.quantity) > Number(product?.quantity || 0)) {
+            throw new Error(item.name + " ke cached stock mein pehle se pending offline quantity reserve hai. Sale save nahi hui.");
+          }
+        }
+        const queued = await enqueueOfflineSale({
+          businessId: session.businessId,
+          branchId,
+          userId: session.userId,
+          customerId: selectedCustomer ? (getCustomerId(selectedCustomer) || null) : null,
+          customerName: selectedCustomer?.name || customer.trim() || null,
+          customerPhone: selectedCustomer?.phone || customerPhone.trim() || null,
+          customerAddress: selectedCustomer?.address || null,
+          items: items.map(item => ({
+            productId: item.productId,
+            quantity: Number(item.quantity),
+            unitPrice: Number(Number(item.price).toFixed(2))
+          })),
+          subtotal: Number(subtotal.toFixed(2)),
+          discount: Number(manualDiscountAmount.toFixed(2)),
+          total: offlineTotal,
+          received: Number(offlineTender.applied.toFixed(2)),
+          paymentMethod: normalizePosPaymentMethod(paymentMethod),
+          paymentAllocations: offlineTender.allocations,
+          cashReceived: Number(offlineTender.cashReceived.toFixed(2)),
+          expectedTaxSettings: tax
+        });
+        const rows = await listOfflineSales({ businessId: session.businessId, branchId, userId: session.userId, statuses: ["pending", "syncing", "conflict"] });
+        setOfflineRecoverySales(rows);
+        setOfflineRecoveryStatus("ready");
+        setItems([]);
+        setDiscount(0);
+        setReceived(0);
+        setPaymentMethod("Cash");
+        setOfflineSplitTenderEnabled(false);
+        setOfflineSplitTenderRows([
+          { id: "offline-cash", method: "cash", amount: "" },
+          { id: "offline-jazzcash", method: "jazzcash", amount: "" }
+        ]);
+        setOfflineSplitCashReceived("0");
+        setVoucherCode("");
+        setAppliedVoucher(null);
+        setVoucherMessage("");
+        setSearch("");
+        setQuantity(1);
+        setCloudStatus("offline-ready");
+        setScanMessage("Sale is device par securely queue ho gayi hai. Abhi invoice/cloud stock confirmation nahi hui. Reconnect par automatic replay hoga.");
+        alert("Offline sale device par save ho gayi.\nLocal reference: " + queued.id + "\nCloud invoice abhi issue nahi hui. Internet reconnect rakhein taa-ke sale verify aur sync ho.");
+      } catch (error) {
+        alert(error?.message || "Offline sale local queue mein save nahi ho saki.");
+      } finally {
+        offlineEnqueueInFlightRef.current = false;
+        setSavingSale(false);
+      }
+      return;
+    }
     if (!session.online || !session.businessId || !branchId) {
       alert("Cloud login expire/offline hai. Dobara login karein; local sale save nahi ki jayegi.");
       setCloudStatus("error");
@@ -737,8 +1154,10 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       discount: Number(manualDiscountAmount.toFixed(2)),
       manual_discount: Number(manualDiscountAmount.toFixed(2)),
       voucher_code: appliedVoucher?.code || null,
-      received: Number(receivedAmount.toFixed(2)),
-      payment_method: normalizePosPaymentMethod(paymentMethod),
+      received: Number(tenderTotals.applied.toFixed(2)),
+      payment_method: tenderTotals.allocations.length === 1 ? tenderTotals.allocations[0].method : "other",
+      payment_allocations: tenderTotals.allocations.map(entry => ({ method: entry.method, amount: Number(entry.amount.toFixed(2)) })),
+      cash_received: Number(tenderTotals.cashReceived.toFixed(2)),
       items: items.map(item => ({
         product_id: item.productId,
         quantity: Number(item.quantity)
@@ -822,6 +1241,9 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
       setDiscount(0);
       setReceived(0);
       setPaymentMethod("Cash");
+      setSplitTenderEnabled(false);
+      setSplitPayments([{ id: "split-1", method: "cash", amount: "" }, { id: "split-2", method: "jazzcash", amount: "" }]);
+      setSplitCashReceived("");
       setVoucherCode("");
       setAppliedVoucher(null);
       setVoucherMessage("");
@@ -906,7 +1328,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
         </div>
       </header>
       <div role="status" style={{ margin: "0 0 14px", padding: "10px 13px", borderRadius: 9, background: cloudStatus === "ready" ? "#ecfdf5" : cloudStatus === "offline-ready" ? "#eff6ff" : "#fff7ed", color: cloudStatus === "ready" ? "#065f46" : cloudStatus === "offline-ready" ? "#1e40af" : "#9a3412", border: "1px solid " + (cloudStatus === "ready" ? "#a7f3d0" : cloudStatus === "offline-ready" ? "#bfdbfe" : "#fed7aa"), fontSize: 13 }}>
-        {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "offline-ready" ? "Offline catalogue loaded • Cached stock/customer data only. Checkout remains disabled until cloud connection returns. " + (scanMessage || "") : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
+        {cloudStatus === "ready" ? "Cloud POS connected • Stock, checkout, voucher and invoice sync active." : cloudStatus === "offline-ready" ? "Offline catalogue loaded • Cached stock/customer data only. " + (OFFLINE_POS_CHECKOUT_ENABLED ? "Offline sale queue is enabled; cloud invoice and stock confirmation happen after reconnect. " : "Offline checkout is disabled; reconnect before saving a sale. ") + (scanMessage || "") : cloudStatus === "loading" ? "Cloud POS data load ho raha hai..." : "Cloud POS unavailable • Local checkout disabled to protect stock accuracy. " + (scanMessage || "")}
       </div>
       {offlineRecoverySales.length > 0 && (
         <section style={{ ...cardStyle, marginBottom: 16, borderColor: "#fbbf24", background: "#fffbeb" }} aria-label="Offline sale recovery">
@@ -919,7 +1341,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             </span>
           </div>
           <p style={{ margin: "0 0 12px", color: "#78350f", fontSize: 13 }}>
-            These sales are saved on this device but are not confirmed by the cloud. Automatic upload and deletion are disabled. Download a private recovery copy before clearing browser data or changing devices.
+            {OFFLINE_POS_CHECKOUT_ENABLED ? "These sales are saved on this device but are not confirmed by the cloud. Automatic replay starts after reconnect; records remain until the server confirms them. " : "These sales are saved on this device but are not confirmed by the cloud. Automatic replay is currently disabled pending server rollout and shop acceptance; records will stay on this device. "}Download a private recovery copy before clearing browser data or changing devices.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 12 }}>
             <button type="button" style={buttonStyle} onClick={downloadOfflineRecoveryFile}>
@@ -942,9 +1364,14 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
                 </div>
                 <div style={{ textAlign: "right" }}>
                   <strong style={{ display: "block", color: "#172554", fontSize: 14 }}>Rs. {money(sale.sale?.total)}</strong>
-                  <span style={{ color: "#92400e", fontSize: 11, fontWeight: 700 }}>
+                  <span style={{ color: sale.status === "conflict" ? "#b42318" : "#92400e", fontSize: 11, fontWeight: 700 }}>
                     {String(sale.status || "unknown").replace(/_/g, " ").toUpperCase()}
                   </span>
+                  {sale.lastError ? (
+                    <span role="status" style={{ display: "block", maxWidth: 420, marginTop: 4, color: "#9a3412", fontSize: 11, textAlign: "right", overflowWrap: "anywhere" }}>
+                      {sale.lastError}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             ))}
@@ -1830,29 +2257,42 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               </div>
             </div>
 
-            <label style={{
-              display: "block",
-              marginTop: 15,
-              fontSize: 13,
-              fontWeight: 650
-            }}>
-              Discount (Rs.)
-            </label>
-            <input
-              type="number"
-              min="0"
-              value={discount}
-              onChange={e => setDiscount(e.target.value)}
-              style={{ ...inputStyle, marginTop: 6 }}
-            />
+            {canDiscount && (
+              <>
+              <label style={{
+                display: "block",
+                marginTop: 15,
+                fontSize: 13,
+                fontWeight: 650
+              }}>
+                Discount (Rs.)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={discount}
+                onChange={e => setDiscount(e.target.value)}
+                style={{ ...inputStyle, marginTop: 6 }}
+              />
+  
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
+                <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
+                <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
+              </div>
+              {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
+              {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
+              </>
+            )}
 
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, marginTop: 15, alignItems: "end" }}>
-              <label style={{ fontSize: 13, fontWeight: 650 }}>Voucher Code<input value={voucherCode} onChange={e => setVoucherCode(e.target.value.toUpperCase())} placeholder="Enter voucher code" style={{ ...inputStyle, marginTop: 6 }} /></label>
-              <button type="button" onClick={applyVoucher} style={buttonStyle}>Apply</button>
+            <div style={{ display: "grid", gap: 5, marginTop: 14, color: "#475569", fontSize: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span>Subtotal</span><strong>Rs. {money(subtotal)}</strong></div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}><span>Discount</span><strong>Rs. {money(discountAmount)}</strong></div>
+              {businessTaxSettings.taxEnabled && taxTotals.taxRate > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span>{taxTotals.taxLabel} ({money(taxTotals.taxRate)}% {taxTotals.taxMode})</span><strong>Rs. {money(taxTotals.taxAmount)}</strong>
+                </div>
+              )}
             </div>
-            {appliedVoucher && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginTop: 8, color: "#0f766e", fontSize: 13 }}><span>{appliedVoucher.code} applied · Rs. {money(voucherDiscount)} off</span><button type="button" onClick={removeVoucher} style={{ ...buttonStyle, padding: "6px 9px" }}>Remove</button></div>}
-            {voucherMessage && <p role="status" style={{ margin: "7px 0 0", fontSize: 12, color: appliedVoucher ? "#0f766e" : "#b45309" }}>{voucherMessage}</p>}
-
             <div style={{
               display: "flex",
               justifyContent: "space-between",
@@ -1868,37 +2308,117 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               <strong style={{ fontSize: 22 }}>Rs. {money(total)}</strong>
             </div>
 
-            {selectedCustomer && <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 9, background: "#ecfeff", color: "#155e75", fontSize: 13 }}><strong>Estimated loyalty points:</strong> {loyaltyPointsEarned} pts <span style={{ color: "#64748b" }}>(1 point per Rs. 100 sale total)</span></div>}
+            {selectedCustomer && <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 9, background: "#ecfeff", color: "#155e75", fontSize: 13 }}><strong>Estimated loyalty points:</strong> {loyaltyPointsEarned} pts <span style={{ color: "#64748b" }}>(1 point per Rs. 100 eligible sale before tax)</span></div>}
 
-            <label style={{ display: "block", fontSize: 13, fontWeight: 650 }}>
-              Payment Received (Rs.)
-            </label>
-            <input
-              type="number"
-              min="0"
-              value={received}
-              onChange={e => setReceived(e.target.value)}
-              style={{ ...inputStyle, marginTop: 6 }}
-            />
-
-            <div style={{ marginTop: 14 }}>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
-                Payment Method
-              </label>
-              <div className="pos-payment-methods">
-                {["Cash", "JazzCash", "Easypaisa", "Card", "Bank Transfer"].map(method => (
-                  <button
-                    key={method}
-                    type="button"
-                    aria-pressed={paymentMethod === method}
-                    onClick={() => setPaymentMethod(method)}
-                    className={paymentMethod === method ? "is-selected" : ""}
-                  >
-                    {method}
-                  </button>
+            {OFFLINE_POS_CHECKOUT_ENABLED && navigator.onLine === false && (
+              <button
+                type="button"
+                onClick={() => setOfflineSplitTenderEnabled(value => !value)}
+                aria-pressed={offlineSplitTenderEnabled}
+                style={{ ...buttonStyle, width: "100%", marginTop: 12, background: offlineSplitTenderEnabled ? "#eff6ff" : "#fff" }}
+              >
+                {offlineSplitTenderEnabled ? "Use single payment instead" : "Use split payment (offline)"}
+              </button>
+            )}
+            {OFFLINE_POS_CHECKOUT_ENABLED && offlineSplitTenderEnabled && navigator.onLine === false && (
+              <div style={{ border: "1px solid #bfdbfe", borderRadius: 10, padding: 12, marginTop: 8 }}>
+                <strong style={{ display: "block", fontSize: 13, marginBottom: 8 }}>Offline split payment allocations</strong>
+                {offlineSplitTenderRows.map((row, index) => (
+                  <div key={row.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) auto", gap: 7, marginBottom: 8 }}>
+                    <select
+                      aria-label={"Offline payment method " + (index + 1)}
+                      value={row.method}
+                      onChange={event => setOfflineSplitTenderRows(rows => rows.map(item => item.id === row.id ? { ...item, method: event.target.value } : item))}
+                      style={inputStyle}
+                    >
+                      {["cash", "jazzcash", "easypaisa", "bank", "card"].map(method => <option key={method} value={method}>{method === "bank" ? "Bank Transfer" : method[0].toUpperCase() + method.slice(1)}</option>)}
+                    </select>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      aria-label={"Offline allocated amount " + (index + 1)}
+                      placeholder="Amount (Rs.)"
+                      value={row.amount}
+                      onChange={event => setOfflineSplitTenderRows(rows => rows.map(item => item.id === row.id ? { ...item, amount: event.target.value } : item))}
+                      style={inputStyle}
+                    />
+                    <button type="button" aria-label="Remove offline payment allocation" disabled={offlineSplitTenderRows.length <= 1} onClick={() => setOfflineSplitTenderRows(rows => rows.filter(item => item.id !== row.id))} style={{ ...buttonStyle, padding: "7px 9px" }}>×</button>
+                  </div>
                 ))}
+                <button type="button" onClick={() => setOfflineSplitTenderRows(rows => rows.length >= 10 ? rows : [...rows, { id: globalThis.crypto?.randomUUID?.() || String(Date.now()), method: "easypaisa", amount: "" }])} disabled={offlineSplitTenderRows.length >= 10} style={buttonStyle}>+ Add payment method</button>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 650, marginTop: 12 }}>Physical cash received (Rs.)</label>
+                <input type="number" min="0" step="0.01" value={offlineSplitCashReceived} onChange={event => setOfflineSplitCashReceived(event.target.value)} style={{ ...inputStyle, marginTop: 6 }} />
+                <div role="status" style={{ marginTop: 8, fontSize: 12, color: offlineSplitTenderSummary ? "#166534" : "#b91c1c" }}>
+                  {offlineSplitTenderSummary
+                    ? "Applied: Rs. " + money(offlineSplitTenderSummary.applied) + " · Due: Rs. " + money(offlineSplitTenderSummary.remaining) + " · Cash change: Rs. " + money(offlineSplitTenderSummary.change)
+                    : "Amounts durust karein: allocations invoice total se zyada na hon aur physical cash cash allocation se kam na ho."}
+                </div>
               </div>
-            </div>
+            )}
+
+            {navigator.onLine !== false && (
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, marginTop: 12 }}>
+              <input type="checkbox" checked={splitTenderEnabled} onChange={event => {
+                const enabled = event.target.checked;
+                setSplitTenderEnabled(enabled);
+                if (enabled) {
+                  setSplitPayments([
+                    { id: "split-1", method: normalizePosPaymentMethod(paymentMethod), amount: received || "" },
+                    { id: "split-2", method: "jazzcash", amount: "" }
+                  ]);
+                  setSplitCashReceived(paymentMethod === "Cash" ? String(received || "") : "");
+                }
+              }} />
+              Split payment between multiple methods
+            </label>
+            )}
+
+            {!offlineSplitTenderEnabled && (!splitTenderEnabled ? (
+              <>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 650, marginTop: 12 }}>Payment Received (Rs.)</label>
+                <input type="number" min="0" value={received} onChange={e => setReceived(e.target.value)} style={{ ...inputStyle, marginTop: 6 }} />
+                <label style={{ display: "block", fontSize: 13, fontWeight: 650, marginTop: 12 }}>Payment Method</label>
+                <select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)} style={{ ...inputStyle, marginTop: 6 }}>
+                  <option value="Cash">Cash</option>
+                  <option value="JazzCash">JazzCash</option>
+                  <option value="Easypaisa">Easypaisa</option>
+                  <option value="Card">Card</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                </select>
+              </>
+            ) : (
+              <div style={{ display: "grid", gap: 9, marginTop: 12 }}>
+                {splitPayments.map((entry, index) => (
+                  <div key={entry.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) auto", gap: 7, alignItems: "end" }}>
+                    <label style={{ fontSize: 12, fontWeight: 650 }}>
+                      Method {index + 1}
+                      <select value={entry.method} onChange={e => setSplitPayments(old => old.map(row => row.id === entry.id ? { ...row, method: e.target.value } : row))} style={{ ...inputStyle, marginTop: 5 }}>
+                        <option value="cash">Cash</option>
+                        <option value="jazzcash">JazzCash</option>
+                        <option value="easypaisa">Easypaisa</option>
+                        <option value="bank">Bank Transfer</option>
+                        <option value="card">Card</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </label>
+                    <label style={{ fontSize: 12, fontWeight: 650 }}>
+                      Amount applied
+                      <input type="number" min="0" step="0.01" value={entry.amount} onChange={e => setSplitPayments(old => old.map(row => row.id === entry.id ? { ...row, amount: e.target.value } : row))} style={{ ...inputStyle, marginTop: 5 }} />
+                    </label>
+                    <button type="button" disabled={splitPayments.length <= 1} onClick={() => setSplitPayments(old => old.filter(row => row.id !== entry.id))} style={{ ...buttonStyle, padding: "9px 10px", color: "#b91c1c" }} aria-label={"Remove payment method " + (index + 1)}>×</button>
+                  </div>
+                ))}
+                <button type="button" onClick={() => setSplitPayments(old => [...old, { id: "split-" + Date.now(), method: "easypaisa", amount: "" }])} disabled={splitPayments.length >= 10} style={{ ...buttonStyle, justifySelf: "start" }}>+ Add payment method</button>
+                {splitCashApplied > 0 && (
+                  <label style={{ fontSize: 12, fontWeight: 650 }}>
+                    Physical cash received (Rs.)
+                    <input type="number" min="0" step="0.01" value={splitCashReceived} onChange={e => setSplitCashReceived(e.target.value)} placeholder={"Default: Rs. " + money(splitCashApplied)} style={{ ...inputStyle, marginTop: 5 }} />
+                  </label>
+                )}
+                {tenderTotals.error && <div role="alert" style={{ color: "#b91c1c", fontSize: 12 }}>{tenderTotals.error}</div>}
+              </div>
+            ))}
 
             <div style={{
               display: "grid",
@@ -1908,14 +2428,14 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             }}>
               <div className="pos-stat">
                 <span style={{ fontSize: 11, color: "#64748b" }}>Remaining Due</span>
-                <strong style={{ color: remaining > 0 ? "#b91c1c" : "#15803d" }}>
-                  Rs. {money(remaining)}
+                <strong style={{ color: displayedRemaining > 0 ? "#b91c1c" : "#15803d" }}>
+                  Rs. {money(displayedRemaining)}
                 </strong>
               </div>
               <div className="pos-stat">
                 <span style={{ fontSize: 11, color: "#64748b" }}>Change Return</span>
                 <strong style={{ color: "#15803d" }}>
-                  Rs. {money(change)}
+                  Rs. {money(displayedChange)}
                 </strong>
               </div>
             </div>
@@ -1924,7 +2444,7 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
               type="button"
               className="pos-desktop-save"
               onClick={saveSale}
-              disabled={!items.length || cloudStatus !== "ready" || savingSale}
+              disabled={!items.length || (cloudStatus !== "ready" && !(OFFLINE_POS_CHECKOUT_ENABLED && navigator.onLine === false && cloudStatus === "offline-ready")) || savingSale}
               style={{
                 width: "100%",
                 marginTop: 16,
@@ -1977,16 +2497,16 @@ function ScreenshotSales({ branchId = "", branchIsDefault = false, onCartStateCh
             <small>Total · {totalQuantity} items</small>
             <strong>Rs. {money(total)}</strong>
             <small>
-              {remaining > 0
-                ? "Due: Rs. " + money(remaining)
-                : "Change: Rs. " + money(change)}
+              {displayedRemaining > 0
+                ? "Due: Rs. " + money(displayedRemaining)
+                : "Change: Rs. " + money(displayedChange)}
             </small>
           </div>
           <button
             type="button"
             className="pos-mobile-save"
             onClick={saveSale}
-            disabled={!items.length || cloudStatus !== "ready" || savingSale}
+            disabled={!items.length || (cloudStatus !== "ready" && !(OFFLINE_POS_CHECKOUT_ENABLED && navigator.onLine === false && cloudStatus === "offline-ready")) || savingSale}
           >
             <Receipt size={18} /> {savingSale ? "Saving..." : "Save Cloud Sale"}
           </button>

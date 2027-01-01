@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getCloudBranchSales,
   getCloudBranchSalesReturns,
@@ -74,6 +74,17 @@ const escapeHtml = value =>
 
 const invoiceNumber = sale => sale?.id || "INVOICE";
 
+function isInclusiveTaxSale(sale) {
+  return Number(sale?.taxAmount || 0) > 0 &&
+    String(sale?.taxMode || "exclusive").toLowerCase() === "inclusive";
+}
+
+function invoiceTaxableBase(sale) {
+  const explicit = Number(sale?.taxableBase);
+  if (Number.isFinite(explicit)) return Math.max(0, explicit);
+  return Math.max(0, Number(sale?.total || 0) - Number(sale?.taxAmount || 0));
+}
+
 function itemAmount(item) {
   if (item.total !== undefined && item.total !== null) {
     return Number(item.total) || 0;
@@ -119,6 +130,8 @@ function invoiceHtml(sale, printSettings, business) {
   const margin = Math.max(0, Number(printSettings.margin) || 0);
   const font = Math.min(24, Math.max(7, Number(printSettings.fontSize) || 12));
   const currency = business.currency || "PKR";
+  const inclusiveTax = isInclusiveTaxSale(sale);
+  const taxAmount = Number(sale.taxAmount || 0);
 
   const rows = (sale.items || []).map(item => `
     <tr>
@@ -290,10 +303,14 @@ td small { display: block; color: #818a99; margin-top: 3px; }
   </table>
 
   <section class="totals">
-    <div class="total-row"><span>Subtotal</span><strong>${money(sale.subtotal, currency)}</strong></div>
+    <div class="total-row"><span>${inclusiveTax ? "Subtotal (tax-inclusive)" : "Subtotal"}</span><strong>${money(sale.subtotal, currency)}</strong></div>
     <div class="total-row"><span>Discount</span><strong>${money(sale.discount, currency)}</strong></div>
+    ${inclusiveTax ? `<div class="total-row"><span>Taxable Amount (after discount)</span><strong>${money(invoiceTaxableBase(sale), currency)}</strong></div>` : ""}
+    ${taxAmount > 0 ? `<div class="total-row"><span>${escapeHtml(sale.taxLabel || "Tax")} (${Number(sale.taxRate || 0).toLocaleString("en-PK", { maximumFractionDigits: 4 })}% ${escapeHtml(sale.taxMode || "exclusive")}${inclusiveTax ? ", included in total" : ""})</span><strong>${money(taxAmount, currency)}</strong></div>` : ""}
     <div class="total-row grand"><span>Grand Total</span><strong>${money(sale.total, currency)}</strong></div>
-    <div class="total-row"><span>Payment Method</span><strong>${escapeHtml(sale.paymentMethod || "Not recorded")}</strong></div>
+    ${Array.isArray(sale.paymentHistory) && sale.paymentHistory.length > 1
+      ? `<div class="total-row"><span>Payment Method</span><strong>Split payment</strong></div>${sale.paymentHistory.map(payment => `<div class="total-row"><span>${escapeHtml(String(payment.method || "other").replace(/_/g, " "))}</span><strong>${money(payment.amount, currency)}</strong></div>`).join("")}`
+      : `<div class="total-row"><span>Payment Method</span><strong>${escapeHtml(sale.paymentMethod || "Not recorded")}</strong></div>`}
     <div class="total-row"><span>Amount Received</span><strong>${money(sale.received, currency)}</strong></div>
     <div class="total-row"><span>Remaining Balance</span><strong>${money(sale.remaining, currency)}</strong></div>
     ${Number(sale.change || 0) > 0 ? `<div class="total-row"><span>Change</span><strong>${money(sale.change, currency)}</strong></div>` : ""}
@@ -321,6 +338,8 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   const [showSettings, setShowSettings] = useState(false);
   const [cloudStatus, setCloudStatus] = useState("loading");
   const [businessSettingsStatus, setBusinessSettingsStatus] = useState("loading");
+  const salesLoadSequence = useRef(0);
+  const settingsLoadSequence = useRef(0);
 
   const [settings, setSettings] = useState(() =>
     readSettings(INVOICE_SETTINGS_KEY, defaults)
@@ -331,8 +350,12 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   );
 
   const loadSales = async () => {
+    const requestId = ++salesLoadSequence.current;
     if (!branchId) {
       setSales([]);
+      setReturns([]);
+      setExchanges([]);
+      setStoreCredits([]);
       setCloudStatus("error");
       return;
     }
@@ -344,12 +367,14 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
         getCloudBranchSalesExchanges(branchId),
         getCloudBranchStoreCredits(branchId)
       ]);
+      if (requestId !== salesLoadSequence.current) return;
       setSales(Array.isArray(saved) ? saved : []);
       setReturns(Array.isArray(cloudReturns) ? cloudReturns : []);
       setExchanges(Array.isArray(cloudExchanges) ? cloudExchanges : []);
       setStoreCredits(Array.isArray(cloudCredits) ? cloudCredits : []);
       setCloudStatus("ready");
     } catch (error) {
+      if (requestId !== salesLoadSequence.current) return;
       setSales([]);
       setReturns([]);
       setExchanges([]);
@@ -360,6 +385,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
   };
 
   const loadBusinessSettings = async () => {
+    const requestId = ++settingsLoadSequence.current;
     const session = getCloudSessionContext();
     if (!session.online) {
       setBusiness(readSettings(BUSINESS_SETTINGS_KEY, businessDefaults));
@@ -370,6 +396,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     setBusinessSettingsStatus("loading");
     try {
       const saved = await getCloudBusinessSettings();
+      if (requestId !== settingsLoadSequence.current) return;
       if (!saved) {
         setBusiness(readSettings(BUSINESS_SETTINGS_KEY, businessDefaults));
         setBusinessSettingsStatus("missing");
@@ -393,6 +420,7 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
       localStorage.setItem(BUSINESS_SETTINGS_KEY, JSON.stringify(next));
       setBusinessSettingsStatus("ready");
     } catch (error) {
+      if (requestId !== settingsLoadSequence.current) return;
       console.error("Cloud business settings load failed:", error);
       setBusiness(readSettings(BUSINESS_SETTINGS_KEY, businessDefaults));
       setBusinessSettingsStatus("error");
@@ -411,6 +439,8 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
     window.addEventListener("businessSettingsUpdated", refreshSettings);
 
     return () => {
+      salesLoadSequence.current += 1;
+      settingsLoadSequence.current += 1;
       window.removeEventListener("salesUpdated", refresh);
       window.removeEventListener("storage", refresh);
       window.removeEventListener("businessSettingsUpdated", refreshSettings);
@@ -745,10 +775,19 @@ export default function Invoices({ branchId = "", branchIsDefault = false }) {
               </div>
 
               <div style={ui.previewTotals}>
-                <div><span>Subtotal</span><strong>{money(selected.subtotal, business.currency)}</strong></div>
+                <div><span>{isInclusiveTaxSale(selected) ? "Subtotal (tax-inclusive)" : "Subtotal"}</span><strong>{money(selected.subtotal, business.currency)}</strong></div>
                 <div><span>Discount</span><strong>{money(selected.discount, business.currency)}</strong></div>
+                {isInclusiveTaxSale(selected) && (
+                  <div><span>Taxable Amount (after discount)</span><strong>{money(invoiceTaxableBase(selected), business.currency)}</strong></div>
+                )}
+                {Number(selected.taxAmount || 0) > 0 && (
+                  <div><span>{selected.taxLabel || "Tax"} ({Number(selected.taxRate || 0).toLocaleString("en-PK", { maximumFractionDigits: 4 })}% {selected.taxMode || "exclusive"}{isInclusiveTaxSale(selected) ? ", included in total" : ""})</span><strong>{money(selected.taxAmount, business.currency)}</strong></div>
+                )}
                 <div style={ui.grand}><span>Grand Total</span><strong>{money(selected.total, business.currency)}</strong></div>
-                <div><span>Payment Method</span><strong>{selected.paymentMethod || "Not recorded"}</strong></div>
+                <div><span>Payment Method</span><strong>{(selected.paymentHistory || []).length > 1 ? "Split payment" : selected.paymentMethod || "Not recorded"}</strong></div>
+                {(selected.paymentHistory || []).length > 1 && (selected.paymentHistory || []).map(payment => (
+                  <div key={"payment-method-" + payment.id}><span>{String(payment.method || "other").replace(/_/g, " ").replace(/^./, value => value.toUpperCase())}</span><strong>{money(payment.amount, business.currency)}</strong></div>
+                ))}
                 <div><span>Cash / Gateway Received</span><strong>{money((selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0), business.currency)}</strong></div>
                 <div><span>Store Credit Applied</span><strong>{money(selected.storeCreditApplied || 0, business.currency)}</strong></div>
                 {Number(selected.received || 0) - (selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(selected.storeCreditApplied || 0) > 0.01 && <div><span>Earlier Received (no payment detail)</span><strong>{money(Math.max(0, Number(selected.received || 0) - (selected.paymentHistory || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - Number(selected.storeCreditApplied || 0)), business.currency)}</strong><small>Legacy invoice amount; not added to cash ledger by this audit.</small></div>}

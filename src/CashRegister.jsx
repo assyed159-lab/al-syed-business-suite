@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { csvCell } from "./csvExportUtils.js";
+import { getPakistanDateKey, getRequiredCashRegisterClosingMethods, validateCashRegisterClosing } from "./cashRegisterClosingUtils.js";
 import {
   createCashRegisterRequest,
   getCashRegisterTransactions,
@@ -45,11 +47,7 @@ export default function CashRegister({ user, branchId = "" }) {
   const [openingMethod, setOpeningMethod] = useState("cash");
   const [openingAmount, setOpeningAmount] = useState("");
   const [openingReference, setOpeningReference] = useState("");
-  const [closingDate, setClosingDate] = useState(() => {
-    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-    const part = type => parts.find(item => item.type === type)?.value || "";
-    return part("year") + "-" + part("month") + "-" + part("day");
-  });
+  const [closingDate, setClosingDate] = useState(() => getPakistanDateKey());
   const [closingCounts, setClosingCounts] = useState({ cash: "", jazzcash: "", easypaisa: "", bank: "", card: "", other: "" });
   const [closingNote, setClosingNote] = useState("");
   const [closingResult, setClosingResult] = useState(null);
@@ -66,6 +64,11 @@ export default function CashRegister({ user, branchId = "" }) {
     const requestId = ++loadSequence.current;
     setLoading(true);
     setError("");
+    // A refresh invalidates the previous snapshot immediately. If the network
+    // read fails, daily closing must stay disabled rather than reconciling
+    // against an old ledger balance from before the refresh.
+    setLedgerSummary(null);
+    setClosingHistory([]);
     try {
       const [result, summary, history] = await Promise.all([
         getCashRegisterTransactions(branchId),
@@ -84,6 +87,12 @@ export default function CashRegister({ user, branchId = "" }) {
       if (requestId === loadSequence.current) setLoading(false);
     }
   }, [branchId, isAdmin]);
+
+  // Invalidate outstanding reads when this workspace is unmounted. Branch changes
+  // remount the workspace, so late responses from the previous context are ignored.
+  useEffect(() => () => {
+    loadSequence.current += 1;
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -146,15 +155,11 @@ export default function CashRegister({ user, branchId = "" }) {
       ["Review Note", row => row.review_note || ""],
       ["Request ID", row => row.id || ""]
     ];
-    const escapeCsv = value => {
-      let text = String(value ?? "");
-      // Prevent spreadsheet formula execution from user-controlled CSV fields.
-      if (/^[\\s]*[=+@-]/.test(text)) text = "'" + text;
-      return /[",\\r\\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
-    };
+    // Use the shared, tested CSV sanitizer so leading spaces/control characters
+    // cannot hide spreadsheet formula prefixes in user-entered fields.
     const csv = [
-      columns.map(([label]) => escapeCsv(label)).join(","),
-      ...visibleRows.map(row => columns.map(([, getValue]) => escapeCsv(getValue(row))).join(","))
+      columns.map(([label]) => csvCell(label)).join(","),
+      ...visibleRows.map(row => columns.map(([, getValue]) => csvCell(getValue(row))).join(","))
     ].join("\r\n");
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -223,6 +228,17 @@ export default function CashRegister({ user, branchId = "" }) {
 
   async function submitDailyClosing(event) {
     event.preventDefault();
+    if (!isAdmin) {
+      setError("Daily closing sirf business admin save kar sakta hai.");
+      return;
+    }
+    const validationError = validateCashRegisterClosing({ closingDate, closingCounts, closingHistory, ledgerSummary });
+    if (validationError) {
+      setError(validationError);
+      setMessage("");
+      setClosingResult(null);
+      return;
+    }
     setBusy(true); setError(""); setMessage(""); setClosingResult(null);
     try {
       const result = await closeCashRegisterDay({
@@ -243,6 +259,10 @@ export default function CashRegister({ user, branchId = "" }) {
 
   async function submitOpeningBalance(event) {
     event.preventDefault();
+    if (!isAdmin) {
+      setError("Opening balance sirf business admin record kar sakta hai.");
+      return;
+    }
     setBusy(true); setError(""); setMessage("");
     try {
       await createCashOpeningBalance({
@@ -276,7 +296,7 @@ export default function CashRegister({ user, branchId = "" }) {
         <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Balances approved aur recorded ledger movements se calculate hotay hain. Cash physical drawer hai; JazzCash, Easypaisa aur Bank alag rehte hain.</p>
         {!branchId ? <p style={{ color: "#b45309" }}>Ledger balance dekhne ke liye branch select karein.</p> : !ledgerSummary ? <p style={{ color: "#64748b" }}>Ledger summary available nahi.</p> : <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
-            {["cash", "jazzcash", "easypaisa", "bank"].map(method => {
+            {["cash", "jazzcash", "easypaisa", "bank", "card", "other"].map(method => {
               const item = ledgerSummary.methods.find(entry => String(entry.payment_method).toLowerCase() === method);
               return <div key={method} style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, padding: 14 }}>
                 <small style={{ textTransform: "capitalize", color: "#475569" }}>{method === "cash" ? "Physical Cash" : method}</small>
@@ -304,8 +324,8 @@ export default function CashRegister({ user, branchId = "" }) {
           <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Sirf verified starting amount enter karein. Har branch aur payment method ka opening balance aik martaba record ho sakta hai.</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
             <label>Account / Method<select value={openingMethod} onChange={e => setOpeningMethod(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}><option value="cash">Physical Cash</option><option value="jazzcash">JazzCash</option><option value="easypaisa">Easypaisa</option><option value="bank">Bank</option><option value="card">Card</option><option value="other">Other</option></select></label>
-            <label>Verified Opening Amount (PKR)<input type="number" min="0.01" step="0.01" required value={openingAmount} onChange={e => setOpeningAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter counted amount" /></label>
-            <label>Reference / Note (optional)<input value={openingReference} onChange={e => setOpeningReference(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. counted drawer / bank statement" /></label>
+            <label>Verified Opening Amount (PKR)<input type="number" min="0.01" max="999999999999" step="0.01" required value={openingAmount} onChange={e => setOpeningAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter counted amount" /></label>
+            <label>Reference / Note (optional)<input maxLength={160} value={openingReference} onChange={e => setOpeningReference(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. counted drawer / bank statement" /></label>
           </div>
           <button disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Record Opening Balance"}</button>
           {!branchId && <p style={{ color: "#b45309", marginBottom: 0 }}>Pehle branch select karein.</p>}
@@ -318,18 +338,19 @@ export default function CashRegister({ user, branchId = "" }) {
           <h3 style={{ margin: "0 0 6px" }}>Daily Closing & Variance</h3>
           <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Har account ka actual counted balance enter karein. System balance ledger se compare hoga; closing report ledger mein koi cash movement add nahi karti.</p>
           <form onSubmit={submitDailyClosing}>
-            <label>Closing Date<input type="date" required value={closingDate} onChange={e => setClosingDate(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6, maxWidth: 240 }} /></label>
+            <label>Closing Date<input type="date" required max={getPakistanDateKey()} value={closingDate} onChange={e => setClosingDate(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6, maxWidth: 240 }} /></label>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12, marginTop: 12 }}>
               {["cash", "jazzcash", "easypaisa", "bank", "card", "other"].map(method => (
                 <label key={method} style={{ textTransform: "capitalize" }}>{method === "cash" ? "Physical Cash Count" : method + " Count"}
-                  <input type="number" min="0" step="0.01" value={closingCounts[method]} onChange={e => setClosingCounts(old => ({ ...old, [method]: e.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Actual counted amount" />
+                  <input type="number" min="0" step="0.01" required={getRequiredCashRegisterClosingMethods(ledgerSummary).includes(method)} value={closingCounts[method]} onChange={e => setClosingCounts(old => ({ ...old, [method]: e.target.value }))} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Actual counted amount" />
                 </label>
               ))}
             </div>
             <label style={{ display: "block", marginTop: 12 }}>Closing Note (optional)
-              <input value={closingNote} onChange={e => setClosingNote(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Short closing note / explanation" />
+              <input maxLength={1000} value={closingNote} onChange={e => setClosingNote(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Short closing note / explanation" />
             </label>
-            <button type="submit" disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Save Daily Closing"}</button>
+            <button type="submit" disabled={busy || user?.offline || !branchId || !ledgerSummary} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId || !ledgerSummary ? .55 : 1 }}>{busy ? "Please wait..." : "Save Daily Closing"}</button>
+            {!ledgerSummary && branchId && <p role="status" style={{ color: "#b45309", marginBottom: 0 }}>Ledger balances load hone ke baad hi daily closing save ho sakti hai. Refresh karein.</p>}
             {!branchId && <p style={{ color: "#b45309", marginBottom: 0 }}>Pehle branch select karein.</p>}
           </form>
           {closingResult && <div style={{ marginTop: 16, borderTop: "1px solid #e2e8f0", paddingTop: 14 }}>
@@ -390,9 +411,9 @@ export default function CashRegister({ user, branchId = "" }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           
           <label>Type<select value={type} onChange={e => setType(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}>{canRequestCashOut && <option value="cash_out">Cash Out</option>}{canRequestCashIn && <option value="cash_in">Cash In</option>}</select></label>
-          <label>Amount (PKR)<input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter amount" /></label>
-          <label>Reason<input required value={reason} onChange={e => setReason(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. Shop expense / opening cash" /></label>
-          <label>Notes (optional)<input value={notes} onChange={e => setNotes(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Additional details" /></label>
+          <label>Amount (PKR)<input type="number" min="0.01" max="999999999999" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter amount" /></label>
+          <label>Reason<input required maxLength={200} value={reason} onChange={e => setReason(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. Shop expense / opening cash" /></label>
+          <label>Notes (optional)<input maxLength={1000} value={notes} onChange={e => setNotes(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Additional details" /></label>
         </div>
         <button disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Submit Request"}</button>
         {user?.offline && <p style={{ color: "#b45309", marginBottom: 0 }}>Offline mode mein cash request submit nahi ho sakti. Internet reconnect karein.</p>}
@@ -424,7 +445,7 @@ export default function CashRegister({ user, branchId = "" }) {
               {row.review_note && <p style={{ marginBottom: 0, color: "#64748b" }}>Admin note: {row.review_note}</p>}
               {(canApprove || canReject) && row.status === "pending" && (
                 <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: "minmax(180px,1fr) auto auto", gap: 8 }}>
-                  <input value={reviewNotes[row.id] || ""} onChange={e => setReviewNotes(v => ({ ...v, [row.id]: e.target.value }))} style={fieldStyle} placeholder="Review note (optional)" />
+                  <input maxLength={1000} value={reviewNotes[row.id] || ""} onChange={e => setReviewNotes(v => ({ ...v, [row.id]: e.target.value }))} style={fieldStyle} placeholder="Review note (optional)" />
                   {canApprove && <button disabled={busy} onClick={() => review(row, "approved")} style={{ ...buttonStyle, background: "#047857" }}>Approve</button>}
                   {canReject && <button disabled={busy} onClick={() => review(row, "rejected")} style={{ ...buttonStyle, background: "#b91c1c" }}>Reject</button>}
                 </div>

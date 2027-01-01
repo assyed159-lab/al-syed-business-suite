@@ -85,7 +85,7 @@ function snapshotKey(businessId, branchId, userId) {
   return businessId + ":" + branchId + ":" + userId;
 }
 
-export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, products, customers = [], cachedAt = new Date().toISOString() }) {
+export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, products, customers = [], posTaxSettings = null, cachedAt = new Date().toISOString() }) {
   const key = snapshotKey(businessId, branchId, userId);
   if (!Array.isArray(products) || !Array.isArray(customers) || !Number.isFinite(Date.parse(cachedAt))) {
     throw new Error("Offline inventory/customer snapshot durust nahi.");
@@ -93,7 +93,8 @@ export async function saveOfflineBranchSnapshot({ businessId, branchId, userId, 
   const record = {
     key, businessId, branchId, userId, cachedAt,
     products: structuredClone(products),
-    customers: structuredClone(customers)
+    customers: structuredClone(customers),
+    posTaxSettings: posTaxSettings ? structuredClone(posTaxSettings) : null
   };
   await runTransaction([SNAPSHOTS], "readwrite", tx => tx.objectStore(SNAPSHOTS).put(record));
   return { key, cachedAt, productCount: products.length, customerCount: customers.length };
@@ -141,6 +142,17 @@ export async function updateOfflineSaleStatus({ id, businessId, branchId, userId
     request.onsuccess = () => {
       const current = request.result;
       if (!current || current.businessId !== businessId || current.branchId !== branchId || current.userId !== userId) {
+        tx.abort();
+        return;
+      }
+      // A confirmed cloud sale is terminal. Reopening it in the outbox could
+      // create a second sale after a later replay. Conflicts require explicit
+      // human review and are never automatically transitioned by this API.
+      const allowedTransitions = {
+        pending: ["syncing"],
+        syncing: ["syncing", "pending", "conflict", "synced"]
+      };
+      if (!(allowedTransitions[current.status] || []).includes(update.status)) {
         tx.abort();
         return;
       }
