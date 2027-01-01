@@ -13,6 +13,11 @@ create table auth.users (
   email_confirmed_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+-- Platform-admin authorization helpers provided by Supabase Auth.
+create or replace function auth.jwt()
+returns jsonb language sql stable
+as $auth$ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $auth$;
 insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at)
 values ('40000000-0000-4000-8000-000000000002','fixture.staff@example.com','{}',now());
 
