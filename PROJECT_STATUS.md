@@ -2226,3 +2226,8 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The exact-head matrix includes owner registration/trial PostgreSQL, Platform Admin Edge Function checks, subscription UI, build + Node regression suite (including staff invitation parser/password setup tests), inventory permissions, financial RLS, support tickets, cloud stock transfer/backup and voucher expiry.
 - Latest PR head at this checkpoint: `f90418f7875ba64d2cb95fffc64ee4d03dfe1b79` (documentation-only checkpoint follows tested application code). PR #266 remains Draft/unmerged.
 - Invitation email delivery and redirect allowlist are not verified against live Supabase Auth. Staff password setup code is candidate-only until the protected release sequence, trusted Platform Admin bootstrap, device secret and ordered migrations are owner-approved. No production Auth users, invitations, device licenses, Edge Functions, migrations, secrets, payment/subscription data or paid services changed.
+
+## Staff invitation owner setup runbook — 2027-01-01
+
+- Added `supabase/docs/STAFF_INVITATION_SETUP.md` to document the owner-controlled Auth Site URL / redirect allowlist, `STAFF_INVITE_REDIRECT_URL`, free existing email-delivery verification, least-privilege invitation steps and required real staff acceptance checks.
+- Documentation only. It does not change Supabase Auth settings, Edge Function secrets, email delivery, users, invitations, branch memberships or production data. No paid provider or service was enabled.
