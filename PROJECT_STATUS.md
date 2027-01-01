@@ -2661,7 +2661,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - Owner has now explicitly approved proceeding with the previously specified coordinated production rollout.
 - Fresh production preflight: project `aislofgcolnmkredddab` is `ACTIVE_HEALTHY` on PostgreSQL 17.12; migration history contains 51 entries and still ends at `20261224104622`; only `business-agent` and `invite-branch-staff` are deployed (both `verify_jwt=true`); no Supabase development branches exist.
-- Current GitHub branch and PR #271 head both match `4eee3e4f9cd9ec7043dbfe933b49261020f10937`; PR is still Draft, unmerged and mergeable.
+- At that checkpoint, GitHub branch and PR #271 head matched `4eee3e4f9cd9ec7043dbfe933b49261020f10937`; see the latest continuation entry below for the current head.
 - **Production write gate remains closed pending a verified restorable backup.** Supabase's current backup documentation states scheduled daily backups are automatic for Pro/Team/Enterprise, while Free projects must export and retain their own off-site backups. The connected project metadata does not expose an available restore point; this session has no database-dump/restore capability. No verified full backup was available at preflight.
 - Added mandatory zero-cost backup instructions to `supabase/docs/CONTROLLED_RELEASE_RUNBOOK.md`: local Supabase CLI exports for roles, schema and data; secure handling of Auth data; documented exclusions (migration history, Vault and some custom auth/storage schema changes); require a disposable local restore verification. No paid Supabase branch/project may be created.
 - Supabase documentation and changelog reviewed. No relevant recent database breaking change was found for this release's extensions/functions; CLI v3 changed hosted-command confirmation/default behaviour, so any future local CLI backup process must use current CLI documentation and explicit remote target handling.
@@ -2684,3 +2684,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Read-only review of the four platform admin functions confirms each validates the caller with Supabase Auth `getUser`, checks trusted `app_metadata.platform_admin` via shared guard, and performs privileged operations through server-side service-role calls / guarded database RPCs. No function was deployed.
 - Latest production baseline remains unchanged: 51 migrations through `20261224104622`; two existing Edge Functions only. No production writes, secrets, Auth configuration, paid resources, or app deployment were performed.
 - Remaining blocker unchanged: owner-controlled verified backup/restore plus Auth URL/email and server-only secrets configuration. Keep PR Draft until the coordinated rollout prerequisites are met.
+
+
+## Backup runbook correction and usability checkpoint — 2027-01-01
+
+- Checked the current official Supabase CLI reference. It explicitly says `supabase db dump` excludes Supabase-managed `auth`, `storage` and extension-created schemas. Corrected the runbook so the three Postgres exports are not misrepresented as including Auth identities/MFA/refresh tokens or Storage objects/buckets. Auth and Storage recovery are now explicit separate unresolved gates; if no supported recovery path is verified, production rollout must remain paused. Source: https://supabase.com/docs/reference/cli/supabase-config
+- Added masked-input Windows PowerShell commands for the database URL, plus explicit CLI target confirmation and environment-variable cleanup. No credentials were requested or handled in this chat.
+- No production backup was created and no production write was performed. These documentation corrections do not satisfy the backup gate.
