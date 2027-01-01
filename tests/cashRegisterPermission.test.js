@@ -57,6 +57,12 @@ test("opening balance and daily closing handlers fail closed for non-admin calle
   assert.match(cash, /async function submitDailyClosing\(event\)\s*\{\s*event\.preventDefault\(\);\s*if \(!isAdmin\)/);
 });
 
+test("Cash Register clears stale ledger balances before every refresh", async () => {
+  const cash = await source("../src/CashRegister.jsx");
+  assert.match(cash, /setLoading\(true\);\s*setError\(""\);\s*\/\/ A refresh invalidates the previous snapshot immediately[\s\S]*?setLedgerSummary\(null\);\s*setClosingHistory\(\[\]\);\s*try \{/);
+  assert.match(cash, /disabled=\{busy \|\| user\?\.offline \|\| !branchId \|\| !ledgerSummary\}/);
+});
+
 test("Cash Register invalidates outstanding reads when the workspace unmounts", async () => {
   const cash = await source("../src/CashRegister.jsx");
   assert.match(cash, /useEffect\(\(\) => \(\) => \{\s*loadSequence\.current \+= 1;\s*\}, \[\]\);/);
