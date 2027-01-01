@@ -2203,3 +2203,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - GitHub Actions at this exact head: **13/13 completed successfully**, including owner registration/trial PostgreSQL, Platform Admin Edge Function, subscription-status UI, build, offline POS reconciliation and shared regression workflows.
 - The current head includes the `getCurrentUserId()` payment-approval fix and its regression test; these checks now cover that exact head.
 - This is isolated candidate verification, not production rollout. The project-owner platform-admin claim, `DEVICE_TOKEN_SECRET`, ordered migration reconciliation and live Auth/Edge/real-shop acceptance remain outstanding. No production schema/Auth/secrets/payment/subscription/device state or paid resources changed.
+
+
+## Platform Admin current-head verification — 2026-12-31
+
+- Current PR #266 head `b6ff0fb011c3cea5ebe6e157bc1ae2ef8da8779e`: **13/13 GitHub Actions checks completed successfully; 0 failures; 0 pending**.
+- This exact head includes the payment-approval current-user lookup fix and its regression test, owner registration/trial and subscription controls, guarded Platform Admin Edge Functions, shop suspension/reactivation, device licensing/session-token work and associated PostgreSQL authorization/entitlement checks.
+- PR #266 remains Draft/open/unmerged. Trusted first Platform Admin `app_metadata` claim and server-only `DEVICE_TOKEN_SECRET` remain owner-controlled setup gates. Candidate migrations and Edge Functions are not deployed; live Auth invite/confirmation, payment evidence/refund and real commercial entitlement acceptance remain outstanding.
+- No production schema/Auth/users/subscriptions/payments/device records, secrets, Edge Functions or paid resources were changed. Shop-ready is not declared.
