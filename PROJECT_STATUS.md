@@ -2523,3 +2523,8 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - UI commit: `ed1ae61cb796ecf9ee1ad583884bcd64e4e50633`; focused regression test commit: `cf11ed0bb51f8acb03397e0e2d94f20b3e5a8070`.
 - Current PR #269 head: `c189a2d8d73149fe1d8e6b1a7cfbb12f9e604df4`. Its exact-head workflow set completed **16/16 PASS**, zero failures and zero pending. Includes the invitation password setup test, staff permissions regression, build, PostgreSQL checks, and browser acceptance.
 - PR #269 remains Draft/unmerged. Staff invite email delivery/redirect allowlist and actual staff login/branch access still need owner-controlled Supabase configuration and real account acceptance. No production changes or paid services.
+
+## Staff invitation owner setup runbook — 2027-01-01
+
+- Added `supabase/docs/STAFF_INVITATION_SETUP.md` to document the owner-controlled Auth Site URL / redirect allowlist, `STAFF_INVITE_REDIRECT_URL`, free existing email-delivery verification, least-privilege invitation steps and required real staff acceptance checks.
+- Documentation only. It does not change Supabase Auth settings, Edge Function secrets, email delivery, users, invitations, branch memberships or production data. No paid provider or service was enabled.
