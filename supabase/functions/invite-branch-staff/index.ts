@@ -48,6 +48,40 @@ Deno.serve(async (req: Request) => {
   if (!authorization.startsWith("Bearer ")) return json(401, { error: "Sign in required." }, origin);
   const token = authorization.slice(7);
 
+  // Bound the actual UTF-8 request body before JSON parsing. Content-Length is
+  // only an early rejection hint; streamed bytes remain authoritative.
+  const maxBodyBytes = 16 * 1024;
+  const declaredLength = Number(req.headers.get("Content-Length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBodyBytes) {
+    return json(413, { error: "Request body is too large." }, origin);
+  }
+  if (!req.body) return json(400, { error: "Invalid JSON request." }, origin);
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBodyBytes) {
+        await reader.cancel();
+        return json(413, { error: "Request body is too large." }, origin);
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return json(400, { error: "Request body could not be read." }, origin);
+  }
+
+  const bodyBytes = new Uint8Array(totalBytes);
+  let bodyOffset = 0;
+  for (const chunk of chunks) {
+    bodyBytes.set(chunk, bodyOffset);
+    bodyOffset += chunk.byteLength;
+  }
+
   let input: {
     email?: string;
     businessId?: string;
@@ -56,7 +90,7 @@ Deno.serve(async (req: Request) => {
     permissions?: Record<string, unknown>;
   };
   try {
-    input = await req.json();
+    input = JSON.parse(new TextDecoder().decode(bodyBytes));
   } catch {
     return json(400, { error: "Invalid JSON request." }, origin);
   }
