@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { csvCell } from "./csvExportUtils.js";
-import { getRequiredCashRegisterClosingMethods, validateCashRegisterClosing } from "./cashRegisterClosingUtils.js";
+import { getPakistanDateKey, getRequiredCashRegisterClosingMethods, validateCashRegisterClosing } from "./cashRegisterClosingUtils.js";
 import {
   createCashRegisterRequest,
   getCashRegisterTransactions,
@@ -47,11 +47,7 @@ export default function CashRegister({ user, branchId = "" }) {
   const [openingMethod, setOpeningMethod] = useState("cash");
   const [openingAmount, setOpeningAmount] = useState("");
   const [openingReference, setOpeningReference] = useState("");
-  const [closingDate, setClosingDate] = useState(() => {
-    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-    const part = type => parts.find(item => item.type === type)?.value || "";
-    return part("year") + "-" + part("month") + "-" + part("day");
-  });
+  const [closingDate, setClosingDate] = useState(() => getPakistanDateKey());
   const [closingCounts, setClosingCounts] = useState({ cash: "", jazzcash: "", easypaisa: "", bank: "", card: "", other: "" });
   const [closingNote, setClosingNote] = useState("");
   const [closingResult, setClosingResult] = useState(null);
@@ -337,7 +333,7 @@ export default function CashRegister({ user, branchId = "" }) {
           <h3 style={{ margin: "0 0 6px" }}>Daily Closing & Variance</h3>
           <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Har account ka actual counted balance enter karein. System balance ledger se compare hoga; closing report ledger mein koi cash movement add nahi karti.</p>
           <form onSubmit={submitDailyClosing}>
-            <label>Closing Date<input type="date" required value={closingDate} onChange={e => setClosingDate(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6, maxWidth: 240 }} /></label>
+            <label>Closing Date<input type="date" required max={getPakistanDateKey()} value={closingDate} onChange={e => setClosingDate(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6, maxWidth: 240 }} /></label>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12, marginTop: 12 }}>
               {["cash", "jazzcash", "easypaisa", "bank", "card", "other"].map(method => (
                 <label key={method} style={{ textTransform: "capitalize" }}>{method === "cash" ? "Physical Cash Count" : method + " Count"}
