@@ -1,5 +1,11 @@
 const CASH_REGISTER_PAYMENT_METHODS = ["cash", "jazzcash", "easypaisa", "bank", "card", "other"];
 
+export function getPakistanDateKey(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const part = type => parts.find(item => item.type === type)?.value || "";
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+
 export function getRequiredCashRegisterClosingMethods(ledgerSummary) {
   const required = new Set(["cash"]);
   for (const item of Array.isArray(ledgerSummary?.methods) ? ledgerSummary.methods : []) {
@@ -13,6 +19,7 @@ export function getRequiredCashRegisterClosingMethods(ledgerSummary) {
 
 export function validateCashRegisterClosing({ closingDate, closingCounts, closingHistory, ledgerSummary }) {
   if (!closingDate) return "Closing date select karein.";
+  if (closingDate > getPakistanDateKey()) return "Future date ki closing nahi ho sakti.";
 
   if ((Array.isArray(closingHistory) ? closingHistory : []).some(record => record?.closing_date === closingDate)) {
     return "Is date ki daily closing pehle se save hai. Duplicate closing nahi ho sakti.";
