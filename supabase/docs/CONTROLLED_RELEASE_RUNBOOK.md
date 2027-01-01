@@ -1,6 +1,6 @@
 # Controlled production release runbook
 
-**Status: preparation only. No production release has been authorized or performed.**
+**Status: owner-approved coordinated release; execution is blocked only by the mandatory verified-backup and owner-controlled Supabase configuration gates below. No production release has yet been performed.**
 
 This runbook coordinates the combined owner-registration, Platform Admin, subscription, device-licensing, POS and staff-permission candidate stack. Do not execute production steps until the owner explicitly approves the protected rollout.
 
@@ -64,7 +64,7 @@ The redirect URL must exactly match an entry in the Supabase Auth Redirect URLs 
 
 ## Protected rollout sequence
 
-Only after explicit owner approval and a verified backup/recovery plan:
+Only after the verified backup/recovery plan and all required owner-controlled Supabase configuration are complete:
 
 1. Freeze the release candidate and record the exact PR head. Confirm the production migration history has not changed since preflight.
 2. Apply the 15 candidate migrations in timestamp order as one coordinated release. Do not cherry-pick or partially apply the stack:
@@ -110,6 +110,6 @@ Only after explicit owner approval and a verified backup/recovery plan:
 
 Stop before any production write if the migration history differs from the verified baseline, a migration or function fails, a secret/configuration is unavailable, a paid service or upgrade is required, the backup/recovery plan is not verified, or a security/financial/stock assertion fails. Do not improvise a partial rollout. Record the exact failure and return to isolated testing.
 
-## Current owner approval boundary
+## Current owner approval and execution boundary
 
-Repository tests and documentation do not authorize production writes. The current PR remains Draft/unmerged; no candidate migrations, candidate Edge Functions, Auth settings, secrets, payment/subscription/stock/financial data or paid services have been changed.
+The owner explicitly approved the coordinated production rollout on 2027-01-01. That approval is recorded in `PROJECT_STATUS.md` and PR #271. The PR remains Draft/unmerged while the mandatory backup/recovery gate and owner-controlled Auth/secrets configuration are completed. Do not apply any candidate migration or deploy candidate functions until those prerequisites are verified. No candidate migrations, candidate Edge Functions, Auth settings, secrets, payment/subscription/stock/financial data or paid services have been changed.
