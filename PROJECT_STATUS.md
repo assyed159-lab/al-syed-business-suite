@@ -2258,3 +2258,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Isolated a malformed anonymous PL/pgSQL block delimiter in `supabase/tests/business_device_session_tokens.test.sql`: the block opened with `do $` and closed with `end $;` instead of a valid `$$` delimiter. Corrected only that test syntax; no production migration or application runtime code was changed by this fix.
 - Test-only correction commit: `a6dd7d2510dc143489171f496aa964176d8a7788`. Exact-head CI has not yet been observed for this commit; do not count the PostgreSQL test as passing until the new run completes.
 - PR #266 remains Draft/unmerged. PR #269 remains separately Draft; device-token client integration still needs a compatible shared integration head and end-to-end owner/staff login + POS/inventory write acceptance. No production schema, Auth, shop data, Edge Function, secrets, device records, payments or paid services were changed.
+
+
+## Device-token PostgreSQL test delimiter follow-up — 2027-01-01
+
+- The first syntax-correction commit did not alter the malformed delimiter because the replacement string collapsed the dollar pair; the exact-head rerun correctly remained failed at line 66 with `syntax error at or near "$"`.
+- Applied the actual literal delimiter correction (`do $$` / `end $$;`) to `supabase/tests/business_device_session_tokens.test.sql`.
+- Actual corrected test commit: `a876b427ed166d0c9dd8a069841820e5e0f12bd0`. Exact-head CI is now required; no pass is claimed until the workflow completes. Previous `a6dd7d2510dc143489171f496aa964176d8a7788` was a no-op for this file and must not be treated as the correction.
