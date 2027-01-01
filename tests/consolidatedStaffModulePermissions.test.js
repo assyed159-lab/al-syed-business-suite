@@ -80,6 +80,18 @@ test("staff invitation accepts all supported module grants as literal booleans",
   assert.match(invitation, /reportsActions/);
 });
 
+test("failed staff provisioning revokes the newly invited Auth identity", () => {
+  const assignmentFailure = invitation.indexOf("if (assignmentError || assignment?.success !== true)");
+  const deleteUser = invitation.indexOf("adminClient.auth.admin.deleteUser(invited.user.id)", assignmentFailure);
+  const failureResponse = invitation.indexOf("return json(500", assignmentFailure);
+  assert.ok(assignmentFailure >= 0, "assignment failure branch must exist");
+  assert.ok(deleteUser > assignmentFailure, "failed assignment must revoke the new invitation identity");
+  assert.ok(failureResponse > deleteUser, "cleanup must be attempted before reporting failure");
+  assert.match(invitation, /pending invitation could not be revoked/);
+  assert.match(invitation, /pending invitation was revoked/);
+  assert.doesNotMatch(invitation.slice(assignmentFailure, invitation.indexOf("return json(200", assignmentFailure)), /invitedUserId/);
+});
+
 test("Staff Management can edit existing branch assignments without re-inviting staff", () => {
   assert.match(staffUi, /editingAssignmentUserId/);
   assert.match(staffUi, /function editCloudAssignment\(item\)/);
