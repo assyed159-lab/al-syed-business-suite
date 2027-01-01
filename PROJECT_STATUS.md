@@ -2562,3 +2562,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Strengthened the synthetic staff POS browser test: it now captures the `x-client-info` header on the actual `rpc/commit_pos_sale` request and requires the enrolled device token to be present on the sale write, not merely on the earlier branch read.
 - Change commit: `9ca8ff71ec2157118d26d8716393b72d71d6279e`. The previous CI run on `4a846ca1f9434afbc7820fb39f1b9f147fc29d98` was still queued/in progress when inspected; the new exact-head workflow run must complete before counting this assertion as passed.
 - This is synthetic mocked-browser verification only. It does not replace live authenticated shop testing or production migration approval.
+
+## Inventory device-token write-path browser acceptance — 2027-01-01
+
+- Added a synthetic staff Inventory Management browser flow that creates a product and asserts the enrolled device token is present on the actual `rpc/save_inventory_product` request header. The test also verifies business/branch/category IDs, item name/code, purchase/sale prices, minimum-stock level and opening quantity in the RPC payload.
+- The first exact-head run (`4e71cde730b75e071e2bce540f63f717e256c91a`) exposed a test-fixture syntax error: a scripted insertion wrote literal `\\n` characters into the JavaScript source. This was a test-code defect, not an application/runtime defect. It was corrected in `2d7554ce6f04270afe28c969e42c7d1642ff01e7`.
+- On the first run, build and the non-browser workflows passed except Cloud Stock Transfer was still running; browser acceptance failed at JavaScript parsing before any browser test executed. The corrected exact head is now running a fresh complete workflow set. Do not count the new inventory write assertion as passed until its desktop/mobile browser workflow completes.
+- PR #269 remains Draft/unmerged. No production database, Auth/RLS, Edge Function, financial/stock data, offline checkout flag, secret, subscription/payment state or paid service changed. Offline checkout remains default-off; real shop acceptance is still required.
