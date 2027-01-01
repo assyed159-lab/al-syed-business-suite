@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getRequiredCashRegisterClosingMethods, validateCashRegisterClosing } from "../src/cashRegisterClosingUtils.js";
+import { getPakistanDateKey, getRequiredCashRegisterClosingMethods, validateCashRegisterClosing } from "../src/cashRegisterClosingUtils.js";
 
 const base = {
   closingDate: "2026-12-31",
@@ -38,4 +38,18 @@ test("daily closing rejects negative, non-finite and excessive counted amounts",
 
 test("daily closing requires a date", () => {
   assert.match(validateCashRegisterClosing({ ...base, closingDate: "" }), /date/i);
+});
+
+
+test("Pakistan business date helper uses Asia/Karachi calendar date", () => {
+  assert.equal(getPakistanDateKey(new Date("2026-12-31T20:30:00.000Z")), "2027-01-01");
+});
+
+test("daily closing rejects a future Pakistan business date before RPC submission", () => {
+  const tomorrow = (() => {
+    const [year, month, day] = getPakistanDateKey().split("-").map(Number);
+    const next = new Date(Date.UTC(year, month - 1, day + 1));
+    return next.toISOString().slice(0, 10);
+  })();
+  assert.match(validateCashRegisterClosing({ ...base, closingDate: tomorrow }), /future date/i);
 });
