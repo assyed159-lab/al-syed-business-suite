@@ -212,7 +212,7 @@ export default function UserManagement({ branches = [], selectedBranchId = "" })
         </div>
 
         <label style={{ display: "block", marginBottom: 6 }}>Branch</label>
-        <select value={cloudBranchId} onChange={event => setCloudBranchId(event.target.value)} style={{ ...inputStyle, marginBottom: 14 }}>
+        <select value={cloudBranchId} onChange={event => setCloudBranchId(event.target.value)} disabled={cloudLoading || Boolean(editingAssignmentUserId)} style={{ ...inputStyle, marginBottom: 14 }}>
           <option value="">Select branch</option>
           {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
         </select>
