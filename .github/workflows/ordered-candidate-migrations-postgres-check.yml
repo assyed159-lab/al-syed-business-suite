@@ -145,6 +145,9 @@ jobs:
       - name: Verify existing-owner provisioning and payment gate
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/platform_provision_existing_owner_shop.test.sql
 
+      - name: Seed partial branch staff permissions for final hardening test
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/seed_staff_partial_permissions_fixture.sql
+
       - name: Apply staff price and discount default-deny hardening
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261231120000_staff_price_discount_default_deny.sql
       - name: Verify partial nested staff permissions
