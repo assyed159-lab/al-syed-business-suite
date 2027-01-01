@@ -179,7 +179,11 @@ async function mockStaffLogin(page, { activeBranch = true, withPosFixture = fals
         is_active: true,
         created_at: "2026-01-01T00:00:00Z"
       }];
-    } else if (path.endsWith("/rpc/save_inventory_product")) {\n      captured.deviceTokenSeenOnInventoryWrite = String(request.headers()["x-client-info"] || "").includes(`device-token=${deviceToken}`);\n      captured.inventoryProductPayload = request.postDataJSON();\n      result = { success: true, product: { id: captured.inventoryProductPayload?.p_product_id } };\n    } else if (withPosFixture && path.endsWith("/rpc/commit_pos_sale")) {
+    } else if (path.endsWith("/rpc/save_inventory_product")) {
+      captured.deviceTokenSeenOnInventoryWrite = String(request.headers()["x-client-info"] || "").includes(`device-token=${deviceToken}`);
+      captured.inventoryProductPayload = request.postDataJSON();
+      result = { success: true, product: { id: captured.inventoryProductPayload?.p_product_id } };
+    } else if (withPosFixture && path.endsWith("/rpc/commit_pos_sale")) {
       const body = request.postDataJSON();
       captured.deviceTokenSeenOnSaleWrite = String(request.headers()["x-client-info"] || "").includes(`device-token=${deviceToken}`);
       captured.salePayload = body?.p_payload || null;
