@@ -1,3 +1,4 @@
+import { parseSupabaseAuthRedirect } from "./authRedirectUtils.js";
 import { normalizeBranchPermissions } from "./permissionUtils.js";
 import { validateCloudTransactionInput } from "./cloudTransactionUtils.js";
 import { resolveAuthorizedMembership } from "./membershipUtils.js";
@@ -385,6 +386,58 @@ async function completeSession(auth) {
   localStorage.removeItem(LEGACY_SESSION_KEY);
   localStorage.removeItem("alsyed_suite_users");
 
+  return session;
+}
+
+function clearSupabaseAuthRedirectHash() {
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+}
+
+let authRedirectInFlight = null;
+
+export function consumeSupabaseAuthRedirect() {
+  if (!authRedirectInFlight) {
+    authRedirectInFlight = (async () => {
+      const parsed = parseSupabaseAuthRedirect(window.location.hash);
+      if (!parsed) return null;
+      if (parsed.error) {
+        clearSupabaseAuthRedirectHash();
+        throw new Error(parsed.error);
+      }
+      const authUser = await request("/auth/v1/user", { method: "GET" }, parsed.accessToken);
+      const auth = {
+        access_token: parsed.accessToken,
+        refresh_token: parsed.refreshToken,
+        expires_in: parsed.expiresIn,
+        token_type: parsed.tokenType,
+        user: authUser
+      };
+      if (parsed.type === "invite" || parsed.type === "recovery") {
+        // Do not persist an invitation/recovery session until the user chooses a password.
+        return { type: parsed.type, auth };
+      }
+      const session = await completeSession(auth);
+      clearSupabaseAuthRedirectHash();
+      return { type: parsed.type, session };
+    })().finally(() => { authRedirectInFlight = null; });
+  }
+  return authRedirectInFlight;
+}
+
+export async function setCurrentUserPassword(password, auth) {
+  const cleanPassword = String(password || "");
+  if (cleanPassword.length < 8 || cleanPassword.length > 128) {
+    throw new Error("Password 8 se 128 characters ke darmiyan hona chahiye.");
+  }
+  if (!auth?.access_token || !auth?.refresh_token || !auth?.user?.id) {
+    throw new Error("Invitation session expire ho gayi. Email invitation dobara open karein.");
+  }
+  await request("/auth/v1/user", {
+    method: "PUT",
+    body: JSON.stringify({ password: cleanPassword })
+  }, auth.access_token);
+  const session = await completeSession(auth);
+  clearSupabaseAuthRedirectHash();
   return session;
 }
 
