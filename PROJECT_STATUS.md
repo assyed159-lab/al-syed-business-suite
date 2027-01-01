@@ -2492,3 +2492,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added regression coverage for the cleanup ordering and both failure messages.
 - Latest application/test head: `dd165cecd6e4e75d51c429ffa962139a529f57e4`. Exact-head GitHub Actions matrix: 17 checks created; all were queued/in progress at this checkpoint, with no failures or completed results yet. This is pending, not a pass.
 - Documentation checkpoint is being updated separately. No production Edge Function, Auth user, staff membership, permissions, migration, secrets, financial/stock data or paid service changed. PR #269 remains Draft/unmerged; owner-approved production rollout and authenticated shop acceptance remain outstanding.
+
+## Staff access hardening exact-head verification — 2027-01-01
+
+- Exact application/test head `dd165cecd6e4e75d51c429ffa962139a529f57e4`: **17/17 GitHub Actions checks PASS, 0 failures, 0 pending**.
+- The exact-head matrix includes Node tests + production build, staff invitation Deno check (including orphan-invitation rollback), PostgreSQL permission/inventory/POS/offline/financial/RLS checks, and desktop + Pixel 7 mobile Chromium browser acceptance.
+- Latest PR head at this documentation checkpoint: `e061c0df460e58c76ca7a083a7ba3450f0a627f1` (documentation-only status commit follows tested application head). PR #269 remains Draft/unmerged.
+- Browser scope remains the application/login shell and Contact Us/PWA/viewport smoke checks; it does not prove authenticated staff POS, real sales/returns, cash closing, offline recovery, or real-shop acceptance. No production migrations, Edge Functions, Auth users, staff memberships, financial/stock data, secrets or paid services changed. Offline checkout remains default-off.
