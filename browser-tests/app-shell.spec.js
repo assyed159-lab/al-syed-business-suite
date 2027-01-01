@@ -62,7 +62,7 @@ const staffUserId = "73000000-0000-4000-8000-000000000001";
 async function mockStaffLogin(page, { activeBranch = true, withPosFixture = false } = {}) {
   let saleCommitted = false;
   const deviceToken = "d".repeat(64);
-  const captured = { salePayload: null, deviceTokenSeenOnBranchRead: false, deviceTokenSeenOnSaleWrite: false };
+  const captured = { salePayload: null, deviceTokenSeenOnBranchRead: false, deviceTokenSeenOnSaleWrite: false, inventoryProductPayload: null, deviceTokenSeenOnInventoryWrite: false };
   const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "apikey, authorization, content-type, x-client-info, prefer, range",
@@ -152,7 +152,7 @@ async function mockStaffLogin(page, { activeBranch = true, withPosFixture = fals
       }];
     } else if (path.endsWith("/rpc/get_current_branch_permissions")) {
       result = {
-        inventory: { view: true, create: false, edit: false, delete: false, adjust_stock: false },
+        inventory: { view: true, create: true, edit: false, delete: false, adjust_stock: false },
         sales: { create: true, discount: false, create_return: false, confirm_refund_payout: false, create_exchange: false }
       };
     } else if (withPosFixture && path.endsWith("/business_settings")) {
@@ -163,7 +163,7 @@ async function mockStaffLogin(page, { activeBranch = true, withPosFixture = fals
         pos_tax_label: "Tax",
         pos_tax_mode: "exclusive"
       }];
-    } else if (withPosFixture && path.endsWith("/products")) {
+    } else if (path.endsWith("/product_categories")) {\n      result = [{ id: "77000000-0000-4000-8000-000000000001", name: "Jewelry", created_at: "2026-01-01T00:00:00Z" }];\n    } else if (withPosFixture && path.endsWith("/products")) {
       result = [{
         id: "75000000-0000-4000-8000-000000000001",
         business_id: staffBusinessId,
@@ -177,7 +177,7 @@ async function mockStaffLogin(page, { activeBranch = true, withPosFixture = fals
         is_active: true,
         created_at: "2026-01-01T00:00:00Z"
       }];
-    } else if (withPosFixture && path.endsWith("/rpc/commit_pos_sale")) {
+    } else if (path.endsWith("/rpc/save_inventory_product")) {\n      captured.deviceTokenSeenOnInventoryWrite = String(request.headers()["x-client-info"] || "").includes(`device-token=${deviceToken}`);\n      captured.inventoryProductPayload = request.postDataJSON();\n      result = { success: true, product: { id: captured.inventoryProductPayload?.p_product_id } };\n    } else if (withPosFixture && path.endsWith("/rpc/commit_pos_sale")) {
       const body = request.postDataJSON();
       captured.deviceTokenSeenOnSaleWrite = String(request.headers()["x-client-info"] || "").includes(`device-token=${deviceToken}`);
       captured.salePayload = body?.p_payload || null;
@@ -280,4 +280,49 @@ test("staff POS keeps camera scanning mobile-only while checkout remains availab
   await expect(page.getByText("Cloud sale saved. Invoice history is synced.")).toBeVisible();
   await expect(page.getByText("Cart is empty")).toBeVisible();
   expect(dialogs.some(message => message.includes("Cloud sale successfully saved!") && message.includes("SYN-0001"))).toBe(true);
+});
+
+
+test("staff inventory product creation carries the enrolled device token on the write RPC", async ({ page }) => {
+  const mock = await mockStaffLogin(page, { activeBranch: true });
+  const dialogs = [];
+  page.on("dialog", async dialog => {
+    dialogs.push(dialog.message());
+    await dialog.accept();
+  });
+
+  await page.goto("/al-syed-business-suite/");
+  await page.getByPlaceholder("Enter your email").fill("staff@example.test");
+  await page.getByPlaceholder("Enter password").fill("synthetic-password");
+  await page.getByRole("button", { name: "Login" }).click();
+
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await expect.poll(() => mock.deviceTokenSeenOnBranchRead).toBe(true);
+  await page.getByText("Inventory", { exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Inventory Management" })).toBeVisible();
+  await page.getByRole("button", { name: /Add New Product/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+
+  await page.getByPlaceholder("Enter product name").fill("Synthetic Test Bracelet");
+  await page.getByPlaceholder("Enter unique item code").fill("BRACELET-TEST-01");
+  await page.getByLabel("Category").selectOption({ label: "Jewelry" });
+  await page.getByLabel("Purchase Price (Rs.)").fill("40");
+  await page.getByLabel("Sale Price (Rs.)").fill("100");
+  await page.getByLabel("Opening Stock").fill("7");
+  await page.getByLabel("Minimum Stock Alert Level").fill("2");
+  await page.getByRole("button", { name: "+ Save Product" }).click();
+
+  await expect.poll(() => mock.deviceTokenSeenOnInventoryWrite).toBe(true);
+  await expect.poll(() => mock.inventoryProductPayload).toMatchObject({
+    p_business_id: staffBusinessId,
+    p_branch_id: staffBranchId,
+    p_name: "Synthetic Test Bracelet",
+    p_code: "BRACELET-TEST-01",
+    p_category_id: "77000000-0000-4000-8000-000000000001",
+    p_purchase_price: 40,
+    p_sale_price: 100,
+    p_minimum_stock: 2,
+    p_opening_quantity: 7
+  });
+  await expect.poll(() => dialogs.some(message => message.includes("Product cloud database mein successfully add ho gaya!"))).toBe(true);
 });
