@@ -60,6 +60,7 @@ export default function UserManagement({ branches = [], selectedBranchId = "" })
   );
   const [cloudStaffEmail, setCloudStaffEmail] = useState("");
   const [editingAssignmentUserId, setEditingAssignmentUserId] = useState("");
+  const [editingAssignmentIsActive, setEditingAssignmentIsActive] = useState(false);
   const [cloudRole, setCloudRole] = useState("staff");
   const [cloudPermissions, setCloudPermissions] = useState(initialPermissions);
   const [cloudAssignments, setCloudAssignments] = useState([]);
@@ -108,10 +109,11 @@ export default function UserManagement({ branches = [], selectedBranchId = "" })
           userId: editingAssignmentUserId,
           role: cloudRole,
           permissions: cloudPermissions,
-          isActive: true
+          isActive: editingAssignmentIsActive
         });
         setCloudMessage("Staff permissions update ho gayi hain.");
         setEditingAssignmentUserId("");
+        setEditingAssignmentIsActive(false);
       } else {
         const result = await inviteBranchStaff({
           email: cloudStaffEmail,
@@ -134,6 +136,7 @@ export default function UserManagement({ branches = [], selectedBranchId = "" })
     const defaults = initialPermissions();
     const current = item.permissions && typeof item.permissions === "object" ? item.permissions : {};
     setEditingAssignmentUserId(item.user_id);
+    setEditingAssignmentIsActive(item.is_active === true);
     setCloudRole(["staff", "manager", "admin"].includes(item.role) ? item.role : "staff");
     setCloudPermissions({
       ...defaults,
@@ -382,6 +385,7 @@ export default function UserManagement({ branches = [], selectedBranchId = "" })
             {editingAssignmentUserId ? (
               <button type="button" disabled={cloudLoading} onClick={() => {
                 setEditingAssignmentUserId("");
+                setEditingAssignmentIsActive(false);
                 setCloudPermissions(initialPermissions());
                 setCloudRole("staff");
                 setCloudMessage("Permission editing cancel kar di gayi.");
