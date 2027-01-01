@@ -19,10 +19,11 @@ test("device token refresh replaces a stale header instead of duplicating it", (
   assert.equal((headers.get("x-client-info").match(/device-token=/g) || []).length, 1);
 });
 
-test("auth endpoints strip device session tokens while preserving other client information", () => {
+test("auth endpoints strip stale device tokens and never attach a newly enrolled token", () => {
   const headers = new Headers({ "x-client-info": `client; device-token=${tokenA}; app-version=1` });
-  applyDeviceSessionTokenHeader(headers, tokenA, "/auth/v1/user");
+  applyDeviceSessionTokenHeader(headers, tokenB, "/auth/v1/user");
   assert.equal(headers.get("x-client-info"), "client; app-version=1");
+  assert.equal(headers.get("x-client-info").includes("device-token="), false);
 });
 
 test("requests without an enrolled token do not invent device credentials", () => {
