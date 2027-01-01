@@ -60,12 +60,12 @@ create trigger enforce_business_device_session_token
 
 -- The schema rollout is non-disruptive by default: an existing client without a
 -- device token can continue operating until the owner activates enforcement.
-do $
+do $$
 begin
   if (select is_enabled from public.business_device_session_enforcement where id=true) is distinct from false then
     raise exception 'Device-session enforcement must default to disabled';
   end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','80000000-0000-4000-8000-000000000001',true);
 select set_config('request.headers','{}',true);
 set local role authenticated;
