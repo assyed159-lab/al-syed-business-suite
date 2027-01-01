@@ -2587,3 +2587,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - This is a candidate combined branch. No production migrations, Auth settings, Edge Functions, secrets, sales, inventory, cash, subscriptions, payments or device records have been changed. Offline checkout remains disabled by default. Exact-head combined CI and review are required before any release; shop-ready is not declared.
 
 - Combined integration CI exposed one duplicate helper declaration (`mapCloudBusinessSettings`) caused by copying a broad source range while integrating Platform Admin exports. The integration merge now keeps the POS branch's existing helper and imports only the missing exported operations. A regression test guards against duplicate top-level function declarations and missing owner/admin exports.
+
+## Combined Owner / POS exact-head verification — 2027-01-01
+
+- Combined Draft PR #271: `https://github.com/assyed159-lab/al-syed-business-suite/pull/271`.
+- Latest tested application/code head: `c619936ac79436ce1d2b13d10aa4ebd8d2c77591`. **20/20 GitHub check-runs PASS; 0 failures.**
+- Regression suite: **526/526 PASS**, including the added duplicate-function guard and required owner/Platform Admin export assertions.
+- Production build/PWA checks PASS. Desktop Chromium + Pixel 7 mobile Chromium browser acceptance: **16/16 PASS**.
+- PostgreSQL/Edge checks PASS across Owner Registration and 14-day Trial, Owner Admin Edge Functions, subscription status UI, device/session licensing, POS tax/split tender, offline atomic RPC/reconciliation/privacy, Store Credit, Inventory Permissions, Cloud Stock Transfer, Cloud Backup, voucher expiry, branch/business/support RLS and customer financial visibility.
+- The first combined candidate commit exposed a duplicate `mapCloudBusinessSettings` declaration from an overly broad merge range. It was removed by preserving the POS branch's existing helper and importing only missing owner/admin exports. A regression test now rejects duplicate top-level function declarations.
+- This is candidate verification only. PR #271 remains Draft/unmerged. The 14 candidate migrations and Edge Functions are not deployed; production Supabase remains untouched. Offline checkout remains disabled by default. First trusted Platform Admin claim, `DEVICE_TOKEN_SECRET`, owner-controlled Auth redirect/email configuration, ordered staging migration validation and real authenticated staff/shop acceptance remain release gates. No paid resources were created; shop-ready is not declared.
