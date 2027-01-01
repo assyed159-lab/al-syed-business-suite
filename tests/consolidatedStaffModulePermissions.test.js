@@ -96,6 +96,8 @@ test("Staff Management can edit existing branch assignments without re-inviting 
   assert.match(staffUi, /editingAssignmentUserId/);
   assert.match(staffUi, /function editCloudAssignment\(item\)/);
   assert.match(staffUi, /saveBranchMembership\(/);
+  assert.match(staffUi, /editingAssignmentIsActive/);
+  assert.match(staffUi, /isActive: editingAssignmentIsActive/);
   assert.match(staffUi, /Update Staff Permissions/);
   assert.match(staffUi, /Edit Permissions/);
   assert.match(staffUi, /Cancel Edit/);
