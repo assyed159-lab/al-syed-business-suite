@@ -25,6 +25,21 @@ $function$;
 revoke all on function public.hash_business_device_token(text) from public, anon, authenticated;
 grant execute on function public.hash_business_device_token(text) to service_role;
 
+-- Stage enforcement separately from schema/client rollout. Existing shops keep
+-- their current write path until every active browser has received the token-aware
+-- client and the owner explicitly enables enforcement after acceptance.
+create table if not exists public.business_device_session_enforcement (
+  id boolean primary key default true check (id = true),
+  is_enabled boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+insert into public.business_device_session_enforcement(id, is_enabled)
+values (true, false)
+on conflict (id) do nothing;
+alter table public.business_device_session_enforcement enable row level security;
+revoke all on public.business_device_session_enforcement from public, anon, authenticated;
+grant all on public.business_device_session_enforcement to service_role;
+
 -- Bind each authenticated browser/PWA installation to a server-issued token.
 -- The existing activation table owns device-slot limits; this table owns session proof.
 create table if not exists public.business_device_tokens (
@@ -150,7 +165,18 @@ declare
   v_business_id uuid;
   v_token text;
   v_token_hash text;
+  v_enforcement_enabled boolean;
 begin
+  select is_enabled into v_enforcement_enabled
+  from public.business_device_session_enforcement
+  where id = true;
+  if not found then
+    raise exception 'Device session enforcement configuration is missing' using errcode = '55000';
+  end if;
+  if not v_enforcement_enabled then
+    if tg_op = 'DELETE' then return old; else return new; end if;
+  end if;
+
   if tg_op = 'DELETE' then v_row := pg_catalog.to_jsonb(old);
   else v_row := pg_catalog.to_jsonb(new);
   end if;
