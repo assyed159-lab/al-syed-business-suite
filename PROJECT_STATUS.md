@@ -2451,3 +2451,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - This is a test-only correction; no application behavior, financial logic, permission, RPC or production data changed.
 - Commit: `7d59403016d8bc55b84cdece95365a14040c3cf1`.
 - Exact-head CI status is pending retrieval; no test pass is claimed here.
+
+
+## Cash Register input guardrails and exact-head CI — 2026-12-31
+
+- Cash Register inputs now cap amounts and text lengths to the existing RPC validation contract. The accompanying regression assertions were corrected to match the actual JSX attribute order.
+- Latest PR #269 head: `83ef19d12a07a5019afbf923adc11b61440356d3` (0 commits behind main at last compare).
+- Exact-head GitHub Actions has 17 workflows. At the latest status check, 5 were in progress and 12 queued; none had reported a failure or completion yet. This is not a pass claim; wait for all checks to complete.
+- No production database, financial ledger, subscription, auth, secrets, Edge Function or offline-checkout setting was changed. No deployment or paid resource was initiated.
