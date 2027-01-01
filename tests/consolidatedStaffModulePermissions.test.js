@@ -101,6 +101,7 @@ test("Staff Management can edit existing branch assignments without re-inviting 
   assert.match(staffUi, /Update Staff Permissions/);
   assert.match(staffUi, /Edit Permissions/);
   assert.match(staffUi, /Cancel Edit/);
+  assert.match(staffUi, /disabled=\{cloudLoading \|\| Boolean\(editingAssignmentUserId\)\}/);
   assert.match(client, /export async function saveBranchMembership/);
 });
 
