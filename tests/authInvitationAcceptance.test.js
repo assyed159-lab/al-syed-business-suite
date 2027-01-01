@@ -24,7 +24,7 @@ test("invitation tokens are not persisted as a session before the user sets a pa
 test("password setup updates the authenticated Auth user before establishing the shop session", () => {
   const passwordSetup = auth.slice(
     auth.indexOf("export async function setCurrentUserPassword"),
-    auth.indexOf("export async function signInWithEmail")
+    auth.indexOf("export async function signUpBusinessOwner")
   );
   assert.match(passwordSetup, /request\("\/auth\/v1\/user", \{\s*method: "PUT"/);
   assert.match(passwordSetup, /const session = await completeSession\(auth\)/);

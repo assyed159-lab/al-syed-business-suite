@@ -1,0 +1,37 @@
+name: Owner Subscription Status UI Check
+
+on:
+  pull_request:
+    branches:
+      - main
+      - feature/owner-trial-rbac-hardening-20261230
+    paths:
+      - "src/App.jsx"
+      - "src/supabase.js"
+      - "supabase/functions/admin-provision-existing-business-owner/**"
+      - "src/SubscriptionStatus.jsx"
+      - "src/PlatformAdmin.jsx"
+      - "src/subscriptionStatusUtils.js"
+      - "tests/subscriptionStatusUtils.test.js"
+      - ".github/workflows/owner-subscription-status-ui-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  subscription-status-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run full regression suite
+        run: npm test
+      - name: Build application
+        run: npm run build

@@ -2525,3 +2525,147 @@ export async function askBusinessAgent({ message, branchId, context = {} }) {
     session.access_token
   );
 }
+
+// Owner registration and Platform Admin operations integrated from the licensing workflow.
+export async function signUpBusinessOwner({ name, businessName, email, password }) {
+  const cleanName = String(name || "").trim();
+  const cleanBusinessName = String(businessName || "").trim();
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (cleanName.length < 2) throw new Error("Owner name kam az kam 2 characters ka hona chahiye.");
+  if (cleanBusinessName.length < 2 || cleanBusinessName.length > 120) throw new Error("Business name 2 se 120 characters ke darmiyan hona chahiye.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw new Error("Email address durust enter karein.");
+  if (String(password || "").length < 8) throw new Error("Password kam az kam 8 characters ka hona chahiye.");
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const auth = await request(`/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`, {
+    method: "POST",
+    body: JSON.stringify({ email: cleanEmail, password, data: {
+      full_name: cleanName, business_name: cleanBusinessName,
+      group_name: "Al Syed Group", onboarding_type: "business_owner"
+    } })
+  });
+  if (auth?.access_token && auth?.user?.id) {
+    return { session: await completeSession(auth), message: "Account aur business setup ho gaya." };
+  }
+  return { session: null, message: "Account request submit ho gayi. Email confirmation link open karein. Confirmation ke baad first business aur 14-day trial automatically create hoga; phir isi email aur password se login karein." };
+}
+
+export function getCurrentUserId() {
+  return getCurrentSession()?.user?.id || null;
+}
+
+function mapCloudBusinessSettings(row) {
+  if (!row) return null;
+  return {
+    businessName: row.business_name || "",
+    phone: row.phone ?? null,
+    address: row.address ?? null,
+    currency: row.currency || null,
+    dateFormat: row.date_format || null,
+    invoiceFooter: row.invoice_footer ?? null,
+    receiptMessage: row.receipt_message ?? null
+  };
+}
+
+export async function getBusinessDeviceLicenses(businessId) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || !businessId) {
+    throw new Error("Device list ke liye online login aur shop selection zaroori hai.");
+  }
+  const result = await request("/functions/v1/business-device-license", {
+    method: "POST",
+    body: JSON.stringify({ action: "list", businessId })
+  }, session.access_token);
+  return Array.isArray(result?.devices) ? result.devices : [];
+}
+
+export async function revokeBusinessDeviceLicense({ businessId, deviceId }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || !businessId || !deviceId) {
+    throw new Error("Device revoke karne ke liye online login aur valid device zaroori hai.");
+  }
+  return request("/functions/v1/business-device-license", {
+    method: "POST",
+    body: JSON.stringify({ action: "revoke", businessId, deviceId })
+  }, session.access_token);
+}
+
+export async function getPlatformBusinesses() {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Shop directory sirf verified platform admin ke liye available hai.");
+  }
+  const result = await request(
+    "/functions/v1/admin-list-businesses",
+    { method: "POST", body: JSON.stringify({}) },
+    session.access_token
+  );
+  return Array.isArray(result?.businesses) ? result.businesses : [];
+}
+
+export async function setPlatformBusinessStatus({ businessId, action }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Shop status change sirf verified platform admin kar sakta hai.");
+  }
+  if (!businessId || !["suspend", "reactivate"].includes(action)) {
+    throw new Error("Shop aur valid status action select karein.");
+  }
+  return request(
+    "/functions/v1/admin-set-business-status",
+    { method: "POST", body: JSON.stringify({ businessId, action }) },
+    session.access_token
+  );
+}
+
+export async function approvePlatformSubscriptionPayment(input) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Payment approval sirf verified platform admin kar sakta hai.");
+  }
+  return request(
+    "/functions/v1/admin-activate-business-subscription",
+    { method: "POST", body: JSON.stringify(input) },
+    session.access_token
+  );
+}
+
+export async function inviteBusinessOwner({ email, ownerName, businessName }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Owner invitation sirf verified platform admin bhej sakta hai.");
+  }
+  const payload = {
+    email: String(email || "").trim().toLowerCase(),
+    ownerName: String(ownerName || "").trim(),
+    businessName: String(businessName || "").trim()
+  };
+  if (!payload.email || !payload.ownerName || !payload.businessName) {
+    throw new Error("Owner name, business name aur email complete karein.");
+  }
+  return request(
+    "/functions/v1/admin-invite-business-owner",
+    { method: "POST", body: JSON.stringify(payload) },
+    session.access_token
+  );
+}
+
+export async function provisionExistingBusinessOwner({ requestId, email, ownerName, businessName }) {
+  const session = getCurrentSession();
+  if (!session?.access_token || session.offline || session.platform_admin !== true) {
+    throw new Error("Existing owner shop registration sirf verified platform admin kar sakta hai.");
+  }
+  const payload = {
+    requestId: String(requestId || "").trim(),
+    email: String(email || "").trim().toLowerCase(),
+    ownerName: String(ownerName || "").trim(),
+    businessName: String(businessName || "").trim()
+  };
+  if (!payload.requestId || !payload.email || !payload.ownerName || !payload.businessName) {
+    throw new Error("Request ID, owner name, verified email aur shop name complete karein.");
+  }
+  return request(
+    "/functions/v1/admin-provision-existing-business-owner",
+    { method: "POST", body: JSON.stringify(payload) },
+    session.access_token
+  );
+}
