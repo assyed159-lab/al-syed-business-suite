@@ -101,11 +101,15 @@ test("Cash Register CSV export reuses the shared formula-injection-safe cell san
 
 test("Cash Register input limits match the server RPC constraints", async () => {
   const cash = await source("../src/CashRegister.jsx");
-  assert.match(cash, /<input type="number" min="0.01" max="999999999999" step="0.01" required value=\\{openingAmount\\}/);
-  assert.match(cash, /<input maxLength=\\{160\\} value=\\{openingReference\\}/);
-  assert.match(cash, /<input maxLength=\\{1000\\} value=\\{closingNote\\}/);
-  assert.match(cash, /<input type="number" min="0.01" max="999999999999" step="0.01" required value=\\{amount\\}/);
-  assert.match(cash, /<input required maxLength=\\{200\\} value=\\{reason\\}/);
-  assert.match(cash, /<input maxLength=\\{1000\\} value=\\{notes\\}/);
-  assert.match(cash, /<input maxLength=\\{1000\\} value=\\{reviewNotes\\[row\\.id\\] \\|\\| ""\\}/);
-});;
+  for (const markup of [
+    '<input type="number" min="0.01" max="999999999999" step="0.01" required value={openingAmount}',
+    '<input maxLength={160} value={openingReference}',
+    '<input maxLength={1000} value={closingNote}',
+    '<input type="number" min="0.01" max="999999999999" step="0.01" required value={amount}',
+    '<input required maxLength={200} value={reason}',
+    '<input maxLength={1000} value={notes}',
+    '<input maxLength={1000} value={reviewNotes[row.id] || ""}'
+  ]) {
+    assert.ok(cash.includes(markup), `Missing Cash Register input guardrail: ${markup}`);
+  }
+});;;
