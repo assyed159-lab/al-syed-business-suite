@@ -53,6 +53,18 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261228120000_customer_financial_visibility.sql
       - name: Verify customer financial permissions
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/customer_store_credit_permissions.test.sql
+      - name: Remove customer-permission test fixtures before owner provisioning tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "
+            delete from public.customer_store_credit_transactions where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.customer_store_credits where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.customers where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.branch_memberships where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.branches where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.business_admins where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.business_members where business_id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+            delete from public.businesses where id in ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+          "
 
       - name: Apply legacy business-creation RPC ACL restriction
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612290001_revoke_unmetered_business_create_rpc.sql
