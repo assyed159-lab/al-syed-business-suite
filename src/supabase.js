@@ -2553,19 +2553,6 @@ export function getCurrentUserId() {
   return getCurrentSession()?.user?.id || null;
 }
 
-function mapCloudBusinessSettings(row) {
-  if (!row) return null;
-  return {
-    businessName: row.business_name || "",
-    phone: row.phone ?? null,
-    address: row.address ?? null,
-    currency: row.currency || null,
-    dateFormat: row.date_format || null,
-    invoiceFooter: row.invoice_footer ?? null,
-    receiptMessage: row.receipt_message ?? null
-  };
-}
-
 export async function getBusinessDeviceLicenses(businessId) {
   const session = getCurrentSession();
   if (!session?.access_token || session.offline || !businessId) {
