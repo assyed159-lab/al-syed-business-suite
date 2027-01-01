@@ -2459,3 +2459,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Latest PR #269 head: `83ef19d12a07a5019afbf923adc11b61440356d3` (0 commits behind main at last compare).
 - Exact-head GitHub Actions has 17 workflows. At the latest status check, 5 were in progress and 12 queued; none had reported a failure or completion yet. This is not a pass claim; wait for all checks to complete.
 - No production database, financial ledger, subscription, auth, secrets, Edge Function or offline-checkout setting was changed. No deployment or paid resource was initiated.
+
+
+## Cash Register input-limit test failure diagnosed and corrected — 2026-12-31
+
+- Exact code-head CI for `83ef19d12a07a5019afbf923adc11b61440356d3` exposed one new Node regression-test failure: the regex escaped JSX braces incorrectly. The application build failure and cloud-backup/offline-snapshot test failures were all the same single Node test-suite failure, not separate product defects.
+- Replaced the brittle regex with literal JSX substring assertions in `tests/cashRegisterPermission.test.js`.
+- Fix commit: `eacec0e37ac5999f90684a1a1ad6cfc55ebdb26e`.
+- New exact-head checks must complete before the test is considered fixed. No application code, production data, migration, ledger, Auth/RLS, secret, Edge Function or deployment changed in this correction.
