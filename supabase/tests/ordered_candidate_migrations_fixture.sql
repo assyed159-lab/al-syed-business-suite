@@ -49,6 +49,10 @@ create table public.business_members (
   unique (business_id,user_id)
 );
 
+-- Match the production authenticated membership-read grants required by the
+-- subscription SELECT policy's membership predicates.
+grant select on public.businesses, public.business_group_members, public.business_members to authenticated;
+
 create or replace function public.is_business_member(p_business_id uuid)
 returns boolean language sql stable security definer set search_path = '' as $function$
   select auth.uid() is not null and (
