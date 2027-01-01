@@ -2211,3 +2211,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - This exact head includes the payment-approval current-user lookup fix and its regression test, owner registration/trial and subscription controls, guarded Platform Admin Edge Functions, shop suspension/reactivation, device licensing/session-token work and associated PostgreSQL authorization/entitlement checks.
 - PR #266 remains Draft/open/unmerged. Trusted first Platform Admin `app_metadata` claim and server-only `DEVICE_TOKEN_SECRET` remain owner-controlled setup gates. Candidate migrations and Edge Functions are not deployed; live Auth invite/confirmation, payment evidence/refund and real commercial entitlement acceptance remain outstanding.
 - No production schema/Auth/users/subscriptions/payments/device records, secrets, Edge Functions or paid resources were changed. Shop-ready is not declared.
+
+## Staff invitation acceptance integrated with Owner Registration — 2027-01-01
+
+- Ported the staff invitation/recovery callback and password-setup flow into the Owner Registration / Platform Admin branch as well as the POS integration branch. This keeps the email-invite flow intact regardless of which candidate branch is reviewed or merged first.
+- Invited staff are shown their verified email as read-only, must choose and confirm an 8–128 character password, and only then proceed through the normal business membership and device-licensing session setup. Invitation/recovery tokens are held in memory until password update and successful session establishment; the URL hash is cleared after success.
+- Added parser and invitation acceptance regression tests to this branch.
+- Latest code/test head: `2957ff74481bd7b99f84594b8a154f411265b98a`. Exact-head GitHub Actions matrix: 13 checks created; all queued at this checkpoint, no failures reported yet. This is pending, not a pass claim.
+- No production Auth users, invitations, device licenses, Edge Functions, migrations, secrets, payment/subscription records or paid services changed. Live email delivery, redirect allowlist, device-secret configuration and protected migration rollout remain owner-controlled release gates.
