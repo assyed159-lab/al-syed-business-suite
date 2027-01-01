@@ -21,7 +21,10 @@ language plpgsql
 set search_path = ''
 as $function$
 begin
-  if new.status <> 'active'
+  -- A platform suspension is reversible: preserve legacy entitlement so
+  -- reactivation restores the existing shop without granting new free time.
+  -- A recorded paid period permanently replaces grandfathering.
+  if new.status in ('expired', 'cancelled', 'trialing')
      or (new.current_period_ends_at is not null
          and new.current_period_ends_at is distinct from old.current_period_ends_at) then
     new.legacy_grandfathered := false;
@@ -182,6 +185,6 @@ create trigger enforce_active_business_subscription
   for each row execute function public.enforce_active_business_subscription_for_write();
 
 comment on column public.business_subscriptions.legacy_grandfathered is
-  'True only for businesses that existed before subscription rollout and had no subscription row; cleared when a paid period is recorded or the subscription is suspended.';
+  'True only for businesses that existed before subscription rollout and had no subscription row; preserved during reversible platform suspension and cleared when a paid period is recorded or entitlement is explicitly expired/cancelled.';
 comment on function public.enforce_active_business_subscription_for_write() is
   'SECURITY DEFINER trigger blocks operational writes after trial or paid expiry, including staff writes hidden from subscription RLS. Billing, membership/security recovery and device-management tables are excluded.';
