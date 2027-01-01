@@ -175,7 +175,7 @@ export default function Login({ onLogin }) {
 
         {isInvitation && <>
           <label style={{ display: "block", marginBottom: 7 }}>Confirm New Password</label>
-          <input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder="Naya password dobara enter karein" autoComplete="new-password" minLength={8} maxLength={128} required style={{ ...fieldStyle, marginBottom: 16 }} />
+          <input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder="Naya password dobara enter karein" autoComplete="new-password" minLength={8} maxLength={128} required style={{ width: "100%", boxSizing: "border-box", padding: 13, border: "1px solid #cbd5e1", borderRadius: 9, marginBottom: 16 }} />
         </>}
         {error && (
           <p role="alert" style={{
