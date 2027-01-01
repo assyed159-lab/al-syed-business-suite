@@ -2635,3 +2635,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - Follow-on payment-approval stage exposed that the synthetic `service_role` fixture also needs SELECT on the membership tables referenced by subscription RLS policy expressions. Added matching fixture-only grants to `service_role`; this does not change live Supabase grants.
 - Latest chain run for fixture revision `2819603fe84a3426dd741245e00f26a252a6cbeb` is running. Prior chain run had passed the owner registration/trial and Platform Admin invitation tests, then stopped at the payment test because of this fixture privilege gap.
+
+- In the next sequential pass, payment approval and entitlement enforcement passed, as did business-device licensing and device-session token enforcement (token enforcement remains disabled by default). The shop-status test then exposed one remaining baseline mismatch: the combined fixture lacked Supabase's `auth.jwt()` helper used by the Platform Admin authorization function.
+- Added a fixture-only `auth.jwt()` implementation that reads the request JWT claims setting. The next exact-head chain run is `53120141594` on commit `24ede310c5b787cb86bccb3078eac1c3d232128b`; awaiting its result.
+- No production schema, Auth, RLS, grants, functions, secrets, paid services or shop data changed.
