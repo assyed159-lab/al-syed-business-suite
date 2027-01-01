@@ -217,7 +217,7 @@ test("staff login is rejected when no active branch assignment exists", async ({
 });
 
 test("staff with an active branch reaches the restricted workspace", async ({ page }) => {
-  await mockStaffLogin(page, { activeBranch: true });
+  const mock = await mockStaffLogin(page, { activeBranch: true });
   await page.goto("/al-syed-business-suite/");
 
   await page.getByPlaceholder("Enter your email").fill("staff@example.test");
