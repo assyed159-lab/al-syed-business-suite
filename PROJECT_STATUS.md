@@ -2639,3 +2639,6 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - In the next sequential pass, payment approval and entitlement enforcement passed, as did business-device licensing and device-session token enforcement (token enforcement remains disabled by default). The shop-status test then exposed one remaining baseline mismatch: the combined fixture lacked Supabase's `auth.jwt()` helper used by the Platform Admin authorization function.
 - Added a fixture-only `auth.jwt()` implementation that reads the request JWT claims setting. The next exact-head chain run is `53120141594` on commit `24ede310c5b787cb86bccb3078eac1c3d232128b`; awaiting its result.
 - No production schema, Auth, RLS, grants, functions, secrets, paid services or shop data changed.
+
+- The following combined migration run passed all steps through Platform Admin shop-status migration application, then its SQL acceptance test correctly rejected the fixture's incomplete JWT helper: the test sets legacy `request.jwt.claim.role`, while the first helper version read only the JSON claims setting.
+- Updated the disposable `auth.jwt()` helper to mirror Supabase's JSON claims and legacy role setting. New exact-head run `53120247338` (push) / `53120253446` (PR) is pending/in progress on `9318f19562e8789b9407a1d57f4e2d79ba1c205c`. No full 15-migration pass claimed yet.
