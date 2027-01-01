@@ -2642,3 +2642,7 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 
 - The following combined migration run passed all steps through Platform Admin shop-status migration application, then its SQL acceptance test correctly rejected the fixture's incomplete JWT helper: the test sets legacy `request.jwt.claim.role`, while the first helper version read only the JSON claims setting.
 - Updated the disposable `auth.jwt()` helper to mirror Supabase's JSON claims and legacy role setting. New exact-head run `53120247338` (push) / `53120253446` (PR) is pending/in progress on `9318f19562e8789b9407a1d57f4e2d79ba1c205c`. No full 15-migration pass claimed yet.
+
+- The latest ordered chain successfully applied all 15 candidate migrations in sequence, and all assertions through Platform Admin shop controls and existing-owner provisioning passed. The final staff price/discount default-deny test initially failed because the unified baseline had no seeded partial-permission branch staff row (the standalone Inventory fixture does seed this row).
+- Added the same isolated sample business, branch and partial nested staff permissions to the unified baseline before migrations run. This is fixture data only; the migration's behavior is now being rerun from a clean disposable PostgreSQL database.
+- Current rerun: `53120386225` (push) / `53120389875` (PR), exact code/fixture head `f7cfd4b6fb6cd24e1732a0f91e6a6d266d4986f1`. Full chain remains unpassed until final assertions and workflow completion succeed.
