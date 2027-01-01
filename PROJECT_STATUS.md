@@ -2443,3 +2443,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - This prevents avoidable rejected requests and gives staff/Admin immediate form feedback without changing financial calculations, permissions, RPCs, or ledger data.
 - Commits: UI `7e7a23240a308e41824a47287b21997d6bb1e743`; regression test `e08d7c50bd5b476bdc47ea1466ac111d25d72a0f`.
 - Tests were added but not run. Candidate change only; no production deployment or data change.
+
+
+## Cash Register input-limit regression assertion correction — 2026-12-31
+
+- Corrected the new regression test to assert the actual JSX attribute order and markup for opening balance, cash request, closing note and review note inputs. The prior assertion patterns assumed state-variable names preceded the attributes and would not reliably match the rendered input source.
+- This is a test-only correction; no application behavior, financial logic, permission, RPC or production data changed.
+- Commit: `7d59403016d8bc55b84cdece95365a14040c3cf1`.
+- Exact-head CI status is pending retrieval; no test pass is claimed here.
