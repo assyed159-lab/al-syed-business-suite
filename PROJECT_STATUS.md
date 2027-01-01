@@ -2419,3 +2419,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Candidate source commit: `63c19725a44c8e972cfb118705388ed37b5b3b72`.
 - This is repository code only; the live Edge Function was not redeployed and no production staff invitations, Auth users, memberships, permissions, secrets or database rows were changed.
 - No checks were run in accordance with the owner's instruction to prioritize implementation over another green-check cycle. The change is unverified and must not be treated as shop-ready or production-deployed.
+
+
+## Cash Register ledger account visibility follow-up — 2026-12-31
+
+- Extended the Admin Actual Ledger Balances cards to show all six supported payment methods: Physical Cash, JazzCash, Easypaisa, Bank, Card and Other. Previously Card and Other were available in closing counts and aggregate totals but their individual current balances were not visible in the balance-card section.
+- Application commit: `3096595b6f8f599a6c1ed4a943a6cf2982b85734` on the existing PR #269 integration branch.
+- This is a display-only change; no ledger calculations, RPCs, financial records, permissions, production data or deployment changed. No checks were run per owner instruction; the change is unverified and not a shop-readiness claim.
