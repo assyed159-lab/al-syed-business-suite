@@ -2467,3 +2467,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Replaced the brittle regex with literal JSX substring assertions in `tests/cashRegisterPermission.test.js`.
 - Fix commit: `eacec0e37ac5999f90684a1a1ad6cfc55ebdb26e`.
 - New exact-head checks must complete before the test is considered fixed. No application code, production data, migration, ledger, Auth/RLS, secret, Edge Function or deployment changed in this correction.
+
+
+## Cash Register input guardrails — exact-head CI verified — 2026-12-31
+
+- Latest PR #269 branch head `0832da0a70812908dac92d654b346a820f698947` completed **17/17 GitHub Actions checks successfully; 0 failures and 0 pending**. This exact branch head includes the Cash Register input-limit regression-test correction and a documentation-only update after the application/test fix.
+- Latest application/test code commit `eacec0e37ac5999f90684a1a1ad6cfc55ebdb26e` is included in the verified branch history. The checks cover production build, desktop/mobile browser-shell acceptance, POS tax/split tender, store credit, offline POS replay/reconciliation/privacy, Inventory permissions, cloud stock transfer/backup, branch financial RLS and related regression workflows.
+- PR #269 remains Draft/open/unmerged. Browser acceptance is still application-shell coverage, not authenticated staff sales or real shop cash/stock acceptance. Production candidate migrations/RPCs remain unapplied; offline checkout remains default-off.
+- No production migration, financial/stock/customer-credit record, Auth/RLS setting, Edge Function, secret, subscription/payment/device record, deployment or paid resource was changed. Real staff logins/branch memberships and authenticated shop acceptance remain outstanding. Shop-ready is not declared.
