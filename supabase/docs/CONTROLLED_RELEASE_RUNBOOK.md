@@ -21,11 +21,17 @@ For a zero-cost logical export, use the official Supabase CLI backup procedure f
 
 Create separate off-site files for roles, schema, and data using the official CLI commands:
 
-```bash
-supabase db dump --remote="$DATABASE_URL" -f roles.sql --role-only
-supabase db dump --remote="$DATABASE_URL" -f schema.sql
-supabase db dump --remote="$DATABASE_URL" -f data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes -x storage.buckets_analytics
+Windows PowerShell (the user's current desktop environment):
+
+```powershell
+# Set this locally from the Supabase Dashboard Connect panel; do not paste it into chat.
+$env:DATABASE_URL = Read-Host "Paste database connection string (input is local to this terminal)"
+supabase db dump --remote="$env:DATABASE_URL" -f roles.sql --role-only
+supabase db dump --remote="$env:DATABASE_URL" -f schema.sql
+supabase db dump --remote="$env:DATABASE_URL" -f data.sql --use-copy --data-only
 ```
+
+On macOS/Linux, set `DATABASE_URL` in the local shell and run the same three commands with `--remote="$DATABASE_URL"`. Confirm the CLI's printed `Target:` identifies the intended production project before accepting the resulting files. Do not use a bare `--remote` unless the project link has independently been verified.
 
 Keep these exports encrypted and private; do not commit them to Git. Confirm all three files are non-empty and retained outside the project.
 
