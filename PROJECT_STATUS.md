@@ -2250,3 +2250,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Application/test commits: `96c55fb6c359d30a2be76ed319c7ff5ea40529ea` and `f83cecb38a87385551096e2ab8ce2e37e97c1751`.
 - Exact-head GitHub Actions matrix for `f83cecb38a87385551096e2ab8ce2e37e97c1751`: **12/12 completed successfully**, including disposable PostgreSQL owner registration, payment, entitlement, device-token, suspension/reactivation and existing-owner provisioning tests; Platform Admin Edge Function tests/type-checks; subscription UI; build; RLS, inventory, backup, offline reconciliation, voucher and cloud stock-transfer checks.
 - PR #266 remains Draft/open/unmerged. Candidate migrations/functions are not deployed. No production shop status, subscription/payment record, Auth user/claim, Edge Function, secret, operational data or paid service changed.
+
+
+## Device session-token PostgreSQL test syntax correction — 2027-01-01
+
+- Exact-head PR #266 run for `87630a1cb80e3adc7b2321afe013a4d48291f780` completed 11/12 workflows successfully. The sole failing job reached the device session-token PostgreSQL test after all preceding migrations, owner-registration, subscription-entitlement and device-slot tests passed.
+- Isolated a malformed anonymous PL/pgSQL block delimiter in `supabase/tests/business_device_session_tokens.test.sql`: the block opened with `do $` and closed with `end $;` instead of a valid `$$` delimiter. Corrected only that test syntax; no production migration or application runtime code was changed by this fix.
+- Test-only correction commit: `a6dd7d2510dc143489171f496aa964176d8a7788`. Exact-head CI has not yet been observed for this commit; do not count the PostgreSQL test as passing until the new run completes.
+- PR #266 remains Draft/unmerged. PR #269 remains separately Draft; device-token client integration still needs a compatible shared integration head and end-to-end owner/staff login + POS/inventory write acceptance. No production schema, Auth, shop data, Edge Function, secrets, device records, payments or paid services were changed.
