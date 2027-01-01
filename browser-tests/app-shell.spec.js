@@ -61,7 +61,8 @@ const staffUserId = "73000000-0000-4000-8000-000000000001";
 
 async function mockStaffLogin(page, { activeBranch = true, withPosFixture = false } = {}) {
   let saleCommitted = false;
-  const captured = { salePayload: null };
+  const deviceToken = "d".repeat(64);
+  const captured = { salePayload: null, deviceTokenSeenOnBranchRead: false };
   const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "apikey, authorization, content-type, x-client-info, prefer, range",
@@ -99,6 +100,26 @@ async function mockStaffLogin(page, { activeBranch = true, withPosFixture = fals
     return route.fulfill({ status: 404, headers: corsHeaders, body: "" });
   });
 
+  await page.route("**/functions/v1/business-device-license", async route => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+    }
+    const payload = request.postDataJSON();
+    if (payload?.action === "enroll" && payload?.businessId === staffBusinessId) {
+      return route.fulfill({
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ enrolled: true, token: deviceToken })
+      });
+    }
+    return route.fulfill({
+      status: 400,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify({ error: "Unexpected device license request" })
+    });
+  });
+
   await page.route("**/rest/v1/**", async route => {
     const request = route.request();
     if (request.method() === "OPTIONS") {
@@ -106,6 +127,9 @@ async function mockStaffLogin(page, { activeBranch = true, withPosFixture = fals
     }
 
     const path = new URL(request.url()).pathname;
+    if (path.endsWith("/branches")) {
+      captured.deviceTokenSeenOnBranchRead = String(request.headers()["x-client-info"] || "").includes(`device-token=${deviceToken}`);
+    }
     let result = [];
 
     if (path.endsWith("/business_members")) {
@@ -202,6 +226,7 @@ test("staff with an active branch reaches the restricted workspace", async ({ pa
 
   await expect(page.getByRole("heading", { name: "Secure Login" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await expect.poll(() => mock.deviceTokenSeenOnBranchRead).toBe(true);
   await expect(page.getByText("staff@example.test (Staff)")).toBeVisible();
   await expect(page.getByText("User Management")).toHaveCount(0);
   await expect(page.getByText("Settings")).toHaveCount(0);
@@ -221,6 +246,7 @@ test("staff POS keeps camera scanning mobile-only while checkout remains availab
   await page.getByRole("button", { name: "Login" }).click();
 
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await expect.poll(() => mock.deviceTokenSeenOnBranchRead).toBe(true);
   await page.getByRole("button", { name: "Switch to point of sale" }).click();
   await expect(page.getByText("Cloud POS connected • Stock, checkout, voucher and invoice sync active.")).toBeVisible();
 
