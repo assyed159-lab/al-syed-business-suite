@@ -18,6 +18,12 @@ export function getRequiredCashRegisterClosingMethods(ledgerSummary) {
 }
 
 export function validateCashRegisterClosing({ closingDate, closingCounts, closingHistory, ledgerSummary }) {
+  // Never record a closing against an unknown/unavailable system balance.
+  // The server recomputes the ledger too, but the operator must first see the
+  // balance being reconciled so the count is meaningful and reviewable.
+  if (!ledgerSummary || !Array.isArray(ledgerSummary.methods)) {
+    return "Ledger summary load nahi hui. Refresh karein; balances ke baghair daily closing save nahi ho sakti.";
+  }
   if (!closingDate) return "Closing date select karein.";
   if (closingDate > getPakistanDateKey()) return "Future date ki closing nahi ho sakti.";
 
