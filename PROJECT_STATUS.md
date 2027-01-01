@@ -2625,3 +2625,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Customer financial visibility test rows are explicitly cleaned after its non-transactional fixture so owner registration's baseline row-count assertions remain isolated.
 - Latest harness run is queued/in progress on commit `caa6d5a608d2d5c5a960a012c8eafbf77716a2b6`; full 15-migration chain is **not yet passed**. Do not infer a release gate is cleared until the exact-head workflow concludes successfully.
 - No production migration, Auth setting, RLS/grant, Edge Function, secret, business data or paid service was changed.
+
+### Ordered migration-chain fixture correction — 2027-01-01
+
+- The previous sequential run passed the first four migration/test stages, then owner-registration verification found the unified baseline did not grant authenticated SELECT on `public.business_members`. The standalone owner fixture already includes this production membership-read grant; the combined baseline now matches it for `businesses`, `business_group_members`, and `business_members`.
+- Also fixed the offline-fixture cleanup SQL parameter escaping so the dynamic delete uses a real PL/pgSQL bind parameter, and avoids deleting the synthetic shop before dependent rows are cleared.
+- Latest candidate head: `ead074eecfa8dfda7fbd5c32c45071c7cbfd1b5a`. Ordered chain workflow run `53119831302` is in progress; it has not yet established a full-chain pass.
+- No application code, production database, Auth configuration, Edge Function, secret, paid resource, or live shop data changed.
