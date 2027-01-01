@@ -2219,3 +2219,10 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Added parser and invitation acceptance regression tests to this branch.
 - Latest code/test head: `2957ff74481bd7b99f84594b8a154f411265b98a`. Exact-head GitHub Actions matrix: 13 checks created; all queued at this checkpoint, no failures reported yet. This is pending, not a pass claim.
 - No production Auth users, invitations, device licenses, Edge Functions, migrations, secrets, payment/subscription records or paid services changed. Live email delivery, redirect allowlist, device-secret configuration and protected migration rollout remain owner-controlled release gates.
+
+## Staff invitation password setup exact-head verification — 2027-01-01
+
+- Exact application/test head `2957ff74481bd7b99f84594b8a154f411265b98a`: **13/13 GitHub Actions checks PASS, 0 failures, 0 pending**.
+- The exact-head matrix includes owner registration/trial PostgreSQL, Platform Admin Edge Function checks, subscription UI, build + Node regression suite (including staff invitation parser/password setup tests), inventory permissions, financial RLS, support tickets, cloud stock transfer/backup and voucher expiry.
+- Latest PR head at this checkpoint: `f90418f7875ba64d2cb95fffc64ee4d03dfe1b79` (documentation-only checkpoint follows tested application code). PR #266 remains Draft/unmerged.
+- Invitation email delivery and redirect allowlist are not verified against live Supabase Auth. Staff password setup code is candidate-only until the protected release sequence, trusted Platform Admin bootstrap, device secret and ordered migrations are owner-approved. No production Auth users, invitations, device licenses, Edge Functions, migrations, secrets, payment/subscription data or paid services changed.
