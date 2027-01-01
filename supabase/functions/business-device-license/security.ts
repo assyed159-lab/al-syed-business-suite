@@ -30,6 +30,11 @@ export function hasTrustedPlatformAdminClaim(user: unknown): boolean {
     (metadata as Record<string, unknown>).platform_admin === true);
 }
 
+export function shouldReleaseNewDeviceSlotAfterTokenFailure(activation: unknown): boolean {
+  if (!activation || typeof activation !== "object") return false;
+  return (activation as Record<string, unknown>).reused === false;
+}
+
 export async function deriveDeviceToken(secret: string, businessId: string, deviceId: string, userId: string): Promise<string> {
   if (secret.length < 32) throw new Error("Device token secret must contain at least 32 characters.");
   const key = await crypto.subtle.importKey(
