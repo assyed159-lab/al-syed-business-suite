@@ -1,4 +1,4 @@
-name: Customer Financial Visibility Edge Function Deno Check
+name: Staff Invitation Edge Function Deno Check
 
 on:
   push:
