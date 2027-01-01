@@ -101,11 +101,11 @@ test("Cash Register CSV export reuses the shared formula-injection-safe cell san
 
 test("Cash Register input limits match the server RPC constraints", async () => {
   const cash = await source("../src/CashRegister.jsx");
-  assert.match(cash, /openingAmount[^\n]*max="999999999999"/);
-  assert.match(cash, /openingReference[^\n]*maxLength=\{160\}/);
-  assert.match(cash, /closingNote[^\n]*maxLength=\{1000\}/);
-  assert.match(cash, /value=\{amount\}[^\n]*max="999999999999"/);
-  assert.match(cash, /value=\{reason\}[^\n]*maxLength=\{200\}/);
-  assert.match(cash, /value=\{notes\}[^\n]*maxLength=\{1000\}/);
-  assert.match(cash, /reviewNotes\[row\.id\][^\n]*maxLength=\{1000\}/);
-});
+  assert.match(cash, /<input type="number" min="0.01" max="999999999999" step="0.01" required value=\\{openingAmount\\}/);
+  assert.match(cash, /<input maxLength=\\{160\\} value=\\{openingReference\\}/);
+  assert.match(cash, /<input maxLength=\\{1000\\} value=\\{closingNote\\}/);
+  assert.match(cash, /<input type="number" min="0.01" max="999999999999" step="0.01" required value=\\{amount\\}/);
+  assert.match(cash, /<input required maxLength=\\{200\\} value=\\{reason\\}/);
+  assert.match(cash, /<input maxLength=\\{1000\\} value=\\{notes\\}/);
+  assert.match(cash, /<input maxLength=\\{1000\\} value=\\{reviewNotes\\[row\\.id\\] \\|\\| ""\\}/);
+});;
