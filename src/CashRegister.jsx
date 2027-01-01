@@ -319,8 +319,8 @@ export default function CashRegister({ user, branchId = "" }) {
           <p style={{ color: "#64748b", fontSize: 13, margin: "0 0 14px" }}>Sirf verified starting amount enter karein. Har branch aur payment method ka opening balance aik martaba record ho sakta hai.</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
             <label>Account / Method<select value={openingMethod} onChange={e => setOpeningMethod(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}><option value="cash">Physical Cash</option><option value="jazzcash">JazzCash</option><option value="easypaisa">Easypaisa</option><option value="bank">Bank</option><option value="card">Card</option><option value="other">Other</option></select></label>
-            <label>Verified Opening Amount (PKR)<input type="number" min="0.01" step="0.01" required value={openingAmount} onChange={e => setOpeningAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter counted amount" /></label>
-            <label>Reference / Note (optional)<input value={openingReference} onChange={e => setOpeningReference(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. counted drawer / bank statement" /></label>
+            <label>Verified Opening Amount (PKR)<input type="number" min="0.01" max="999999999999" step="0.01" required value={openingAmount} onChange={e => setOpeningAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter counted amount" /></label>
+            <label>Reference / Note (optional)<input maxLength={160} value={openingReference} onChange={e => setOpeningReference(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. counted drawer / bank statement" /></label>
           </div>
           <button disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Record Opening Balance"}</button>
           {!branchId && <p style={{ color: "#b45309", marginBottom: 0 }}>Pehle branch select karein.</p>}
@@ -342,7 +342,7 @@ export default function CashRegister({ user, branchId = "" }) {
               ))}
             </div>
             <label style={{ display: "block", marginTop: 12 }}>Closing Note (optional)
-              <input value={closingNote} onChange={e => setClosingNote(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Short closing note / explanation" />
+              <input maxLength={1000} value={closingNote} onChange={e => setClosingNote(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Short closing note / explanation" />
             </label>
             <button type="submit" disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Save Daily Closing"}</button>
             {!branchId && <p style={{ color: "#b45309", marginBottom: 0 }}>Pehle branch select karein.</p>}
@@ -405,9 +405,9 @@ export default function CashRegister({ user, branchId = "" }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
           
           <label>Type<select value={type} onChange={e => setType(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }}>{canRequestCashOut && <option value="cash_out">Cash Out</option>}{canRequestCashIn && <option value="cash_in">Cash In</option>}</select></label>
-          <label>Amount (PKR)<input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter amount" /></label>
-          <label>Reason<input required value={reason} onChange={e => setReason(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. Shop expense / opening cash" /></label>
-          <label>Notes (optional)<input value={notes} onChange={e => setNotes(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Additional details" /></label>
+          <label>Amount (PKR)<input type="number" min="0.01" max="999999999999" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Enter amount" /></label>
+          <label>Reason<input required maxLength={200} value={reason} onChange={e => setReason(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="e.g. Shop expense / opening cash" /></label>
+          <label>Notes (optional)<input maxLength={1000} value={notes} onChange={e => setNotes(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Additional details" /></label>
         </div>
         <button disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Submit Request"}</button>
         {user?.offline && <p style={{ color: "#b45309", marginBottom: 0 }}>Offline mode mein cash request submit nahi ho sakti. Internet reconnect karein.</p>}
@@ -439,7 +439,7 @@ export default function CashRegister({ user, branchId = "" }) {
               {row.review_note && <p style={{ marginBottom: 0, color: "#64748b" }}>Admin note: {row.review_note}</p>}
               {(canApprove || canReject) && row.status === "pending" && (
                 <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: "minmax(180px,1fr) auto auto", gap: 8 }}>
-                  <input value={reviewNotes[row.id] || ""} onChange={e => setReviewNotes(v => ({ ...v, [row.id]: e.target.value }))} style={fieldStyle} placeholder="Review note (optional)" />
+                  <input maxLength={1000} value={reviewNotes[row.id] || ""} onChange={e => setReviewNotes(v => ({ ...v, [row.id]: e.target.value }))} style={fieldStyle} placeholder="Review note (optional)" />
                   {canApprove && <button disabled={busy} onClick={() => review(row, "approved")} style={{ ...buttonStyle, background: "#047857" }}>Approve</button>}
                   {canReject && <button disabled={busy} onClick={() => review(row, "rejected")} style={{ ...buttonStyle, background: "#b91c1c" }}>Reject</button>}
                 </div>
