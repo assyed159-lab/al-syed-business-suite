@@ -2710,3 +2710,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Compared the current PR head with the fully tested application/fixture head `70d1b9a616385090214b534b9edce172fd97fc8f`: the 18 intervening commits change only `PROJECT_STATUS.md`, `supabase/docs/CONTROLLED_RELEASE_RUNBOOK.md`, and the owner-invite README. No application or migration source changed after the tested code head.
 - Production remains read-only: ACTIVE_HEALTHY, 51 applied migrations ending at `20261224104622`; all candidate migrations remain unapplied. The five permissive-policy performance warnings remain unchanged pending policy/query-plan review. The two RLS-enabled/no-policy tables remain without client table grants; no broad policies were added.
 - Release remains blocked by the verified restorable backup/recovery gate (including separate Auth and Storage recovery), owner-controlled Auth URL/email configuration, and server-only secrets. No production SQL, grants, Auth settings, secrets, Edge Functions, web deployment, or paid resources were changed.
+
+### Read-only RLS policy overlap inventory — 2027-01-01
+
+- Inspected the live `pg_policies` definitions for all five performance-warning tables; no policy was changed.
+- `business_members`: two permissive SELECT paths (group-owner visibility; own membership or business-admin visibility).
+- `business_settings`: admin ALL policy plus member SELECT policy; the SELECT overlap is intentional-looking but must be behavior-tested before consolidation.
+- `businesses`: group-owner linked-business visibility plus business-member visibility.
+- `cash_register_transactions`: two permissive SELECT paths (branch view and Cash Register module view) coexist with restrictive SELECT predicates, including a module-view requirement. Any rewrite must preserve the restrictive AND semantics and staff branch/module visibility.
+- `vouchers`: admin ALL policy plus branch-member SELECT policy.
+- No EXPLAIN-driven or authenticated role-matrix test has yet justified a semantics-preserving consolidation. Leave all five untouched until tests cover owner, group owner, branch admin, permitted staff, unpermitted staff, and cross-tenant access. Do not trade security correctness for a lower advisor warning count.
