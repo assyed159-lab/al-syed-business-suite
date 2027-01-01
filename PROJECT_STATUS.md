@@ -2426,3 +2426,11 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Extended the Admin Actual Ledger Balances cards to show all six supported payment methods: Physical Cash, JazzCash, Easypaisa, Bank, Card and Other. Previously Card and Other were available in closing counts and aggregate totals but their individual current balances were not visible in the balance-card section.
 - Application commit: `3096595b6f8f599a6c1ed4a943a6cf2982b85734` on the existing PR #269 integration branch.
 - This is a display-only change; no ledger calculations, RPCs, financial records, permissions, production data or deployment changed. No checks were run per owner instruction; the change is unverified and not a shop-readiness claim.
+
+
+## Cash Register future-date closing guard — 2026-12-31
+
+- Added a shared Pakistan-timezone business-date helper for daily closing.
+- The closing date picker now prevents selecting a future date, and client-side validation rejects future dates before the closing RPC is called. This matches the existing server-side Asia/Karachi future-date rejection and gives the Admin an immediate, understandable error instead of waiting for a failed request.
+- Application commits: `63e6935c1da7f13e416dcd5c732a39d8735930f0` (date helper + validation), `9b7958352335f914a287ffdca6f2af87372074cc` (UI max date), `4e327b591299e34cae1abbe28693b158ef891adf` (regression tests).
+- No ledger calculations, closing records, production RPCs, database, or live data were changed. Tests were added but not run per owner instruction; this is an unverified candidate change and not a shop-readiness claim.
