@@ -344,7 +344,8 @@ export default function CashRegister({ user, branchId = "" }) {
             <label style={{ display: "block", marginTop: 12 }}>Closing Note (optional)
               <input maxLength={1000} value={closingNote} onChange={e => setClosingNote(e.target.value)} style={{ ...fieldStyle, display: "block", marginTop: 6 }} placeholder="Short closing note / explanation" />
             </label>
-            <button type="submit" disabled={busy || user?.offline || !branchId} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId ? .55 : 1 }}>{busy ? "Please wait..." : "Save Daily Closing"}</button>
+            <button type="submit" disabled={busy || user?.offline || !branchId || !ledgerSummary} style={{ ...buttonStyle, marginTop: 14, opacity: busy || user?.offline || !branchId || !ledgerSummary ? .55 : 1 }}>{busy ? "Please wait..." : "Save Daily Closing"}</button>
+            {!ledgerSummary && branchId && <p role="status" style={{ color: "#b45309", marginBottom: 0 }}>Ledger balances load hone ke baad hi daily closing save ho sakti hai. Refresh karein.</p>}
             {!branchId && <p style={{ color: "#b45309", marginBottom: 0 }}>Pehle branch select karein.</p>}
           </form>
           {closingResult && <div style={{ marginTop: 16, borderTop: "1px solid #e2e8f0", paddingTop: 14 }}>
