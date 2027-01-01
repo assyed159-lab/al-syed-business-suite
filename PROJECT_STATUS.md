@@ -2674,3 +2674,13 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - Reconfirmed the connected Supabase toolset has no database dump/restore, Auth URL configuration, or Edge Function secret-management action. Do not simulate a backup or treat migration tests as a production recovery point.
 - Corrected `supabase/docs/CONTROLLED_RELEASE_RUNBOOK.md` to reflect the owner's explicit 2027-01-01 rollout approval. Execution is blocked by the verified backup/recovery prerequisite and owner-controlled Auth/secrets setup—not by missing general approval.
 - Zero-cost policy remains: no paid Supabase branch/project, upgrade, SMTP purchase or other charge. Candidate migrations/functions remain undeployed; PR #271 remains Draft/unmerged; offline checkout remains disabled.
+
+
+## Latest continuation — CI and protected-function review (2027-01-01)
+
+- PR #271 refreshed against head `2c87890c922cd8ae6ce20047e3ebdeee5d2f1194`; PR remains Draft, open, unmerged and mergeable.
+- Re-ran and inspected workflow runs for the exact latest head: **21/21 completed successfully**, including the ordered 15-migration disposable PostgreSQL chain, owner/admin Edge Function checks, subscription/payment tests, POS tax/split-tender, offline reconciliation/atomic RPC/privacy, backup export, and desktop/mobile Chromium acceptance.
+- Confirmed 12 commits after the previously tested application code head `70d1b9a616385090214b534b9edce172fd97fc8f` contain only `PROJECT_STATUS.md`, `supabase/docs/CONTROLLED_RELEASE_RUNBOOK.md`, and owner-invite README documentation; no application or migration code changed in those commits.
+- Read-only review of the four platform admin functions confirms each validates the caller with Supabase Auth `getUser`, checks trusted `app_metadata.platform_admin` via shared guard, and performs privileged operations through server-side service-role calls / guarded database RPCs. No function was deployed.
+- Latest production baseline remains unchanged: 51 migrations through `20261224104622`; two existing Edge Functions only. No production writes, secrets, Auth configuration, paid resources, or app deployment were performed.
+- Remaining blocker unchanged: owner-controlled verified backup/restore plus Auth URL/email and server-only secrets configuration. Keep PR Draft until the coordinated rollout prerequisites are met.
