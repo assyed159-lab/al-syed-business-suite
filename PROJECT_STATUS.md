@@ -2616,3 +2616,12 @@ A read-only review of the live Supabase project confirmed that the stock-transfe
 - The two RLS-without-policy findings (`business_transaction_requests`, `supplier_payments`) also have no SELECT table grants for anon, authenticated, or service_role in the inspected production catalog. They are not directly readable through table grants; do not add broad policies merely to silence the informational linter.
 - Leaked-password protection remains disabled in Supabase Auth. This is an owner-controlled Auth setting, not changed during this audit; enablement needs to be scheduled as part of the controlled Auth configuration step.
 - No production SQL writes, migrations, Auth settings, grants, Edge Functions, secrets, or business data were changed during this audit. No paid services used.
+
+## Ordered migration-chain validation harness — 2027-01-01
+
+- Added `.github/workflows/ordered-candidate-migrations-postgres-check.yml` and `supabase/tests/ordered_candidate_migrations_fixture.sql` to apply all 15 candidate migrations in their intended order inside one disposable PostgreSQL 16 service container.
+- The chain reuses the canonical POS RPC fixture and adds the Auth, owner/group membership, subscription and device prerequisites. It runs the focused SQL assertions immediately after the corresponding migration stages rather than applying everything and then running tests whose expected pre/post-migration states differ.
+- First harness attempt exposed a relative `\\ir` include-path error; corrected. Second exposed a missing synthetic staff Auth identity; seeded the fixture user. Third reached the owner-registration test and exposed that the base POS fixture's `businesses.id`/ `branches.id` columns lacked production UUID defaults; corrected both defaults. Customer financial visibility and legacy RPC ACL tests passed in the same sequential run before the owner test reached that fixture mismatch.
+- Customer financial visibility test rows are explicitly cleaned after its non-transactional fixture so owner registration's baseline row-count assertions remain isolated.
+- Latest harness run is queued/in progress on commit `caa6d5a608d2d5c5a960a012c8eafbf77716a2b6`; full 15-migration chain is **not yet passed**. Do not infer a release gate is cleared until the exact-head workflow concludes successfully.
+- No production migration, Auth setting, RLS/grant, Edge Function, secret, business data or paid service was changed.
