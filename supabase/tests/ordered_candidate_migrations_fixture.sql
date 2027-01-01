@@ -53,6 +53,8 @@ create table public.business_members (
 -- subscription SELECT policy's membership predicates.
 grant select on public.businesses, public.business_group_members, public.business_members to authenticated;
 grant select on public.businesses, public.business_group_members, public.business_members to service_role;
+-- Supabase service_role bypasses RLS; mirror that managed-role property in this disposable DB.
+alter role service_role bypassrls;
 
 create or replace function public.is_business_member(p_business_id uuid)
 returns boolean language sql stable security definer set search_path = '' as $function$
