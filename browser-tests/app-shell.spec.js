@@ -304,14 +304,16 @@ test("staff inventory product creation carries the enrolled device token on the 
 
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
   await expect.poll(() => mock.deviceTokenSeenOnBranchRead).toBe(true);
-  await page.getByText("Inventory", { exact: true }).first().click();
+  const mobileMenuButton = page.getByRole("button", { name: "Open navigation menu" });
+  if (await mobileMenuButton.isVisible()) await mobileMenuButton.click();
+  await page.locator(".nav-item").filter({ hasText: "Inventory" }).click();
   await expect(page.getByRole("heading", { name: "Inventory Management" })).toBeVisible();
   await page.getByRole("button", { name: /Add New Product/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 
   await page.getByPlaceholder("Enter product name").fill("Synthetic Test Bracelet");
   await page.getByPlaceholder("Enter unique item code").fill("BRACELET-TEST-01");
-  await page.getByLabel("Category").selectOption({ label: "Jewelry" });
+  await page.getByRole("dialog").getByLabel("Category").selectOption({ label: "Jewelry" });
   await page.getByLabel("Purchase Price (Rs.)").fill("40");
   await page.getByLabel("Sale Price (Rs.)").fill("100");
   await page.getByLabel("Opening Stock").fill("7");
