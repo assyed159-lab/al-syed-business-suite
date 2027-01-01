@@ -1,5 +1,5 @@
 -- Tax-aware return and exchange accounting.
--- Depends on 202612260001_pos_tax_split_tender_foundation.sql.
+-- Depends on 20261229130000_pos_tax_split_tender_foundation.sql.
 -- Draft-only: never apply until the complete disposable PostgreSQL suite passes.
 
 do $returns$
