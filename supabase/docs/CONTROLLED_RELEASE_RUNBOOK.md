@@ -27,9 +27,11 @@ supabase db dump --remote="$DATABASE_URL" -f schema.sql
 supabase db dump --remote="$DATABASE_URL" -f data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes -x storage.buckets_analytics
 ```
 
-Keep these exports encrypted and private: the data export may include Auth user password hashes, MFA factor secrets and refresh tokens. Do not commit them to Git. Confirm all three files are non-empty and retained outside the project.
+Keep these exports encrypted and private; do not commit them to Git. Confirm all three files are non-empty and retained outside the project.
 
-Important restore limitation: Supabase documents that CLI dumps omit migration history, Vault secrets, and certain custom `auth` / `storage` schema changes (including custom triggers and policies). Inventory any such customizations separately and preserve them securely. A dump is not considered a verified recovery plan until it has been restored into a disposable local Supabase/Postgres environment and the core table counts, Auth identities, RLS policies, triggers, functions and extensions have been checked. Do not create a paid Supabase branch or project for this verification.
+**Critical scope limitation:** the current Supabase CLI documentation confirms that `db dump` deliberately excludes Supabase-managed schemas, including `auth`, `storage`, and extension-created schemas. Therefore these three SQL exports do **not** back up Auth identities/password hashes/MFA/refresh tokens, Storage objects/buckets, or extension-managed data. They also omit migration history and Vault secrets, plus relevant managed-schema customizations such as custom Auth/Storage triggers and policies. Inventory these separately and preserve/recover them using supported Supabase Dashboard/API procedures; never assume they are contained in `schema.sql` or `data.sql`. If a supported zero-cost export/restore path for a required component cannot be verified, record that as an unresolved recovery gap and do not proceed with production migrations.
+
+A backup is not considered a verified recovery plan until the exported Postgres roles/schema/data have been restored into a disposable local Supabase/Postgres environment and core public table counts, RLS policies, triggers, functions, extensions and grants have been checked. Separately verify the Auth identity/configuration recovery plan and Storage bucket/object recovery plan to the extent those components are used. Do not create a paid Supabase branch or project for this verification.
 
 **Current status:** backup not verified; no migration has been applied. This is a safety prerequisite, not a request for another approval.
 
